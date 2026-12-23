@@ -1,5 +1,5 @@
-// The viewer panel writes these: ?screen=<id> &view=all (gallery) &theme=light|dark &lang=en &scale=1.5 (Dynamic Type)
-const q = new URLSearchParams(location.search), ru = q.get('lang') !== 'en';
+// The viewer panel writes these: ?screen=<id> &view=all (gallery) | motion (motion lab) &theme=light|dark &lang=en &scale=1.5 (Dynamic Type)
+let q = new URLSearchParams(location.search); const ru = q.get('lang') !== 'en';
 const T = (en, r) => ru ? r : en;
 const P = {
   sun:'<circle cx="12" cy="12" r="4"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6 7 7M17 17l1.4 1.4M5.6 18.4 7 17M17 7l1.4-1.4"/>',
@@ -28,44 +28,12 @@ const field = (l, v, o={}) => `<label class="field ${o.err?'err':''}"><span>${l}
 const TR = (o, big) => `<span class="tr ${big?'big':''}">${Object.entries(o).map(([k,v])=>`<b>${k}</b><span dir="auto">${v}</span>`).join('')}</span>`;
 const KBD = `<div class="kbd" aria-hidden="true">${['qwertyuiop','asdfghjkl','zxcvbnm'].map((r, i) => `<div>${i===2?'<i class="fn">⇧</i>':''}${[...r].map(k=>`<i>${k}</i>`).join('')}${i===2?'<i class="fn">⌫</i>':''}</div>`).join('')}<div><i class="fn">123</i><i class="sp1">spasi</i><i class="fn">-</i></div></div>`;
 
-/* ---------- blots: original drawings ---------- */
-const svg = (vb, s) => `<svg class="char" viewBox="${vb}" aria-hidden="true">${s}</svg>`;
-const INK = 'var(--face)', lerp = (a, b, k) => a + (b - a) * k, clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
-const eyes = (x1, x2, y, r, m) => m === 'good' ? `<path d="M${x1-r} ${y+2}q${r} ${-r*1.5} ${r*2} 0M${x2-r} ${y+2}q${r} ${-r*1.5} ${r*2} 0" fill="none" stroke="${INK}" stroke-width="${r*.5}" stroke-linecap="round"/>`
-  : [x1, x2].map(x => `<circle cx="${x}" cy="${y}" r="${r}" fill="var(--shine)"/><circle cx="${x+r*.25}" cy="${y}" r="${r*.55}" fill="${INK}"/>`).join('');
-const mouth = (x, y, s, m) => m === 'good' ? `<path d="M${x-s} ${y}h${s*2}q0 ${s*1.5} ${-s} ${s*1.5}t${-s} ${-s*1.5}z" fill="${INK}"/><path d="M${x-s*.55} ${y+s*1.05}q${s*.55} ${-s*.6} ${s*1.1} 0q${-s*.5} ${s*.5} ${-s*1.1} 0z" fill="var(--tongue)"/>`
-  : `<path d="M${x-s*.7} ${y}q${s*.7} ${s*.9} ${s*1.4} 0" fill="none" stroke="${INK}" stroke-width="${s*.35}" stroke-linecap="round"/>`;
-const blob = (c, m) => {
-  const f = `var(--${c})`, lo = `var(--${c}-lo)`;
-  if (m === 'good') return svg('0 0 120 110', `<path d="M60 6C70 6 72 20 82 20S98 8 106 16 98 34 102 44 120 54 116 66 100 68 98 80 100 104 86 104 70 92 60 92 46 106 34 104 22 90 22 80 6 74 4 62 18 50 18 42 8 22 16 15 30 22 38 20 50 6 60 6Z" fill="${f}"/><path d="M98 80C96 92 100 104 86 104S70 92 60 92 46 106 34 104 22 90 22 80Q60 96 98 80Z" fill="${lo}"/><path d="M34 32q6-7 15-7" stroke="var(--shine)" stroke-width="5" stroke-linecap="round" fill="none"/>${eyes(46,74,48,9,m)}${mouth(60,58,12,m)}`);
-  if (m === 'bad') return svg('0 0 120 110', `<path d="M60 36C82 36 90 56 94 74 98 88 118 88 118 98S104 108 60 108 2 108 2 98 22 88 26 74C30 56 38 36 60 36Z" fill="${f}"/><path d="M118 98C118 108 104 108 60 108S2 108 2 98Q60 104 118 98Z" fill="${lo}"/><path d="M42 54q4-6 10-8" stroke="var(--shine)" stroke-width="4" stroke-linecap="round" fill="none"/>${eyes(48,72,68,8.5,'')}${mouth(60,85,7,'')}`);
-  return svg('0 0 120 120', `<path d="M58 6C74 2 82 14 92 24S116 42 114 66 98 114 62 114 6 98 6 68 20 40 30 28 44 9 58 6Z" fill="${f}"/><path d="M114 66C112 90 98 114 62 114S6 98 6 68C20 104 88 112 114 66Z" fill="${lo}"/><path d="M27 48q6-13 16-20" stroke="var(--shine)" stroke-width="6" stroke-linecap="round" fill="none"/>${eyes(46,76,58,12,m)}${mouth(61,80,11,m)}`);
-};
+/* ---------- blots: slots only, ink.js draws the characters into them ---------- */
+const blob = (who, mood = '', cue = '') => `<span class="char" aria-hidden="true" data-who="${who}" data-mood="${mood}" data-cue="${cue}"></span>`;
 const duo = (m = '') => `<div class="duo">${blob('blot', m)}${blob('pink', m)}</div>`;
-const sparks = '<span class="sparks" aria-hidden="true">' + [[-62,-34,20],[-40,-64,-30],[8,-74,10],[48,-52,50],[58,-8,-20],[-70,6,70]].map(([x, y, a]) => `<i class="sp" style="--x:${x}px;--y:${y}px;--a:${a}deg"></i>`).join('') + '</span>';
-
-// The Today blot. left = cards still to do / cards the day started with, 1..0. Everything is a function of it:
-// the outline goes from a calm drop to an eight-armed splash, the face from a quiet smile to a laugh.
+// The Today blot. left = cards still to do / cards the day started with, 1..0. Size here, shape and face in Ink.day
 const blotScale = left => lerp(.44, 1, left);
-let uid = 0;
-const dayBlot = left => {
-  const id = `body${uid++}`;
-  const k = 1 - left, arms = 5.5 * clamp((k - .5) / .5), pts = [], N = 48;
-  for (let i = 0; i < N; i++) {
-    const t = i / N * 2 * Math.PI, up = t > Math.PI ? t - 2 * Math.PI : t;
-    const r = 49 + lerp(8, 3, k) * Math.exp(-((up / .5) ** 2)) + 3 * (1 - k) * Math.sin(t) * Math.sin(t) + arms * Math.cos(8 * t);
-    pts.push([60 + r * Math.sin(t), 63 - r * Math.cos(t)]);
-  }
-  const mid = (a, b) => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2].map(v => v.toFixed(1)).join(' ');
-  const d = 'M' + mid(pts[N - 1], pts[0]) + pts.map((p, i) => `Q${p.map(v => v.toFixed(1)).join(' ')} ${mid(p, pts[(i + 1) % N])}`).join('') + 'Z';
-  // while the number sits inside, the face stays small and high
-  const g = BIG ? 1 : clamp((1 - left) / .3), y = lerp(36, 53, g), r = lerp(7.5, 11, g), gap = lerp(13, 15, g), s = lerp(7, 14, k), my = y + lerp(12, 14, g), open = 15 * clamp((k - .3) / .7);
-  const happy = left === 0 ? 'good' : '';
-  return svg('0 0 120 120', `<defs><clipPath id="${id}"><path d="${d}"/></clipPath></defs><path d="${d}" fill="var(--blot)"/><path clip-path="url(#${id})" d="M0 82Q60 116 120 82V130H0Z" fill="var(--blot-lo)"/><path d="M${lerp(19,25,k)} 56q4-12 13-19" stroke="var(--shine)" stroke-width="5.5" stroke-linecap="round" fill="none"/>
-    ${k > .3 ? `<g fill="var(--pink)" opacity="${clamp((k - .3) / .3)}"><ellipse cx="${60-gap-r-3}" cy="${my+1}" rx="6" ry="4"/><ellipse cx="${60+gap+r+3}" cy="${my+1}" rx="6" ry="4"/></g>` : ''}
-    ${eyes(60 - gap, 60 + gap, y, r, happy)}<path d="M${60-s} ${my}q${s} ${lerp(6, 3, k)} ${2*s} 0q${-s*.2} ${6 + open} ${-s} ${6 + open}t${-s} ${-6 - open}Z" fill="${open > 1 ? INK : 'none'}"/><path d="M${60-s} ${my}q${s} ${lerp(6, 3, k)} ${2*s} 0" fill="none" stroke="${INK}" stroke-width="2.6" stroke-linecap="round"/>
-    ${open > 7 ? `<path d="M${60-s*.5} ${my+3+open*.75}q${s*.5} -5 ${s} 0q${-s*.45} 5 ${-s} 0z" fill="var(--tongue)"/>` : ''}`);
-};
+const dayBlot = (left, out) => `<span class="char" aria-hidden="true" data-who="blot" data-left="${left}" data-out="${out ? 1 : ''}"></span>`;
 const tabs = on => `<nav class="tabs" aria-label="${T('Sections','Разделы')}">${[['sun',T('Today','Сегодня'),'today'],['book',T('Lessons','Параграфы'),'lessons'],['gear',T('Settings','Настройки'),'settings']].map((t,i)=>`<button ${i===on?'class="on" aria-current="page"':''}${go(t[2])}>${I(t[0])}${t[1]}</button>`).join('')}</nav>`;
 const STATUS = '<div class="status" aria-hidden="true"><span>9:41</span><i></i></div>', HOME = '<div class="home" aria-hidden="true"></div>';
 // o.work: a working screen, calm and without characters. o.res: answer panel. o.tone: colours the bottom bar like the panel
@@ -106,12 +74,13 @@ const TD='Today';
 const plural = (n, one, few, many) => n % 10 === 1 && n % 100 !== 11 ? one : n % 10 > 1 && n % 10 < 5 && (n % 100 < 12 || n % 100 > 14) ? few : many;
 const cards = n => T(n === 1 ? 'card' : 'cards', plural(n, 'карточка', 'карточки', 'карточек'));
 // The steps of a day: cards left / cards the day started with. The viewer panel switches them
-const DAY = {today:[24,24], 'today-half':[12,24], 'today-few':[3,24], 'today-done':[0,24], 'today-200':[200,200]};
-const share = id => DAY[id][0] / DAY[id][1];
+const DAY = {today:[24,24], 'today-half':[12,24], 'today-few':[3,24], 'today-done':[0,24], 'today-200':[200,200], 'today-added':[29,41,.5]};
+// the third number is the lowest share already reached today: the blot never grows back
+const share = id => Math.min(DAY[id][0] / DAY[id][1], DAY[id][2] ?? 1);
 const BIG = +q.get('scale') > 1.2; // large system text: the number never fits inside
 const pool = (left, n) => {
   const inside = left >= .75 && n < 1000 && !BIG, num = n ? `<p class="num ${inside?'in':'out'}">${n}<small>${cards(n)}</small></p>` : '', m = left ? '' : 'good';
-  return `<div class="pool ${left?'':'hop'}" style="--kin:${lerp(.68,1,left)}"><div class="p1"${left?'':' style="bottom:auto;top:120px"'}>${blob('pink', m)}</div><div class="p2">${blob('amber', m)}</div><div class="main" style="--k:${blotScale(left)}">${dayBlot(left)}${left?'':sparks}${inside?num:''}</div>${inside?'':num}${n?'':`<p class="t late1" style="margin-top:20px">${T('All done for today','На сегодня всё')}</p><p class="sub late1 gap2">${T('24 cards reviewed. Tomorrow: 17.','Повторили 24 карточки. Завтра — 17.')}</p>`}</div>`;
+  return `<div class="pool" style="--kin:${lerp(.68,1,left)}"><div class="p1"${left?'':' style="bottom:auto;top:120px"'}>${blob('pink', m)}</div><div class="p2">${blob('amber', m)}</div><div class="main" style="--k:${blotScale(left)}">${dayBlot(left, !inside)}${inside?num:''}</div>${inside?'':num}${n?'':`<p class="t late1" style="margin-top:20px">${T('All done for today','На сегодня всё')}</p><p class="sub late1 gap2">${T('24 cards reviewed. Tomorrow: 17.','Повторили 24 карточки. Завтра — 17.')}</p>`}</div>`;
 };
 const H1 = `<h1 class="lt ctr">${T('Today','Сегодня')}</h1>`;
 const today = (id, rows, fresh) => page({nav:false, tab:0, body:`${H1}${pool(share(id), DAY[id][0])}${DAY[id][0] ? B('p',T('Review','Повторять'),'review-q')+(fresh?`<p class="sub ctr gap2">${T(`${fresh} of them are new`,`Из них новых: ${fresh}`)}</p>`:'') : ''}
@@ -120,9 +89,10 @@ add(TD,'today','Start of the day: everything ahead', () => today('today',[14,7,3
 add(TD,'today-half','Half done', () => today('today-half',[7,3,2],4));
 add(TD,'today-few','Almost done', () => today('today-few',[3]));
 add(TD,'today-done','All done', () => today('today-done',[0,0,0]));
+add(TD,'today-added','A lesson was added at midday: more cards, the blot does not grow', () => today('today-added',[17,7,5],20));
 add(TD,'today-200','Start of the day after a break: 200 cards, the same blot', () => today('today-200',[126,58,16],20));
 add(TD,'today-empty','No lessons yet', () => page({nav:false, tab:0, body:H1+empty(T('Start with a page from your textbook','Начните со страницы учебника'),T('Take a photo of a lesson. Its words will be ready to review in a couple of minutes.','Сфотографируйте параграф, и через пару минут его слова можно будет повторять.')), foot:B('p',T('Take a photo','Сфотографировать'),'photos','cam')+B('q',T('Enter words by hand','Ввести слова вручную'),'manual')}));
-add(TD,'today-one-word','Too few words to review', () => page({nav:false, tab:0, body:H1+empty(T('Add one more word','Добавьте ещё одно слово'),T('Answer options need at least two words with different translations.','Чтобы получились варианты ответа, нужны хотя бы два слова с разным переводом.')), foot:B('p',T('Add a word','Добавить слово'),'word-edit','plus')}));
+add(TD,'today-one-word','Too few words to review', () => page({nav:false, tab:0, body:H1+empty(T('Add at least one more word','Добавьте ещё хотя бы одно слово'),T('Answer options need at least two words with different translations.','Чтобы получились варианты ответа, нужны хотя бы два слова с разным переводом.')), foot:B('p',T('Add a word','Добавить слово'),'word-edit','plus')}));
 
 /* ---------- Lessons ---------- */
 const LS='Lessons', plusB = IB('plus',T('New lesson','Новый параграф'),'new');
@@ -193,7 +163,7 @@ const slip = (right, typed) => {
 const SYN = 'tingkap'; // invented second word with the same translation
 const judge = (right, typed) => { const a = norm(right), b = norm(typed); return a === b ? 'ok' : b === SYN ? 'synonym' : W.some(w => norm(w[0]) === b) ? 'bad' : slip(a, b) ? 'typo' : 'bad'; };
 [['jendela','Jendela. ','ok'],['jendela','jendla','typo'],['jendela','jendella','typo'],['jendela','jendila','typo'],['jendela','jendeal','typo'],['jendela','jndla','bad'],['jendela','tingkap','synonym'],
- ['di dekat pintu','di dekt pintu','typo'],['di dekat pintu','da dekat pintu','bad'],['di dekat pintu','didekat pintu','typo'],['di dekat pintu','di dekat-pintu','typo'],['di mana','dimana','typo'],['di mana','di-mana','typo'],['di mana','de mana','bad'],['jalan-jalan','jalanjalan','typo'],['api','apa','bad'],['jendela','hujan','bad']]
+ ['di dekat pintu','di dekt pintu','typo'],['di dekat pintu','da dekat pintu','bad'],['di dekat pintu','didekat pintu','typo'],['di dekat pintu','di dekat-pintu','typo'],['di mana','dimana','typo'],['di mana','di-mana','typo'],['di mana','de mana','bad'],['jalan-jalan','jalanjalan','typo'],['jalan-jalan','jalan jalan','typo'],['jendela','jen dela','typo'],['api','apa','bad'],['jendela','hujan','bad']]
   .forEach(([r, t, want]) => console.assert(judge(r, t) === want, 'judge', r, t, judge(r, t)));
 
 /* ---------- Review ---------- */
@@ -202,12 +172,12 @@ const esc = s => s.replace(/[&<>"]/g, c => `&#${c.charCodeAt()};`);
 const bar = (n, m, to) => `<div class="nav run">${IB('x',T('End session','Закончить'),to)}<div class="bar" role="progressbar" aria-label="${T('Progress','Прогресс')}" aria-valuenow="${n}" aria-valuemax="${m}"><i style="width:${n/m*100}%"></i></div><span class="cnt">${T(`${n} of ${m}`,`${n} из ${m}`)}</span></div>`;
 const fit = s => s.length > 45 ? ' l' : s.length > 14 ? ' m' : '';
 const big = (s, html) => `<p class="wx${fit(s)}" dir="auto">${html || s}</p>`;
-const WAVE = '<svg class="wave" viewBox="0 0 393 26" preserveAspectRatio="none" aria-hidden="true"><path d="M0 27V14C30 0 60 0 95 12S165 26 205 12 290 2 320 12 370 20 393 8V27Z"/></svg>';
+const WAVE = `<svg class="wave" viewBox="0 0 786 26" preserveAspectRatio="none" aria-hidden="true"><path d="M0 27V8C30 0 60 0 95 12S165 26 205 12 290 2 320 12 370 20 393 8C423 0 453 0 488 12S558 26 598 12 683 2 713 12 763 20 786 8V27Z"/></svg>`;
 const bubble = (mood, hint, body, end = '') => `<div class="ask">${blob('pink', mood)}<div class="bub"><div><p class="sub">${hint}</p>${body}</div>${end}</div></div>`;
 const NOTES = on => !on && NOTE === NOTE0 ? '' : `<p class="sub">${T('Note: ','Заметка: ')}${NOTE}</p>`;
 const nextB = to => B('p',T('Next','Дальше'),to);
 // the panel under every answer. r: good | bad | idk
-const panel_ = (r, title, body, calm) => `<section class="res ${r}">${WAVE}<div class="act">${blob('blot', r === 'idk' || calm ? '' : r)}${r === 'good' && !calm ? sparks : ''}</div><div role="status"><h2 tabindex="-1">${title}</h2>${body}</div></section>`;
+const panel_ = (r, title, body, calm) => `<section class="res ${r}">${WAVE}<div class="act">${blob('blot', r === 'idk' || calm ? '' : r, calm ? 'typo' : r)}</div><div role="status"><h2 tabindex="-1">${title}</h2>${body}</div></section>`;
 const TITLES = {good:T('Correct!','Верно!'), bad:T('Incorrect','Неверно'), idk:T('Here it is','Вот ответ')};
 const wordLine = (w, html) => `<div class="ans">${big(w[0], html)}${SAY(w[0])}</div>`;
 
@@ -247,7 +217,7 @@ const TY = {
   spell: {n:9, m:17, exit:'lesson', next:'ex-result'},
   dict: {n:2, m:17, exit:'lesson', next:'ex-result', ear:1}
 };
-const hit = (s, [i, n], gap) => { const a = [...s]; return esc(a.slice(0, i).join('')) + `<em class="hit${gap ? ' sp0' : ''}">${gap && a[i] === ' ' ? '&nbsp;' : esc(a.slice(i, i + n).join(''))}</em>` + esc(a.slice(i + n).join('')); };
+const hit = (s, [i, n], gap) => { const a = [...s]; return esc(a.slice(0, i).join('')) + `<em class="hit${gap && a[i] === ' ' ? ' sp0' : ''}">${gap && a[i] === ' ' ? '&nbsp;' : esc(a.slice(i, i + n).join(''))}</em>` + esc(a.slice(i + n).join('')); };
 const why = s => {
   const L = {' ':[T('space','пробела'),T('space','пробел')], '-':[T('hyphen','дефиса'),T('hyphen','дефис')]}, c = esc(s.x + s.y);
   if (s.kind === 'missing') return T(`Missing ${L[c] ? L[c][0] : `letter “${c}”`}`, `Не хватает ${L[c] ? L[c][0] : `буквы «${c}»`}`);
@@ -280,6 +250,8 @@ const typedScreens = (g, key, name) => {
     add(g, 'type-typo-extra', 'Typing: typo, an extra letter', () => typing(key, 'typo', typo.extra()));
     add(g, 'type-typo-swap', 'Typing: typo, two letters swapped', () => typing(key, 'typo', typo.swap()));
     add(g, 'type-typo-space', 'Typing: typo, a missing space in a phrase', withW4(['di dekat pintu', {RU:'возле двери',EN:'by the door'}], () => typing(key, 'typo', 'didekat pintu')));
+    add(g, 'type-typo-space-extra', 'Typing: typo, an extra space', withW4(['jendela', {RU:'окно',EN:'window'}], () => typing(key, 'typo', 'jen dela')));
+    add(g, 'type-typo-dash-space', 'Typing: typo, a space instead of a hyphen', withW4(['jalan-jalan', {RU:'гулять',EN:'to stroll'}], () => typing(key, 'typo', 'jalan jalan')));
     add(g, 'type-typo-dash', 'Typing: typo, a hyphen instead of a space', withW4(['di mana', {RU:'где',EN:'where'}], () => typing(key, 'typo', 'di-mana')));
     add(g, 'type-typo-hyphen', 'Typing: typo, an extra hyphen', withW4(['berangkat', {RU:'отправляться',EN:'to depart'}], () => typing(key, 'typo', 'ber-angkat')));
   }
@@ -301,7 +273,7 @@ typedScreens(EX, 'spell', 'Spelling');
 typedScreens(EX, 'dict', 'Dictation');
 const again2 = B('q',T('Start over','Пройти ещё раз'),'spell-q');
 add(EX,'ex-result','Result with mistakes', () => page({title:T('Spelling','Написание'), large:T('14 of 17 correct','Верно 14 из 17'), body:`<h2 style="margin-top:0">${T('Mistakes','Ошибки')}</h2>${[4,3,6].map(i=>wcard(W[i])).join('')}`, foot:B('p',T('Finish','Готово'),'lesson')+again2}));
-add(EX,'ex-result-all','Result without mistakes', () => page({title:T('Spelling','Написание'), body:`<div class="hop">${empty(T('All 17 words correct','Все 17 слов верно'),T('You are ready for class.','Можно идти на урок.'),`<div class="duo">${blob('blot','good')}${sparks}</div>`)}</div>`, foot:B('p',T('Finish','Готово'),'lesson')+again2}));
+add(EX,'ex-result-all','Result without mistakes', () => page({title:T('Spelling','Написание'), body:`<div class="whole">${empty(T('All 17 words correct','Все 17 слов верно'),T('You are ready for class.','Можно идти на урок.'),`<div class="duo">${blob('blot','good','good')}</div>`)}</div>`, foot:B('p',T('Finish','Готово'),'lesson')+again2}));
 
 /* ---------- Texts ---------- */
 const TX='AI texts';
@@ -353,55 +325,151 @@ for (const id of ['lesson','check']) add('Edge data: 52 words', `long-${id}`, S.
 /* ---------- runtime ---------- */
 const root = document.documentElement, dark = matchMedia('(prefers-color-scheme:dark)');
 const paint = () => root.dataset.theme = q.get('theme') || (dark.matches ? 'dark' : 'light');
-paint(); dark.onchange = paint;
+paint(); dark.onchange = () => { paint(); Ink.recolor(); };
 root.lang = ru ? 'ru' : 'en';
 root.style.fontSize = 17 * (+q.get('scale') || 1) + 'px';
-const all = q.get('view') === 'all', one = S.find(s => s.id === q.get('screen')) || S.find(s => s.id === 'today');
-const url = o => { const n = new URLSearchParams(q); n.delete('from'); n.delete('typed'); for (const k in o) o[k] ? n.set(k, o[k]) : n.delete(k); return '?' + n; };
+const all = q.get('view') === 'all', lab = q.get('view') === 'motion';
+const find = () => S.find(s => s.id === q.get('screen')) || S.find(s => s.id === 'today');
+let one = find();
+const url = o => { const n = new URLSearchParams(q); n.delete('typed'); for (const k in o) o[k] ? n.set(k, o[k]) : n.delete(k); return '?' + n; };
 const pick = (label, key, opts) => `<div role="group" aria-label="${label}">${opts.map(([v, t]) => `<a href="${url({[key]:v})}" data-key="${key}" data-v="${v}"${(q.get(key) || '') === v ? ' aria-current="true"' : ''}>${t}</a>`).join('')}</div>`;
 const steps = [['today',T('All ahead','Всё впереди')],['today-half',T('Half','Половина')],['today-few',T('Almost done','Почти всё')],['today-done',T('Done','Готово')]];
-const panel = `<nav class="viewer" aria-label="${T('Prototype viewer','Просмотр прототипа')}">${pick(T('Screens','Экраны'),'view',[['',T('One screen','Один экран')],['all',T('All screens','Все экраны')]])}${pick(T('Theme','Тема'),'theme',[['','System'],['light','Light'],['dark','Dark']])}${pick(T('Language','Язык'),'lang',[['','RU'],['en','EN']])}${pick(T('Text size','Размер шрифта'),'scale',[['',T('Regular text','Обычный шрифт')],['1.5',T('Large text','Крупный шрифт')]])}<div role="group" aria-label="${T('Blot on Today','Клякса на «Сегодня»')}">${steps.map(([id, t]) => `<a href="${url({view:'', screen:id, from:!all && DAY[one.id] ? one.id : ''})}"${!all && one.id === id ? ' aria-current="true"' : ''}>${t}</a>`).join('')}</div></nav>`;
-const typed = q.get('typed'), key = typed && one.id.split('-')[0];
-const render = () => { if (!typed || !TY[key]) return one.f(); const v = judge(W[4][0], typed); return typing(key, {ok:'good', synonym:'syn'}[v] || v, v === 'synonym' ? '' : typed); };
-document.body.innerHTML = panel + (all ? `<div class="gal">${S.map((s,i)=>`${i&&S[i-1].g===s.g?'':`<h2>${s.g}</h2>`}<figure id="${s.id}"><figcaption><a href="${url({view:'',screen:s.id})}">${s.name}</a> <span>${s.id}</span></figcaption>${s.f()}</figure>`).join('')}</div>` : render());
-if (all && q.get('screen')) document.getElementById(one.id).scrollIntoView();
-
+const viewer = () => `${pick(T('Screens','Экраны'),'view',[['',T('One screen','Один экран')],['all',T('All screens','Все экраны')],['motion',T('Motion','Анимации')]])}${pick(T('Theme','Тема'),'theme',[['','System'],['light','Light'],['dark','Dark']])}${pick(T('Language','Язык'),'lang',[['','RU'],['en','EN']])}${pick(T('Text size','Размер шрифта'),'scale',[['',T('Regular text','Обычный шрифт')],['1.5',T('Large text','Крупный шрифт')]])}<div role="group" aria-label="${T('Blot on Today','Клякса на «Сегодня»')}">${steps.map(([id, t]) => `<a href="${url({view:lab ? 'motion' : '', screen:id})}" data-step="${id}"${!all && one.id === id ? ' aria-current="true"' : ''}>${t}</a>`).join('')}</div>`;
+const render = () => { const typed = q.get('typed'), key = one.id.split('-')[0]; if (!typed || !TY[key]) return one.f(); const v = judge(W[4][0], typed); return typing(key, {ok:'good', synonym:'syn'}[v] || v, v === 'synonym' ? '' : typed); };
 // bars get their material once something scrolls under them; a long answer opens with the panel in view
-document.querySelectorAll('.scroll').forEach(c => {
+const bars = root => root.querySelectorAll('.scroll').forEach(c => {
   c.onscroll = () => { c.classList.toggle('scrolled', c.scrollTop > 4); c.classList.toggle('more', c.scrollTop + c.clientHeight < c.scrollHeight - 4); }; c.onscroll();
   const res = c.querySelector('.res'); if (!res || c.scrollHeight <= c.clientHeight) return; // fits
   c.scrollTop = Math.min(res.offsetTop - c.clientHeight * .3, c.scrollHeight);
 });
-// the Today blot shrinks from the step you came from to the current one, 0.9 s; at once when motion is reduced
-const from = DAY[q.get('from')] && DAY[one.id] && share(q.get('from')), still = matchMedia('(prefers-reduced-motion:reduce)').matches;
-if (!all && from && from > share(one.id) && !still) {
-  const to = share(one.id), box = document.querySelector('.pool'), main = box.querySelector('.main'), t0 = performance.now() + 450;
-  box.classList.remove('hop'); box.classList.add('fresh');
-  const paintBlot = v => { main.style.setProperty('--k', blotScale(v)); main.querySelector('svg').outerHTML = dayBlot(v); };
-  paintBlot(from);
-  const tick = now => {
-    const p = clamp((now - t0) / 900), e = p < .5 ? 4 * p ** 3 : 1 - (2 - 2 * p) ** 3 / 2; paintBlot(p === 1 ? to : lerp(from, Math.max(to, .001), e));
-    if (p < 1) requestAnimationFrame(tick); else if (!to) box.classList.add('hop');
-  };
-  requestAnimationFrame(tick);
+
+/* ---------- motion: what happens when a screen opens. Numbers are described in the design page, section "Motion" ---------- */
+const EASE = 'cubic-bezier(.16,1,.3,1)', anims = new Set();
+const move = (el, frames, duration, o = {}) => { if (!el || Ink.still && !o.soft) return; const a = el.animate(frames, {duration, easing:EASE, fill:'backwards', ...o}); a.playbackRate = Ink.rate; anims.add(a); a.finished.then(() => anims.delete(a), () => anims.delete(a)); return a; };
+let shown = 1; // the share the Today blot was last drawn with
+const cues = {
+  good:c => { c.blot.at(.02, () => { c.blot.hop(330); c.blot.burst(4, 460, -1.2, 1.2, 6); }); if (c.pink) c.pink.at(.08, () => { c.pink.hop(210); c.pink.burst(2, 330, -.8, .8, 6); }); },
+  bad:c => { c.blot.set(Ink.POSE.flat); c.blot.at(.42, () => { c.blot.set(Ink.POSE.bad); c.blot.kick(0, 160); }); },
+  typo:c => { c.blot.at(.28, () => { c.blot.burst(1, 640, .6, .6, 9); }); }, // one drop is out of place and comes back
+  idk:c => c.blot.hop(110)
+};
+const open_ = (phone, launch) => {
+  const pool = phone.querySelector('.pool'), main = pool && pool.querySelector('.main .char'), to = main && +main.dataset.left, num = pool && pool.querySelectorAll('.num,.late1');
+  const from = main && shown > to ? blotScale(shown) / blotScale(to) : 1, was = shown;
+  if (main) { shown = to; if (from > 1) main.dataset.from = from; if (launch) main.dataset.side = 720; }
+  Ink.enter(phone, c => {
+    if (main) {
+      const b = c.blot; b.settle();
+      if (launch) {
+        num.forEach(n => n.style.opacity = 0);
+        b.at(1.8, () => { b.mount(b.slot); b.hot = 1; }); // the start needs a canvas as large as the screen, the rest does not
+        const u = 120 / b.px; b.gather(235 * u, 330 * u, b.pose, () => num.forEach(n => { n.style.opacity = ''; move(n, [{opacity:0, transform:'scale(.8)'}, {opacity:1, transform:'none'}], 260); }));
+        [c.pink, c.amber].forEach((x, i) => { x.s = x.size = 0; x.at(.5 + i * .1, () => { x.size = 1; x.sv = 3; x.hot = 1; }); });
+        if (!to) { b.drops = b.drops.filter(d => !d.home); b.at(.95, () => b.satellites(true)); }
+      } else if (from > 1) {
+        const end = b.pose; b.s = b.size = from; b.drops = []; b.pose = Ink.day(was, was < .75); Object.assign(b.p, b.pose); b.at(.1, () => b.set(end)); b.drain(from, was - to > .3 ? 5 : 4, to ? 96 : 62); // beside the number, or above the headline
+        [c.pink, c.amber].forEach((x, i) => { x.settle(); x.at(.5 + i * .12, () => x.hop(to ? 90 : 260)); });
+        num.forEach(n => move(n, [{opacity:0}, {opacity:1}], 250, {delay:120}));
+        if (!to) b.at(.8, () => { b.hop(380); b.burst(4, 430, -1.3, 1.3, 6); b.satellites(true); });
+      }
+      return;
+    }
+    const cue = phone.querySelector('.char[data-cue]:not([data-cue=""])'); if (cue) { if (c.blot && c.blot.fresh) { c.blot.s = .35; c.blot.y = 70; } return cues[cue.dataset.cue](c); }
+    if (phone.querySelector('.ask')) { c.pink.kick(1.6, 260); c.pink.hop(70); } // a new question
+  });
+};
+// A new screen without reloading the page: the characters stay alive and flow into their new places
+const show = (o = {}) => {
+  const old = document.querySelector('body .phone'), was = one, leftBy = old && old.isConnected ? Ink.leave(old) : null, res = old && old.querySelector('.res'), box = old && old.getBoundingClientRect(), tone = res && {top:res.getBoundingClientRect().top - box.top, css:getComputedStyle(res).backgroundColor, wave:WAVE};
+  one = find(); document.querySelector('.viewer').innerHTML = viewer();
+  const t = document.createElement('template'); t.innerHTML = render(); const phone = t.content.firstElementChild; old.replaceWith(phone); bars(phone);
+  const play = !phone.matches('.work'), same = was.id.split('-')[0] === one.id.split('-')[0];
+  open_(phone, o.launch);
+  // focus: the result, or the start of the new screen; the viewer keeps its own button
+  const spot = o.step ? document.querySelector(`[data-step="${o.step}"]`) : phone.querySelector('.res h2, [data-typed]') || phone.querySelector('h1, .wx, .bub p'); if (spot && !o.script) { if (!spot.matches('a,input')) spot.tabIndex = -1; spot.focus({preventScroll:true}); }
+  if (o.launch || o.cut || Ink.still) return;
+  // the old answer panel runs down behind the new question; the pressed button sinks after it. Nothing here takes touches
+  if (tone && !phone.querySelector('.res')) { const g = document.createElement('div'); g.className = 'ghost'; g.setAttribute('aria-hidden', 'true'); g.style.cssText = `top:${tone.top}px;--rb:${tone.css}`; g.innerHTML = tone.wave; phone.prepend(g); const a = move(g, [{transform:'none'}, {transform:'translateY(100%)'}], 320, {easing:'cubic-bezier(.5,0,.8,.5)', fill:'forwards'}); a.finished.then(() => g.remove(), () => {}); }
+  if (leftBy) { const {c, x, y} = leftBy; c.style.left = x + 'px'; c.style.top = y + 'px'; c.className = 'skin gone'; phone.prepend(c); const a = move(c, [{transform:'none', opacity:1}, {transform:'translateY(26px) scale(.72,.5)', opacity:0}], 260, {easing:'ease-in', fill:'forwards'}); a.finished.then(() => c.remove(), () => {}); }
+  const panel = phone.querySelector('.res');
+  if (panel) { move(panel, [{transform:'translateY(56px)'}, {transform:'none'}], 420); move(panel.querySelector('.wave'), [{transform:'translateX(-50%)'}, {transform:'none'}], 1100); }
+  else if (play && !same) phone.querySelectorAll('.bub,.opts,.field').forEach((n, i) => move(n, [{transform:`translate(${i ? 0 : 18}px,${i ? 22 : 0}px)`, opacity:.2}, {transform:'none', opacity:1}], 300 + i * 60));
+};
+const nav = (o, how = {}) => { history[how.script ? 'replaceState' : 'pushState'](null, '', url({view:lab ? 'motion' : '', ...o})); q = new URLSearchParams(location.search); show(how); };
+
+/* ---------- motion lab ---------- */
+let run = 0; // a new button cancels the script of the previous one
+const wait = ms => new Promise(r => setTimeout(r, ms / Ink.rate));
+const script = async list => { const me = ++run; for (const x of list) { if (me !== run) return; if (typeof x === 'number') await wait(x); else x(); } };
+const cut = (screen, before = 1) => () => { shown = before; nav({screen}, {cut:1, script:1}); }, to = screen => () => nav({screen}, {script:1});
+const pressIt = sel => () => { const b = document.querySelector('.phone ' + sel), r = b.getBoundingClientRect(); Ink.press(b, r.left + r.width * .35, r.top + r.height * .5); };
+const LAB = [
+  [T('App start','Запуск приложения'), [() => { shown = 1; nav({screen:'today'}, {launch:1, script:1}); }]],
+  [T('App start in the evening','Запуск вечером'), [() => { nav({screen:'today-few'}, {launch:1, script:1}); }]],
+  [T('After a session: half','После сессии: половина'), [cut('today'), 500, to('today-half')]],
+  [T('After a session: almost done','После сессии: почти всё'), [cut('today-half', .5), 500, to('today-few')]],
+  [T('All done for today','На сегодня всё'), [cut('today-few', .125), 500, to('today-done')]],
+  [T('Correct','Верно'), [cut('review-q'), 600, to('review-ok')]],
+  [T('Mistake','Ошибка'), [cut('review-q'), 600, to('review-bad')]],
+  [T('Typo','Опечатка'), [cut('type-filled'), 600, to('type-typo')]],
+  [T('I don’t know','Не знаю'), [cut('review-q'), 600, to('review-idk')]],
+  [T('Next question','Следующий вопрос'), [cut('review-ok'), 700, to('recall-q')]],
+  [T('Press the big button','Нажатие большой кнопки'), [cut('today'), 400, pressIt('.btn.p'), 260, () => Ink.release()]],
+  [T('Touch the blot','Касание кляксы'), [cut('today'), 400, () => { const c = document.querySelector('.main .char'), r = c.getBoundingClientRect(); Ink.poke(c, r.left + r.width * .85, r.top + r.height * .3); }]],
+  [T('Interrupt: five screens in a row','Прервать: пять экранов подряд'), [cut('review-q'), 500, to('review-ok'), 170, to('recall-q'), 170, to('recall-bad'), 170, to('listen-q'), 170, to('listen-ok')]]
+];
+const labPanel = () => `<aside class="lab"><h2>${T('Motion','Анимации')}</h2><p>${T('Press a button. The phone also works by touch.','Нажмите кнопку. Телефон рядом тоже живой: его можно нажимать.')}</p>
+  <div class="cues">${LAB.map(([n], i) => `<button data-lab="${i}">${n}</button>`).join('')}</div>
+  <div class="opts2"><div role="group" aria-label="${T('Speed','Скорость')}">${[[1,T('Normal','Обычно')],[.25,T('4× slower','В 4 раза медленнее')],[.1,T('10× slower','В 10 раз медленнее')]].map(([v, t]) => `<button data-rate="${v}" aria-pressed="${v === 1}">${t}</button>`).join('')}</div>
+  <button data-still aria-pressed="${Ink.still}">${T('Reduce Motion','Уменьшение движения')}</button></div>
+  <p class="meter" aria-live="off"></p></aside>`;
+const meter = () => { const m = document.querySelector('.meter'), s = Ink.stats(), f = v => v.toFixed(2).replace('.', ru ? ',' : '.'); m.textContent = T(`App work per frame, without the graphics chip: ${f(s.avg)} ms on average, 95% under ${f(s.p95)} ms, the longest is ${f(s.max)} ms. The limit for 120 fps is 8 ms. This screen shows ${Math.round(s.fps)} fps.`, `Работа программы на один кадр, без видеочипа: в среднем ${f(s.avg)} мс, 95% кадров быстрее ${f(s.p95)} мс, самый долгий ${f(s.max)} мс. Предел для 120 кадров в секунду — 8 мс. Этот экран показывает ${Math.round(s.fps)} кадров в секунду.`); };
+
+const less = matchMedia('(prefers-reduced-motion:reduce)'); Ink.still = less.matches; less.onchange = () => calm(less.matches);
+// switching in the middle of a movement: everything goes to its final state at once
+function calm(on) { anims.forEach(a => a.finish()); document.querySelectorAll('.num,.late1').forEach(n => n.style.opacity = ''); Ink.still = on; root.toggleAttribute('data-still', on); const b = document.querySelector('button[data-still]'); if (b) b.setAttribute('aria-pressed', on); }
+root.toggleAttribute('data-still', less.matches);
+document.body.innerHTML = `<nav class="viewer" aria-label="${T('Prototype viewer','Просмотр прототипа')}">${viewer()}</nav>` + (all ? `<div class="gal">${S.map((s,i)=>`${i&&S[i-1].g===s.g?'':`<h2>${s.g}</h2>`}<figure id="${s.id}"><figcaption><a href="${url({view:'',screen:s.id})}">${s.name}</a> <span>${s.id}</span></figcaption>${s.f()}</figure>`).join('')}</div>` : lab ? `<div class="bench">${render()}${labPanel()}</div>` : render());
+bars(document);
+if (all) { Ink.gallery(document); if (q.get('screen')) document.getElementById(one.id).scrollIntoView(); }
+else { // drops flow together when the app starts, not when the viewer panel reloads the page
+  const quiet = sessionStorage.getItem('quiet'); sessionStorage.removeItem('quiet'); if (DAY[one.id]) shown = share(one.id);
+  open_(document.querySelector('.phone'), DAY[one.id] && !quiet && !Ink.still);
+  onpopstate = () => { ++run; q = new URLSearchParams(location.search); show({cut:1}); };
 }
+if (lab) setInterval(meter, 1000);
+
 document.addEventListener('input', e => { if (!e.target.matches('[data-typed]')) return; const b = e.target.closest('.phone').querySelector('[data-check]'), on = !!e.target.value.trim(); b.disabled = !on; b.classList.toggle('p', on); b.classList.toggle('off', !on); });
-document.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.matches('[data-typed]')) e.target.closest('.phone').querySelector('[data-check]').click(); });
+document.addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === ' ') && e.target.matches('mark[data-go]')) { e.preventDefault(); return e.target.click(); } if (e.key === 'Enter' && e.target.matches('[data-typed]')) e.target.closest('.phone').querySelector('[data-check]').click(); });
+document.addEventListener('pointerdown', e => {
+  if (all) return; const b = e.target.closest('.phone:not(.work) .btn.p'), c = e.target.closest('.main,.char');
+  if (b) Ink.press(b, e.clientX, e.clientY); else if (c) Ink.poke(c.matches('.char') ? c : c.querySelector('.char'), e.clientX, e.clientY);
+});
+for (const n of ['pointerup','pointercancel']) document.addEventListener(n, () => Ink.release());
 document.addEventListener('click', e => {
   const v = e.target.closest('.viewer a');
-  if (v && all && v.dataset.key) { // keep the place in the gallery: remember the current screen or the first visible one
-    const f = [document.getElementById(one.id), ...document.querySelectorAll('figure')].find(f => { const r = f.getBoundingClientRect(); return r.bottom > innerHeight / 2 && r.top < innerHeight; });
-    if (scrollY > 200 && f) { e.preventDefault(); location = url({screen:f.id, [v.dataset.key]:v.dataset.v}); }
+  if (v) {
+    if (v.dataset.step && !all) { e.preventDefault(); ++run; return nav({screen:v.dataset.step}, {step:v.dataset.step}); }
+    sessionStorage.setItem('quiet', 1);
+    if (all && v.dataset.key) { // keep the place in the gallery: remember the current screen or the first visible one
+      const f = [document.getElementById(one.id), ...document.querySelectorAll('figure')].find(f => { const r = f.getBoundingClientRect(); return r.bottom > innerHeight / 2 && r.top < innerHeight; });
+      if (scrollY > 200 && f) { e.preventDefault(); location = url({screen:f.id, [v.dataset.key]:v.dataset.v}); }
+    }
     return;
   }
+  const l = e.target.closest('.lab button');
+  if (l) {
+    if (l.dataset.lab) { Ink.reset(); if (innerWidth <= 860) document.querySelector('.bench').scrollIntoView(); return void script(LAB[l.dataset.lab][1]); }
+    if (l.dataset.rate) { Ink.rate = +l.dataset.rate; anims.forEach(a => a.playbackRate = Ink.rate); document.querySelectorAll('[data-rate]').forEach(b => b.setAttribute('aria-pressed', b === l)); return; }
+    ++run; return calm(!Ink.still);
+  }
   const c = e.target.closest('[data-check]');
-  if (c) return all ? document.getElementById(c.dataset.check + '-typo').scrollIntoView({behavior:'smooth'}) : void (location = url({screen:c.dataset.check + '-q', typed:c.closest('.phone').querySelector('[data-typed]').value}));
+  if (c) return all ? document.getElementById(c.dataset.check + '-typo').scrollIntoView({behavior:'smooth'}) : (++run, nav({screen:c.dataset.check + '-q', typed:c.closest('.phone').querySelector('[data-typed]').value}));
   const b = e.target.closest('[data-go]'); if (!b) return;
   if (all) return document.getElementById(b.dataset.go).scrollIntoView({behavior:'smooth',inline:'center'});
-  const to = b.dataset.go; // leaving a session for Today: the blot remembers how the day looked before it
-  location = url({screen:to, from:/^(review|recall|listen|type)-/.test(one.id) && DAY[to] ? (to === 'today-done' ? 'today-few' : to === 'today-few' ? 'today-half' : 'today') : ''});
+  ++run; nav({screen:b.dataset.go});
 });
 // self-check: every link leads to a real screen, ids are unique, the blot only gets smaller
 document.querySelectorAll('[data-go]').forEach(b => console.assert(S.some(s => s.id === b.dataset.go), 'dead link', b.dataset.go));
 console.assert(new Set(S.map(s => s.id)).size === S.length, 'duplicate screen id');
-console.assert(blotScale(share('today')) === blotScale(share('today-200')) && blotScale(.5) > blotScale(.125) && blotScale(.125) > blotScale(0), 'blot scale');
+console.assert(blotScale(share('today')) === blotScale(share('today-200')) && blotScale(.5) > blotScale(.125) && blotScale(.125) > blotScale(0) && share('today-added') === share('today-half'), 'blot scale');

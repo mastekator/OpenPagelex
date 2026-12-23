@@ -5,12 +5,15 @@ Clickable HTML prototype, iPhone size (393 x 852; narrower windows shrink the ph
 
 The viewer panel at the top is not part of the design. It switches one screen / all screens, theme
 (System, Light, Dark), language (RU, EN), text size (regular, large = 1.5) and the step of the day for the
-Today blot. The choice is kept in the address. The on-screen keyboard is a stand-in for the system one.
+Today blot. "Motion" opens the motion lab: every animation on a button, slow motion, Reduce Motion, frame cost.
+The choice is kept in the address. The on-screen keyboard is a stand-in for the system one.
 
 - `tokens.css`: every visual value. The Flutter theme file uses the same names.
 - `app.css`: components, built from tokens (apart from the device frame, the fake page and the fake keyboard).
 - `screens.js`: screens and all interface copy as `T(english, russian)` pairs. `judge` and `slip` are a
   reference for checking a typed word (design document 4.2) with their own self-check.
+- `ink.js`: the liquid characters and the big button: spring contour, drops, poses, one clock. A reference for the
+  Flutter painter. Spring constants are at the top. What plays on which screen is in `screens.js`, section "motion".
 - `fonts/`: SIL Open Font License (`OFL.txt`).
 
 Rules that carry the design:
@@ -20,7 +23,7 @@ Rules that carry the design:
    Work (`work: 1`: checking words, photos, sending to AI, texts, settings, key, backup): pale page, flat groups,
    system font for content, no characters.
 2. Orange is the main action. Blue is links, selection and the hero blot. Correct and mistake always come with an icon and words.
-3. The Today blot is one function of one number, cards left / cards at the start of the day: `dayBlot(left)` and `blotScale(left)`.
+3. The Today blot is one function of one number, cards left / cards at the start of the day: `Ink.day(left)` for shape and face, `blotScale(left)` for size.
    The app keeps the lowest value of the day, so the blot never grows back.
 4. Content scrolls under the clock and under the tab bar. Bars are a translucent blur with a soft edge, solid when
    Reduce Transparency is on.
