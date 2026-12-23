@@ -22,3 +22,10 @@ Rules that carry the design:
 3. The answer appears exactly where the slip was. The question does not move.
 
 All words, pages and names are invented. "Example AI" and "model-1" are placeholders until the ADR.
+
+## Style directions
+
+`styles.html` (with `styles.css` and `styles.js`) compares three directions side by side: five phones each
+(Today, question, correct, mistake, words) in light and dark. Every phone is clickable. Its viewer panel also
+switches the direction, edge data and a 320 pt width. The screens in `index.html` keep the old look until one
+direction is chosen. Fonts: Unbounded, Shantell Sans, Yeseva One, all under the SIL Open Font License.
