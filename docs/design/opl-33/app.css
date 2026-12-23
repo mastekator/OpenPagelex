@@ -33,9 +33,9 @@ svg.i{width:1.45em;height:1.45em;flex:none;fill:none;stroke:currentColor;stroke-
 .nav3{position:absolute;inset:auto 0 0;z-index:6;height:48px;display:flex;justify-content:space-around;align-items:center;padding:0 var(--s6);pointer-events:none}
 .nav3 button{pointer-events:auto;width:72px;height:48px;display:grid;place-items:center}.nav3 svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linejoin:round}
 .phone:has(.ov) .nav3{color:var(--ink)}
-.nav{min-height:44px;display:grid;grid-template-columns:1fr minmax(0,auto) 1fr;align-items:center;padding:0 var(--s2)}
+.nav{min-height:44px;display:grid;grid-template-columns:minmax(min-content,1fr) minmax(0,auto) minmax(min-content,1fr);align-items:center;padding:0 var(--s2)}
 .nav h1,.nav h2,.nav .late{font:var(--headline);margin:0;text-align:center;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.nav>:last-child{justify-self:end}
+.nav>:last-child{justify-self:end}.sheet .nav h1{white-space:normal}
 .nav .late{opacity:0;transition:opacity .2s}.scrolled .nav .late{opacity:1}
 .nav.run{display:flex;gap:var(--s3);padding-right:var(--s4)}
 .nb{min-width:44px;min-height:44px;display:inline-flex;align-items:center;gap:2px;padding:0 var(--s2);color:var(--link);font-weight:500;white-space:nowrap}
@@ -90,6 +90,8 @@ main .row2 .btn{font-size:1.02rem;padding-inline:var(--s3)}
 .tagline{display:flex;gap:var(--s1);align-items:center;font:var(--foot);font-weight:600;margin-top:var(--s1)}
 .off0 .w,.off0 .tr{color:var(--ink2)}
 .sw{width:51px;height:31px;border-radius:16px;background:var(--line);position:relative}.sw::after{content:"";position:absolute;width:27px;height:27px;left:2px;top:2px;border-radius:50%;background:#fff}
+.alert .gap2:has(.btn.p){margin-top:var(--s4)}.end{margin-top:auto;padding-top:var(--s6)}.ctr{text-wrap:balance}
+[data-theme=dark] .sw{background:var(--track);box-shadow:inset 0 0 0 2px var(--line)}
 .li .sw{flex:none;transition:background .2s}.sw::after{transition:left .2s var(--ease)}[aria-checked=true]>.sw{background:var(--link)}[aria-checked=true]>.sw::after{left:22px;background:var(--on-link)}
 /* the voice: waiting ring, the reason next to the button, the silent card */
 .sayw{position:relative;display:inline-flex;flex:none}.busy{position:relative;display:inline-flex;align-items:center;justify-content:center}.busy svg{transform:scale(.74)}
