@@ -1,4 +1,6 @@
 import 'package:flutter/cupertino.dart';
+import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:openpagelex/app_scope.dart';
 import 'package:openpagelex/theme/theme.dart';
@@ -28,7 +30,14 @@ Widget everything(String text) => TabShell(
           footer: AppButton('Save 12 words', icon: 'book', onTap: () {}),
           children: [
             for (final kind in AppButtonKind.values)
-              AppButton(text, kind: kind, icon: 'book', onTap: () {}),
+              for (final work in [false, true])
+                AppButton(
+                  text,
+                  kind: kind,
+                  icon: 'book',
+                  work: work,
+                  onTap: () {},
+                ),
             AppButton(text, onTap: null),
             AppCard(onTap: () {}, child: Text(text)),
             RowGroup(
@@ -96,6 +105,69 @@ void main() {
       }
     }
   }
+
+  for (final width in [320.0, 393.0]) {
+    testWidgets('titles and big buttons keep words whole, $width pt', (
+      t,
+    ) async {
+      // The default test font is much wider than the real one.
+      final font = FontLoader('ShantellSans')
+        ..addFont(rootBundle.load('assets/fonts/ShantellSans.ttf'));
+      await font.load();
+      for (final title in ['Параграфы', 'Настройки']) {
+        await pumpApp(
+          t,
+          width: width,
+          textScale: 3,
+          home: AppPage(
+            title: title,
+            navBar: false,
+            children: [
+              AppButton('Продолжить', icon: 'book', onTap: () {}),
+              AppButton(
+                'Продолжить',
+                kind: AppButtonKind.secondary,
+                work: true,
+                onTap: () {},
+              ),
+            ],
+          ),
+        );
+        final texts = t.renderObjectList<RenderParagraph>(
+          find.descendant(
+            of: find.byType(ListView),
+            matching: find.byType(RichText),
+          ),
+        );
+        expect(texts, hasLength(3));
+        for (final text in texts) {
+          // The minimum width is the width of the longest word.
+          expect(
+            text.getMinIntrinsicWidth(double.infinity),
+            lessThanOrEqualTo(text.constraints.maxWidth),
+            reason: text.text.toPlainText(),
+          );
+        }
+      }
+    });
+  }
+
+  testWidgets('the back button says what it does', (t) async {
+    final semantics = t.ensureSemantics();
+    await pumpApp(
+      t,
+      home: const AppPage(
+        title: 'Page',
+        leading: NavButton.back('Lessons'),
+        children: [],
+      ),
+    );
+    expect(
+      t.getSemantics(find.text('Lessons')),
+      isSemantics(label: 'Lessons', hint: 'Back', isButton: true),
+    );
+    semantics.dispose();
+  });
 
   testWidgets('a disabled button does nothing and says so', (t) async {
     final semantics = t.ensureSemantics();

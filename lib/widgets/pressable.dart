@@ -6,6 +6,7 @@ class Pressable extends StatefulWidget {
     super.key,
     required this.onTap,
     this.label,
+    this.hint,
     this.selected,
     required this.child,
   });
@@ -15,6 +16,9 @@ class Pressable extends StatefulWidget {
 
   /// Needed only when [child] has no text.
   final String? label;
+
+  /// Read aloud after the label.
+  final String? hint;
   final bool? selected;
   final Widget child;
 
@@ -36,6 +40,7 @@ class _PressableState extends State<Pressable> {
       enabled: enabled,
       selected: widget.selected,
       label: widget.label,
+      hint: widget.hint,
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
         onTap: widget.onTap,

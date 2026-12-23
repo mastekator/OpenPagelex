@@ -1,5 +1,6 @@
 import 'package:flutter/widgets.dart';
 
+import '../l10n/app_localizations.dart';
 import '../theme/theme.dart';
 import 'app_icon.dart';
 import 'pressable.dart';
@@ -89,6 +90,7 @@ class NavButton extends StatelessWidget {
     return Pressable(
       onTap: _back ? () => Navigator.maybePop(context) : onTap,
       label: iconOnly ? label : null,
+      hint: _back ? AppLocalizations.of(context).back : null,
       child: ConstrainedBox(
         constraints: const BoxConstraints(
           minWidth: Sizes.touch,

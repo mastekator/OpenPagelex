@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:flutter/cupertino.dart';
 
 /// Every color in the app. Names match the design document, section 6.
@@ -322,6 +324,20 @@ abstract final class AppText {
     fontSize: 20,
     fontWeight: FontWeight.w400,
     height: 1.62,
+  );
+}
+
+/// Limits the growth of screen titles and big buttons, so that long words are not
+/// split in the middle: 1.7 times on a 393 pt wide screen, less on narrower ones.
+class DisplayTextScale extends StatelessWidget {
+  const DisplayTextScale({super.key, required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => MediaQuery.withClampedTextScaling(
+    maxScaleFactor: 1.7 * min(1, MediaQuery.widthOf(context) / 393),
+    child: child,
   );
 }
 

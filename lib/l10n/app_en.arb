@@ -2,6 +2,8 @@
   "@@locale": "en",
   "tabs": "Sections",
   "@tabs": { "description": "Screen reader name of the bottom menu" },
+  "back": "Back",
+  "@back": { "description": "Screen reader hint of the button that closes a screen" },
   "today": "Today",
   "lessons": "Lessons",
   "settings": "Settings"

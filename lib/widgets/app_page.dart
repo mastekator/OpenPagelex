@@ -89,7 +89,12 @@ class _AppPageState extends State<AppPage> {
                       children: [
                         Semantics(
                           header: true,
-                          child: Text(widget.title, style: AppText.largeTitle),
+                          child: DisplayTextScale(
+                            child: Text(
+                              widget.title,
+                              style: AppText.largeTitle,
+                            ),
+                          ),
                         ),
                         const SizedBox(height: Space.s16),
                         ...widget.children,

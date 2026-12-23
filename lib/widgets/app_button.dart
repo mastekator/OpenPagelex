@@ -13,12 +13,16 @@ class AppButton extends StatelessWidget {
     super.key,
     this.kind = AppButtonKind.primary,
     this.icon,
+    this.work = false,
     required this.onTap,
   });
 
   final String label;
   final AppButtonKind kind;
   final String? icon;
+
+  /// Calmer look for work screens and sheets: no shadow or rim, an outline on white.
+  final bool work;
   final VoidCallback? onTap;
 
   @override
@@ -59,7 +63,7 @@ class AppButton extends StatelessWidget {
         ],
       ),
     );
-    return Pressable(
+    final button = Pressable(
       onTap: onTap,
       child: !raised
           ? content
@@ -71,26 +75,41 @@ class AppButton extends StatelessWidget {
               ),
               child: content,
             )
+          : work && kind == AppButtonKind.secondary
+          ? DecoratedBox(
+              decoration: BoxDecoration(
+                color: c.surf,
+                borderRadius: Radii.blobby,
+                border: Border.all(color: c.line, width: 1.5),
+              ),
+              child: content,
+            )
           : DecoratedBox(
               decoration: BoxDecoration(
                 borderRadius: Radii.blobby,
-                boxShadow: [c.shadowButton],
+                boxShadow: work ? null : [c.shadowButton],
               ),
               child: CustomPaint(
-                painter: _RaisedPainter(c, kind == AppButtonKind.primary),
+                painter: _RaisedPainter(
+                  c,
+                  primary: kind == AppButtonKind.primary,
+                  work: work,
+                ),
                 child: content,
               ),
             ),
     );
+    return raised ? DisplayTextScale(child: button) : button;
   }
 }
 
-/// Face with a 5 pt lip below; the main button also has a light rim on top.
+/// Face with a lip below: 5 pt, or 4 pt on work screens. The main button of the
+/// study screens also has a light rim on top.
 class _RaisedPainter extends CustomPainter {
-  _RaisedPainter(this.c, this.primary);
+  _RaisedPainter(this.c, {required this.primary, required this.work});
 
   final AppColors c;
-  final bool primary;
+  final bool primary, work;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -110,13 +129,15 @@ class _RaisedPainter extends CustomPainter {
       ..save()
       ..clipRRect(shape)
       ..drawRRect(shape, Paint()..color = primary ? c.lip : c.track)
-      ..drawRRect(shape.shift(const Offset(0, -5)), face);
+      ..drawRRect(shape.shift(Offset(0, work ? -4 : -5)), face);
     if (primary) {
-      canvas.drawDRRect(
-        shape.inflate(8),
-        shape.shift(const Offset(0, 4)),
-        Paint()..color = c.rim,
-      );
+      if (!work) {
+        canvas.drawDRRect(
+          shape.inflate(8),
+          shape.shift(const Offset(0, 4)),
+          Paint()..color = c.rim,
+        );
+      }
     } else if (c.edge.a > 0) {
       canvas.drawDRRect(shape, shape.deflate(2), Paint()..color = c.edge);
     }
@@ -125,5 +146,5 @@ class _RaisedPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_RaisedPainter old) =>
-      c != old.c || primary != old.primary;
+      c != old.c || primary != old.primary || work != old.work;
 }
