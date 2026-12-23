@@ -1,0 +1,350 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:openpagelex/data/models.dart';
+import 'package:openpagelex/data/schema.dart';
+import 'package:openpagelex/data/store.dart';
+import 'package:sqlite3/sqlite3.dart';
+
+// All words are made up.
+void main() {
+  late Database db;
+  late DateTime now;
+  late int notifications;
+
+  Store open({int Function()? newId}) {
+    db = sqlite3.openInMemory();
+    final store = newId == null
+        ? Store(db, now: () => now)
+        : Store(db, now: () => now, newId: newId);
+    addTearDown(store.dispose);
+    store
+      ..addHintLanguage('aa')
+      ..addHintLanguage('bb');
+    notifications = 0;
+    store.addListener(() => notifications++);
+    return store;
+  }
+
+  int count(String table) =>
+      db.select('SELECT count(*) FROM $table').single.values.single! as int;
+
+  List<String> terms(Store store, int lessonId) => [
+    for (final item in store.items(lessonId)) item.term,
+  ];
+
+  setUp(() => now = DateTime.utc(2027, 1, 10, 12));
+
+  test('closes a database it cannot use', () {
+    final foreign = sqlite3.openInMemory()
+      ..execute('CREATE TABLE fruit (name)');
+    expect(
+      () => Store(foreign, now: () => now),
+      throwsA(isA<UnsupportedDatabaseException>()),
+    );
+    expect(() => foreign.select('SELECT 1'), throwsStateError);
+  });
+
+  group('settings', () {
+    test('are saved, replaced and removed', () {
+      final store = open();
+      expect(store.setting(Setting.newPerDay), isNull);
+      store.setSetting(Setting.newPerDay, '20');
+      store.setSetting(Setting.newPerDay, '30');
+      store.setSetting(Setting.model, 'test');
+      expect(store.setting(Setting.newPerDay), '30');
+      store.setSetting(Setting.newPerDay, null);
+      expect(store.setting(Setting.newPerDay), isNull);
+      expect(store.setting(Setting.model), 'test');
+      expect(notifications, 4);
+    });
+
+    test('the learning language changes only while there is no data', () {
+      final store = open();
+      expect(store.learningLanguage, isNull);
+      store.setLearningLanguage('xx');
+      store.setLearningLanguage('yy');
+      expect(store.learningLanguage, 'yy');
+
+      final lesson = store.createLesson('One', []);
+      expect(store.canChangeLearningLanguage, isFalse);
+      expect(() => store.setLearningLanguage('xx'), throwsStateError);
+      expect(store.learningLanguage, 'yy');
+
+      store.deleteLesson(lesson);
+      expect(store.canChangeLearningLanguage, isTrue);
+      db.execute('INSERT INTO draft (id, created_at) VALUES (1, 0)');
+      expect(() => store.setLearningLanguage('xx'), throwsStateError);
+    });
+  });
+
+  group('hint languages', () {
+    test('changing the order keeps the translations', () {
+      final store = open()..addHintLanguage('cc');
+      final lesson = store.createLesson('One', [
+        const ItemInput('blumo', translations: {'aa': 'a1', 'bb': 'b1'}),
+      ]);
+      store.reorderHintLanguages(['cc', 'bb', 'aa']);
+      expect(store.hintLanguages, ['cc', 'bb', 'aa']);
+      expect(store.items(lesson).single.translations, {'aa': 'a1', 'bb': 'b1'});
+      store
+        ..removeHintLanguage('bb')
+        ..addHintLanguage('dd');
+      expect(store.hintLanguages, ['cc', 'aa', 'dd']);
+    });
+
+    test('a new order must have exactly the current languages', () {
+      final store = open();
+      for (final codes in [
+        ['aa'],
+        ['aa', 'aa'],
+        ['aa', 'cc'],
+        ['aa', 'bb', 'bb'],
+      ]) {
+        expect(() => store.reorderHintLanguages(codes), throwsArgumentError);
+      }
+      expect(store.hintLanguages, ['aa', 'bb']);
+    });
+
+    test('removing one deletes its translations, the last one stays', () {
+      final store = open();
+      final lesson = store.createLesson('One', [
+        const ItemInput('blumo', translations: {'aa': 'a1', 'bb': 'b1'}),
+      ]);
+      store.removeHintLanguage('aa');
+      expect(store.hintLanguages, ['bb']);
+      expect(store.items(lesson).single.translations, {'bb': 'b1'});
+      expect(() => store.removeHintLanguage('bb'), throwsStateError);
+      expect(store.hintLanguages, ['bb']);
+      expect(store.items(lesson).single.translations, {'bb': 'b1'});
+    });
+  });
+
+  group('lessons', () {
+    test('are created with items and three new cards for each', () {
+      final store = open();
+      final id = store.createLesson(' One ', [
+        const ItemInput(' blumo ', translations: {'aa': ' a1 ', 'bb': ' '}),
+        const ItemInput('di veka', note: ' polite '),
+      ]);
+      expect(notifications, 1);
+
+      final lesson = store.lessons().single;
+      expect(lesson.id, id);
+      expect(lesson.title, 'One');
+      expect(lesson.createdAt, now);
+      expect(lesson.itemCount, 2);
+
+      final [first, second] = store.items(id);
+      expect(first.term, 'blumo');
+      expect(first.translations, {'aa': 'a1'});
+      expect(first.note, '');
+      expect(second.term, 'di veka');
+      expect(second.translations, isEmpty);
+      expect(second.note, 'polite');
+
+      for (final item in [first, second]) {
+        final cards = db.select('SELECT * FROM card WHERE item_id = ?', [
+          item.id,
+        ]);
+        expect(
+          {for (final card in cards) card['direction']},
+          {'recognize', 'recall', 'listen'},
+        );
+        for (final card in cards) {
+          expect(card['step'], 0);
+          expect(card['introduced_on'], isNull);
+        }
+      }
+    });
+
+    test(
+      'are in the order they were added, whatever the ids and the clock',
+      () {
+        var id = 1000;
+        final store = open(newId: () => id--);
+        final one = store.createLesson('One', [
+          const ItemInput('blumo'),
+          const ItemInput('arfa'),
+        ]);
+        store.createLesson('Two', []);
+        now = now.subtract(const Duration(days: 1));
+        store.createLesson('Three', []);
+        store.addItems(one, [const ItemInput('norvo')]);
+
+        expect(
+          [for (final lesson in store.lessons()) lesson.title],
+          ['One', 'Two', 'Three'],
+        );
+        expect(terms(store, one), ['blumo', 'arfa', 'norvo']);
+      },
+    );
+
+    test('can be renamed', () {
+      final store = open();
+      final id = store.createLesson('One', []);
+      store.renameLesson(id, ' Uno ');
+      expect(store.lessons().single.title, 'Uno');
+      expect(
+        () => store.renameLesson(id, ' '),
+        throwsA(isA<SqliteException>()),
+      );
+      expect(store.lessons().single.title, 'Uno');
+    });
+
+    test('are deleted with everything that belongs to them', () {
+      final store = open();
+      final one = store.createLesson('One', [
+        const ItemInput('blumo', translations: {'aa': 'a1'}),
+      ]);
+      final two = store.createLesson('Two', [
+        const ItemInput('arfa', translations: {'aa': 'a2'}),
+      ]);
+      db.execute(
+        "INSERT INTO answer SELECT 1, id, 'recall', 5, 0, 1, NULL FROM item WHERE lesson_id = ?",
+        [one],
+      );
+      db.execute(
+        "INSERT INTO lesson_text VALUES (1, ?, 'body', 'text', 'short', 1, 1, 0)",
+        [one],
+      );
+      db.execute(
+        'INSERT INTO draft (id, lesson_id, created_at) VALUES (1, ?, 0)',
+        [one],
+      );
+
+      store.deleteLesson(one);
+
+      expect([for (final lesson in store.lessons()) lesson.id], [two]);
+      expect(terms(store, two), ['arfa']);
+      expect(count('item'), 1);
+      expect(count('translation'), 1);
+      expect(count('card'), 3);
+      expect(count('answer'), 0);
+      expect(count('lesson_text'), 0);
+      expect(count('draft'), 0);
+    });
+  });
+
+  group('items', () {
+    test('an edit replaces the fields and keeps the cards', () {
+      final store = open();
+      final lesson = store.createLesson('One', [
+        const ItemInput('blumo', translations: {'aa': 'a1', 'bb': 'b1'}),
+      ]);
+      db.execute('UPDATE card SET step = 4, streak = 2, due_on = 77');
+      final before = db.select('SELECT * FROM card').rows;
+
+      final id = store.items(lesson).single.id;
+      store.updateItem(
+        id,
+        const ItemInput(
+          'bluma',
+          translations: {'aa': 'a2', 'bb': '  '},
+          note: 'new',
+        ),
+      );
+
+      final item = store.items(lesson).single;
+      expect(item.id, id);
+      expect(item.term, 'bluma');
+      expect(item.translations, {'aa': 'a2'});
+      expect(item.note, 'new');
+      expect(db.select('SELECT * FROM card').rows, before);
+    });
+
+    test('translations into a removed language are skipped', () {
+      final store = open()..removeHintLanguage('bb');
+      const input = ItemInput('blumo', translations: {'aa': 'a1', 'bb': 'b1'});
+      final lesson = store.createLesson('One', [input]);
+      store.updateItem(store.items(lesson).single.id, input);
+      expect(store.items(lesson).single.translations, {'aa': 'a1'});
+    });
+
+    test('are deleted with their translations, cards and answers', () {
+      final store = open();
+      final lesson = store.createLesson('One', [
+        const ItemInput('blumo', translations: {'aa': 'a1'}),
+        const ItemInput('arfa', translations: {'aa': 'a2'}),
+      ]);
+      final id = store.items(lesson).first.id;
+      db.execute("INSERT INTO answer VALUES (1, ?, 'recall', 5, 0, 1, NULL)", [
+        id,
+      ]);
+      store.deleteItem(id);
+      expect(terms(store, lesson), ['arfa']);
+      expect(count('translation'), 1);
+      expect(count('card'), 3);
+      expect(count('answer'), 0);
+    });
+
+    test('a list is added with one notification', () {
+      final store = open();
+      final lesson = store.createLesson('One', [const ItemInput('blumo')]);
+      notifications = 0;
+      store.addItems(lesson, [
+        const ItemInput('arfa'),
+        const ItemInput('norvo'),
+      ]);
+      expect(notifications, 1);
+      expect(terms(store, lesson), ['blumo', 'arfa', 'norvo']);
+      expect(count('card'), 9);
+    });
+
+    test('known terms are found in any case, the first lesson wins', () {
+      final store = open();
+      final one = store.createLesson('One', [
+        const ItemInput('Ёлмо'),
+        const ItemInput('ÉTÛ da'),
+      ]);
+      store.createLesson('Two', [const ItemInput('ёлмо')]);
+
+      final found = store.lessonsWithTerms([' ёЛМО', 'étû DA', 'arfa']);
+      expect(found.keys, [' ёЛМО', 'étû DA']);
+      expect({for (final lesson in found.values) lesson.id}, {one});
+    });
+  });
+
+  group('ids', () {
+    test('are random positive 63-bit numbers', () {
+      final store = open();
+      final lesson = store.createLesson('One', [
+        for (var i = 0; i < 50; i++) ItemInput('blumo$i'),
+      ]);
+      final ids = [lesson, for (final item in store.items(lesson)) item.id];
+      expect(ids.every((id) => id > 0), isTrue);
+      expect(ids.any((id) => id > 1 << 61), isTrue);
+      expect(ids.toSet(), hasLength(51));
+    });
+
+    test('a taken id is replaced with another one', () {
+      // Lessons get 1 and 2, items get 1 and 2: every second id is already taken.
+      final ids = [1, 1, 1, 2, 1, 2].iterator;
+      final store = open(newId: () => (ids..moveNext()).current);
+      final one = store.createLesson('One', [const ItemInput('blumo')]);
+      final two = store.createLesson('Two', [const ItemInput('arfa')]);
+      expect([one, two], [1, 2]);
+      expect(store.items(one).single.id, 1);
+      expect(store.items(two).single.id, 2);
+      expect(terms(store, one), ['blumo']);
+      expect(terms(store, two), ['arfa']);
+    });
+  });
+
+  test('a failure halfway leaves nothing behind and notifies nobody', () {
+    final store = open();
+    expect(
+      () => store.createLesson('One', [
+        const ItemInput('blumo', translations: {'aa': 'a1'}),
+        const ItemInput(' '),
+      ]),
+      throwsA(isA<SqliteException>()),
+    );
+    for (final table in ['lesson', 'item', 'translation', 'card']) {
+      expect(count(table), 0, reason: table);
+    }
+    expect(notifications, 0);
+
+    // The store still works.
+    store.createLesson('One', [const ItemInput('blumo')]);
+    expect(count('item'), 1);
+  });
+}

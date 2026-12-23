@@ -1,0 +1,144 @@
+import 'package:sqlite3/sqlite3.dart';
+
+/// Marks the file as ours: "OPLX" in ASCII.
+const applicationId = 0x4F504C58;
+
+/// The migration at index N takes the schema from version N to N + 1. Never change a released one.
+///
+/// Ids of `lesson`, `item`, `answer`, `lesson_text` and `draft` are random and created by `Store`.
+/// Times (`*_at`, `at`) are UTC milliseconds, days (`*_on`, `day`) are local calendar day numbers.
+const schemaMigrations = [
+  '''
+CREATE TABLE setting (
+  key TEXT NOT NULL PRIMARY KEY,
+  value TEXT NOT NULL
+) STRICT;
+
+CREATE TABLE hint_language (
+  code TEXT NOT NULL PRIMARY KEY,
+  position INTEGER NOT NULL
+) STRICT;
+
+CREATE TABLE lesson (
+  id INTEGER PRIMARY KEY,
+  title TEXT NOT NULL CHECK (title <> ''),
+  created_at INTEGER NOT NULL
+) STRICT;
+
+CREATE TABLE item (
+  id INTEGER PRIMARY KEY,
+  lesson_id INTEGER NOT NULL REFERENCES lesson (id) ON DELETE CASCADE,
+  term TEXT NOT NULL CHECK (term <> ''),
+  note TEXT NOT NULL,
+  position INTEGER NOT NULL
+) STRICT;
+CREATE INDEX item_lesson ON item (lesson_id);
+
+CREATE TABLE translation (
+  item_id INTEGER NOT NULL REFERENCES item (id) ON DELETE CASCADE,
+  lang TEXT NOT NULL REFERENCES hint_language (code) ON DELETE CASCADE,
+  text TEXT NOT NULL CHECK (text <> ''),
+  PRIMARY KEY (item_id, lang)
+) STRICT;
+CREATE INDEX translation_lang ON translation (lang);
+
+CREATE TABLE card (
+  item_id INTEGER NOT NULL REFERENCES item (id) ON DELETE CASCADE,
+  direction TEXT NOT NULL CHECK (direction IN ('recognize', 'recall', 'listen')),
+  step INTEGER NOT NULL DEFAULT 0,
+  streak INTEGER NOT NULL DEFAULT 0,
+  lapsed INTEGER NOT NULL DEFAULT 0 CHECK (lapsed IN (0, 1)),
+  due_on INTEGER,
+  introduced_on INTEGER,
+  last_on INTEGER,
+  PRIMARY KEY (item_id, direction)
+) STRICT;
+
+CREATE TABLE answer (
+  id INTEGER PRIMARY KEY,
+  item_id INTEGER NOT NULL REFERENCES item (id) ON DELETE CASCADE,
+  direction TEXT NOT NULL CHECK (direction IN ('recognize', 'recall', 'listen')),
+  day INTEGER NOT NULL,
+  at INTEGER NOT NULL,
+  correct INTEGER NOT NULL CHECK (correct IN (0, 1)),
+  typed TEXT
+) STRICT;
+CREATE INDEX answer_item ON answer (item_id);
+
+CREATE TABLE day (
+  day INTEGER NOT NULL PRIMARY KEY,
+  min_left REAL NOT NULL
+) STRICT;
+
+CREATE TABLE lesson_text (
+  id INTEGER PRIMARY KEY,
+  lesson_id INTEGER NOT NULL REFERENCES lesson (id) ON DELETE CASCADE,
+  body TEXT NOT NULL,
+  translation TEXT NOT NULL,
+  length TEXT NOT NULL,
+  used INTEGER NOT NULL,
+  total INTEGER NOT NULL,
+  created_at INTEGER NOT NULL
+) STRICT;
+CREATE INDEX lesson_text_lesson ON lesson_text (lesson_id);
+
+CREATE TABLE draft (
+  id INTEGER PRIMARY KEY,
+  lesson_id INTEGER REFERENCES lesson (id) ON DELETE CASCADE,
+  title TEXT NOT NULL DEFAULT '',
+  items TEXT NOT NULL DEFAULT '[]',
+  created_at INTEGER NOT NULL
+) STRICT;
+CREATE INDEX draft_lesson ON draft (lesson_id);
+''',
+];
+
+/// The file cannot be used by this version of the app. It was not changed.
+class UnsupportedDatabaseException implements Exception {
+  const UnsupportedDatabaseException(this.message);
+
+  final String message;
+
+  @override
+  String toString() => 'UnsupportedDatabaseException: $message';
+}
+
+/// Creates the schema in an empty database or brings an older one up to date.
+void migrate(Database db, {List<String> migrations = schemaMigrations}) {
+  final appId = db.select('PRAGMA application_id').single.values.single;
+  final version = db.userVersion;
+  final isNew =
+      appId == 0 &&
+      version == 0 &&
+      db.select('SELECT 1 FROM sqlite_schema LIMIT 1').isEmpty;
+  if (appId != applicationId && !isNew) {
+    throw const UnsupportedDatabaseException('not an OpenPagelex database');
+  }
+  if (version > migrations.length) {
+    throw UnsupportedDatabaseException(
+      'schema version $version is newer than the app',
+    );
+  }
+  db.execute('PRAGMA foreign_keys = ON');
+  for (var v = version; v < migrations.length; v++) {
+    inTransaction(db, () {
+      db.execute(migrations[v]);
+      db.execute('PRAGMA application_id = $applicationId');
+      db.userVersion = v + 1;
+    });
+  }
+}
+
+/// Runs [body] as one transaction: an error undoes everything it wrote.
+T inTransaction<T>(Database db, T Function() body) {
+  db.execute('BEGIN IMMEDIATE');
+  try {
+    final result = body();
+    db.execute('COMMIT');
+    return result;
+  } catch (_) {
+    // SQLite has already rolled back by itself after some errors, such as a full disk.
+    if (!db.autocommit) db.execute('ROLLBACK');
+    rethrow;
+  }
+}
