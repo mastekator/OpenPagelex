@@ -1,0 +1,29 @@
+/* Single source of visual values. Names map 1:1 to the Flutter theme file. */
+@font-face{font-family:Literata;font-weight:500;src:url(fonts/literata-latin.woff2);unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+2000-206F,U+20AC,U+2122}
+@font-face{font-family:Literata;font-weight:500;src:url(fonts/literata-latin-ext.woff2);unicode-range:U+0100-0130,U+0132-0151,U+0154-02BA,U+1E00-1E9F,U+1EF2-1EFF}
+@font-face{font-family:Literata;font-weight:500;src:url(fonts/literata-cyrillic.woff2);unicode-range:U+0301,U+0400-045F,U+0490-0491,U+04B0-04B1,U+2116}
+:root,[data-theme=light]{
+  --bg:#FFFFFF; --bg-grouped:#EEF2F3; --surface:#FFFFFF; --fill:#E6ECEE;
+  --label:#14232A; --label-2:#4E6069; --separator:#D3DCE0; --control-border:#7A8B93;
+  --tint:#0B5A75; --on-tint:#FFFFFF; --tint-soft:#DCEBF1;
+  --strip:#FFD84A; --on-strip:#2B2300; --mark:#FFE98A; --on-mark:#2B2300;
+  --good:#1B6B3A; --good-soft:#DDF1E3; --bad:#B3261E; --bad-soft:#FBE4E1; --warn:#7A4B00; --warn-soft:#FFF0D1;
+  --scrim:rgba(10,22,28,.42); --shadow:0 6px 20px rgba(10,30,40,.16);
+}
+[data-theme=dark]{
+  --bg:#0E1619; --bg-grouped:#0E1619; --surface:#1A2529; --fill:#26343A;
+  --label:#EDF3F5; --label-2:#A9BAC1; --separator:#2E3D43; --control-border:#7D9098;
+  --tint:#86CDE4; --on-tint:#06252F; --tint-soft:#17404E;
+  --strip:#E6BF38; --on-strip:#241D00; --mark:#5A4900; --on-mark:#FFF0B3;
+  --good:#7FD69B; --good-soft:#173B25; --bad:#FFB0A8; --bad-soft:#4A1E1A; --warn:#F5C46B; --warn-soft:#3F2E0C;
+  --scrim:rgba(0,0,0,.6); --shadow:0 6px 20px rgba(0,0,0,.5);
+}
+:root{
+  --s1:4px; --s2:8px; --s3:12px; --s4:16px; --s6:24px; --s8:32px;
+  --r-mark:4px; --r-control:12px; --r-strip:20px; --touch:44px; --button:52px;
+  --ui:-apple-system,"SF Pro Text",system-ui,sans-serif; --word:Literata,ui-serif,-apple-system,serif;
+  /* 1rem = 17pt body at the default Dynamic Type size */
+  --large-title:700 2rem/1.2 var(--ui); --title:700 1.294rem/1.27 var(--ui); --headline:600 1rem/1.3 var(--ui);
+  --body:400 1rem/1.35 var(--ui); --sub:400 .882rem/1.35 var(--ui); --foot:400 .765rem/1.4 var(--ui); --tab:500 .647rem/1.2 var(--ui);
+  --word-xl:500 2.35rem/1.22 var(--word); --word-l:500 1.647rem/1.25 var(--word); --word-m:500 1.118rem/1.35 var(--word); --reading:500 1.176rem/1.65 var(--word);
+}
