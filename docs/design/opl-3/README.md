@@ -4,7 +4,8 @@ Clickable HTML prototype, iPhone size (393 x 852; narrower windows shrink the ph
 `index.html` opens the start of the main flow, the Today screen, in Russian. Style: "Ink blots".
 
 The viewer panel at the top is not part of the design. It switches one screen / all screens, theme
-(System, Light, Dark), language (RU, EN), text size (regular, large = 1.5) and the step of the day for the
+(System, Light, Dark), language (RU, EN), tilt (the mouse on a computer, the motion sensor on a phone after a
+permission), text size (regular, large = 1.5) and the step of the day for the
 Today blot. "Motion" opens the motion lab: every animation on a button, slow motion, Reduce Motion, frame cost.
 The choice is kept in the address. The on-screen keyboard is a stand-in for the system one.
 
@@ -27,6 +28,9 @@ Rules that carry the design:
    The app keeps the lowest value of the day, so the blot never grows back.
 4. Content scrolls under the clock and under the tab bar. Bars are a translucent blur with a soft edge, solid when
    Reduce Transparency is on.
+5. Tilting the phone moves only the ink, by a few points: `TILT` in `ink.js` holds every number (limits, smoothing, zero).
+   Zero is how the phone is held now, not a phone on a table. Question and answer screens get 40%. Texts and buttons never
+   move. Off with Reduce Motion, off screen and in the background.
 
 All words, pages and names are invented. "Example AI" and "model-1" are placeholders until the ADR.
 

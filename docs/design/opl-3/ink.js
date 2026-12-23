@@ -9,9 +9,24 @@ const Ink = (() => {
   // k: stiffness, c: damping, mass is 1. These numbers are the hand-off to development
   const SPRING = { move:{k:140, c:17}, size:{k:120, c:14}, face:{k:260, c:27}, jump:{k:180, c:10}, ring:{k:170, c:9, near:500}, press:{k:900, c:42}, skin:{k:420, c:15, near:900} };
   const IDLE = {amp:.75, fps:30};
+  // Tilt. dead, full: change of the gravity direction (sine of the angle) that is ignored / that gives 76% of the way. smooth: seconds, hand tremor goes out.
+  // rest: after this many seconds within move the new way to hold the phone becomes the zero, in about settle seconds; drift: the same while it moves. ask: share of the movement on question and answer screens.
+  // sag: how far the contour runs ahead, units. gaze: pupils, share of the eye. way: the farthest shift, points
+  const TILT = {dead:.015, full:.25, smooth:.12, move:.05, rest:5, settle:3, drift:30, ask:.4, sag:1.8, gaze:.24, eyes:{k:160, c:20}, blot:{way:5, k:60, c:13}, pink:{way:7, k:110, c:15}, amber:{way:3, k:35, c:11}};
   const clampTo = (v, a, b) => Math.min(b, Math.max(a, v)), bell = (d, w) => Math.exp(-((d / w) ** 2));
   const turn = a => a > Math.PI ? a - TAU : a < -Math.PI ? a + TAU : a;
   let rate = 1, still = false;
+  // gravity in the axes of the screen (right, down, towards the viewer): last sample, smoothed, zero. aim: where the ink is pulled, 0..1 long
+  let held = null, grav = null, zero = null, anchor = null, calmFor = 0, aimX = 0, aimY = 0, share = 1;
+  const pull = dt => {
+    if (!held) { aimX = aimY = 0; return; }
+    calmFor += dt; if (Math.hypot(grav[0] - anchor[0], grav[1] - anchor[1], grav[2] - anchor[2]) > TILT.move) { anchor = [...grav]; calmFor = 0; }
+    const slow = calmFor > TILT.rest ? TILT.settle : TILT.drift;
+    for (let i = 0; i < 3; i++) { grav[i] += (held[i] - grav[i]) * (1 - Math.exp(-dt / TILT.smooth)); zero[i] += (grav[i] - zero[i]) * (1 - Math.exp(-dt / slow)); }
+    // forward and back is a turn between two axes, so it works the same with the phone flat, at an angle or upright
+    const x = grav[0] - zero[0], y = zero[1] * grav[2] - zero[2] * grav[1], m = Math.hypot(x, y), k = m > TILT.dead ? Math.tanh((m - TILT.dead) / TILT.full) / m * share : 0;
+    aimX = x * k; aimY = y * k;
+  };
 
   /* ---------- poses: plain numbers, so any pose can flow into any other ---------- */
   const calm = {egg:1, arms:0, melt:0, gap:15, ey:-5, er:12, lid:1, my:17, mw:8, open:0, blush:0};
@@ -59,8 +74,10 @@ const Ink = (() => {
       this.r = new Float64Array(N); this.v = new Float64Array(N); this.T = new Float64Array(N); this.e = new Float64Array(N); this.X = new Float64Array(N); this.Y = new Float64Array(N);
       this.x = this.y = this.vx = this.vy = this.ax = this.ay = 0; // offset from the slot, px
       this.s = 1; this.sv = 0; this.size = 1; this.j = this.jv = 0; this.t = 0; this.drops = []; this.queue = []; this.hot = 1;
+      this.room = {l:1, r:1, u:1, d:1}; this.level(); // tilt of the body and of the pupils, -1..1. Separate from x and y, so it adds to any scene
       this.settle();
     }
+    level() { this.lx = this.ly = this.lvx = this.lvy = this.gx = this.gy = this.gvx = this.gvy = 0; }
     settle() { // jump to the end of any movement: static gallery and Reduce Motion
       Object.assign(this.p, this.pose); KEYS.forEach(k => this.pv[k] = 0); this.x = this.y = this.vx = this.vy = this.ax = this.ay = this.sv = this.j = this.jv = 0; this.s = this.size; this.queue = [];
       for (let i = 0; i < N; i++) { this.r[i] = radius(i, this.p, this.phase); this.v[i] = 0; }
@@ -88,10 +105,12 @@ const Ink = (() => {
       while (this.queue.length) { const i = this.queue.findIndex(q => q.t <= this.t); if (i < 0) break; this.queue.splice(i, 1)[0].f(); }
       const px = this.vx, py = this.vy;
       spring(this, 'x', 'vx', 0, SPRING.move, dt); spring(this, 'y', 'vy', 0, SPRING.move, dt); spring(this, 's', 'sv', this.size, SPRING.size, dt); spring(this, 'j', 'jv', 0, SPRING.jump, dt);
+      const L = TILT[this.who]; const Q = this.room, toX = clampTo(aimX, -Q.l, Q.r), toY = clampTo(aimY, -Q.u, Q.d); spring(this, 'lx', 'lvx', toX, L, dt); spring(this, 'ly', 'lvy', toY, L, dt); spring(this, 'gx', 'gvx', aimX, TILT.eyes, dt); spring(this, 'gy', 'gvy', aimY, TILT.eyes, dt);
+      const lx = this.lx, ly = this.ly, l2 = lx * lx + ly * ly;
       const u = 120 / this.px, ax = clampTo((this.vx - px) / dt * u, -6000, 6000) * .35, ay = clampTo((this.vy - py) / dt * u, -6000, 6000) * .35;
       for (const k of KEYS) { this.pv[k] += (SPRING.face.k * (this.pose[k] - this.p[k]) - SPRING.face.c * this.pv[k]) * dt; this.p[k] += this.pv[k] * dt; }
       const A = IDLE.amp, t = this.t, f = this.phase;
-      for (let i = 0; i < N; i++) { const a = ANG[i]; this.T[i] = radius(i, this.p, f) + A * (Math.sin(2 * a + 1.3 * t + f) + .7 * Math.sin(3 * a - 1.7 * t)); this.e[i] = this.r[i] - this.T[i]; }
+      for (let i = 0; i < N; i++) { const a = ANG[i], q = lx * SIN[i] - ly * COS[i]; this.T[i] = radius(i, this.p, f) + TILT.sag * (q + 2 * q * q - l2) + A * (Math.sin(2 * a + 1.3 * t + f) + .7 * Math.sin(3 * a - 1.7 * t)); this.e[i] = this.r[i] - this.T[i]; }
       ringStep(this.e, this.v, SPRING.ring, dt, i => -(ax * SIN[i] - ay * COS[i]));
       for (let i = 0; i < N; i++) this.r[i] = clampTo(this.T[i] + this.e[i], 18, 84);
       for (const d of this.drops) this.dropStep(d, dt);
@@ -99,7 +118,7 @@ const Ink = (() => {
     }
     dropStep(d, dt) {
       d.age += dt; if (d.age < 0) return;
-      if (d.home) { const s = SPRING.move, h = d.home, w = Math.sin(this.t * 1.6 + h[0]) * 1.5; d.vx += (s.k * .7 * (h[0] - d.x) - s.c * .8 * d.vx) * dt; d.vy += (s.k * .7 * (h[1] + w - d.y) - s.c * .8 * d.vy) * dt; }
+      if (d.home) { const s = SPRING.move, h = d.home, w = Math.sin(this.t * 1.6 + h[0]) * 1.5; d.vx += (s.k * .7 * (h[0] + this.lx * 3 - d.x) - s.c * .8 * d.vx) * dt; d.vy += (s.k * .7 * (h[1] + this.ly * 3 + w - d.y) - s.c * .8 * d.vy) * dt; }
       else if (d.fall) {
         if (d.r < d.to) d.r += 60 * dt;
         d.vy += (d.age > .12 ? 1500 : 200) * dt;
@@ -110,7 +129,7 @@ const Ink = (() => {
       if (!d.home && !d.fall && (d.fly || d.age > d.back)) { const a = Math.atan2(d.x, -d.y); if (Math.hypot(d.x, d.y) < this.edge(a) + d.r * .1) { d.gone = 1; this.kick(a, d.r * 14, .45); d.joined && d.joined(); } }
     }
     get busy() {
-      if (this.queue.length || Math.abs(this.x) + Math.abs(this.y) > .3 || Math.abs(this.s - this.size) > .003 || Math.abs(this.j) > .2 || Math.abs(this.jv) > 2) return true;
+      if (this.queue.length || Math.abs(this.x) + Math.abs(this.y) > .3 || Math.abs(this.s - this.size) > .003 || Math.abs(this.j) > .2 || Math.abs(this.jv) > 2 || Math.abs(aimX - this.gx) + Math.abs(aimY - this.gy) > .03 || Math.abs(this.lvx) + Math.abs(this.lvy) > .05) return true;
       for (const d of this.drops) if (!d.home || Math.abs(d.vx) + Math.abs(d.vy) > 8) return true;
       let sum = 0; for (let i = 0; i < N; i++) sum += Math.abs(this.v[i]); return sum / N > 2.2 || KEYS.some(k => Math.abs(this.pv[k]) > 1);
     }
@@ -125,7 +144,7 @@ const Ink = (() => {
     paint() {
       const c = this.c, u = this.d * this.px / 120, C = this.col, p = this.p, s = this.s, half = this.canvas.width / 2;
       c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, half * 2, half * 2);
-      this.canvas.style.transform = this.x || this.y ? `translate(${this.x.toFixed(2)}px,${this.y.toFixed(2)}px)` : '';
+      const way = TILT[this.who].way, tx = this.x + this.lx * way, ty = this.y + this.ly * way; this.canvas.style.transform = tx || ty ? `translate(${tx.toFixed(2)}px,${ty.toFixed(2)}px)` : '';
       // below the ground a hop turns into a squash; on the way it stretches along the movement
       const down = Math.max(0, this.j), sq = clampTo(down / 60, 0, .3), k = 120 / this.px, vx = this.vx * k, vy = this.vy * k + this.jv, sp = Math.hypot(vx, vy), st = clampTo(sp / 2600, 0, .3), dx = sp ? vx / sp : 0, dy = sp ? vy / sp : 0;
       const a = (1 + st * dx * dx - st * .5 * dy * dy) * (1 + sq * .8), b = 1.5 * st * dx * dy, e = (1 + st * dy * dy - st * .5 * dx * dx) * (1 - sq);
@@ -161,7 +180,7 @@ const Ink = (() => {
       const lid = clampTo(p.lid, 0, 1.15);
       for (const m of [-1, 1]) {
         const x = m * p.gap;
-        if (lid > .22) { c.fillStyle = C.shine; c.beginPath(); c.ellipse(x, p.ey, r, r * lid, 0, 0, TAU); c.fill(); c.fillStyle = C.ink; c.beginPath(); c.ellipse(x + r * .2, p.ey, r * .55, r * .55 * Math.min(1, lid), 0, 0, TAU); c.fill(); }
+        if (lid > .22) { c.fillStyle = C.shine; c.beginPath(); c.ellipse(x, p.ey, r, r * lid, 0, 0, TAU); c.fill(); c.fillStyle = C.ink; c.beginPath(); c.ellipse(x + r * (.2 + TILT.gaze * this.gx), p.ey + r * TILT.gaze * this.gy * Math.min(1, lid), r * .55, r * .55 * Math.min(1, lid), 0, 0, TAU); c.fill(); }
         else { const up = r * 1.5 * (1 - lid / .22); c.strokeStyle = C.ink; c.lineWidth = r * .46; c.beginPath(); c.moveTo(x - r, p.ey + up * .3); c.quadraticCurveTo(x, p.ey - up, x + r, p.ey + up * .3); c.stroke(); }
       }
       const w = p.mw, o = Math.max(0, p.open), y = p.my, sag = lerp(6, 3, clampTo(o / 15, 0, 1)) * Math.min(1, w / 7);
@@ -202,28 +221,38 @@ const Ink = (() => {
   /* ---------- one clock for everything on screen ---------- */
   const cast = {}, stills = new Map(); let live = [], skin = null, raf = 0, last = 0, acc = 0; const cost = [], gaps = [];
   const seen = new IntersectionObserver(list => { list.forEach(e => { e.target.dataset.seen = e.isIntersecting ? 1 : ''; }); wake(); });
-  const wake = () => { if (!raf && !document.hidden) { last = 0; raf = requestAnimationFrame(tick); } };
+  const wake = () => { if (!raf && !document.hidden) { last = 0; held = zero = null; /* after a pause the phone is held in a new way */ raf = requestAnimationFrame(tick); } };
   const tick = now => {
     raf = 0; const t0 = performance.now(), dt = last ? Math.min(.05, (now - last) / 1000) : 1 / 120; if (last) { gaps.push(now - last); if (gaps.length > 240) gaps.shift(); } last = now;
     acc += dt * rate; const n = Math.floor(acc / STEP); acc -= n * STEP;
     const shown = live.filter(b => b.slot.dataset.seen); let worked = 0;
-    if (!still) for (const b of shown) for (let i = 0; i < n; i++) b.step(STEP);
+    if (!still) for (let i = 0; i < n; i++) { pull(STEP); for (const b of shown) b.step(STEP); }
     for (const b of shown) { const busy = !still && b.busy; if (busy || b.hot || (!still && now - b.drawn >= 1000 / IDLE.fps - 2)) { b.paint(); b.drawn = now; b.hot = 0; worked = 1; } }
     if (skin) { for (let i = 0; i < n; i++) skin.step(STEP); skin.paint(); worked = 1; if (!skin.busy) { skin.end(); skin = null; } }
     if (worked) { cost.push(performance.now() - t0); if (cost.length > 240) cost.shift(); }
     if ((shown.length && !still) || skin) raf = requestAnimationFrame(tick); else last = 0;
   };
-  addEventListener('resize', () => { live.forEach(b => { if (b.slot.offsetWidth !== b.px) { b.mount(b.slot); b.hot = 1; } }); wake(); });
+  addEventListener('resize', () => { live.forEach(b => { if (b.slot.offsetWidth !== b.px) { b.mount(b.slot); b.hot = 1; } room(b, b.slot.closest('.phone')); }); wake(); });
   document.addEventListener('visibilitychange', () => { if (document.hidden) { cancelAnimationFrame(raf); raf = 0; } else wake(); }); // stops in the background, goes on from the same shape
 
   const poseOf = s => s.dataset.left ? day(+s.dataset.left, s.dataset.out) : POSE[s.dataset.mood || ''];
   const joyful = s => s.dataset.mood === 'good' || s.dataset.left === '0';
+  // tilt never takes a character into the edge of the screen, a text or the button: free space on each side, as a share of the full tilt
+  const room = (b, phone) => {
+    const r = b.slot.getBoundingClientRect(), p = phone.getBoundingClientRect(), drops = b.drops.some(d => d.home), side = r.width * (drops ? .76 : .48), x = r.left + r.width / 2, y = r.top + r.height / 2;
+    const free = {l:x - side - p.left, r:p.right - x - side, u:y - side - p.top, d:p.bottom - y - r.height * .5};
+    phone.querySelectorAll('h1,.num.out,.late1,.mid0 .t,.btn.p,.bub').forEach(e => { const q = e.getBoundingClientRect(); if (e.closest('.dock') || q.right < x - side || q.left > x + side) return; if (q.top > y) free.d = Math.min(free.d, q.top - y - r.height * .5); else if (q.bottom < y) free.u = Math.min(free.u, y - side - q.bottom); });
+    const full = TILT[b.who].way + (TILT.sag * 2 + (drops ? 3 : 0)) * b.px / 120; b.room = {}; for (const k in free) b.room[k] = clampTo((free[k] - 2) / full, 0, 1);
+  };
   const rectIn = (el, box) => { const a = el.getBoundingClientRect(), b = box.getBoundingClientRect(); return {x:a.left - b.left + a.width / 2, y:a.top - b.top + a.height / 2}; };
 
   return {
-    SPRING, IDLE, POSE, day,
+    SPRING, IDLE, TILT, POSE, day,
+    // how the phone is held, degrees as in DeviceOrientationEvent: beta 0 flat, 90 upright; gamma to the right. The first sample is the zero
+    hold(beta, gamma) { if (still || beta == null) return; const b = beta * Math.PI / 180, g = gamma * Math.PI / 180; held = [Math.cos(b) * Math.sin(g), Math.sin(b), -Math.cos(b) * Math.cos(g)]; if (!zero) { zero = [...held]; grav = [...held]; anchor = [...held]; calmFor = 0; } },
+    get held() { return !!held; }, letGo() { held = zero = null; },
     get rate() { return rate; }, set rate(v) { rate = v; },
-    get still() { return still; }, set still(v) { still = v; live.forEach(b => { b.size = 1; b.set(poseOf(b.slot)); b.satellites(joyful(b.slot)); b.settle(); }); wake(); },
+    get still() { return still; }, set still(v) { still = v; live.forEach(b => { b.size = 1; b.set(poseOf(b.slot)); b.satellites(joyful(b.slot)); b.settle(); b.level(); }); held = zero = null; wake(); },
     stats() { const s = [...cost].sort((a, b) => a - b), g = [...gaps].sort((a, b) => a - b), at = (l, q) => l.length ? l[Math.min(l.length - 1, Math.floor(l.length * q))] : 0; return {avg:s.reduce((a, b) => a + b, 0) / (s.length || 1), p95:at(s, .95), max:at(s, 1), fps:g.length ? 1000 / at(g, .5) : 0}; },
     reset() { cost.length = gaps.length = 0; },
     recolor() { live.forEach(b => { b.colors(); b.hot = 1; }); stills.forEach(b => { b.colors(); b.paint(); }); wake(); },
@@ -231,7 +260,7 @@ const Ink = (() => {
     leave(phone) { live.forEach(b => { const p = rectIn(b.slot, phone); b.was = {x:p.x + b.x, y:p.y + b.y, px:b.px}; }); if (skin) { const c = skin.canvas, a = c.getBoundingClientRect(), b = phone.getBoundingClientRect(); skin.ghost = {c, x:a.left - b.left, y:a.top - b.top}; } const g = skin && skin.ghost; skin = null; return g; },
     // put the characters into the slots of the new screen. A character that was already on screen flows there from where it is
     enter(phone, plan = () => {}) {
-      seen.disconnect(); const slots = [...phone.querySelectorAll('.char')], next = [];
+      share = phone.querySelector('.ask,.res') ? TILT.ask : 1; seen.disconnect(); const slots = [...phone.querySelectorAll('.char')], next = [];
       for (const s of slots) {
         const who = s.dataset.who, old = live.find(b => b.who === who), b = old || new Body(who), before = old && b.canvas, pose = b.pose; cast[who] = b; s.dataset.seen = 1;
         const big = +s.dataset.from || 1, w = s.offsetWidth; b.mount(s, +s.dataset.side || Math.min(440, Math.max(w * 2.1, w * big * 1.3))); b.set(poseOf(s)); b.drawn = 0; b.fresh = !old;
@@ -241,7 +270,7 @@ const Ink = (() => {
         if (still && (!old || JSON.stringify(pose) !== JSON.stringify(b.pose))) { // Reduce Motion: only what changed fades over
           b.canvas.animate([{opacity:0}, {opacity:1}], {duration:200}); if (before) { s.append(before); before.animate([{opacity:1}, {opacity:0}], {duration:200, fill:'forwards'}).finished.then(() => before.remove(), () => {}); }
         }
-        next.push(b); seen.observe(s);
+        room(b, phone); next.push(b); seen.observe(s);
       }
       live = next; if (!still) plan(cast); wake();
     },

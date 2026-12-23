@@ -334,7 +334,7 @@ let one = find();
 const url = o => { const n = new URLSearchParams(q); n.delete('typed'); for (const k in o) o[k] ? n.set(k, o[k]) : n.delete(k); return '?' + n; };
 const pick = (label, key, opts) => `<div role="group" aria-label="${label}">${opts.map(([v, t]) => `<a href="${url({[key]:v})}" data-key="${key}" data-v="${v}"${(q.get(key) || '') === v ? ' aria-current="true"' : ''}>${t}</a>`).join('')}</div>`;
 const steps = [['today',T('All ahead','Всё впереди')],['today-half',T('Half','Половина')],['today-few',T('Almost done','Почти всё')],['today-done',T('Done','Готово')]];
-const viewer = () => `${pick(T('Screens','Экраны'),'view',[['',T('One screen','Один экран')],['all',T('All screens','Все экраны')],['motion',T('Motion','Анимации')]])}${pick(T('Theme','Тема'),'theme',[['','System'],['light','Light'],['dark','Dark']])}${pick(T('Language','Язык'),'lang',[['','RU'],['en','EN']])}${pick(T('Text size','Размер шрифта'),'scale',[['',T('Regular text','Обычный шрифт')],['1.5',T('Large text','Крупный шрифт')]])}<div role="group" aria-label="${T('Blot on Today','Клякса на «Сегодня»')}">${steps.map(([id, t]) => `<a href="${url({view:lab ? 'motion' : '', screen:id})}" data-step="${id}"${!all && one.id === id ? ' aria-current="true"' : ''}>${t}</a>`).join('')}</div>`;
+const viewer = () => `${pick(T('Screens','Экраны'),'view',[['',T('One screen','Один экран')],['all',T('All screens','Все экраны')],['motion',T('Motion','Анимации')]])}${pick(T('Theme','Тема'),'theme',[['','System'],['light','Light'],['dark','Dark']])}${pick(T('Language','Язык'),'lang',[['','RU'],['en','EN']])}${all ? '' : `<div><button data-tilt></button></div>`}${pick(T('Text size','Размер шрифта'),'scale',[['',T('Regular text','Обычный шрифт')],['1.5',T('Large text','Крупный шрифт')]])}<div role="group" aria-label="${T('Blot on Today','Клякса на «Сегодня»')}">${steps.map(([id, t]) => `<a href="${url({view:lab ? 'motion' : '', screen:id})}" data-step="${id}"${!all && one.id === id ? ' aria-current="true"' : ''}>${t}</a>`).join('')}</div>`;
 const render = () => { const typed = q.get('typed'), key = one.id.split('-')[0]; if (!typed || !TY[key]) return one.f(); const v = judge(W[4][0], typed); return typing(key, {ok:'good', synonym:'syn'}[v] || v, v === 'synonym' ? '' : typed); };
 // bars get their material once something scrolls under them; a long answer opens with the panel in view
 const bars = root => root.querySelectorAll('.scroll').forEach(c => {
@@ -381,7 +381,7 @@ const open_ = (phone, launch) => {
 // A new screen without reloading the page: the characters stay alive and flow into their new places
 const show = (o = {}) => {
   const old = document.querySelector('body .phone'), was = one, leftBy = old && old.isConnected ? Ink.leave(old) : null, res = old && old.querySelector('.res'), box = old && old.getBoundingClientRect(), tone = res && {top:res.getBoundingClientRect().top - box.top, css:getComputedStyle(res).backgroundColor, wave:WAVE};
-  one = find(); document.querySelector('.viewer').innerHTML = viewer();
+  one = find(); document.querySelector('.viewer').innerHTML = viewer(); tiltButton();
   const t = document.createElement('template'); t.innerHTML = render(); const phone = t.content.firstElementChild; old.replaceWith(phone); bars(phone);
   const play = !phone.matches('.work'), same = was.id.split('-')[0] === one.id.split('-')[0];
   open_(phone, o.launch);
@@ -400,9 +400,28 @@ const nav = (o, how = {}) => { history[how.script ? 'replaceState' : 'pushState'
 /* ---------- motion lab ---------- */
 let run = 0; // a new button cancels the script of the previous one
 const wait = ms => new Promise(r => setTimeout(r, ms / Ink.rate));
-const script = async list => { const me = ++run; for (const x of list) { if (me !== run) return; if (typeof x === 'number') await wait(x); else x(); } };
+const script = async list => { const me = demo = ++run; for (const x of list) { if (me !== run) return; if (typeof x === 'number') await wait(x); else x(); } if (me === run) { demo = -1; Ink.letGo(); } };
 const cut = (screen, before = 1) => () => { shown = before; nav({screen}, {cut:1, script:1}); }, to = screen => () => nav({screen}, {script:1});
 const pressIt = sel => () => { const b = document.querySelector('.phone ' + sel), r = b.getBoundingClientRect(); Ink.press(b, r.left + r.width * .35, r.top + r.height * .5); };
+/* ---------- tilt: the mouse on a computer, the sensor on a phone. The app needs no permission and no button ---------- */
+const mouse = matchMedia('(hover:hover) and (pointer:fine)').matches, HOLD = 45; // degrees, the usual way to hold a phone
+let tilt = sessionStorage.getItem('tilt') ?? (mouse && lab ? 'on' : ''), demo = -1; // tilt: '' | on | no (the browser gave no sensor). demo: a scene of the lab moves the phone
+const tiltButton = () => { const b = document.querySelector('[data-tilt]'); if (!b) return; b.disabled = Ink.still; b.setAttribute('aria-pressed', tilt === 'on' && !Ink.still);
+  b.textContent = Ink.still ? T('Tilt is off: Reduce Motion is on','Наклон выключен: включено «Уменьшение движения»') : tilt === 'no' ? T('No sensor. Try again','Нет датчика. Ещё раз') : mouse ? T('Tilt with the mouse','Наклон мышью') : tilt ? T('Tilt is on','Наклон включён') : T('Turn on tilt','Включить наклон'); };
+const setTilt = v => { tilt = v; sessionStorage.setItem('tilt', v === 'no' ? '' : v); tiltButton(); };
+const sensor = e => { if (e.beta != null && demo !== run) Ink.hold(e.beta, e.gamma); };
+const level = () => { Ink.letGo(); Ink.hold(HOLD, 0); };
+const overMouse = e => { if (tilt !== 'on' || demo === run || e.pointerType !== 'mouse') return; if (!Ink.held) level(); const r = document.querySelector('.phone').getBoundingClientRect(), k = (v, a, size) => Math.min(1, Math.max(-1, (v - a - size / 2) / size * 2)); Ink.hold(HOLD + 25 * k(e.clientY, r.top, r.height), 35 * k(e.clientX, r.left, r.width)); };
+const tiltOff = () => { removeEventListener('deviceorientation', sensor); Ink.hold(HOLD, 0); Ink.letGo(); setTilt(''); };
+const tiltOn = async () => {
+  if (mouse) { setTilt('on'); return level(); }
+  try { const D = window.DeviceOrientationEvent; if (D && D.requestPermission && await D.requestPermission() !== 'granted') throw 0; } catch { return setTilt('no'); }
+  Ink.letGo(); addEventListener('deviceorientation', sensor);
+  const first = await Promise.race([new Promise(r => addEventListener('deviceorientation', e => r(e.beta != null), {once:true})), new Promise(r => setTimeout(r, 1000))]); // a browser may grant access and send nothing
+  first ? setTilt('on') : (removeEventListener('deviceorientation', sensor), setTilt('no'));
+};
+const lean = (x, y) => () => Ink.hold(HOLD + y, x), sway = [lean(-25, 0), 1100, lean(25, 0), 1100, lean(0, -22), 1000, lean(0, 22), 1000, lean(0, 0), 700];
+
 const LAB = [
   [T('App start','Запуск приложения'), [() => { shown = 1; nav({screen:'today'}, {launch:1, script:1}); }]],
   [T('App start in the evening','Запуск вечером'), [() => { nav({screen:'today-few'}, {launch:1, script:1}); }]],
@@ -416,6 +435,9 @@ const LAB = [
   [T('Next question','Следующий вопрос'), [cut('review-ok'), 700, to('recall-q')]],
   [T('Press the big button','Нажатие большой кнопки'), [cut('today'), 400, pressIt('.btn.p'), 260, () => Ink.release()]],
   [T('Touch the blot','Касание кляксы'), [cut('today'), 400, () => { const c = document.querySelector('.main .char'), r = c.getBoundingClientRect(); Ink.poke(c, r.left + r.width * .85, r.top + r.height * .3); }]],
+  [T('Tilt the phone','Наклон телефона'), [cut('today'), level, 500, ...sway]],
+  [T('Tilt on a question','Наклон на вопросе'), [cut('review-q'), level, 500, ...sway]],
+  [T('Tilt while the blot shrinks','Наклон, пока клякса уменьшается'), [cut('today'), level, 400, lean(-25, 0), 700, to('today-half'), 600, lean(25, 0), 1100, lean(0, 0), 700]],
   [T('Interrupt: five screens in a row','Прервать: пять экранов подряд'), [cut('review-q'), 500, to('review-ok'), 170, to('recall-q'), 170, to('recall-bad'), 170, to('listen-q'), 170, to('listen-ok')]]
 ];
 const labPanel = () => `<aside class="lab"><h2>${T('Motion','Анимации')}</h2><p>${T('Press a button. The phone also works by touch.','Нажмите кнопку. Телефон рядом тоже живой: его можно нажимать.')}</p>
@@ -427,7 +449,7 @@ const meter = () => { const m = document.querySelector('.meter'), s = Ink.stats(
 
 const less = matchMedia('(prefers-reduced-motion:reduce)'); Ink.still = less.matches; less.onchange = () => calm(less.matches);
 // switching in the middle of a movement: everything goes to its final state at once
-function calm(on) { anims.forEach(a => a.finish()); document.querySelectorAll('.num,.late1').forEach(n => n.style.opacity = ''); Ink.still = on; root.toggleAttribute('data-still', on); const b = document.querySelector('button[data-still]'); if (b) b.setAttribute('aria-pressed', on); }
+function calm(on) { anims.forEach(a => a.finish()); document.querySelectorAll('.num,.late1').forEach(n => n.style.opacity = ''); Ink.still = on; root.toggleAttribute('data-still', on); const b = document.querySelector('button[data-still]'); if (b) b.setAttribute('aria-pressed', on); tiltButton(); }
 root.toggleAttribute('data-still', less.matches);
 document.body.innerHTML = `<nav class="viewer" aria-label="${T('Prototype viewer','Просмотр прототипа')}">${viewer()}</nav>` + (all ? `<div class="gal">${S.map((s,i)=>`${i&&S[i-1].g===s.g?'':`<h2>${s.g}</h2>`}<figure id="${s.id}"><figcaption><a href="${url({view:'',screen:s.id})}">${s.name}</a> <span>${s.id}</span></figcaption>${s.f()}</figure>`).join('')}</div>` : lab ? `<div class="bench">${render()}${labPanel()}</div>` : render());
 bars(document);
@@ -437,6 +459,7 @@ else { // drops flow together when the app starts, not when the viewer panel rel
   open_(document.querySelector('.phone'), DAY[one.id] && !quiet && !Ink.still);
   onpopstate = () => { ++run; q = new URLSearchParams(location.search); show({cut:1}); };
 }
+tiltButton(); if (!all) { addEventListener('pointermove', overMouse); document.documentElement.addEventListener('pointerleave', () => { if (mouse && tilt === 'on' && demo !== run) Ink.hold(HOLD, 0); }); if (tilt && !mouse) tiltOn(); }
 if (lab) setInterval(meter, 1000);
 
 document.addEventListener('input', e => { if (!e.target.matches('[data-typed]')) return; const b = e.target.closest('.phone').querySelector('[data-check]'), on = !!e.target.value.trim(); b.disabled = !on; b.classList.toggle('p', on); b.classList.toggle('off', !on); });
@@ -457,6 +480,7 @@ document.addEventListener('click', e => {
     }
     return;
   }
+  if (e.target.closest('[data-tilt]')) return void (tilt === 'on' ? tiltOff() : tiltOn());
   const l = e.target.closest('.lab button');
   if (l) {
     if (l.dataset.lab) { Ink.reset(); if (innerWidth <= 860) document.querySelector('.bench').scrollIntoView(); return void script(LAB[l.dataset.lab][1]); }
