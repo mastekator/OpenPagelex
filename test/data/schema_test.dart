@@ -83,6 +83,25 @@ void main() {
     });
   });
 
+  test('a migration that rebuilds a table keeps the rows that refer to it', () {
+    const tables =
+        'CREATE TABLE tree (id INTEGER PRIMARY KEY) STRICT;'
+        'CREATE TABLE leaf (tree_id INTEGER REFERENCES tree (id) ON DELETE CASCADE) STRICT;';
+    const rebuild =
+        'CREATE TABLE tree_new (id INTEGER PRIMARY KEY, name TEXT) STRICT;'
+        'INSERT INTO tree_new (id) SELECT id FROM tree;'
+        'DROP TABLE tree;'
+        'ALTER TABLE tree_new RENAME TO tree;';
+    withFile((db) {
+      migrate(db, migrations: [tables]);
+      db.execute('INSERT INTO tree VALUES (1); INSERT INTO leaf VALUES (1);');
+    });
+    withFile((db) {
+      migrate(db, migrations: [tables, rebuild]);
+      expect(db.select('SELECT * FROM leaf'), hasLength(1));
+    });
+  });
+
   test('a failed migration leaves the previous version', () {
     withFile((db) {
       migrate(db, migrations: [_first]);

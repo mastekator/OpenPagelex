@@ -119,7 +119,6 @@ void migrate(Database db, {List<String> migrations = schemaMigrations}) {
       'schema version $version is newer than the app',
     );
   }
-  db.execute('PRAGMA foreign_keys = ON');
   for (var v = version; v < migrations.length; v++) {
     inTransaction(db, () {
       db.execute(migrations[v]);
@@ -127,6 +126,8 @@ void migrate(Database db, {List<String> migrations = schemaMigrations}) {
       db.userVersion = v + 1;
     });
   }
+  // Only now: a migration that rebuilds a table drops the old one, which would cascade.
+  db.execute('PRAGMA foreign_keys = ON');
 }
 
 /// Runs [body] as one transaction: an error undoes everything it wrote.
