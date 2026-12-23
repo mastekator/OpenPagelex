@@ -1,0 +1,217 @@
+import 'package:flutter/cupertino.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:openpagelex/app_scope.dart';
+import 'package:openpagelex/theme/theme.dart';
+import 'package:openpagelex/widgets/app_button.dart';
+import 'package:openpagelex/widgets/app_card.dart';
+import 'package:openpagelex/widgets/app_field.dart';
+import 'package:openpagelex/widgets/app_page.dart';
+import 'package:openpagelex/widgets/glass.dart';
+import 'package:openpagelex/widgets/nav_bar.dart';
+import 'package:openpagelex/widgets/row_group.dart';
+import 'package:openpagelex/widgets/tab_shell.dart';
+
+import 'helpers.dart';
+
+/// Every shared widget with [text] in every place that takes a text.
+Widget everything(String text) => TabShell(
+  label: 'Menu',
+  tabs: [
+    for (final icon in ['sun', 'book', 'gear'])
+      AppTab(
+        icon,
+        text,
+        AppPage(
+          title: text,
+          leading: NavButton.back(text),
+          trailing: NavButton(text, onTap: () {}),
+          footer: AppButton('Save 12 words', icon: 'book', onTap: () {}),
+          children: [
+            for (final kind in AppButtonKind.values)
+              AppButton(text, kind: kind, icon: 'book', onTap: () {}),
+            AppButton(text, onTap: null),
+            AppCard(onTap: () {}, child: Text(text)),
+            RowGroup(
+              children: [
+                AppRow(text, value: text, icon: 'book', onTap: () {}),
+                AppRow(
+                  text,
+                  subtitle: text,
+                  trailing: NavButton.icon('book', text, onTap: () {}),
+                ),
+              ],
+            ),
+            AppField(
+              label: text,
+              controller: TextEditingController(text: text),
+              error: text,
+            ),
+            AppField(label: text, placeholder: text),
+          ],
+        ),
+      ),
+  ],
+);
+
+void main() {
+  for (final brightness in Brightness.values) {
+    for (final scale in [1.0, 1.5, 3.0]) {
+      for (final text in [longPhrase, longWord]) {
+        testWidgets('no overflow: ${text.length} characters, x$scale, '
+            '${brightness.name}', (t) async {
+          final semantics = t.ensureSemantics();
+          await pumpApp(
+            t,
+            home: everything(text),
+            textScale: scale,
+            brightness: brightness,
+          );
+          await expectLater(t, meetsGuideline(iOSTapTargetGuideline));
+          await expectLater(t, meetsGuideline(labeledTapTargetGuideline));
+          final list = t.state<ScrollableState>(
+            find
+                .descendant(
+                  of: find.byType(ListView),
+                  matching: find.byWidgetPredicate(
+                    (w) => w is Scrollable && w.axis == Axis.vertical,
+                  ),
+                )
+                .first,
+          );
+          // The length of a lazy list is an estimate until its end is built.
+          while (list.position.extentAfter > 0) {
+            list.position.jumpTo(list.position.pixels + 300);
+            await t.pump();
+          }
+          await t.pumpAndSettle();
+          // The last field ends above the buttons and the menu.
+          expect(
+            t.getBottomLeft(find.byType(AppField).last).dy,
+            lessThanOrEqualTo(
+              t.getTopLeft(find.byType(AppButton).last).dy + .1,
+            ),
+          );
+          semantics.dispose();
+        });
+      }
+    }
+  }
+
+  testWidgets('a disabled button does nothing and says so', (t) async {
+    final semantics = t.ensureSemantics();
+    await pumpApp(
+      t,
+      home: const AppPage(
+        title: 'Page',
+        children: [AppButton('Save', onTap: null)],
+      ),
+    );
+    expect(
+      t.getSemantics(find.text('Save')),
+      isSemantics(
+        label: 'Save',
+        isButton: true,
+        hasEnabledState: true,
+        isEnabled: false,
+      ),
+    );
+    semantics.dispose();
+  });
+
+  testWidgets('the field is read with its label and error', (t) async {
+    final semantics = t.ensureSemantics();
+    await pumpApp(
+      t,
+      home: const AppPage(
+        title: 'Page',
+        children: [AppField(label: 'API key', error: 'Wrong key')],
+      ),
+    );
+    final node = t.getSemantics(find.byType(AppField));
+    expect(node.label, allOf(contains('API key'), contains('Wrong key')));
+    semantics.dispose();
+  });
+
+  group('floating panels', () {
+    Widget page({int rows = 30}) => AppPage(
+      title: 'Page',
+      footer: AppButton('Save', onTap: () {}),
+      children: [for (var i = 0; i < rows; i++) AppRow('Row $i')],
+    );
+    double lateTitle(WidgetTester t) => t
+        .widget<AnimatedOpacity>(
+          find.ancestor(
+            of: find.text('Page').last,
+            matching: find.byType(AnimatedOpacity),
+          ),
+        )
+        .opacity;
+    List<bool> shown(WidgetTester t) => [
+      for (final glass in t.widgetList<Glass>(find.byType(Glass)))
+        glass.visible,
+    ];
+
+    testWidgets('show up only over content', (t) async {
+      await pumpApp(t, home: page());
+      expect(shown(t), [false, true]);
+      expect(lateTitle(t), 0);
+
+      await t.drag(find.byType(ListView), const Offset(0, -300));
+      await t.pumpAndSettle();
+      expect(shown(t), [true, true]);
+      expect(lateTitle(t), 1);
+
+      await t.drag(find.byType(ListView), const Offset(0, -5000));
+      await t.pumpAndSettle();
+      expect(shown(t), [true, false]);
+      expect(
+        t.getBottomLeft(find.text('Row 29')).dy,
+        lessThan(t.getTopLeft(find.byType(AppButton)).dy),
+      );
+    });
+
+    testWidgets('stay clear over a short page', (t) async {
+      await pumpApp(t, home: page(rows: 1));
+      expect(shown(t), [false, false]);
+      expect(find.byType(BackdropFilter), findsNothing);
+    });
+
+    testWidgets('buttons stay above the keyboard', (t) async {
+      await pumpApp(t, home: page());
+      t.view
+        ..viewInsets = const FakeViewPadding(bottom: 250)
+        ..padding = const FakeViewPadding(top: 40);
+      await t.pumpAndSettle();
+      expect(
+        t.getBottomLeft(find.byType(AppButton)).dy,
+        lessThanOrEqualTo(640 - 250),
+      );
+    });
+
+    testWidgets('are solid with reduced transparency', (t) async {
+      Future<void> pump({required bool reduce}) => t.pumpWidget(
+        AppTheme(
+          colors: darkColors,
+          child: AppScopeData(
+            now: DateTime.now,
+            reduceMotion: false,
+            reduceTransparency: reduce,
+            child: Glass(
+              softTop: true,
+              tint: darkColors.glass,
+              solid: darkColors.sheet,
+            ),
+          ),
+        ),
+      );
+      await pump(reduce: false);
+      expect(find.byType(BackdropFilter), findsWidgets);
+      await pump(reduce: true);
+      expect(find.byType(BackdropFilter), findsNothing);
+      expect(
+        t.widget<ColoredBox>(find.byType(ColoredBox)).color,
+        darkColors.sheet,
+      );
+    });
+  });
+}

@@ -1,0 +1,131 @@
+import 'dart:math';
+
+import 'package:flutter/cupertino.dart';
+
+import '../theme/theme.dart';
+import 'app_icon.dart';
+import 'glass.dart';
+import 'pressable.dart';
+
+class AppTab {
+  const AppTab(this.icon, this.label, this.screen);
+
+  final String icon;
+  final String label;
+  final Widget screen;
+}
+
+/// Tabs with their own screen stacks and a translucent menu that stays over them.
+class TabShell extends StatefulWidget {
+  const TabShell({super.key, required this.label, required this.tabs});
+
+  /// Read aloud as the name of the menu.
+  final String label;
+  final List<AppTab> tabs;
+
+  @override
+  State<TabShell> createState() => _TabShellState();
+}
+
+class _TabShellState extends State<TabShell> {
+  int _current = 0;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = AppTheme.of(context);
+    final media = MediaQuery.of(context);
+    final height = Sizes.menu + media.viewPadding.bottom;
+    return Stack(
+      children: [
+        Positioned.fill(
+          child: MediaQuery(
+            // Screens treat the menu as part of the system inset.
+            data: media.copyWith(
+              padding: media.padding.copyWith(
+                bottom: max(0, height - media.viewInsets.bottom),
+              ),
+            ),
+            child: IndexedStack(
+              index: _current,
+              children: [
+                for (final (i, tab) in widget.tabs.indexed)
+                  // Without TickerMode a hidden tab would catch the system "back".
+                  TickerMode(
+                    enabled: i == _current,
+                    child: ExcludeFocus(
+                      excluding: i != _current,
+                      child: CupertinoTabView(builder: (_) => tab.screen),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ),
+        Positioned(
+          left: 0,
+          right: 0,
+          bottom: 0,
+          height: height + Sizes.softEdge,
+          child: Glass(softTop: true, tint: c.glass, solid: c.sheet),
+        ),
+        Positioned(
+          left: Space.s4,
+          right: Space.s4,
+          bottom: media.viewPadding.bottom,
+          height: Sizes.menu,
+          // The menu keeps its height, so its labels grow only up to 14 pt.
+          child: MediaQuery.withClampedTextScaling(
+            maxScaleFactor: 1.2,
+            child: Semantics(
+              container: true,
+              explicitChildNodes: true,
+              label: widget.label,
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  for (final (i, tab) in widget.tabs.indexed)
+                    Expanded(
+                      child: Pressable(
+                        selected: i == _current,
+                        onTap: () => setState(() => _current = i),
+                        child: _item(c, tab, i == _current),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _item(AppColors c, AppTab tab, bool selected) => Column(
+    mainAxisAlignment: MainAxisAlignment.center,
+    spacing: 3,
+    children: [
+      SizedBox(
+        width: 49,
+        height: 29,
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            color: selected ? c.pri : null,
+            borderRadius: BorderRadius.circular(Radii.work),
+          ),
+          // The pill has a fixed size, and so does the icon in it.
+          child: Center(
+            child: MediaQuery.withNoTextScaling(
+              child: AppIcon(tab.icon, color: selected ? c.onPri : c.ink),
+            ),
+          ),
+        ),
+      ),
+      Text(
+        tab.label,
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        style: AppText.tab.copyWith(color: c.ink),
+      ),
+    ],
+  );
+}

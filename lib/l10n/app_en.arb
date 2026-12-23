@@ -1,0 +1,8 @@
+{
+  "@@locale": "en",
+  "tabs": "Sections",
+  "@tabs": { "description": "Screen reader name of the bottom menu" },
+  "today": "Today",
+  "lessons": "Lessons",
+  "settings": "Settings"
+}
