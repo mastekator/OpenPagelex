@@ -26,6 +26,13 @@ svg.i{width:1.45em;height:1.45em;flex:none;fill:none;stroke:currentColor;stroke-
 .status i{width:24px;height:12px;border-radius:4px;background:currentColor}
 .home{height:30px;display:flex;justify-content:center;align-items:flex-end;padding-bottom:8px}
 .home::after{content:"";width:134px;height:5px;border-radius:3px;background:currentColor}
+/* Android: the same screens, only the system bars differ. The dock keeps clear of the gesture bar (24) or of three buttons (48) */
+.and .status{height:44px;position:relative}.and .status::before{content:"";position:absolute;left:50%;top:14px;width:20px;height:20px;margin-left:-10px;border-radius:50%;background:#0B0B0F}
+.and .home{height:24px;padding-bottom:9px}.and .home::after{width:108px;height:4px}.and3 .home{height:48px}.and3 .home::after{display:none}
+.and .sheet{padding-bottom:calc(24px + var(--s2))}.and3 .sheet{padding-bottom:calc(48px + var(--s2))}
+.nav3{position:absolute;inset:auto 0 0;z-index:6;height:48px;display:flex;justify-content:space-around;align-items:center;padding:0 var(--s6);pointer-events:none}
+.nav3 button{pointer-events:auto;width:72px;height:48px;display:grid;place-items:center}.nav3 svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linejoin:round}
+.phone:has(.ov) .nav3{color:var(--ink)}
 .nav{min-height:44px;display:grid;grid-template-columns:1fr minmax(0,auto) 1fr;align-items:center;padding:0 var(--s2)}
 .nav h1,.nav h2,.nav .late{font:var(--headline);margin:0;text-align:center;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .nav>:last-child{justify-self:end}
@@ -83,6 +90,16 @@ main .row2 .btn{font-size:1.02rem;padding-inline:var(--s3)}
 .tagline{display:flex;gap:var(--s1);align-items:center;font:var(--foot);font-weight:600;margin-top:var(--s1)}
 .off0 .w,.off0 .tr{color:var(--ink2)}
 .sw{width:51px;height:31px;border-radius:16px;background:var(--line);position:relative}.sw::after{content:"";position:absolute;width:27px;height:27px;left:2px;top:2px;border-radius:50%;background:#fff}
+.li .sw{flex:none;transition:background .2s}.sw::after{transition:left .2s var(--ease)}[aria-checked=true]>.sw{background:var(--link)}[aria-checked=true]>.sw::after{left:22px;background:var(--on-link)}
+/* the voice: waiting ring, the reason next to the button, the silent card */
+.sayw{position:relative;display:inline-flex;flex:none}.busy{position:relative;display:inline-flex;align-items:center;justify-content:center}.busy svg{transform:scale(.74)}
+.busy::before{content:"";position:absolute;width:36px;height:36px;border:3px solid currentColor;border-right-color:transparent;border-radius:50%;animation:turn .9s linear infinite}
+.say .busy{width:44px;height:44px;flex:none}.say .hl{min-width:0;overflow-wrap:anywhere;hyphens:auto}.say[aria-busy]{gap:var(--s2)}.say .busy::before{width:44px;height:44px}
+.pop{position:absolute;right:0;bottom:calc(100% - 4px);z-index:2;width:max-content;max-width:52cqi;padding:var(--s2) var(--s3);background:var(--ink);color:var(--page);font:var(--sub);font-weight:600;border-radius:18px 16px 6px 18px;text-align:start}
+.pop::after{content:"";position:absolute;right:14px;top:100%;border:7px solid transparent;border-top-color:var(--ink);border-bottom:0}
+.silent{display:flex;align-items:center;gap:var(--s2);font:var(--headline);min-height:74px}
+.lead{font:var(--title);font-family:var(--ui);font-size:1.18rem;font-weight:700;text-wrap:pretty}
+.io{list-style:none;padding:0}.io li{display:flex;gap:var(--s2);align-items:flex-start;padding:3px 0}.io li span{min-width:0;overflow-wrap:anywhere}.io svg{margin-top:-.02em}.io.ok svg{color:var(--link)}.io.x svg,.io.x li{color:var(--ink2)}
 .seg{display:flex;background:var(--track);border-radius:var(--r);padding:4px}
 .seg button{flex:1;min-height:44px;text-align:center;border-radius:22px;font:var(--headline)}
 .seg .on{background:var(--surf)}[data-theme=dark] .seg .on{background:var(--ink);color:var(--bg)}
@@ -177,6 +194,9 @@ ol{padding-inline-start:1.3em}ol li{margin-top:var(--s2)}
   .bar .wait{margin-left:0;animation:wait 1.6s ease-in-out infinite alternate}
   .op.good{animation:pop .45s ease-in-out}
 }
+@keyframes turn{to{transform:rotate(1turn)}}@keyframes breathe{50%{opacity:.35}}
+[data-still] .busy::before{animation:breathe 1.6s ease-in-out infinite}[data-still] .bar .wait{animation:none;margin-left:30%}
+@media (prefers-reduced-motion:reduce){.busy::before{animation:breathe 1.6s ease-in-out infinite}}
 @keyframes pop{0%{transform:scale(.96)}50%{transform:scale(1.03)}100%{transform:none}}
 @keyframes wait{0%{transform:translateX(0)}100%{transform:translateX(163%)}}
 
