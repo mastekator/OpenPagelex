@@ -6,7 +6,7 @@ button,[data-go]{cursor:pointer}
 :focus-visible{outline:3px solid var(--tint);outline-offset:2px}
 ::selection{background:var(--mark);color:var(--on-mark)}
 svg.i{width:1.4em;height:1.4em;flex:none;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
-.phone{width:393px;height:852px;display:flex;flex-direction:column;position:relative;overflow:hidden;background:var(--bg);color:var(--label);font:var(--body)}
+.phone{width:min(393px,100%);height:852px;display:flex;flex-direction:column;position:relative;overflow:hidden;background:var(--bg);color:var(--label);font:var(--body)}
 .phone.grouped{background:var(--bg-grouped)}
 .status{height:54px;flex:none;display:flex;justify-content:space-between;align-items:center;padding:8px 32px 0;font:600 16px/1 var(--ui)}
 .status i{width:24px;height:12px;border:1.5px solid;border-radius:4px;box-shadow:inset 0 0 0 1.5px var(--bg),inset 16px 0 0 1.5px currentColor}
@@ -92,5 +92,21 @@ input::placeholder{color:var(--label-2)}input.w{font:var(--word-m)}
 .mid0 p{margin-top:var(--s2)}
 ol{padding-inline-start:1.3em}ol li{margin-top:var(--s2)}
 /* gallery */
-.gal{padding:32px;display:flex;flex-wrap:wrap;gap:40px 28px}.gal h2{width:100%;font:var(--title);margin:16px 0 0}.gal figure{width:393px}.gal figcaption{font:var(--sub);margin-bottom:8px}.gal .phone{border-radius:36px;box-shadow:0 0 0 1px var(--separator)}
+.gal{padding:32px;display:flex;flex-wrap:wrap;gap:40px 28px}.gal h2{width:100%;font:var(--title);margin:16px 0 0}.gal figure{width:min(393px,100%);scroll-margin-top:120px}.gal figcaption{font:var(--sub);margin-bottom:8px}.gal .phone{border-radius:36px;box-shadow:0 0 0 1px var(--separator)}
 @media (prefers-reduced-motion:no-preference){.phone.go .strip.cover{transform:translateY(-120%) rotate(-2deg);transition:transform .24s cubic-bezier(.2,.8,.2,1)}}
+
+/* long user texts wrap; single-line inputs end with an ellipsis */
+.lt,.t,.hl,.sub,.note span,.opt .g,.read{overflow-wrap:anywhere}.note span,.opt .g{min-width:0}input{text-overflow:ellipsis}
+.li.kv.ut>.g{min-width:0;overflow-wrap:anywhere}.li.kv.ut>.v{flex:none}.li:not(.kv)>.v{min-width:0;max-width:50%;overflow-wrap:anywhere}
+/* large text on a 320 pt screen: buttons stack, the card count shrinks to fit */
+.row2{flex-wrap:wrap}.row2>.btn{flex:1 1 0;width:auto;min-width:min-content}
+main{container-type:inline-size}.strip .n{font-size:min(2.35rem,17cqi)}
+/* one screen: centered on a wide window, fills a real phone */
+body>.phone{margin:24px auto;border-radius:36px;box-shadow:0 0 0 1px var(--separator)}
+@media (max-width:440px){body:not(:has(.gal)){height:100dvh;display:flex;flex-direction:column}body>.phone{flex:1;height:auto;min-height:480px;margin:0;border-radius:0;box-shadow:none}.gal{padding:16px}}
+/* viewer panel: not part of the design, px sizes so the text size switch does not change it */
+.viewer{position:sticky;top:0;z-index:1;flex:none;display:flex;flex-wrap:wrap;justify-content:center;gap:6px 12px;padding:8px;background:var(--fill);border-bottom:1px solid var(--separator);font:500 13px/1 var(--ui)}
+.viewer div{display:flex;border:1px solid var(--control-border);border-radius:8px;overflow:hidden}
+.viewer a{display:flex;align-items:center;min-height:36px;padding:0 9px;color:var(--label);text-decoration:none;white-space:nowrap}
+.viewer a[aria-current]{background:var(--label);color:var(--bg)}.viewer a:focus-visible{outline-offset:-3px}
+.gal figcaption a{color:var(--tint)}

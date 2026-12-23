@@ -1,14 +1,14 @@
 # OPL-3: MVP screens
 
-Clickable HTML prototype, iPhone size (393 x 852). Open `index.html` for the gallery of all screens,
-or one screen with `index.html?screen=today`.
+Clickable HTML prototype, iPhone size (393 x 852; narrower windows shrink the phone, down to 320).
+`index.html` opens the start of the main flow, the Today screen, in Russian.
 
-| Parameter | Values |
-|---|---|
-| `screen` | screen id, shown next to its name in the gallery |
-| `theme` | `light`, `dark` (default: system) |
-| `lang` | `en` (default), `ru` |
-| `scale` | Dynamic Type factor, for example `1.5` |
+The viewer panel at the top is not part of the design. It switches one screen / all screens, theme
+(System, Light, Dark), language (RU, EN) and text size (regular, large = 1.5). The choice is kept in
+the address, so it survives navigation and can be shared as a link.
+
+The last two gallery groups show the same screens with edge data: a 40-letter word without spaces, and
+an 80-character phrase with four hint languages, including Arabic and Japanese.
 
 - `tokens.css`: every visual value. The Flutter theme file uses the same names.
 - `app.css`: components, built from tokens only (apart from the device frame and the fake page).
