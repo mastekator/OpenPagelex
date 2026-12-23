@@ -30,22 +30,21 @@ class _PressableState extends State<Pressable> {
   @override
   Widget build(BuildContext context) {
     final enabled = widget.onTap != null;
-    return MergeSemantics(
-      child: Semantics(
-        button: true,
-        enabled: enabled,
-        selected: widget.selected,
-        label: widget.label,
-        child: GestureDetector(
-          behavior: HitTestBehavior.opaque,
-          onTap: widget.onTap,
-          onTapDown: enabled ? (_) => _set(true) : null,
-          onTapUp: enabled ? (_) => _set(false) : null,
-          onTapCancel: enabled ? () => _set(false) : null,
-          child: Transform.translate(
-            offset: Offset(0, _down && enabled ? 2 : 0),
-            child: widget.child,
-          ),
+    return Semantics(
+      container: true,
+      button: true,
+      enabled: enabled,
+      selected: widget.selected,
+      label: widget.label,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: widget.onTap,
+        onTapDown: enabled ? (_) => _set(true) : null,
+        onTapUp: enabled ? (_) => _set(false) : null,
+        onTapCancel: enabled ? () => _set(false) : null,
+        child: Transform.translate(
+          offset: Offset(0, _down && enabled ? 2 : 0),
+          child: widget.child,
         ),
       ),
     );

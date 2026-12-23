@@ -118,6 +118,32 @@ void main() {
     semantics.dispose();
   });
 
+  testWidgets('rows and a button inside a row are read separately', (t) async {
+    final semantics = t.ensureSemantics();
+    await pumpApp(
+      t,
+      home: AppPage(
+        title: 'Page',
+        children: [
+          RowGroup(
+            children: [
+              const AppRow('Cards', value: '20'),
+              AppRow(
+                'Word',
+                trailing: NavButton.icon('book', 'Play', onTap: () {}),
+                onTap: () {},
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+    expect(t.getSemantics(find.text('Cards')).label, 'Cards\n20');
+    expect(t.getSemantics(find.text('Word')).label, 'Word');
+    expect(find.bySemanticsLabel('Play'), findsOneWidget);
+    semantics.dispose();
+  });
+
   testWidgets('the field is read with its label and error', (t) async {
     final semantics = t.ensureSemantics();
     await pumpApp(

@@ -20,6 +20,7 @@ class OpenPagelexApp extends StatelessWidget {
     final bars = dark ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark;
     return CupertinoApp(
       title: 'OpenPagelex',
+      debugShowCheckedModeBanner: false,
       theme: cupertinoTheme(colors),
       localizationsDelegates: AppLocalizations.localizationsDelegates,
       supportedLocales: AppLocalizations.supportedLocales,

@@ -96,6 +96,8 @@ class AppRow extends StatelessWidget {
         ),
       ),
     );
-    return onTap == null ? row : Pressable(onTap: onTap, child: row);
+    return onTap == null
+        ? Semantics(container: true, child: row)
+        : Pressable(onTap: onTap, child: row);
   }
 }
