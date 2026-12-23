@@ -91,7 +91,8 @@ main .row2 .btn{font-size:1.02rem;padding-inline:var(--s3)}
 .off0 .w,.off0 .tr{color:var(--ink2)}
 .sw{width:51px;height:31px;border-radius:16px;background:var(--line);position:relative}.sw::after{content:"";position:absolute;width:27px;height:27px;left:2px;top:2px;border-radius:50%;background:#fff}
 .alert .gap2:has(.btn.p){margin-top:var(--s4)}.end{margin-top:auto;padding-top:var(--s4)}.work main:has(.end) h2{margin-top:var(--s4)}.ctr{text-wrap:balance}
-[data-theme=dark] .sw{background:var(--track);box-shadow:inset 0 0 0 2px var(--line)}
+/* off is an outline, on is solid: never two filled states */
+.sw{background:none;box-shadow:inset 0 0 0 2px var(--line)}.sw::after{background:var(--line);transform:scale(.74)}[aria-checked=true]>.sw::after{transform:none}
 .li .sw{flex:none;transition:background .2s}.sw::after{transition:left .2s var(--ease)}[aria-checked=true]>.sw{background:var(--link)}[aria-checked=true]>.sw::after{left:22px;background:var(--on-link)}
 /* the voice: waiting ring, the reason next to the button, the silent card */
 .sayw{position:relative;display:inline-flex;flex:none}.busy{position:relative;display:inline-flex;align-items:center;justify-content:center}.busy svg{transform:scale(.74)}
@@ -99,6 +100,7 @@ main .row2 .btn{font-size:1.02rem;padding-inline:var(--s3)}
 .say .busy{width:44px;height:44px;flex:none}.say .hl{min-width:0;overflow-wrap:anywhere;hyphens:auto}.say[aria-busy]{gap:var(--s2)}.say .busy::before{width:44px;height:44px}
 .pop{position:absolute;right:0;bottom:calc(100% - 4px);z-index:2;width:max-content;max-width:52cqi;padding:var(--s2) var(--s3);background:var(--ink);color:var(--page);font:var(--sub);font-weight:600;border-radius:18px 16px 6px 18px;text-align:start}
 .pop::after{content:"";position:absolute;right:14px;top:100%;border:7px solid transparent;border-top-color:var(--ink);border-bottom:0}
+.bub .pop{bottom:auto;top:calc(100% - 4px);border-radius:18px 6px 18px 16px}.bub .pop::after{top:auto;bottom:100%;border:7px solid transparent;border-bottom-color:var(--ink);border-top:0}
 .silent{display:flex;align-items:center;gap:var(--s2);font:var(--headline);min-height:74px}
 .lead{font:var(--title);font-family:var(--ui);font-size:1.18rem;font-weight:700;text-wrap:pretty}
 .io{list-style:none;padding:0}.io li{display:flex;gap:var(--s2);align-items:flex-start;padding:3px 0}.io li span{min-width:0;overflow-wrap:anywhere}.io svg{margin-top:-.02em}.io.ok svg{color:var(--link)}.io.x svg,.io.x li{color:var(--ink2)}
