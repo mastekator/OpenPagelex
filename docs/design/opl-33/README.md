@@ -1,12 +1,14 @@
-# OPL-3: MVP screens
+# OPL-33: MVP screens with the Gemini voice, reduced motion and Android
+
+A continuation of the OPL-3 prototype: all earlier screens plus the new ones. "New ones" in the viewer panel shows only what OPL-33 added or changed.
 
 Clickable HTML prototype, iPhone size (393 x 852; narrower windows shrink the phone, down to 320).
-`index.html` opens the start of the main flow, the Today screen, in Russian. Style: "Ink blots".
+`index.html` opens Settings, the start of the OPL-33 flow, in Russian. Style: "Ink blots".
 
 The viewer panel at the top is not part of the design. It switches one screen / all screens, theme
 (System, Light, Dark), language (RU, EN), tilt (the mouse on a computer, the motion sensor on a phone after a
-permission), text size (regular, large = 1.5) and the step of the day for the
-Today blot. "Motion" opens the motion lab: every animation on a button, slow motion, Reduce Motion, frame cost.
+permission), text size (regular, large = 1.5), the phone (iPhone, Android with the gesture bar, Android with three buttons)
+and the step of the day for the Today blot. "Motion" opens the motion lab: every animation on a button, slow motion, Reduce Motion, frame cost.
 The choice is kept in the address. The on-screen keyboard is a stand-in for the system one.
 
 - `tokens.css`: every visual value. The Flutter theme file uses the same names.
@@ -32,6 +34,9 @@ Rules that carry the design:
    Zero is how the phone is held now, not a phone on a table. Question and answer screens get 40%. Texts and buttons never
    move. Off with Reduce Motion, off screen and in the background.
 
-All words, pages and names are invented. "Example AI" and "model-1" are placeholders until the ADR.
+All words, pages and names are invented. System menu names were read from iOS 27 and Android 17.
+
+Voice states come from `VO` in `screens.js`: `wait` or the reason of a failure. Texts that differ between iPhone and Android go through `DEV(ios, android)`;
+everything else is shared.
 
 `styles.html` (with `styles.css` and `styles.js`) is the earlier comparison of three style directions; number 2 was chosen.
