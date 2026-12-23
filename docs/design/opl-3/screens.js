@@ -18,7 +18,7 @@ const I = (n, c='') => `<svg class="i ${c}" viewBox="0 0 24 24" aria-hidden="tru
 const go = id => id ? ` data-go="${id}"` : '';
 const B = (k, label, to, ic) => `<button class="btn ${k}"${go(to)}>${ic ? I(ic) : ''}${label}</button>`;
 const IB = (ic, label, to) => `<button class="ib" aria-label="${label}"${go(to)}>${I(ic)}</button>`;
-const SAY = () => IB('say', T('Play','Озвучить'));
+const SAY = w => IB('say', T('Play: ','Озвучить: ') + w);
 const nb = (label, to, b) => `<button class="nb ${b?'b':''}"${go(to)}>${label}</button>`;
 const back = (label, to) => nb(I('l') + label, to);
 const li = (main, o={}) => `<button class="li ${o.c||''} ${o.v!=null?'kv':''}"${go(o.to)}>${o.ic?I(o.ic,'ti'):''}<span class="g">${main}</span>${o.v!=null?`<span class="v">${o.v}</span>`:''}${o.end||(o.to?I('r'):'')}</button>`;
@@ -26,18 +26,61 @@ const two = (a, b) => `<span class="hl">${a}</span><br><span class="sub">${b}</s
 const note = (k, ic, s) => `<div class="note ${k}">${I(ic)}<span>${s}</span></div>`;
 const field = (l, v, o={}) => `<label class="field ${o.err?'err':''}"><span>${l}</span><input class="${o.w?'w':''}" dir="auto" value="${v}" placeholder="${o.ph||''}">${o.err?`<span class="bad">${o.err}</span>`:''}</label>`;
 const TR = (o, big) => `<span class="tr ${big?'big':''}">${Object.entries(o).map(([k,v])=>`<b>${k}</b><span dir="auto">${v}</span>`).join('')}</span>`;
-const tabs = on => `<nav class="tabs">${[['sun',T('Today','Сегодня'),'today'],['book',T('Lessons','Параграфы'),'lessons'],['gear',T('Settings','Настройки'),'settings']].map((t,i)=>`<button class="${i===on?'on':''}"${go(t[2])}>${I(t[0])}${t[1]}</button>`).join('')}</nav>`;
-const page = o => `<div class="phone ${o.grouped?'grouped':''}"><div class="status"><span>9:41</span><i></i></div>
-${o.nav===false?'':`<div class="nav"><span>${o.left||''}</span><h1>${o.title||''}</h1><span>${o.right||''}</span></div>`}
-<main>${o.large?`<h1 class="lt">${o.large}</h1>`:''}${o.body}</main>${o.foot?`<footer>${o.foot}</footer>`:''}${o.tab!=null?tabs(o.tab):''}<div class="home"></div>${o.over||''}</div>`;
-const sheet = s => `<div class="ov"><div class="sheet" role="dialog">${s}</div></div>`;
-const alert_ = (t, s, b) => `<div class="ov mid"><div class="alert" role="alertdialog"><p class="hl">${t}</p><p class="sub gap2">${s}</p><div class="gap2">${b}</div></div></div>`;
-const empty = (t, s) => `<div class="mid0"><i class="strip0"></i><p class="t">${t}</p><p class="sub">${s}</p></div>`;
+const KBD = `<div class="kbd" aria-hidden="true">${['qwertyuiop','asdfghjkl','zxcvbnm'].map((r, i) => `<div>${i===2?'<i class="fn">⇧</i>':''}${[...r].map(k=>`<i>${k}</i>`).join('')}${i===2?'<i class="fn">⌫</i>':''}</div>`).join('')}<div><i class="fn">123</i><i class="sp1">spasi</i><i class="fn">-</i></div></div>`;
+
+/* ---------- blots: original drawings ---------- */
+const svg = (vb, s) => `<svg class="char" viewBox="${vb}" aria-hidden="true">${s}</svg>`;
+const INK = 'var(--face)', lerp = (a, b, k) => a + (b - a) * k, clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
+const eyes = (x1, x2, y, r, m) => m === 'good' ? `<path d="M${x1-r} ${y+2}q${r} ${-r*1.5} ${r*2} 0M${x2-r} ${y+2}q${r} ${-r*1.5} ${r*2} 0" fill="none" stroke="${INK}" stroke-width="${r*.5}" stroke-linecap="round"/>`
+  : [x1, x2].map(x => `<circle cx="${x}" cy="${y}" r="${r}" fill="var(--shine)"/><circle cx="${x+r*.25}" cy="${y}" r="${r*.55}" fill="${INK}"/>`).join('');
+const mouth = (x, y, s, m) => m === 'good' ? `<path d="M${x-s} ${y}h${s*2}q0 ${s*1.5} ${-s} ${s*1.5}t${-s} ${-s*1.5}z" fill="${INK}"/><path d="M${x-s*.55} ${y+s*1.05}q${s*.55} ${-s*.6} ${s*1.1} 0q${-s*.5} ${s*.5} ${-s*1.1} 0z" fill="var(--tongue)"/>`
+  : `<path d="M${x-s*.7} ${y}q${s*.7} ${s*.9} ${s*1.4} 0" fill="none" stroke="${INK}" stroke-width="${s*.35}" stroke-linecap="round"/>`;
+const blob = (c, m) => {
+  const f = `var(--${c})`, lo = `var(--${c}-lo)`;
+  if (m === 'good') return svg('0 0 120 110', `<path d="M60 6C70 6 72 20 82 20S98 8 106 16 98 34 102 44 120 54 116 66 100 68 98 80 100 104 86 104 70 92 60 92 46 106 34 104 22 90 22 80 6 74 4 62 18 50 18 42 8 22 16 15 30 22 38 20 50 6 60 6Z" fill="${f}"/><path d="M98 80C96 92 100 104 86 104S70 92 60 92 46 106 34 104 22 90 22 80Q60 96 98 80Z" fill="${lo}"/><path d="M34 32q6-7 15-7" stroke="var(--shine)" stroke-width="5" stroke-linecap="round" fill="none"/>${eyes(46,74,48,9,m)}${mouth(60,58,12,m)}`);
+  if (m === 'bad') return svg('0 0 120 110', `<path d="M60 36C82 36 90 56 94 74 98 88 118 88 118 98S104 108 60 108 2 108 2 98 22 88 26 74C30 56 38 36 60 36Z" fill="${f}"/><path d="M118 98C118 108 104 108 60 108S2 108 2 98Q60 104 118 98Z" fill="${lo}"/><path d="M42 54q4-6 10-8" stroke="var(--shine)" stroke-width="4" stroke-linecap="round" fill="none"/>${eyes(48,72,68,8.5,'')}${mouth(60,85,7,'')}`);
+  return svg('0 0 120 120', `<path d="M58 6C74 2 82 14 92 24S116 42 114 66 98 114 62 114 6 98 6 68 20 40 30 28 44 9 58 6Z" fill="${f}"/><path d="M114 66C112 90 98 114 62 114S6 98 6 68C20 104 88 112 114 66Z" fill="${lo}"/><path d="M27 48q6-13 16-20" stroke="var(--shine)" stroke-width="6" stroke-linecap="round" fill="none"/>${eyes(46,76,58,12,m)}${mouth(61,80,11,m)}`);
+};
+const duo = (m = '') => `<div class="duo">${blob('blot', m)}${blob('pink', m)}</div>`;
+const sparks = '<span class="sparks" aria-hidden="true">' + [[-62,-34,20],[-40,-64,-30],[8,-74,10],[48,-52,50],[58,-8,-20],[-70,6,70]].map(([x, y, a]) => `<i class="sp" style="--x:${x}px;--y:${y}px;--a:${a}deg"></i>`).join('') + '</span>';
+
+// The Today blot. left = cards still to do / cards the day started with, 1..0. Everything is a function of it:
+// the outline goes from a calm drop to an eight-armed splash, the face from a quiet smile to a laugh.
+const blotScale = left => lerp(.44, 1, left);
+let uid = 0;
+const dayBlot = left => {
+  const id = `body${uid++}`;
+  const k = 1 - left, arms = 5.5 * clamp((k - .5) / .5), pts = [], N = 48;
+  for (let i = 0; i < N; i++) {
+    const t = i / N * 2 * Math.PI, up = t > Math.PI ? t - 2 * Math.PI : t;
+    const r = 49 + lerp(8, 3, k) * Math.exp(-((up / .5) ** 2)) + 3 * (1 - k) * Math.sin(t) * Math.sin(t) + arms * Math.cos(8 * t);
+    pts.push([60 + r * Math.sin(t), 63 - r * Math.cos(t)]);
+  }
+  const mid = (a, b) => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2].map(v => v.toFixed(1)).join(' ');
+  const d = 'M' + mid(pts[N - 1], pts[0]) + pts.map((p, i) => `Q${p.map(v => v.toFixed(1)).join(' ')} ${mid(p, pts[(i + 1) % N])}`).join('') + 'Z';
+  // while the number sits inside, the face stays small and high
+  const g = BIG ? 1 : clamp((1 - left) / .3), y = lerp(36, 53, g), r = lerp(7.5, 11, g), gap = lerp(13, 15, g), s = lerp(7, 14, k), my = y + lerp(12, 14, g), open = 15 * clamp((k - .3) / .7);
+  const happy = left === 0 ? 'good' : '';
+  return svg('0 0 120 120', `<defs><clipPath id="${id}"><path d="${d}"/></clipPath></defs><path d="${d}" fill="var(--blot)"/><path clip-path="url(#${id})" d="M0 82Q60 116 120 82V130H0Z" fill="var(--blot-lo)"/><path d="M${lerp(19,25,k)} 56q4-12 13-19" stroke="var(--shine)" stroke-width="5.5" stroke-linecap="round" fill="none"/>
+    ${k > .3 ? `<g fill="var(--pink)" opacity="${clamp((k - .3) / .3)}"><ellipse cx="${60-gap-r-3}" cy="${my+1}" rx="6" ry="4"/><ellipse cx="${60+gap+r+3}" cy="${my+1}" rx="6" ry="4"/></g>` : ''}
+    ${eyes(60 - gap, 60 + gap, y, r, happy)}<path d="M${60-s} ${my}q${s} ${lerp(6, 3, k)} ${2*s} 0q${-s*.2} ${6 + open} ${-s} ${6 + open}t${-s} ${-6 - open}Z" fill="${open > 1 ? INK : 'none'}"/><path d="M${60-s} ${my}q${s} ${lerp(6, 3, k)} ${2*s} 0" fill="none" stroke="${INK}" stroke-width="2.6" stroke-linecap="round"/>
+    ${open > 7 ? `<path d="M${60-s*.5} ${my+3+open*.75}q${s*.5} -5 ${s} 0q${-s*.45} 5 ${-s} 0z" fill="var(--tongue)"/>` : ''}`);
+};
+const tabs = on => `<nav class="tabs" aria-label="${T('Sections','Разделы')}">${[['sun',T('Today','Сегодня'),'today'],['book',T('Lessons','Параграфы'),'lessons'],['gear',T('Settings','Настройки'),'settings']].map((t,i)=>`<button ${i===on?'class="on" aria-current="page"':''}${go(t[2])}>${I(t[0])}${t[1]}</button>`).join('')}</nav>`;
+const STATUS = '<div class="status" aria-hidden="true"><span>9:41</span><i></i></div>', HOME = '<div class="home" aria-hidden="true"></div>';
+// o.work: a working screen, calm and without characters. o.res: answer panel. o.tone: colours the bottom bar like the panel
+const page = o => `<div class="phone ${o.work?'work':''}"><div class="scroll"><header class="top">${STATUS}${o.bar||(o.nav===false?'':`<div class="nav"><span>${o.left||''}</span>${o.title?`<h1>${o.title}</h1>`:`<span class="late" aria-hidden="true" dir="auto">${o.large||''}</span>`}<span>${o.right||''}</span></div>`)}</header>
+<main>${o.large?`<h1 class="lt" dir="auto">${o.large}</h1>`:''}${o.body}${o.tab!=null&&o.foot?`<div class="gap">${o.foot}</div>`:''}</main>${o.res||''}<div class="dock ${o.tab!=null?'tabbed':''} ${o.tone||''}">${o.tab!=null?tabs(o.tab):o.foot?`<footer>${o.foot}</footer>`:''}${o.kbd?KBD:''}${HOME}</div></div>${o.over||''}</div>`;
+const sheet = s => `<div class="ov"><div class="sheet" role="dialog" aria-modal="true" aria-label="${(s.match(/<(?:p class="t"|h1)>([^<]+)/) || [])[1] || ''}">${s}</div></div>`;
+const alert_ = (t, s, b) => `<div class="ov mid"><div class="alert" role="alertdialog" aria-modal="true" aria-label="${t}"><p class="hl">${t}</p><p class="sub gap2">${s}</p><div class="gap2">${b}</div></div></div>`;
+const empty = (t, s, art = duo()) => `<div class="mid0">${art}<p class="t">${t}</p><p class="sub">${s}</p></div>`;
 const paper = n => `<div class="paper"><b>${['Hujan di pasar','Kosakata','Latihan','Percakapan'][n]}</b><hr><hr><hr>payung — umbrella<br>jendela — window<br>terlambat — late<hr><hr><hr><hr>berangkat — to leave<br>langit — sky<hr><hr><hr></div>`;
-let L3 = T('Lesson 3. Weather','Урок 3. Погода'), TITLE = 'Payung di dekat jendela', NOTE = T('only about people','только о людях'), TYPO = 'jendella';
+let L3 = T('Lesson 3. Weather','Урок 3. Погода'), TITLE = 'Payung di dekat jendela', NOTE0 = T('only about people','только о людях'), NOTE = NOTE0;
 const L2 = T('Lesson 2. At the market','Урок 2. На рынке'), L1 = T('Lesson 1. My home','Урок 1. Мой дом');
 let W = [['payung',{RU:'зонт',EN:'umbrella'}],['hujan',{RU:'дождь',EN:'rain'}],['berangkat',{RU:'отправляться',EN:'to depart'}],['terlambat',{RU:'опаздывать',EN:'late'}],['jendela',{RU:'окно',EN:'window'}],['langit',{RU:'небо',EN:'sky'}],['kehujanan',{RU:'попасть под дождь',EN:'to get caught in the rain'}]];
-const wrow = (w, o={}) => `<div class="li ${o.c||''}"><button class="g"${go(o.to||'word-edit')}><span class="w" dir="auto">${w[0]}</span>${TR(w[1])}${o.tag||''}</button>${o.end||SAY()}</div>`;
+const wrow = (w, o={}) => `<div class="li ${o.c||''}"><button class="g"${go(o.to||'word-edit')}><span class="w" dir="auto">${w[0]}</span>${TR(w[1])}${o.tag||''}</button>${o.end||SAY(w[0])}</div>`;
+const card = (main, o={}) => `<button class="les"${go(o.to)}><span class="g">${main}</span>${o.n!=null?`<b class="badge">${o.n}</b>`:I('r')}</button>`;
+const wcard = (w, o={}) => `<div class="les"><span class="g"><button${go(o.to||'word-edit')}><span class="w" dir="auto">${w[0]}</span>${TR(w[1])}</button></span>${SAY(w[0])}</div>`;
 const PROV = 'Example AI', MODEL = 'model-1';
 const cancel = to => nb(T('Cancel','Отмена'), to);
 const S = [];
@@ -47,64 +90,82 @@ const add = (g, id, name, f) => S.push({g, id, name, f});
 const langs = [['Bahasa Indonesia','id'],['Deutsch','de'],['English','en'],['Español','es'],['Français','fr'],['ქართული','ka'],['日本語','ja'],['العربية','ar'],['Türkçe','tr']];
 const search = () => `<input class="inp" type="search" aria-label="${T('Search languages','Поиск языка')}" placeholder="${T('Name or code','Название или код')}">`;
 const FR = 'First run';
-const langList = sel => search() + `<div class="gap2">${langs.filter(l=>sel||l[1]!=='id'&&l[1]!=='en').map(l=>li(`<span dir="auto">${l[0]}</span>`,{v:l[1],to:sel?'':'hints',end:l[1]===sel?I('ok','ti'):' '})).join('')}</div>`;
-add(FR,'start-language','Language to learn', () => page({nav:false, large:T('What language are you learning?','Какой язык вы учите?'),
+const langList = sel => search() + `<div class="grp gap2">${langs.filter(l=>sel||l[1]!=='id'&&l[1]!=='en').map(l=>li(`<span dir="auto">${l[0]}</span>`,{v:l[1],to:sel?'':'hints',end:l[1]===sel?I('ok','ti'):' '})).join('')}</div>`;
+add(FR,'start-language','Language to learn', () => page({work:1, nav:false, large:T('What language are you learning?','Какой язык вы учите?'),
   body:langList('id'), foot:B('p',T('Next','Дальше'),'start-hints')}));
 const hintRows = del => `<div class="li"><span class="g">${two('Русский',T('Main: shown first in review','Основной: с него спрашиваем в повторении'))}</span>${del?IB('bin',T('Remove Russian','Удалить: русский'),'hint-delete'):''}${I('drag')}</div><div class="li"><span class="g hl">English</span>${del?IB('bin',T('Remove English','Удалить: английский'),'hint-delete'):''}${I('drag')}</div>`;
-add(FR,'start-hints','Hint languages', () => page({left:back(T('Back','Назад'),'start-language'), large:T('Translate into','На какие языки переводить?'),
-  body:`<p class="sub">${T('Drag to change the order. The first language is the main one.','Порядок меняется перетаскиванием. Первый язык — основной.')}</p><div class="list gap">${hintRows(true)}</div>${B('q',T('Add a language','Добавить язык'),'hint-add',"plus")}`, foot:B('p',T('Next','Дальше'),'start-key')}));
+add(FR,'start-hints','Hint languages', () => page({work:1, left:back(T('Back','Назад'),'start-language'), large:T('Translate into','На какие языки переводить?'),
+  body:`<p class="sub">${T('Drag to change the order. The first language is the main one.','Порядок меняется перетаскиванием. Первый язык — основной.')}</p><div class="grp gap">${hintRows(true)}</div>${B('q',T('Add a language','Добавить язык'),'hint-add',"plus")}`, foot:B('p',T('Next','Дальше'),'start-key')}));
 const keyForm = (v, err) => `<div class="grp">${li(T('Provider','Провайдер'),{v:PROV,to:'ai'})}${li(T('Model','Модель'),{v:MODEL,to:'ai'})}</div>${field(T('API key','Ключ API'),v,{ph:T('Paste the key','Вставьте ключ'),err})}`;
-add(FR,'start-key','AI key, optional', () => page({grouped:true, left:back(T('Back','Назад'),'start-hints'), large:T('Your AI key','Ваш ключ ИИ'),
+add(FR,'start-key','AI key, optional', () => page({work:1, left:back(T('Back','Назад'),'start-hints'), large:T('Your AI key','Ваш ключ ИИ'),
   body:`<p>${T('AI reads words from textbook photos and writes short texts. It needs your own provider key.','ИИ находит слова на фото учебника и пишет короткие тексты. Для этого нужен ваш ключ провайдера.')}</p><div class="gap">${keyForm('')}</div><p class="foot gap2">${T('The key stays in this iPhone’s Keychain. You can add words by hand without it.','Ключ хранится в Связке ключей этого iPhone. Вводить слова вручную можно и без него.')}</p>`,
   foot:B('p',T('Check and save','Проверить и сохранить'),'today-empty')+B('q',T('Skip for now','Пока пропустить'),'today-empty')}));
 
 /* ---------- Today ---------- */
 const TD='Today';
-add(TD,'today','Cards due', () => page({nav:false, tab:0, large:T('Today','Сегодня'),
-  body:`<section class="strip"><p class="n">${T('24 cards','24 карточки')}</p><p>${T('to review, 8 of them new','к повторению, из них 8 новых')}</p><div class="gap6">${B('p',T('Review','Повторять'),'review-q')}</div></section>
-  <h2>${T('Review one lesson','Повторить один параграф')}</h2><div class="list">${li(L3,{c:'ut',v:14,to:'review-q'})}${li(L2,{c:'ut',v:7,to:'review-q'})}${li(L1,{c:'ut',v:3,to:'review-q'})}</div>`}));
-add(TD,'today-empty','No lessons yet', () => page({nav:false, tab:0, large:T('Today','Сегодня'), body:empty(T('Start with a page from your textbook','Начните со страницы учебника'),T('Take a photo of a lesson. Its words will be ready to review in a couple of minutes.','Сфотографируйте параграф, и через пару минут его слова можно будет повторять.')), foot:B('p',T('Photograph a lesson','Сфотографировать параграф'),'photos','cam')+B('q',T('Enter words by hand','Ввести слова вручную'),'manual')}));
-add(TD,'today-done','All done', () => page({nav:false, tab:0, large:T('Today','Сегодня'), body:empty(T('All done for today','На сегодня всё'),T('Tomorrow: 17 cards.','Завтра — 17 карточек.'))+`<h2>${T('Practice before class','Потренироваться перед уроком')}</h2><div class="list">${li(L3,{to:'exercises'})}${li(L2,{to:'exercises'})}</div>`}));
+const plural = (n, one, few, many) => n % 10 === 1 && n % 100 !== 11 ? one : n % 10 > 1 && n % 10 < 5 && (n % 100 < 12 || n % 100 > 14) ? few : many;
+const cards = n => T(n === 1 ? 'card' : 'cards', plural(n, 'карточка', 'карточки', 'карточек'));
+// The steps of a day: cards left / cards the day started with. The viewer panel switches them
+const DAY = {today:[24,24], 'today-half':[12,24], 'today-few':[3,24], 'today-done':[0,24], 'today-200':[200,200]};
+const share = id => DAY[id][0] / DAY[id][1];
+const BIG = +q.get('scale') > 1.2; // large system text: the number never fits inside
+const pool = (left, n) => {
+  const inside = left >= .75 && n < 1000 && !BIG, num = n ? `<p class="num ${inside?'in':'out'}">${n}<small>${cards(n)}</small></p>` : '', m = left ? '' : 'good';
+  return `<div class="pool ${left?'':'hop'}" style="--kin:${lerp(.68,1,left)}"><div class="p1"${left?'':' style="bottom:auto;top:120px"'}>${blob('pink', m)}</div><div class="p2">${blob('amber', m)}</div><div class="main" style="--k:${blotScale(left)}">${dayBlot(left)}${left?'':sparks}${inside?num:''}</div>${inside?'':num}${n?'':`<p class="t late1" style="margin-top:20px">${T('All done for today','На сегодня всё')}</p><p class="sub late1 gap2">${T('24 cards reviewed. Tomorrow: 17.','Повторили 24 карточки. Завтра — 17.')}</p>`}</div>`;
+};
+const H1 = `<h1 class="lt ctr">${T('Today','Сегодня')}</h1>`;
+const today = (id, rows, fresh) => page({nav:false, tab:0, body:`${H1}${pool(share(id), DAY[id][0])}${DAY[id][0] ? B('p',T('Review','Повторять'),'review-q')+(fresh?`<p class="sub ctr gap2">${T(`${fresh} of them are new`,`Из них новых: ${fresh}`)}</p>`:'') : ''}
+  <h2>${DAY[id][0] ? T('Review one lesson','Повторить один параграф') : T('Practice before class','Потренироваться перед уроком')}</h2>${[L3,L2,L1].slice(0, rows.length).map((l, i) => card(`<span class="hl" dir="auto">${l}</span>`, DAY[id][0] ? {n:rows[i], to:'review-q'} : {to:'exercises'})).join('')}`});
+add(TD,'today','Start of the day: everything ahead', () => today('today',[14,7,3],8));
+add(TD,'today-half','Half done', () => today('today-half',[7,3,2],4));
+add(TD,'today-few','Almost done', () => today('today-few',[3]));
+add(TD,'today-done','All done', () => today('today-done',[0,0,0]));
+add(TD,'today-200','Start of the day after a break: 200 cards, the same blot', () => today('today-200',[126,58,16],20));
+add(TD,'today-empty','No lessons yet', () => page({nav:false, tab:0, body:H1+empty(T('Start with a page from your textbook','Начните со страницы учебника'),T('Take a photo of a lesson. Its words will be ready to review in a couple of minutes.','Сфотографируйте параграф, и через пару минут его слова можно будет повторять.')), foot:B('p',T('Take a photo','Сфотографировать'),'photos','cam')+B('q',T('Enter words by hand','Ввести слова вручную'),'manual')}));
+add(TD,'today-one-word','Too few words to review', () => page({nav:false, tab:0, body:H1+empty(T('Add one more word','Добавьте ещё одно слово'),T('Answer options need at least two words with different translations.','Чтобы получились варианты ответа, нужны хотя бы два слова с разным переводом.')), foot:B('p',T('Add a word','Добавить слово'),'word-edit','plus')}));
 
 /* ---------- Lessons ---------- */
 const LS='Lessons', plusB = IB('plus',T('New lesson','Новый параграф'),'new');
 const lessons = over => page({tab:1, right:plusB, large:T('Lessons','Параграфы'), over,
-  body:`<div class="list">${li(two(T('Draft','Черновик'),T('3 photos, not sent yet','3 фото, ещё не отправлены')),{ic:'pic',to:'photos'})}${li(two(L3,T('17 words, 2 texts','17 слов, 2 текста')),{to:'lesson'})}${li(two(L2,T('23 words','23 слова')),{to:'lesson'})}${li(two(L1,T('15 words, 1 text','15 слов, 1 текст')),{to:'lesson'})}</div>`});
+  body:`<div class="grp" style="margin-bottom:12px">${li(two(T('Draft','Черновик'),T('3 photos, not sent yet','3 фото, ещё не отправлены')),{ic:'pic',to:'photos'})}</div>${card(two(L3,T('17 words, 2 texts','17 слов, 2 текста')),{to:'lesson'})}${card(two(L2,T('23 words','23 слова')),{to:'lesson'})}${card(two(L1,T('15 words, 1 text','15 слов, 1 текст')),{to:'lesson'})}`});
 add(LS,'lessons','Lesson list with a draft', () => lessons());
 add(LS,'lessons-empty','Empty list', () => page({tab:1, right:plusB, large:T('Lessons','Параграфы'), body:empty(T('No lessons yet','Пока нет параграфов'),T('A lesson holds the words from one part of your textbook.','Параграф хранит слова из одного урока учебника.')), foot:B('p',T('New lesson','Новый параграф'),'new')}));
 add(LS,'new','New lesson: source', () => lessons(sheet(`<p class="t">${T('New lesson','Новый параграф')}</p><div class="gap2">${li(T('Take a photo','Сделать фото'),{ic:'cam',to:'photos'})}${li(T('Choose from library','Выбрать из галереи'),{ic:'pic',to:'photos'})}${li(T('Enter words by hand','Ввести слова вручную'),{ic:'pen',to:'manual'})}</div>`)));
-const seg = n => `<div class="seg gap" role="tablist"><button role="tab" class="${n?'':'on'}"${go('lesson')}>${T('Words','Слова')} · 17</button><button role="tab" class="${n?'on':''}"${go('lesson-texts')}>${T('Texts','Тексты')} · 2</button></div>`;
-const lesson = (over) => page({left:back(T('Lessons','Параграфы'),'lessons'), right:IB('more',T('Lesson actions','Действия с параграфом'),'lesson-menu'), over, large:L3,
-  body:`<div class="row2">${B('p',T('Review 14','Повторять 14'),'review-q')}${B('s',T('Exercises','Упражнения'),'exercises')}</div>${seg(0)}<div class="gap2">${W.map(w=>wrow(w)).join('')}</div>`});
+const seg = n => `<div class="seg gap" role="tablist"><button role="tab" aria-selected="${!n}" class="${n?'':'on'}"${go('lesson')}>${T('Words','Слова')} · ${W.length > 40 ? W.length : 17}</button><button role="tab" aria-selected="${!!n}" class="${n?'on':''}"${go('lesson-texts')}>${T('Texts','Тексты')} · 2</button></div>`;
+const lesson = (over) => page({tab:1, left:back(T('Lessons','Параграфы'),'lessons'), right:IB('more',T('Lesson actions','Действия с параграфом'),'lesson-menu'), over, large:L3,
+  body:`<div class="row2">${B('p',T('Review 14','Повторять 14'),'review-q')}${B('s',T('Exercises','Упражнения'),'exercises')}</div>${seg(0)}<div class="gap2">${W.map(w=>wcard(w)).join('')}</div>`});
 add(LS,'lesson','Lesson: words', () => lesson());
-add(LS,'lesson-texts','Lesson: texts', () => page({left:back(T('Lessons','Параграфы'),'lessons'), right:IB('more',T('Lesson actions','Действия с параграфом'),'lesson-menu'), large:L3,
-  body:`<div class="row2">${B('p',T('Review 14','Повторять 14'),'review-q')}${B('s',T('Exercises','Упражнения'),'exercises')}</div>${seg(1)}<div class="gap2">${li(`<span class="w">${TITLE}</span><br><span class="sub">${T('Short, 12 of 17 words','Короткий, 12 из 17 слов')}</span>`,{to:'text'})}${li(`<span class="w">Pagi yang terlambat</span><br><span class="sub">${T('Medium, 17 of 17 words','Средний, 17 из 17 слов')}</span>`,{to:'text'})}</div>${B('q',T('New text','Новый текст'),'text-new','plus')}`}));
+add(LS,'lesson-texts','Lesson: texts', () => page({tab:1, left:back(T('Lessons','Параграфы'),'lessons'), right:IB('more',T('Lesson actions','Действия с параграфом'),'lesson-menu'), large:L3,
+  body:`<div class="row2">${B('p',T('Review 14','Повторять 14'),'review-q')}${B('s',T('Exercises','Упражнения'),'exercises')}</div>${seg(1)}<div class="gap2">${card(`<span class="w">${TITLE}</span><br><span class="sub">${T('Short, 12 of 17 words','Короткий, 12 из 17 слов')}</span>`,{to:'text'})}${card(`<span class="w">Pagi yang terlambat</span><br><span class="sub">${T('Medium, 17 of 17 words','Средний, 17 из 17 слов')}</span>`,{to:'text'})}</div>${B('q',T('New text','Новый текст'),'text-new','plus')}`}));
 const editor = (o={}) => sheet(`<div class="nav" style="padding:0">${cancel('lesson')}<h1>${T('Word','Слово')}</h1>${nb(T('Done','Готово'),'lesson',1)}</div>${field('Bahasa Indonesia',W[0][0],{w:1})}${field(T('Russian, main','Русский, основной'),o.miss?'':W[0][1].RU,o.miss?{err:T('Without it, this word is skipped in Recall','Без него слово не попадёт во «Вспоминание»')}:{})}${field('English',W[0][1].EN)}${field(T('Note','Заметка'),'',{ph:T('Optional','Необязательно')})}<p class="foot gap2">${T('Editing does not reset progress.','Правка не сбрасывает прогресс.')}</p>${B('d',T('Delete word','Удалить слово'),'word-delete')}`);
 add(LS,'lesson-menu','Lesson actions', () => lesson(sheet(`<p class="t">${L3}</p><div class="gap2">${li(T('Add words from a photo','Добавить по фото'),{ic:'cam',to:'photos'})}${li(T('Add a word','Добавить слово'),{ic:'plus',to:'word-edit'})}${li(T('Rename','Переименовать'),{ic:'pen',to:'lesson'})}</div>${B('d',T('Delete lesson','Удалить параграф'),'lesson-delete')}`)));
 add(LS,'lesson-delete','Delete a lesson', () => lesson(alert_(T('Delete this lesson?','Удалить параграф?'),T('Its 17 words, 2 texts and review progress will be deleted.','Удалятся 17 слов, 2 текста и прогресс повторения.'),B('d',T('Delete','Удалить'),'lessons')+B('q',T('Cancel','Отмена'),'lesson'))));
 add(LS,'word-edit','Edit a word', () => lesson(editor()));
 add(LS,'word-edit-missing','Main translation missing', () => lesson(editor({miss:1})));
 add(LS,'word-delete','Delete confirmation', () => lesson(alert_(T(`Delete “${W[0][0]}”?`,`Удалить «${W[0][0]}»?`),T('Its cards and review progress will be deleted too.','Его карточки и прогресс повторения тоже удалятся.'),B('d',T('Delete','Удалить'),'lesson')+B('q',T('Cancel','Отмена'),'lesson'))));
-add(LS,'manual','Lesson by hand', () => page({left:cancel('lessons'), title:T('New lesson','Новый параграф'), body:field(T('Lesson name','Название параграфа'),'',{ph:T('For example, Lesson 4','Например, Урок 4')})+`<h2>${T('Words','Слова')}</h2><p class="sub">${T('Add the first word to save the lesson.','Добавьте первое слово, чтобы сохранить параграф.')}</p>${B('q',T('Add a word','Добавить слово'),'word-edit','plus')}`, foot:B('off',T('Save','Сохранить'))}));
+add(LS,'manual','Lesson by hand', () => page({work:1, left:cancel('lessons'), title:T('New lesson','Новый параграф'), body:field(T('Lesson name','Название параграфа'),'',{ph:T('For example, Lesson 4','Например, Урок 4')})+`<h2>${T('Words','Слова')}</h2><p class="sub">${T('Add the first word to save the lesson.','Добавьте первое слово, чтобы сохранить параграф.')}</p>${B('q',T('Add a word','Добавить слово'),'word-edit','plus')}`, foot:B('off',T('Save','Сохранить'))}));
 
 /* ---------- Photo to words ---------- */
 const PH='Photo to words';
-add(PH,'photos','Photos of the draft', () => page({left:nb(T('Close','Закрыть'),'lessons'), title:T('Photos','Фото'),
+add(PH,'photos','Photos of the draft', () => page({work:1, left:nb(T('Close','Закрыть'),'lessons'), title:T('Photos','Фото'),
   body:`<p class="sub">${T('Up to 4 photos. Crop them so only the lesson is left.','До 4 фото. Обрежьте лишнее, чтобы остался только параграф.')}</p><div class="shots gap">${[0,1,2].map(n=>`<div class="shot">${paper(n)}<div class="acts">${IB('crop',T('Crop photo ','Обрезать фото ')+(n+1),'crop')}${IB('bin',T('Delete photo ','Удалить фото ')+(n+1))}</div></div>`).join('')}<div><button class="addp"${go('new')}>${I('plus')}${T('Add a photo','Ещё фото')}</button></div></div>`, foot:B('p',T('Next','Дальше'),'ai-first')}));
-add(PH,'crop','Crop', () => page({left:cancel('photos'), title:T('Crop','Обрезка'), right:nb(T('Done','Готово'),'photos',1), body:`<div style="position:relative;margin:auto 0">${paper(0).replace('class="paper"','class="paper" style="font-size:17px"')}<div style="position:absolute;inset:7% 5% 22%;border:3px solid var(--strip);box-shadow:0 0 0 400px var(--scrim)"></div></div>`, foot:`<p class="sub center">${T('Drag the corners','Потяните за углы')}</p>`}).replace('<main','<main style="overflow:hidden"'));
+add(PH,'crop','Crop', () => page({work:1, left:cancel('photos'), title:T('Crop','Обрезка'), right:nb(T('Done','Готово'),'photos',1), body:`<div style="position:relative;margin:auto 0;overflow:hidden">${paper(0).replace('class="paper"','class="paper" style="font-size:17px"')}<div style="position:absolute;inset:7% 5% 22%;border:3px solid var(--pri);box-shadow:0 0 0 400px var(--scrim)"></div></div>`, foot:`<p class="sub center">${T('Drag the corners','Потяните за углы')}</p>`}));
 const sendBody = data => `<p>${T(`We will send this to <b>${PROV}</b>, model <b>${MODEL}</b>.`,`Отправим в <b>${PROV}</b>, модель <b>${MODEL}</b>.`)}</p>${data}<p class="sub gap6">${T('The data goes to the provider under its own terms. OpenPagelex has no server of its own.','Данные уйдут провайдеру по его условиям. У OpenPagelex нет своего сервера.')}</p>`;
 const sendFoot = (ok, no) => B('p',T('Send','Отправить'),ok)+B('q',T('Cancel','Отмена'),no);
 const LG = `<h2>${T('Languages','Языки')}</h2><p>Bahasa Indonesia → Русский, English</p>`;
-const send = over => page({title:T('What the AI will get','Что уйдёт в ИИ'), over, body:sendBody(`<h2>${T('3 photos','3 фото')}</h2><div class="thumbs">${[0,1,2].map(paper).join('')}</div>${LG}<h2>${T('Instructions','Инструкция')}</h2><p>${T('Find the words and phrases, translate them and suggest a lesson name.','Найти слова и выражения, перевести их и предложить название параграфа.')}</p>`), foot:sendFoot('reading','photos')});
+const send = over => page({work:1, title:T('What the AI will get','Что уйдёт в ИИ'), over, body:sendBody(`<h2>${T('3 photos','3 фото')}</h2><div class="thumbs">${[0,1,2].map(paper).join('')}</div>${LG}<h2>${T('Instructions','Инструкция')}</h2><p>${T('Find the words and phrases, translate them and suggest a lesson name.','Найти слова и выражения, перевести их и предложить название параграфа.')}</p>`), foot:sendFoot('reading','photos')});
 add(PH,'ai-first','One-time AI notice', () => send(sheet(`<p class="t">${T('Before your first photo','Перед первой отправкой')}</p><p class="gap2">${T('The provider will receive photos of your textbook pages and may keep them under its own rules.','Провайдер получит фото страниц учебника и может хранить их по своим правилам.')}</p><p class="gap2">${T('You will see what is being sent every time.','Каждый раз перед отправкой вы увидите, что именно уходит.')}</p><div class="gap">${B('p',T('Got it','Понятно'),'send')}</div>`)));
 add(PH,'send','What will be sent', () => send());
-add(PH,'reading','Recognition in progress', () => page({body:`<div class="mid0"><div class="thumbs" style="justify-content:center">${[0,1,2].map(paper).join('')}</div><p class="t gap6">${T('Finding words in 3 photos','Ищем слова на 3 фото')}</p><p class="sub">${T('This can take a minute. If you leave, the photos stay in the draft.','Это может занять минуту. Если выйти, фото останутся в черновике.')}</p><div class="bar gap6" role="progressbar"><i style="width:45%"></i></div></div>`, foot:B('q',T('Cancel','Отмена'),'photos')}));
+add(PH,'reading','Recognition in progress', () => page({work:1, body:`<div class="mid0"><div class="thumbs" style="justify-content:center">${[0,1,2].map(paper).join('')}</div><p class="t gap6">${T('Finding words in 3 photos','Ищем слова на 3 фото')}</p><p class="sub">${T('This can take a minute. If you leave, the photos stay in the draft.','Это может занять минуту. Если выйти, фото останутся в черновике.')}</p><div class="bar gap6" role="progressbar" aria-label="${T('Finding words','Ищем слова')}"><i class="wait"></i></div></div>`, foot:B('q',T('Cancel','Отмена'),'photos')}));
 const tag = (k, ic, s) => `<span class="tagline ${k}">${I(ic)}${s}</span>`;
-const check = (top='') => page({left:nb(T('Close','Закрыть'),'lessons'), title:T('Check the words','Проверьте слова'),
-  body:top+field(T('Lesson name','Название параграфа'),L3)+`<div class="row2 gap" style="align-items:center"><span class="g hl" style="flex:1">${T('18 words','18 слов')}</span>${nb(T('2 to check','Проверить 2'),'word-edit',1)}</div><div class="list">${wrow(W[0])}${wrow(W[6],{tag:tag('warn','warn',T('AI is not sure','ИИ не уверен'))})}${wrow(W[4],{c:'off0',tag:tag('','book',T('Already in “Lesson 1”','Уже есть в «Урок 1»')),end:`<button class="ib" role="switch" aria-checked="false" aria-label="${T('Add anyway','Всё равно добавить')}"><i class="sw"></i></button>`})}${wrow(W[1])}${wrow(W[2])}${wrow(W[3])}</div>${B('q',T('Add a word','Добавить слово'),'word-edit','plus')}`, foot:B('p',T('Save 17 words','Сохранить 17 слов'),'lesson')});
+const check = (top='', over) => page({work:1, over, left:nb(T('Close','Закрыть'),'lessons'), title:T('Check the words','Проверьте слова'),
+  body:top+field(T('Lesson name','Название параграфа'),L3)+`<div class="row2 gap" style="align-items:center"><span class="g hl" style="flex:1">${W.length > 40 ? T('52 words','52 слова') : T('18 words','18 слов')}</span>${nb(T('2 to check','Проверить 2'),'check-word',1)}</div><div class="grp">${wrow(W[0])}${wrow(W[6],{tag:tag('warn','warn',T('AI is not sure','ИИ не уверен'))})}${wrow(W[4],{c:'off0',tag:tag('','book',T('Already in “Lesson 1”','Уже есть в «Урок 1»')),end:`<button class="ib" role="switch" aria-checked="false" aria-label="${T('Add anyway','Всё равно добавить')}"><i class="sw"></i></button>`})}${wrow(W[1])}${wrow(W[2])}${wrow(W[3])}${W.slice(7).map(w => wrow(w)).join('')}</div>${B('q',T('Add a word','Добавить слово'),'word-edit','plus')}`, foot:B('p',W.length > 40 ? T('Save 51 words','Сохранить 51 слово') : T('Save 17 words','Сохранить 17 слов'),'lesson')});
 add(PH,'check','Check the result', () => check());
+const doubt = (w, why, last) => sheet(`<div class="nav" style="padding:0">${nb(T('Close','Закрыть'),'check')}<h1>${last?T('2 of 2 to check','Проверка 2 из 2'):T('1 of 2 to check','Проверка 1 из 2')}</h1><span></span></div>${why}${field('Bahasa Indonesia',w[0],{w:1})}${field(T('Russian, main','Русский, основной'),w[1].RU)}${field('English',w[1].EN)}<div class="gap">${B('p',last?T('Done','Готово'):T('Next','Дальше'),last?'check':'check-word-2')}</div>${B('d',T('Remove from the list','Убрать из списка'),last?'check':'check-word-2')}`);
+add(PH,'check-word','Doubtful words, one by one: AI is not sure', () => check('', doubt(W[6], note('w0','warn',T('AI is not sure it read this word correctly. Compare it with the textbook.','ИИ не уверен, что верно прочитал слово. Сверьте с учебником.')))));
+add(PH,'check-word-2','Doubtful words, one by one: already saved', () => check('', doubt(W[4], note('','book',T('Already in “Lesson 1”. It will not be added again unless you turn it on in the list.','Уже есть в «Урок 1». Второй раз не добавится, если не включить его в списке.')), 1)));
 add(PH,'check-partial','Partial answer', () => check(note('w0','warn',T('Not everything was recognized. Check against the textbook.','Распознано не всё — проверьте по учебнику.'))));
-const fail = (t, s, f) => page({left:nb(T('Close','Закрыть'),'lessons'), body:`<div class="mid0"><div class="thumbs" style="justify-content:center">${[0,1,2].map(paper).join('')}</div><p class="t gap6">${t}</p><p class="sub">${s}</p></div>`, foot:f});
+const fail = (t, s, f) => page({work:1, left:nb(T('Close','Закрыть'),'lessons'), body:`<div class="mid0"><div class="thumbs" style="justify-content:center">${[0,1,2].map(paper).join('')}</div><p class="t gap6">${t}</p><p class="sub">${s}</p></div>`, foot:f});
 const kept = T(' Your photos are saved in the draft.',' Фото сохранены в черновике.');
 const again = B('p',T('Try again','Повторить'),'reading');
 add(PH,'no-words','No words found', () => fail(T('No words found','Не удалось найти слова'),T('Lay the page flat, add light and move closer so the text is larger.','Положите страницу ровно, добавьте света и снимите крупнее.'),B('p',T('Retake','Переснять'),'photos','cam')+B('q',T('Enter by hand','Ввести вручную'),'manual')));
@@ -114,85 +175,178 @@ add(PH,'err-limit','Provider limit', () => fail(T('Provider limit reached','Пр
 add(PH,'err-timeout','Provider did not answer', () => fail(T('The provider did not answer','Провайдер не ответил'),T('Try again in a minute.','Повторите через минуту.')+kept,again));
 add(PH,'no-key','No AI key', () => fail(T('An AI key is needed','Нужен ключ ИИ'),T('Add your provider key and the AI will read the words from your photos.','Добавьте ключ провайдера, и ИИ найдёт слова на фото.')+kept,B('p',T('Add a key','Добавить ключ'),'ai')+B('q',T('Enter by hand','Ввести вручную'),'manual')));
 
+/* ---------- Checking a typed word: design document, section 4.2 ---------- */
+const norm = s => s.trim().toLowerCase().replace(/[.!?,;:…]+$/, '').replace(/[’‘ʼ`´]/g, "'").replace(/[“”„«»]/g, '"').replace(/[‐‑–—−]/g, '-');
+// One-letter slip → where it is in the right word (r) and in the typed one (t), [index, length]; anything else → null
+const slip = (right, typed) => {
+  const a = [...right], b = [...typed]; let i = 0, j = 0;
+  while (i < a.length && i < b.length && a[i] === b[i]) i++;
+  while (j < Math.min(a.length, b.length) - i && a[a.length - 1 - j] === b[b.length - 1 - j]) j++;
+  const x = a.slice(i, a.length - j).join(''), y = b.slice(i, b.length - j).join(''), n = [[...x].length, [...y].length].join('');
+  const kind = {'10':'missing', '01':'extra', '11':'replaced'}[n] || (n === '22' && x === [...y].reverse().join('') ? 'swapped' : null);
+  if (!kind) return null;
+  const word = a.slice(0, i).join('').match(/[^\s-]*$/)[0] + a.slice(i).join('').match(/^[^\s-]*/)[0];
+  const gap = /^[\s-]{1,2}$/.test(x + y); // spaces and hyphens: word length does not matter
+  return gap || [...word].length > 3 ? {kind, gap, x, y, r:[i, [...x].length], t:[i, [...y].length]} : null;
+};
+// 'ok' | 'typo' | 'synonym' | 'bad'
+const SYN = 'tingkap'; // invented second word with the same translation
+const judge = (right, typed) => { const a = norm(right), b = norm(typed); return a === b ? 'ok' : b === SYN ? 'synonym' : W.some(w => norm(w[0]) === b) ? 'bad' : slip(a, b) ? 'typo' : 'bad'; };
+[['jendela','Jendela. ','ok'],['jendela','jendla','typo'],['jendela','jendella','typo'],['jendela','jendila','typo'],['jendela','jendeal','typo'],['jendela','jndla','bad'],['jendela','tingkap','synonym'],
+ ['di dekat pintu','di dekt pintu','typo'],['di dekat pintu','da dekat pintu','bad'],['di dekat pintu','didekat pintu','typo'],['di dekat pintu','di dekat-pintu','typo'],['di mana','dimana','typo'],['di mana','di-mana','typo'],['di mana','de mana','bad'],['jalan-jalan','jalanjalan','typo'],['api','apa','bad'],['jendela','hujan','bad']]
+  .forEach(([r, t, want]) => console.assert(judge(r, t) === want, 'judge', r, t, judge(r, t)));
+
 /* ---------- Review ---------- */
 const RV='Review';
-const prog = (n, m) => `<div class="bar" role="progressbar" aria-label="${n}/${m}"><i style="width:${n/m*100}%"></i></div>`;
-const rev = (n, kind, body, foot) => page({left:IB('x',T('End session','Закончить'),'today'), title:kind, right:`<span class="sub" style="padding-right:8px">${T(`${n} of 24`,`${n} из 24`)}</span>`, body:prog(n,24)+body, foot});
-const cover = to => `<button class="strip cover"${go(to)}>${T('Show answer','Показать ответ')}</button>`;
-const grade = `<div class="row2">${B('s',T('Forgot','Не помню'),'review-recall')}${B('p',T('Remembered','Помню'),'review-recall')}</div>`;
-const ask = (h) => `<div class="ask">${h}</div>`;
-const K1=T('Recognize','Узнавание'), K2=T('Recall','Вспоминание'), K3=T('Listen','На слух');
-add(RV,'review-q','Recognize: question', () => rev(6,K1,ask(`<p class="wx">${W[6][0]}</p>${SAY()}`)+cover('review-a')));
-add(RV,'review-a','Recognize: answer', () => rev(6,K1,ask(`<p class="wx">${W[6][0]}</p>${SAY()}`)+`<div class="ans">${TR(W[6][1],1)}<p class="sub gap">${T('Note: ','Заметка: ')+NOTE}</p></div>`,grade));
-add(RV,'review-recall','Recall: question', () => rev(7,K2,ask(`<p class="t" style="font-size:1.8rem">${W[0][1].RU}</p><p class="sub gap2">${W[0][1].EN}</p>`)+cover('review-recall-a')));
-add(RV,'review-recall-a','Recall: answer', () => rev(7,K2,ask(`<p class="t" style="font-size:1.8rem">${W[0][1].RU}</p><p class="sub gap2">${W[0][1].EN}</p>`)+`<div class="ans center"><p class="wx">${W[0][0]}</p>${SAY()}</div>`,grade));
-add(RV,'review-listen','Listen: question', () => rev(8,K3,`${ask(`<button class="say" aria-label="${T('Play again','Послушать ещё раз')}">${I('say')}</button><p class="sub">${T('What does this word mean?','Что значит это слово?')}</p>`)}`+cover('review-listen-a')));
-add(RV,'review-listen-a','Listen: answer', () => rev(8,K3,ask(`<p class="wx">${W[5][0]}</p>${SAY()}`)+`<div class="ans">${TR(W[5][1],1)}</div>`,grade));
-add(RV,'review-stress','Other script, long words, 4 hints', () => rev(9,K1,ask(`<p class="wx" dir="auto">مظلة المطر الكبيرة</p>${SAY()}`)+`<div class="ans">${TR({RU:'достопримечательность',DE:'Regenschirmständerabdeckung',EN:'a large umbrella that you keep by the door',KA:'დიდი ქოლგა'},1)}</div>`,grade));
-add(RV,'review-end','Session finished', () => page({body:empty(T('Done for today','На сегодня всё'),T('24 cards reviewed. Tomorrow: 17.','Повторили 24 карточки. Завтра — 17.')), foot:B('p',T('Finish','Готово'),'today-done')}));
+const esc = s => s.replace(/[&<>"]/g, c => `&#${c.charCodeAt()};`);
+const bar = (n, m, to) => `<div class="nav run">${IB('x',T('End session','Закончить'),to)}<div class="bar" role="progressbar" aria-label="${T('Progress','Прогресс')}" aria-valuenow="${n}" aria-valuemax="${m}"><i style="width:${n/m*100}%"></i></div><span class="cnt">${T(`${n} of ${m}`,`${n} из ${m}`)}</span></div>`;
+const fit = s => s.length > 45 ? ' l' : s.length > 14 ? ' m' : '';
+const big = (s, html) => `<p class="wx${fit(s)}" dir="auto">${html || s}</p>`;
+const WAVE = '<svg class="wave" viewBox="0 0 393 26" preserveAspectRatio="none" aria-hidden="true"><path d="M0 27V14C30 0 60 0 95 12S165 26 205 12 290 2 320 12 370 20 393 8V27Z"/></svg>';
+const bubble = (mood, hint, body, end = '') => `<div class="ask">${blob('pink', mood)}<div class="bub"><div><p class="sub">${hint}</p>${body}</div>${end}</div></div>`;
+const NOTES = on => !on && NOTE === NOTE0 ? '' : `<p class="sub">${T('Note: ','Заметка: ')}${NOTE}</p>`;
+const nextB = to => B('p',T('Next','Дальше'),to);
+// the panel under every answer. r: good | bad | idk
+const panel_ = (r, title, body, calm) => `<section class="res ${r}">${WAVE}<div class="act">${blob('blot', r === 'idk' || calm ? '' : r)}${r === 'good' && !calm ? sparks : ''}</div><div role="status"><h2 tabindex="-1">${title}</h2>${body}</div></section>`;
+const TITLES = {good:T('Correct!','Верно!'), bad:T('Incorrect','Неверно'), idk:T('Here it is','Вот ответ')};
+const wordLine = (w, html) => `<div class="ans">${big(w[0], html)}${SAY(w[0])}</div>`;
+
+const DIR = {
+  q: {n:6, right:6, wrong:[3,2,1], next:'recall-q', hint:T('What does this mean?','Что это значит?'), body:w => big(w[0]), end:w => SAY(w[0]), opt:w => Object.values(w[1])[0]},
+  recall: {n:7, right:0, wrong:[2,4,3], next:'listen-q', hint:T('How do you say this?','Как это сказать?'), body:w => big(w[1].RU) + `<p class="sub">${Object.values(w[1]).slice(1).map(v => `<span dir="auto">${v}</span>`).join('<br>')}</p>`, opt:w => w[0], show:1},
+  listen: {n:8, right:5, wrong:[1,3,2], next:'type-q', hint:T('What does this word mean?','Что значит это слово?'), body:(w, r) => r ? big(w[0]) : `<button class="say gap2" aria-label="${T('Play again','Послушать ещё раз')}">${I('say')}</button>`, end:(w, r) => r ? SAY(w[0]) : '', opt:w => Object.values(w[1])[0]}
+};
+const choice = (d, r, count = 4) => {
+  const D = DIR[d], w = W[D.right], list = [D.wrong[0], D.right, D.wrong[1], D.wrong[2]].slice(0, count), id = d === 'q' ? 'review' : d;
+  const o = i => {
+    const k = !r ? '' : i === D.right ? 'good' : r === 'bad' && i === D.wrong[0] ? 'bad' : 'dim';
+    const t = `<span dir="auto">${D.opt(W[i])}${k === 'bad' ? `<small>${T('Your answer','Ваш ответ')}</small>` : k === 'good' && r !== 'good' ? `<small>${T('Correct answer','Верный ответ')}</small>` : ''}</span>${k === 'good' ? I('ok') : k === 'bad' ? I('x') : ''}`;
+    return r ? `<div class="op ${k}">${t}</div>` : `<button class="op"${go(`${id}-${i === D.right ? 'ok' : 'bad'}`)}>${t}</button>`;
+  };
+  return page({bar:bar(D.n, 24, 'today-half'), tone:r,
+    body:bubble(r === 'good' ? r : '', D.hint, D.body(w, r), D.end ? D.end(w, r) : '') + `<div class="opts${list.some(i => D.opt(W[i]).length > 24 || D.opt(W[i]).split(' ').some(x => x.length > 14)) ? ' long' : ''}">${list.map(o).join('')}</div>${r ? '' : `<div class="peek">${blob('blot','')}</div>`}`,
+    res:r && panel_(r, TITLES[r], (r === 'good' ? '' : `<p>${T('This word will come back in this session.','Слово ещё вернётся в этом повторении.')}</p>`) + (D.show ? wordLine(w) : '') + TR(w[1]) + NOTES(d === 'q')),
+    foot:r ? nextB(D.next) : B('s',T('I don’t know','Не знаю'),`${id}-idk`)});
+};
+for (const [d, id, name] of [['q','review','Recognize'],['recall','recall','Recall'],['listen','listen','Listen']]) {
+  add(RV, `${id}-q`, `${name}: question`, () => choice(d));
+  add(RV, `${id}-ok`, `${name}: correct`, () => choice(d, 'good'));
+  add(RV, `${id}-bad`, `${name}: mistake`, () => choice(d, 'bad'));
+  add(RV, `${id}-idk`, `${name}: I don’t know`, () => choice(d, 'idk'));
+}
+add(RV,'review-3','Few words: three options', () => choice('q', '', 3));
+add(RV,'review-2','Few words: two options', () => choice('q', '', 2));
+const STRESS = {RU:'достопримечательность',DE:'Regenschirmständerabdeckung',EN:'a large umbrella that you keep by the door',KA:'დიდი ქოლგა'};
+const stress = r => () => { const keep = W; W = [...W]; W[6] = ['مظلة المطر الكبيرة', STRESS]; try { return choice('q', r); } finally { W = keep; } };
+add(RV,'review-script','Other script, long words, 4 hint languages', stress());
+add(RV,'review-script-bad','The same after a mistake', stress('bad'));
+
+/* typing: review (almost learned words), Spelling and Dictation share one screen */
+const TY = {
+  type: {n:23, m:24, exit:'today-few', next:'today-done', back:T('It will come back in this session with answer options.','Слово ещё вернётся в этом повторении, уже с вариантами.')},
+  spell: {n:9, m:17, exit:'lesson', next:'ex-result'},
+  dict: {n:2, m:17, exit:'lesson', next:'ex-result', ear:1}
+};
+const hit = (s, [i, n], gap) => { const a = [...s]; return esc(a.slice(0, i).join('')) + `<em class="hit${gap ? ' sp0' : ''}">${gap && a[i] === ' ' ? '&nbsp;' : esc(a.slice(i, i + n).join(''))}</em>` + esc(a.slice(i + n).join('')); };
+const why = s => {
+  const L = {' ':[T('space','пробела'),T('space','пробел')], '-':[T('hyphen','дефиса'),T('hyphen','дефис')]}, c = esc(s.x + s.y);
+  if (s.kind === 'missing') return T(`Missing ${L[c] ? L[c][0] : `letter “${c}”`}`, `Не хватает ${L[c] ? L[c][0] : `буквы «${c}»`}`);
+  if (s.kind === 'extra') return T(`Extra ${L[c] ? L[c][1] : `letter “${c}”`}`, L[c] ? `Лишний ${L[c][1]}` : `Лишняя буква «${c}»`);
+  if (L[s.x] && L[s.y]) return T(`It should be a ${L[s.x][1]}, not a ${L[s.y][1]}`, `Нужен ${L[s.x][1]}, а не ${L[s.y][1]}`);
+  return T(`It should be “${esc(s.x)}”, not “${esc(s.y)}”`, `Нужно «${esc(s.x)}», а не «${esc(s.y)}»`);
+};
+// r: '' input | syn | good | typo | bad | idk
+const typing = (key, r, typed = '') => {
+  const K = TY[key], w = W[4], done = r && r !== 'syn', tone = r === 'typo' ? 'good' : r, s = r === 'typo' && slip(norm(w[0]), norm(typed));
+  const mood = r === 'good' ? r : '', shown = typed.trim();
+  const q = K.ear && !done ? `<button class="say gap2" aria-label="${T('Play again','Послушать ещё раз')}">${I('say')}</button>` : big(w[1].RU) + `<p class="sub">${Object.values(w[1]).slice(1).map(v => `<span dir="auto">${v}</span>`).join('<br>')}</p>`;
+  const body = bubble(mood, K.ear ? T('Type what you hear','Введите, что услышали') : T('Type it in Bahasa Indonesia','Введите на Bahasa Indonesia'), q);
+  if (!done) return page({bar:bar(K.n, K.m, K.exit), kbd:1,
+    body:body + (r === 'syn' ? `<div class="gap" role="status">${note('','ok',T(`<b>${SYN}</b> is also correct, but another word is needed here. Try again.`,`<b>${SYN}</b> — тоже верно, но здесь нужно другое слово. Попробуйте ещё раз.`))}</div>` : '') + `<label class="field"><span>${T('Your answer','Ваш ответ')}</span><input class="w" data-typed value="${esc(typed)}" lang="id" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" placeholder="${T('Word or phrase','Слово или фраза')}"></label>`,
+    foot:`<div class="row2">${B('s',T('I don’t know','Не знаю'),`${key}-idk`)}<button class="btn ${typed ? 'p' : 'off'}" data-check="${key}"${typed ? '' : ' disabled'}>${T('Check','Проверить')}</button></div>`});
+  const mine = shown ? `<div class="op typed ${tone}"><span><small>${T('You typed','Вы ввели')}</small><span class="w" dir="auto">${s && s.kind === 'extra' ? hit(shown, s.t, s.gap) : esc(shown)}</span></span></div>` : '';
+  return page({bar:bar(K.n, K.m, K.exit), tone, body:body + mine,
+    res:panel_(tone, r === 'typo' ? T('Correct, with a typo','Верно, но есть опечатка') : TITLES[r], (s ? `<p>${why(s)}</p>` : r === 'bad' ? `<p>${T('Correct spelling:','Правильно пишется так:')}</p>` : '') + wordLine(w, s && s.kind !== 'extra' ? hit(w[0], s.r, s.gap) : '') + TR(w[1]) + NOTES() + (K.back && (r === 'bad' || r === 'idk') ? `<p class="sub">${K.back}</p>` : ''), r === 'typo'),
+    foot:nextB(K.next)});
+};
+const drop = (s, i) => s.slice(0, i) + s.slice(i + 1);
+const typo = { missing:() => drop(W[4][0], W[4][0].length - 3), extra:() => W[4][0].slice(0, -1) + W[4][0].slice(-2), swap:() => { const w = W[4][0]; return w.slice(0, -2) + w.slice(-1) + w.slice(-2, -1); }, wrong:() => W[4][0].slice(0, -3) + 'o' };
+const typedScreens = (g, key, name) => {
+  add(g, `${key}-q`, `${name}: empty input`, () => typing(key, ''));
+  add(g, `${key}-filled`, `${name}: a word typed`, () => typing(key, '', typo.missing()));
+  add(g, `${key}-ok`, `${name}: correct`, () => typing(key, 'good', W[4][0]));
+  add(g, `${key}-typo`, `${name}: typo, a letter is missing`, () => typing(key, 'typo', typo.missing()));
+  if (key === 'type') {
+    add(g, 'type-typo-extra', 'Typing: typo, an extra letter', () => typing(key, 'typo', typo.extra()));
+    add(g, 'type-typo-swap', 'Typing: typo, two letters swapped', () => typing(key, 'typo', typo.swap()));
+    add(g, 'type-typo-space', 'Typing: typo, a missing space in a phrase', withW4(['di dekat pintu', {RU:'возле двери',EN:'by the door'}], () => typing(key, 'typo', 'didekat pintu')));
+    add(g, 'type-typo-dash', 'Typing: typo, a hyphen instead of a space', withW4(['di mana', {RU:'где',EN:'where'}], () => typing(key, 'typo', 'di-mana')));
+    add(g, 'type-typo-hyphen', 'Typing: typo, an extra hyphen', withW4(['berangkat', {RU:'отправляться',EN:'to depart'}], () => typing(key, 'typo', 'ber-angkat')));
+  }
+  add(g, `${key}-bad`, `${name}: mistake`, () => typing(key, 'bad', typo.wrong()));
+  add(g, `${key}-idk`, `${name}: I don’t know`, () => typing(key, 'idk'));
+  if (key !== 'dict') add(g, `${key}-synonym`, `${name}: also correct, another word is needed`, () => typing(key, 'syn'));
+};
+const withW4 = (w, f) => () => { const keep = W; W = [...W]; W[4] = w; try { return f(); } finally { W = keep; } };
+typedScreens(RV, 'type', 'Typing');
 
 /* ---------- Exercises ---------- */
 const EX='Exercises';
-const off = (a, b) => `<div class="li" aria-disabled="true"><span class="g sub">${a}<br>${b}</span></div>`;
-const exlist = (nv, few) => page({left:back(T('Lesson','Параграф'),'lesson'), large:T('Exercises','Упражнения'), body:`<p class="sub">${L3}. ${few?T('All 3 words','Все 3 слова'):T('All 17 words','Все 17 слов')} ${T('in random order. Review dates do not change.','в случайном порядке. Расписание повторения не меняется.')}</p><div class="list gap">${few?off(T('Choose the translation','Выбор перевода'),T('Needs at least 4 words in the app','Нужно хотя бы 4 слова в приложении')):li(two(T('Choose the translation','Выбор перевода'),T('A word and 4 options','Слово и 4 варианта')),{to:'ex-choice'})}${li(two(T('Spelling','Написание'),T('See the translation, type the word','По переводу ввести слово')),{to:'ex-spell'})}${nv?off(T('Dictation','Диктант'),T('No voice for Bahasa Indonesia on this iPhone','На iPhone нет голоса для Bahasa Indonesia')):li(two(T('Dictation','Диктант'),T('Listen and type the word','Услышать и ввести слово')),{to:'ex-dict'})}</div>${nv?B('q',T('How to add a voice','Как установить голос'),'no-voice'):''}`});
+const exOff = (a, b) => `<div class="les off0" aria-disabled="true"><span class="g"><span class="hl">${a}</span><br><span class="sub">${b}</span></span></div>`;
+const exlist = (o = {}) => page({left:back(T('Lesson','Параграф'),'lesson'), large:T('Exercises','Упражнения'), body:`<p class="sub" style="margin-bottom:16px">${L3}. ${T('All 17 words in random order. Review dates do not change.','Все 17 слов в случайном порядке. Расписание повторения не меняется.')}</p>${o.noMain?exOff(T('Spelling','Написание'),T('No word here has a Russian translation yet. Add at least one.','Ни у одного слова нет перевода на русский. Добавьте хотя бы один.')):card(two(T('Spelling','Написание'),T('See the translation, type the word','По переводу ввести слово')),{to:'spell-q'})}${o.noVoice?exOff(T('Dictation','Диктант'),T('No voice for Bahasa Indonesia on this iPhone','На iPhone нет голоса для Bahasa Indonesia')):card(two(T('Dictation','Диктант'),T('Listen and type the word','Услышать и ввести слово')),{to:'dict-q'})}${o.noVoice?B('q',T('How to add a voice','Как установить голос'),'no-voice'):''}`});
 add(EX,'exercises','Choose an exercise', () => exlist());
-add(EX,'exercises-no-voice','Dictation without a voice', () => exlist(1));
-add(EX,'exercises-few','Fewer than 4 words', () => exlist(0, 1));
-const ex = (n, b, f) => page({left:IB('x',T('End exercise','Закончить'),'lesson'), right:`<span class="sub" style="padding-right:8px">${T(`${n} of 17`,`${n} из 17`)}</span>`, body:prog(n,17)+b, foot:f});
-const next = B('p',T('Next','Дальше'),'ex-result');
-const opt = (s, k='', ic='') => `<button class="opt ${k}"${go('ex-choice-wrong')}><span class="g">${s}</span>${ic?I(ic):''}</button>`;
-const q1 = () => ask(`<p class="wx">${W[2][0]}</p>${SAY()}`);
-add(EX,'ex-choice','Choice: question', () => ex(4,q1()+opt(W[3][1].RU)+opt(W[2][1].RU)+opt(W[5][1].RU)+opt(W[6][1].RU),'<div style="height:var(--button)"></div>'));
-add(EX,'ex-choice-wrong','Choice: mistake', () => ex(4,q1()+opt(W[3][1].RU,'no','x')+opt(W[2][1].RU,'ok','ok')+opt(W[5][1].RU)+opt(W[6][1].RU),next));
-const q2 = (v, top) => `<div class="center gap6">${top}</div>`+`<label class="field gap6"><span>Bahasa Indonesia</span><input class="w" value="${v}" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="${T('Type the word','Введите слово')}"></label>`;
-const Z = () => `<p class="t" style="font-size:1.8rem">${W[4][1].RU}</p>`;
-add(EX,'ex-spell','Spelling: input', () => ex(9,q2(W[4][0].slice(0,-1),Z()),B('p',T('Check','Проверить'),'ex-spell-wrong')));
-add(EX,'ex-spell-wrong','Spelling: mistake', () => ex(9,q2(TYPO,Z()).replace('class="field','class="field err')+`<div class="note b0 gap">${I('x')}<span>${T('Correct answer:','Правильно:')}<br><span class="wl">${W[4][0]}</span></span></div>`,next));
-add(EX,'ex-spell-right','Spelling: correct', () => ex(9,q2(W[4][0],Z())+`<div class="note g0 gap">${I('ok')}<span>${T('Correct','Верно')}</span></div>`,next));
-add(EX,'ex-dict','Dictation', () => ex(2,`<button class="say" aria-label="${T('Play again','Послушать ещё раз')}">${I('say')}</button>`+q2('',''),B('off',T('Check','Проверить'),'ex-spell-wrong')));
-add(EX,'ex-result','Result', () => page({title:T('Spelling','Написание'), large:T('14 of 17 correct','Верно 14 из 17'), body:`<h2 style="margin-top:0">${T('Mistakes','Ошибки')}</h2><div class="list">${[4,3,6].map(i=>wrow(W[i])).join('')}</div>`, foot:B('p',T('Finish','Готово'),'lesson')+B('q',T('Start over','Пройти ещё раз'),'exercises')}));
+add(EX,'exercises-no-voice','Dictation without a voice', () => exlist({noVoice:1}));
+add(EX,'exercises-no-main','Spelling without main translations', () => exlist({noMain:1}));
+typedScreens(EX, 'spell', 'Spelling');
+typedScreens(EX, 'dict', 'Dictation');
+const again2 = B('q',T('Start over','Пройти ещё раз'),'spell-q');
+add(EX,'ex-result','Result with mistakes', () => page({title:T('Spelling','Написание'), large:T('14 of 17 correct','Верно 14 из 17'), body:`<h2 style="margin-top:0">${T('Mistakes','Ошибки')}</h2>${[4,3,6].map(i=>wcard(W[i])).join('')}`, foot:B('p',T('Finish','Готово'),'lesson')+again2}));
+add(EX,'ex-result-all','Result without mistakes', () => page({title:T('Spelling','Написание'), body:`<div class="hop">${empty(T('All 17 words correct','Все 17 слов верно'),T('You are ready for class.','Можно идти на урок.'),`<div class="duo">${blob('blot','good')}${sparks}</div>`)}</div>`, foot:B('p',T('Finish','Готово'),'lesson')+again2}));
 
 /* ---------- Texts ---------- */
 const TX='AI texts';
-add(TX,'text-new','Length', () => page({left:cancel('lesson-texts'), title:T('New text','Новый текст'), body:`<p>${T('The AI will write a text using the words from this lesson.','ИИ напишет текст со словами этого параграфа.')}</p><h2>${T('Length','Длина')}</h2><div role="radiogroup"><button class="opt sel" role="radio" aria-checked="true"><span class="g">${two(T('Short','Короткий'),T('About 80 words','Около 80 слов'))}</span>${I('ok','ti')}</button><button class="opt" role="radio" aria-checked="false"><span class="g">${two(T('Medium','Средний'),T('About 200 words','Около 200 слов'))}</span></button></div>`, foot:B('p',T('Next','Дальше'),'text-send')}));
-add(TX,'text-send','What will be sent', () => page({title:T('What the AI will get','Что уйдёт в ИИ'), body:sendBody(`<h2>${T('17 words with translations','17 слов с переводом')}</h2><div class="list">${W.slice(0,5).map(w=>`<div class="li" style="min-height:44px;padding:8px 0"><span class="g w">${w[0]}</span><span class="v">${w[1].RU}</span></div>`).join('')}</div>${B('q',T('Show all 17','Показать все 17'))}<h2 style="margin-top:8px">${T('Languages and length','Языки и длина')}</h2><p>Bahasa Indonesia → Русский, ${T('short','короткий')}</p>`), foot:sendFoot('text-writing','lesson-texts')}));
-add(TX,'text-writing','Writing', () => page({body:`<div class="mid0"><i class="strip0"></i><p class="t">${T('Writing a text','Пишем текст')}</p><p class="sub">${T('This can take a minute.','Это может занять минуту.')}</p><div class="bar gap6" role="progressbar"><i style="width:45%"></i></div></div>`, foot:B('q',T('Cancel','Отмена'),'lesson-texts')}));
+add(TX,'text-new','Length', () => page({work:1, left:cancel('lesson-texts'), title:T('New text','Новый текст'), body:`<p>${T('The AI will write a text using the words from this lesson.','ИИ напишет текст со словами этого параграфа.')}</p><h2>${T('Length','Длина')}</h2><div role="radiogroup"><button class="opt sel" role="radio" aria-checked="true"><span class="g">${two(T('Short','Короткий'),T('About 80 words','Около 80 слов'))}</span>${I('ok','ti')}</button><button class="opt" role="radio" aria-checked="false"><span class="g">${two(T('Medium','Средний'),T('About 200 words','Около 200 слов'))}</span></button></div>`, foot:B('p',T('Next','Дальше'),'text-send')}));
+add(TX,'text-send','What will be sent', () => page({work:1, title:T('What the AI will get','Что уйдёт в ИИ'), body:sendBody(`<h2>${T('17 words with translations','17 слов с переводом')}</h2><div class="grp">${W.slice(0,5).map(w=>`<div class="li" style="min-height:44px;padding:8px 0"><span class="g w">${w[0]}</span><span class="v">${w[1].RU}</span></div>`).join('')}</div>${B('q',T('Show all 17','Показать все 17'))}<h2 style="margin-top:8px">${T('Languages and length','Языки и длина')}</h2><p>Bahasa Indonesia → Русский, ${T('short','короткий')}</p>`), foot:sendFoot('text-writing','lesson-texts')}));
+add(TX,'text-writing','Writing', () => page({body:empty(T('Writing a text','Пишем текст'),T('This can take a minute.','Это может занять минуту.')).replace(/<\/div>$/, `<div class="bar gap6" role="progressbar" aria-label="${T('Writing a text','Пишем текст')}"><i class="wait"></i></div></div>`), foot:B('q',T('Cancel','Отмена'),'lesson-texts')}));
 const m = (w, on) => `<mark class="${on?'on':''}" role="button" tabindex="0"${go('text-word')}>${w}</mark>`;
 const story = on => `<p class="read">Pagi ini ${m(W[5][0])} gelap. Rina ${m(W[3][0])} bangun dan lupa membawa ${m(W[0][0],on)}. Ia ${m(W[2][0])} ke pasar dengan sepeda. Di jalan, ${m(W[1][0])} turun dan Rina ${m(W[6][0])}. Seorang nenek membuka ${m(W[4][0])} dan memanggilnya. “Masuk dulu,” kata nenek itu. Mereka minum teh sampai ${m(W[1][0])} berhenti.</p>`;
-const text = (o={}) => page({left:back(T('Texts','Тексты'),'lesson-texts'), right:SAY(), over:o.over, body:`<h1 class="wl" style="margin-bottom:8px">${TITLE}</h1><p class="sub" style="margin-bottom:16px">${T('12 of 17 words used','Использовано 12 из 17 слов')}</p>${story(o.on)}${o.tr?`<div class="list gap6" style="padding-top:16px"><p>Этим утром небо тёмное. Рина проспала и забыла взять зонт. Она отправилась на рынок на велосипеде. По дороге пошёл дождь, и Рина промокла. Бабушка открыла окно и позвала её. «Зайди сначала», — сказала она. Они пили чай, пока дождь не закончился.</p></div>`:''}`,
-  foot:o.saved?`<div class="row2">${B('s',o.tr?T('Hide translation','Скрыть перевод'):T('Translation','Перевод'),o.tr?'text':'text-translation')}${B('d',T('Delete','Удалить'),'lesson-texts')}</div>`:B('p',T('Save to lesson','Сохранить в параграф'),'text')+`<div class="row2">${B('s',T('Translation','Перевод'),'text-translation')}${B('s',T('Rewrite','Заново'),'text-send')}</div>`});
+const text = (o={}) => page({work:1, left:back(T('Texts','Тексты'),'lesson-texts'), right:SAY(T('text','текст')), over:o.over, body:`<h1 class="wl" style="margin-bottom:8px">${TITLE}</h1><p class="sub" style="margin-bottom:16px">${T('12 of 17 words used','Использовано 12 из 17 слов')}</p>${story(o.on)}${o.tr?`<div class="gap6" style="padding-top:16px"><p>Этим утром небо тёмное. Рина проспала и забыла взять зонт. Она отправилась на рынок на велосипеде. По дороге пошёл дождь, и Рина промокла. Бабушка открыла окно и позвала её. «Зайди сначала», — сказала она. Они пили чай, пока дождь не закончился.</p></div>`:''}`,
+  foot:o.saved?`<div class="row2">${B('s',o.tr?T('Hide translation','Скрыть перевод'):T('Translation','Перевод'),o.tr?'text':'text-translation')}${B('d',T('Delete','Удалить'),'text-delete')}</div>`:B('p',T('Save to lesson','Сохранить в параграф'),'text')+`<div class="row2">${B('s',T('Translation','Перевод'),'text-translation')}${B('s',T('Rewrite','Заново'),'text-send')}</div>`});
 add(TX,'text-draft','New text, not saved', () => text());
 add(TX,'text','Saved text', () => text({saved:1}));
-add(TX,'text-word','Tap on a word', () => text({saved:1,on:1,over:`<div class="ov" style="background:none"><div class="sheet"><div class="row2" style="align-items:center"><p class="wl" style="flex:1">${W[0][0]}</p>${SAY()}${IB('x',T('Close','Закрыть'),'text')}</div>${TR(W[0][1])}</div></div>`}));
+add(TX,'text-word','Tap on a word', () => text({saved:1,on:1,over:`<div class="ov" style="background:none"><div class="sheet"><div class="row2" style="align-items:center"><p class="wl" style="flex:1">${W[0][0]}</p>${SAY(W[0][0])}${IB('x',T('Close','Закрыть'),'text')}</div>${TR(W[0][1])}</div></div>`}));
+add(TX,'text-delete','Delete a text', () => text({saved:1,over:alert_(T('Delete this text?','Удалить текст?'),T('The words of the lesson will stay.','Слова параграфа останутся.'),B('d',T('Delete','Удалить'),'lesson-texts')+B('q',T('Cancel','Отмена'),'text'))}));
 add(TX,'text-translation','Translation', () => text({saved:1,tr:1}));
 
 /* ---------- Settings ---------- */
 const ST='Settings';
-const settings = over => page({grouped:true, nav:false, tab:2, over, large:T('Settings','Настройки'), body:`<div class="grp">${li(T('Learning','Изучаемый язык'),{v:'Bahasa Indonesia',to:'locked'})}${li(T('Translations','Языки перевода'),{v:'Русский, English',to:'hints'})}${li(T('App language','Язык приложения'),{v:T('System','Как в системе'),to:'settings'})}</div>
+const settings = over => page({work:1, nav:false, tab:2, over, large:T('Settings','Настройки'), body:`<div class="grp">${li(T('Learning','Изучаемый язык'),{v:'Bahasa Indonesia',to:'locked'})}${li(T('Translations','Языки перевода'),{v:'Русский, English',to:'hints'})}${li(T('App language','Язык приложения'),{v:T('System','Как в системе'),to:'settings'})}</div>
   <h2>${T('Review','Повторение')}</h2><div class="grp">${li(T('New cards per day','Новых карточек в день'),{v:20,to:'settings'})}</div><h2>${T('AI','ИИ')}</h2><div class="grp">${li(T('Provider and key','Провайдер и ключ'),{v:PROV,to:'ai'})}</div>
   <h2>${T('Backup','Резервная копия')}</h2><div class="grp">${li(T('Export to a file','Экспорт в файл'),{ic:'up',to:'settings'})}${li(T('Restore from a file','Восстановить из файла'),{ic:'down',to:'import'})}</div><p class="foot">${T('Last export: December 20. The AI key and photos are not included.','Последний экспорт: 20 декабря. Ключ ИИ и фото в файл не входят.')}</p>`});
 add(ST,'settings','Settings', () => settings());
 add(ST,'locked','Learning language is locked', () => settings(alert_(T('This language can’t be changed yet','Сейчас этот язык нельзя сменить'),T('You already have lessons in Bahasa Indonesia. The language can only be changed while there are no lessons.','У вас есть параграфы на Bahasa Indonesia. Сменить язык можно, только пока параграфов нет.'),B('q',T('OK','Понятно'),'settings'))));
-const hints = over => page({grouped:true, over, left:back(T('Settings','Настройки'),'settings'), large:T('Translations','Языки перевода'), body:`<div class="grp">${hintRows(true)}</div><p class="foot">${T('The first language is the main one. In a new language, translations start empty and are filled in by hand.','Первый язык — основной. У нового языка переводы пустые, их нужно заполнить вручную.')}</p>${B('q',T('Add a language','Добавить язык'),'hint-add','plus')}`});
+const hints = over => page({work:1, over, left:back(T('Settings','Настройки'),'settings'), large:T('Translations','Языки перевода'), body:`<div class="grp">${hintRows(true)}</div><p class="foot">${T('The first language is the main one. In a new language, translations start empty and are filled in by hand.','Первый язык — основной. У нового языка переводы пустые, их нужно заполнить вручную.')}</p>${B('q',T('Add a language','Добавить язык'),'hint-add','plus')}`});
 add(ST,'hints','Hint languages', () => hints());
-add(ST,'hint-add','Add a hint language', () => page({left:cancel('hints'), title:T('Add a language','Добавить язык'), body:langList()}));
+add(ST,'hint-add','Add a hint language', () => page({work:1, left:cancel('hints'), title:T('Add a language','Добавить язык'), body:langList()}));
 add(ST,'hint-delete','Remove a hint language', () => hints(alert_(T('Remove English?','Удалить английский?'),T('All translations into English will be deleted.','Все переводы на английский удалятся.'),B('d',T('Remove','Удалить'),'hints')+B('q',T('Cancel','Отмена'),'hints'))));
-const ai = (o) => page({grouped:true, left:back(T('Settings','Настройки'),'settings'), large:T('AI','ИИ'), body:keyForm(o.v,o.err)+(o.ok?`<div class="gap">${note('g0','ok',T('The key works','Ключ работает'))}</div>`:'')+`<div class="gap">${B('s',T('Check key','Проверить ключ'))}${B('d',T('Delete key','Удалить ключ'))}</div><p class="foot gap2">${T('The key stays in the Keychain and is sent only to the chosen provider.','Ключ хранится в Связке ключей и уходит только выбранному провайдеру.')}</p>`});
+const ai = (o) => page({work:1, left:back(T('Settings','Настройки'),'settings'), large:T('AI','ИИ'), body:keyForm(o.v,o.err)+(o.ok?`<div class="gap">${note('g0','ok',T('The key works','Ключ работает'))}</div>`:'')+`<div class="gap">${B('s',T('Check key','Проверить ключ'))}${B('d',T('Delete key','Удалить ключ'))}</div><p class="foot gap2">${T('The key stays in the Keychain and is sent only to the chosen provider.','Ключ хранится в Связке ключей и уходит только выбранному провайдеру.')}</p>`});
 add(ST,'ai','AI key saved and checked', () => ai({v:'•••• 4f7Q',ok:1}));
 add(ST,'ai-bad','AI key rejected', () => ai({v:'•••• 4f7Q',err:T('The provider rejected this key. Paste it again.','Провайдер не принял ключ. Вставьте его ещё раз.')}));
-add(ST,'import','Restore confirmation', () => settings(sheet(`<p class="t">${T('Replace everything with this copy?','Заменить всё этой копией?')}</p><div class="gap2">${li(T('Copy made','Копия от'),{v:T('December 20, 2026','20 декабря 2026')})}${li(T('Lessons','Параграфы'),{v:3})}${li(T('Words','Слова'),{v:55})}</div><p class="gap">${T('Everything now in the app will be deleted. You can’t undo this.','Всё, что сейчас есть в приложении, удалится. Отменить это нельзя.')}</p><div class="gap">${B('s bad',T('Replace','Заменить'),'settings')}${B('q',T('Cancel','Отмена'),'settings')}</div>`)));
+add(ST,'import','Restore confirmation', () => settings(sheet(`<p class="t">${T('Replace everything with this copy?','Заменить всё этой копией?')}</p><div class="gap2">${li(T('Copy made','Копия от'),{v:T('December 20, 2026','20 декабря 2026')})}${li(T('Lessons','Параграфы'),{v:3})}${li(T('Words','Слова'),{v:55})}</div><p class="gap">${T('Everything now in the app will be deleted. You can’t undo this.','Всё, что сейчас есть в приложении, удалится. Отменить это нельзя.')}</p><div class="gap">${B('s',T('Save a copy first','Сначала сохранить копию'),'settings','up')}${B('d',T('Replace','Заменить'),'settings')}${B('q',T('Cancel','Отмена'),'settings')}</div>`)));
 add(ST,'import-error','Restore failed', () => settings(alert_(T('Can’t open this file','Не получилось открыть файл'),T('It is damaged or is not an OpenPagelex copy. Your data has not changed.','Он повреждён или это не копия OpenPagelex. Ваши данные не изменились.'),B('q',T('Choose another file','Выбрать другой файл'),'import')+B('q',T('Close','Закрыть'),'settings'))));
 add(ST,'import-newer','Copy from a newer version', () => settings(alert_(T('This copy needs a newer app','Нужна новая версия приложения'),T('The copy was made in a newer version of OpenPagelex. Update the app and try again. Your data has not changed.','Копия сделана в более новой версии OpenPagelex. Обновите приложение и повторите. Ваши данные не изменились.'),B('q',T('OK','Понятно'),'settings'))));
-add(ST,'no-voice','No system voice', () => page({left:back(T('Back','Назад'),'exercises-no-voice'), large:T('Add a voice','Как установить голос'), body:`<p>${T('This iPhone has no Bahasa Indonesia voice, so Listen cards and Dictation are off.','На iPhone нет голоса для Bahasa Indonesia, поэтому карточки «На слух» и «Диктант» выключены.')}</p><ol class="gap">${[T('Open iPhone Settings.','Откройте Настройки iPhone.'),T('Go to Accessibility and find the spoken content section.','Зайдите в «Универсальный доступ» и найдите раздел озвучивания текста.'),T('Open Voices, choose Bahasa Indonesia and download a voice.','Откройте «Голоса», выберите Bahasa Indonesia и загрузите голос.'),T('Come back here. Audio will turn on by itself.','Вернитесь сюда. Озвучка включится сама.')].map(s=>`<li>${s}</li>`).join('')}</ol>`}));
+add(ST,'no-voice','No system voice', () => page({work:1, left:back(T('Back','Назад'),'exercises-no-voice'), large:T('Add a voice','Как установить голос'), body:`<p>${T('This iPhone has no Bahasa Indonesia voice, so Listen cards and Dictation are off.','На iPhone нет голоса для Bahasa Indonesia, поэтому карточки «На слух» и «Диктант» выключены.')}</p><ol class="gap">${[T('Open iPhone Settings.','Откройте Настройки iPhone.'),T('Go to Accessibility and find the spoken content section.','Зайдите в «Универсальный доступ» и найдите раздел озвучивания текста.'),T('Open Voices, choose Bahasa Indonesia and download a voice.','Откройте «Голоса», выберите Bahasa Indonesia и загрузите голос.'),T('Come back here. Audio will turn on by itself.','Вернитесь сюда. Озвучка включится сама.')].map(s=>`<li>${s}</li>`).join('')}</ol>`}));
 
 /* ---------- Edge data: the same screens with the longest texts ---------- */
 const word40 = 'mempertanggungjawabkankeberlangsungannya', wordRu40 = 'водогрязеторфопарафинолечебницастроитель', word40En = 'counterinterdisciplinaryrepresentational';
 const phrase80 = 'payung besar yang selalu berdiri di dekat pintu agar tidak lupa saat hujan turun', phraseRu80 = 'огромный зонт, который всегда стоит у двери, чтобы не забыть перед летним ливнем', phrase80En = 'a big umbrella that always stands by the door so nobody forgets it when it rains';
-const fill = (w, tr) => ({W:W.map(() => [w, tr]), L3:w, TITLE:w, NOTE:tr.RU, TYPO:w.slice(0,-2) + w.slice(-1)});
-const withData = (d, f) => () => { const keep = [W,L3,TITLE,NOTE,TYPO]; ({W,L3,TITLE,NOTE,TYPO} = d); try { return f(); } finally { [W,L3,TITLE,NOTE,TYPO] = keep; } };
-const EDGE = ['today','lessons','lesson','lesson-texts','lesson-menu','word-edit','word-delete','check','review-q','review-a','review-recall','review-recall-a','review-listen-a','exercises','ex-choice','ex-choice-wrong','ex-spell','ex-spell-wrong','ex-result','text-send','text','text-word'].map(id => S.find(s => s.id === id));
+const fill = (w, tr) => ({W:W.map((x, i) => i % 4 && i < 4 ? x : [w, tr]), L3:w, TITLE:w, NOTE:tr.RU});
+const withData = (d, f) => () => { const keep = [W,L3,TITLE,NOTE]; ({W,L3,TITLE,NOTE} = {W,L3,TITLE,NOTE,...d}); try { return f(); } finally { [W,L3,TITLE,NOTE] = keep; } };
+const EDGE = ['today','lessons','lesson','lesson-texts','lesson-menu','word-edit','word-delete','check','review-q','review-ok','review-bad','recall-q','recall-ok','listen-ok','type-filled','type-ok','type-typo','type-typo-extra','type-bad','exercises','ex-result','text-send','text','text-word'].map(id => S.find(s => s.id === id));
 for (const [g, id, d] of [['Edge data: 40-letter word','word40',fill(word40,{RU:wordRu40,EN:word40En})],['Edge data: 80-character phrase, 4 hint languages','phrase80',fill(phrase80,{RU:phraseRu80,EN:phrase80En,AR:'مظلة كبيرة تقف دائما بجانب الباب حتى لا ينساها أحد عند هطول المطر',JA:'雨の日に忘れないようにいつもドアのそばに立ててある大きな傘'})]])
   EDGE.forEach(s => add(g, `${id}-${s.id}`, s.name, withData(d, s.f)));
+const W52 = Array.from({length:52}, (_, i) => W[i % W.length]);
+for (const id of ['lesson','check']) add('Edge data: 52 words', `long-${id}`, S.find(s => s.id === id).name, withData({W:W52}, S.find(s => s.id === id).f));
 [word40,wordRu40,word40En].forEach(w => console.assert(w.length === 40, 'not 40', w.length, w));
 [phrase80,phraseRu80,phrase80En].forEach(w => console.assert(w.length === 80, 'not 80', w.length, w));
 
@@ -203,22 +357,51 @@ paint(); dark.onchange = paint;
 root.lang = ru ? 'ru' : 'en';
 root.style.fontSize = 17 * (+q.get('scale') || 1) + 'px';
 const all = q.get('view') === 'all', one = S.find(s => s.id === q.get('screen')) || S.find(s => s.id === 'today');
-const url = o => { const n = new URLSearchParams(q); for (const k in o) o[k] ? n.set(k, o[k]) : n.delete(k); return '?' + n; };
+const url = o => { const n = new URLSearchParams(q); n.delete('from'); n.delete('typed'); for (const k in o) o[k] ? n.set(k, o[k]) : n.delete(k); return '?' + n; };
 const pick = (label, key, opts) => `<div role="group" aria-label="${label}">${opts.map(([v, t]) => `<a href="${url({[key]:v})}" data-key="${key}" data-v="${v}"${(q.get(key) || '') === v ? ' aria-current="true"' : ''}>${t}</a>`).join('')}</div>`;
-const panel = `<nav class="viewer" aria-label="${T('Prototype viewer','Просмотр прототипа')}">${pick(T('Screens','Экраны'),'view',[['',T('One screen','Один экран')],['all',T('All screens','Все экраны')]])}${pick(T('Theme','Тема'),'theme',[['','System'],['light','Light'],['dark','Dark']])}${pick(T('Language','Язык'),'lang',[['','RU'],['en','EN']])}${pick(T('Text size','Размер шрифта'),'scale',[['',T('Regular text','Обычный шрифт')],['1.5',T('Large text','Крупный шрифт')]])}</nav>`;
-document.body.innerHTML = panel + (all ? `<div class="gal">${S.map((s,i)=>`${i&&S[i-1].g===s.g?'':`<h2>${s.g}</h2>`}<figure id="${s.id}"><figcaption><a href="${url({view:'',screen:s.id})}">${s.name}</a> <span class="foot">${s.id}</span></figcaption>${s.f()}</figure>`).join('')}</div>` : one.f());
+const steps = [['today',T('All ahead','Всё впереди')],['today-half',T('Half','Половина')],['today-few',T('Almost done','Почти всё')],['today-done',T('Done','Готово')]];
+const panel = `<nav class="viewer" aria-label="${T('Prototype viewer','Просмотр прототипа')}">${pick(T('Screens','Экраны'),'view',[['',T('One screen','Один экран')],['all',T('All screens','Все экраны')]])}${pick(T('Theme','Тема'),'theme',[['','System'],['light','Light'],['dark','Dark']])}${pick(T('Language','Язык'),'lang',[['','RU'],['en','EN']])}${pick(T('Text size','Размер шрифта'),'scale',[['',T('Regular text','Обычный шрифт')],['1.5',T('Large text','Крупный шрифт')]])}<div role="group" aria-label="${T('Blot on Today','Клякса на «Сегодня»')}">${steps.map(([id, t]) => `<a href="${url({view:'', screen:id, from:!all && DAY[one.id] ? one.id : ''})}"${!all && one.id === id ? ' aria-current="true"' : ''}>${t}</a>`).join('')}</div></nav>`;
+const typed = q.get('typed'), key = typed && one.id.split('-')[0];
+const render = () => { if (!typed || !TY[key]) return one.f(); const v = judge(W[4][0], typed); return typing(key, {ok:'good', synonym:'syn'}[v] || v, v === 'synonym' ? '' : typed); };
+document.body.innerHTML = panel + (all ? `<div class="gal">${S.map((s,i)=>`${i&&S[i-1].g===s.g?'':`<h2>${s.g}</h2>`}<figure id="${s.id}"><figcaption><a href="${url({view:'',screen:s.id})}">${s.name}</a> <span>${s.id}</span></figcaption>${s.f()}</figure>`).join('')}</div>` : render());
 if (all && q.get('screen')) document.getElementById(one.id).scrollIntoView();
+
+// bars get their material once something scrolls under them; a long answer opens with the panel in view
+document.querySelectorAll('.scroll').forEach(c => {
+  c.onscroll = () => { c.classList.toggle('scrolled', c.scrollTop > 4); c.classList.toggle('more', c.scrollTop + c.clientHeight < c.scrollHeight - 4); }; c.onscroll();
+  const res = c.querySelector('.res'); if (!res || c.scrollHeight <= c.clientHeight) return; // fits
+  c.scrollTop = Math.min(res.offsetTop - c.clientHeight * .3, c.scrollHeight);
+});
+// the Today blot shrinks from the step you came from to the current one, 0.9 s; at once when motion is reduced
+const from = DAY[q.get('from')] && DAY[one.id] && share(q.get('from')), still = matchMedia('(prefers-reduced-motion:reduce)').matches;
+if (!all && from && from > share(one.id) && !still) {
+  const to = share(one.id), box = document.querySelector('.pool'), main = box.querySelector('.main'), t0 = performance.now() + 450;
+  box.classList.remove('hop'); box.classList.add('fresh');
+  const paintBlot = v => { main.style.setProperty('--k', blotScale(v)); main.querySelector('svg').outerHTML = dayBlot(v); };
+  paintBlot(from);
+  const tick = now => {
+    const p = clamp((now - t0) / 900), e = p < .5 ? 4 * p ** 3 : 1 - (2 - 2 * p) ** 3 / 2; paintBlot(p === 1 ? to : lerp(from, Math.max(to, .001), e));
+    if (p < 1) requestAnimationFrame(tick); else if (!to) box.classList.add('hop');
+  };
+  requestAnimationFrame(tick);
+}
+document.addEventListener('input', e => { if (!e.target.matches('[data-typed]')) return; const b = e.target.closest('.phone').querySelector('[data-check]'), on = !!e.target.value.trim(); b.disabled = !on; b.classList.toggle('p', on); b.classList.toggle('off', !on); });
+document.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.matches('[data-typed]')) e.target.closest('.phone').querySelector('[data-check]').click(); });
 document.addEventListener('click', e => {
   const v = e.target.closest('.viewer a');
-  if (v && all) { // keep the place in the gallery: remember the current screen or the first visible one
+  if (v && all && v.dataset.key) { // keep the place in the gallery: remember the current screen or the first visible one
     const f = [document.getElementById(one.id), ...document.querySelectorAll('figure')].find(f => { const r = f.getBoundingClientRect(); return r.bottom > innerHeight / 2 && r.top < innerHeight; });
     if (scrollY > 200 && f) { e.preventDefault(); location = url({screen:f.id, [v.dataset.key]:v.dataset.v}); }
     return;
   }
+  const c = e.target.closest('[data-check]');
+  if (c) return all ? document.getElementById(c.dataset.check + '-typo').scrollIntoView({behavior:'smooth'}) : void (location = url({screen:c.dataset.check + '-q', typed:c.closest('.phone').querySelector('[data-typed]').value}));
   const b = e.target.closest('[data-go]'); if (!b) return;
   if (all) return document.getElementById(b.dataset.go).scrollIntoView({behavior:'smooth',inline:'center'});
-  const to = url({screen:b.dataset.go});
-  if (b.matches('.cover')) { b.closest('.phone').classList.add('go'); setTimeout(() => location = to, 220); } else location = to;
+  const to = b.dataset.go; // leaving a session for Today: the blot remembers how the day looked before it
+  location = url({screen:to, from:/^(review|recall|listen|type)-/.test(one.id) && DAY[to] ? (to === 'today-done' ? 'today-few' : to === 'today-few' ? 'today-half' : 'today') : ''});
 });
-// self-check: every link leads to a real screen
+// self-check: every link leads to a real screen, ids are unique, the blot only gets smaller
 document.querySelectorAll('[data-go]').forEach(b => console.assert(S.some(s => s.id === b.dataset.go), 'dead link', b.dataset.go));
+console.assert(new Set(S.map(s => s.id)).size === S.length, 'duplicate screen id');
+console.assert(blotScale(share('today')) === blotScale(share('today-200')) && blotScale(.5) > blotScale(.125) && blotScale(.125) > blotScale(0), 'blot scale');
