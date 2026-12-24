@@ -441,6 +441,84 @@
   "incorrect": "Incorrect",
   "hereItIs": "Here it is",
   "comesBack": "This word will come back in this session.",
+  "typeIn": "Type it in {language}",
+  "@typeIn": {
+    "placeholders": {
+      "language": {
+        "type": "String"
+      }
+    }
+  },
+  "wordOrPhrase": "Word or phrase",
+  "check": "Check",
+  "youTyped": "You typed",
+  "alsoCorrect": "“{word}” is also correct, but another word is needed here. Try again.",
+  "@alsoCorrect": {
+    "placeholders": {
+      "word": {
+        "type": "String"
+      }
+    }
+  },
+  "correctWithTypo": "Correct, with a typo",
+  "correctSpelling": "Correct spelling:",
+  "comesBackWithOptions": "It will come back in this session with answer options.",
+  "typoMissing": "{kind, select, space{Missing space} hyphen{Missing hyphen} letter{Missing letter “{text}”} other{Missing “{text}”}}",
+  "@typoMissing": {
+    "placeholders": {
+      "kind": {
+        "type": "String"
+      },
+      "text": {
+        "type": "String"
+      }
+    }
+  },
+  "typoExtra": "{kind, select, space{Extra space} hyphen{Extra hyphen} letter{Extra letter “{text}”} other{Extra character “{text}”}}",
+  "@typoExtra": {
+    "placeholders": {
+      "kind": {
+        "type": "String"
+      },
+      "text": {
+        "type": "String"
+      }
+    }
+  },
+  "typoReplaced": "It should be {rightKind, select, space{a space} hyphen{a hyphen} other{“{right}”}}, not {typedKind, select, space{a space} hyphen{a hyphen} other{“{typed}”}}",
+  "@typoReplaced": {
+    "placeholders": {
+      "rightKind": {
+        "type": "String"
+      },
+      "right": {
+        "type": "String"
+      },
+      "typedKind": {
+        "type": "String"
+      },
+      "typed": {
+        "type": "String"
+      }
+    }
+  },
+  "typoSwapped": "You swapped {firstKind, select, space{the space} hyphen{the hyphen} other{“{first}”}} and {secondKind, select, space{the space} hyphen{the hyphen} other{“{second}”}}",
+  "@typoSwapped": {
+    "placeholders": {
+      "firstKind": {
+        "type": "String"
+      },
+      "first": {
+        "type": "String"
+      },
+      "secondKind": {
+        "type": "String"
+      },
+      "second": {
+        "type": "String"
+      }
+    }
+  },
   "noteText": "Note: {note}",
   "@noteText": {
     "placeholders": {
