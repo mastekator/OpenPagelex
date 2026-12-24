@@ -148,6 +148,8 @@ class Speech extends ChangeNotifier {
 
   Future<void> _play(_Phrase phrase, File recording) async {
     if (!recording.existsSync()) {
+      // The previous word would go on sounding while this one is requested.
+      _channel.invokeMethod<void>('stop').ignore();
       final failure = await _requestOnce(recording, phrase.text).timeout(
         const Duration(seconds: 4),
         onTimeout: () {

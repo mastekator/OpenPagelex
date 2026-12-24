@@ -296,6 +296,24 @@ void main() {
       expect([sent.length, phone.played.length, phone.words], [1, 3, isEmpty]);
     });
 
+    testWidgets('the previous word is silent while a new one is requested', (
+      t,
+    ) async {
+      final (phone, speech) = await on(t);
+      sayWord(speech, 'aba');
+      await t.pump();
+      await phone.started();
+      final answer = Completer<http.Response>();
+      respond = (_) => answer.future;
+      sayWord(speech, 'ebe');
+      await t.pump();
+      expect((phone.played.length, phone.calls.last.method), (1, 'stop'));
+      answer.complete(voiceAnswer());
+      await t.pump();
+      expect(phone.played.length, 2);
+      await phone.finished('spoken');
+    });
+
     testWidgets('two taps in a row make one request', (t) async {
       final answer = Completer<http.Response>();
       respond = (_) => answer.future;
@@ -553,9 +571,10 @@ void main() {
       );
       await phone.finished('spoken');
 
+      final stops = phone.count('stop');
       sayWord(speech, 'aba');
       await t.pump(const Duration(seconds: 4));
-      expect((phone.words.length, phone.count('stop')), (2, 1));
+      expect((phone.words.length, phone.count('stop')), (2, stops + 1));
       expect((sent.length, phone.played.last.existsSync()), (1, true));
       await phone.finished('spoken');
     });
