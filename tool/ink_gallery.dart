@@ -10,10 +10,13 @@ import 'package:flutter/cupertino.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:openpagelex/app.dart';
 import 'package:openpagelex/app_scope.dart';
+import 'package:openpagelex/data/languages.dart';
+import 'package:openpagelex/data/store.dart';
 import 'package:openpagelex/ink/ink_body.dart';
 import 'package:openpagelex/ink/ink_stage.dart';
 import 'package:openpagelex/theme/theme.dart';
 import 'package:openpagelex/widgets/app_page.dart';
+import 'package:sqlite3/sqlite3.dart' show sqlite3;
 
 const _auto = bool.fromEnvironment('AUTO');
 
@@ -28,7 +31,11 @@ const _poses = {
 InkPose _day(double left) => InkPose.day(left, numberOutside: left < .75);
 
 void main() => runApp(
-  const AppScope(child: OpenPagelexApp(home: _auto ? _Live() : _Gallery())),
+  AppScope(
+    store: Store(sqlite3.openInMemory(), now: DateTime.now),
+    languages: const Languages([]),
+    child: const OpenPagelexApp(home: _auto ? _Live() : _Gallery()),
+  ),
 );
 
 class _Gallery extends StatelessWidget {
@@ -51,6 +58,8 @@ class _Gallery extends StatelessWidget {
         // own still pose.
         AppScopeData(
           now: scope.now,
+          store: scope.store,
+          languages: scope.languages,
           reduceMotion: true,
           reduceTransparency: scope.reduceTransparency,
           child: Column(
