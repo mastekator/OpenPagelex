@@ -1,0 +1,424 @@
+import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
+import 'dart:typed_data';
+
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/io_client.dart';
+import 'package:http/testing.dart';
+import 'package:openpagelex/ai/ai_client.dart';
+import 'package:openpagelex/ai/ai_keys.dart';
+import 'package:openpagelex/ai/providers.dart';
+import 'package:openpagelex/data/models.dart';
+import 'package:openpagelex/data/store.dart';
+import 'package:sqlite3/sqlite3.dart';
+
+// All words, languages and keys are made up. No test reaches a real provider.
+const _urls = {
+  AiProvider.google: 'https://generativelanguage.googleapis.com/v1beta/openai',
+  AiProvider.anthropic: 'https://api.anthropic.com/v1',
+  AiProvider.openai: 'https://api.openai.com/v1',
+};
+
+const _hints = [(code: 'aa', name: 'Hintish'), (code: 'bb', name: 'Otherish')];
+
+String _keyOf(AiProvider provider) => 'key-of-${provider.name}';
+
+String _completion(Object content) => jsonEncode({
+  'choices': [
+    {
+      'message': {'content': jsonEncode(content)},
+      'finish_reason': 'stop',
+    },
+  ],
+});
+
+final _words = _completion({'title': 'Lesson 3', 'items': <Object>[]});
+
+Matcher _fails(AiFailure failure) => throwsA(
+  isA<AiException>().having((error) => error.failure, 'failure', failure),
+);
+
+Future<void> _read(
+  http.Client client, {
+  AiProvider provider = AiProvider.google,
+  Future<void>? cancel,
+}) async {
+  await AiClient(client, const AiKeys()).readWords(
+    provider: provider,
+    model: provider.models.first,
+    photos: [
+      Uint8List.fromList([1, 2, 3]),
+      Uint8List.fromList([4, 5, 6]),
+    ],
+    learning: 'Learnish',
+    hints: _hints,
+    cancel: cancel,
+  );
+}
+
+void main() {
+  late List<http.Request> sent;
+
+  MockClient answering(String body, [int status = 200]) =>
+      MockClient((request) async {
+        sent.add(request);
+        return http.Response.bytes(utf8.encode(body), status);
+      });
+
+  setUp(() {
+    sent = [];
+    FlutterSecureStorage.setMockInitialValues({
+      for (final provider in AiProvider.values)
+        provider.keySlot.name: _keyOf(provider),
+      KeySlot.voice.name: 'key-of-voice',
+    });
+  });
+
+  Map<String, String> headers(AiProvider provider, {bool hasBody = true}) => {
+    'authorization': 'Bearer ${_keyOf(provider)}',
+    if (provider == AiProvider.anthropic) 'anthropic-version': '2026-10-21',
+    if (hasBody) 'content-type': 'application/json',
+  };
+
+  test('Google with a free model comes first', () {
+    expect(AiProvider.values.first, AiProvider.initial);
+    expect(AiProvider.initial, AiProvider.google);
+    expect(AiProvider.initial.models.first, 'gemini-helium');
+  });
+
+  for (final provider in AiProvider.values) {
+    group(provider.title, () {
+      test('gets only photos, language names and the instruction', () async {
+        await _read(answering(_words), provider: provider);
+
+        final request = sent.single;
+        expect(request.method, 'POST');
+        expect('${request.url}', '${_urls[provider]}/chat/completions');
+        expect(request.headers, headers(provider));
+        expect(jsonDecode(request.body), {
+          'model': provider.models.first,
+          'messages': [
+            {
+              'role': 'system',
+              'content': wordsInstruction('Learnish', ['Hintish', 'Otherish']),
+            },
+            {
+              'role': 'user',
+              'content': [
+                for (final data in ['AQID', 'BAUG'])
+                  {
+                    'type': 'image_url',
+                    'image_url': {'url': 'data:image/jpeg;base64,$data'},
+                  },
+              ],
+            },
+          ],
+          'response_format': {
+            'type': 'json_schema',
+            'json_schema': {
+              'name': 'answer',
+              'strict': true,
+              'schema': {
+                'type': 'object',
+                'properties': {
+                  'title': {'type': 'string'},
+                  'items': {
+                    'type': 'array',
+                    'items': {
+                      'type': 'object',
+                      'properties': {
+                        'term': {'type': 'string'},
+                        'translations': {
+                          'type': 'array',
+                          'items': {
+                            'type': 'object',
+                            'properties': {
+                              'lang': {
+                                'type': 'string',
+                                'enum': ['Hintish', 'Otherish'],
+                              },
+                              'text': {'type': 'string'},
+                            },
+                            'required': ['lang', 'text'],
+                            'additionalProperties': false,
+                          },
+                        },
+                        'note': {'type': 'string'},
+                        'doubt': {
+                          'type': ['string', 'null'],
+                        },
+                      },
+                      'required': ['term', 'translations', 'note', 'doubt'],
+                      'additionalProperties': false,
+                    },
+                  },
+                },
+                'required': ['title', 'items'],
+                'additionalProperties': false,
+              },
+            },
+          },
+        });
+      });
+
+      test('gets only words, main translations and the length', () async {
+        final answer =
+            await AiClient(
+              answering(
+                _completion({'text': 'Mirelo ñ.', 'translation': 'River.'}),
+              ),
+              const AiKeys(),
+            ).writeText(
+              provider: provider,
+              model: provider.models.last,
+              items: const [
+                ItemInput(
+                  'mirelo',
+                  translations: {'aa': 'river', 'bb': 'rivero'},
+                  note: 'secret note',
+                ),
+                ItemInput('sota', translations: {'bb': 'stono'}),
+              ],
+              learning: 'Learnish',
+              hint: _hints.first,
+              length: TextLength.medium,
+            );
+
+        expect(answer, (text: 'Mirelo ñ.', translation: 'River.'));
+        final request = sent.single;
+        expect('${request.url}', '${_urls[provider]}/chat/completions');
+        expect(request.headers, headers(provider));
+        expect(jsonDecode(request.body), {
+          'model': provider.models.last,
+          'messages': [
+            {
+              'role': 'system',
+              'content': allOf(
+                textInstruction('Learnish', 'Hintish', TextLength.medium),
+                contains('about 200 words'),
+              ),
+            },
+            {
+              'role': 'user',
+              'content':
+                  '[{"word":"mirelo","translation":"river"},{"word":"sota"}]',
+            },
+          ],
+          'response_format': {
+            'type': 'json_schema',
+            'json_schema': {
+              'name': 'answer',
+              'strict': true,
+              'schema': {
+                'type': 'object',
+                'properties': {
+                  'text': {'type': 'string'},
+                  'translation': {'type': 'string'},
+                },
+                'required': ['text', 'translation'],
+                'additionalProperties': false,
+              },
+            },
+          },
+        });
+      });
+
+      test('checking a key sends nothing but the key', () async {
+        await AiClient(
+          answering('{"data":[]}'),
+          const AiKeys(),
+        ).checkKey(provider, ' ${_keyOf(provider)}\n');
+
+        final request = sent.single;
+        expect(request.method, 'GET');
+        expect('${request.url}', '${_urls[provider]}/models');
+        expect(request.headers, headers(provider, hasBody: false));
+        expect(request.body, isEmpty);
+      });
+
+      test('without its own key nothing is sent', () async {
+        await const AiKeys().delete(provider.keySlot);
+        await expectLater(
+          _read(answering(_words), provider: provider),
+          _fails(AiFailure.noKey),
+        );
+        expect(sent, isEmpty);
+      });
+    });
+  }
+
+  test('a failure is told apart by the answer and never repeated', () async {
+    for (final (status, body, failure) in [
+      (401, '', AiFailure.wrongKey),
+      (403, '', AiFailure.wrongKey),
+      (
+        400,
+        '[{"error":{"message":"Please pass a valid API key"}}]',
+        AiFailure.wrongKey,
+      ),
+      (400, '{"error":{"message":"Bad image"}}', AiFailure.noAnswer),
+      (402, '', AiFailure.limit),
+      (429, '', AiFailure.limit),
+      (302, '', AiFailure.noAnswer),
+      (404, '', AiFailure.noAnswer),
+      (500, '', AiFailure.noAnswer),
+      (529, '', AiFailure.noAnswer),
+      (200, '<html>', AiFailure.noAnswer),
+      (200, _completion('no'), AiFailure.noAnswer),
+    ]) {
+      sent.clear();
+      await expectLater(
+        _read(answering(body, status)),
+        _fails(failure),
+        reason: '$status $body',
+      );
+      expect(sent, hasLength(1), reason: '$status $body');
+    }
+  });
+
+  test('no connection', () async {
+    for (final error in [
+      http.ClientException('Failed host lookup'),
+      const SocketException('Network is unreachable'),
+      const HandshakeException(),
+    ]) {
+      await expectLater(
+        _read(MockClient((_) => throw error)),
+        _fails(AiFailure.noNetwork),
+      );
+    }
+  });
+
+  testWidgets('waits for 120 seconds and no longer', (tester) async {
+    Object? error;
+    unawaited(
+      _read(MockClient((_) => Completer<http.Response>().future))
+          .catchError((Object e) => error = e),
+    );
+    await tester.pump(const Duration(seconds: 119));
+    expect(error, isNull);
+    await tester.pump(const Duration(seconds: 1));
+    expect((error! as AiException).failure, AiFailure.noAnswer);
+  });
+
+  test('a request cancelled in advance is not sent', () async {
+    await expectLater(
+      _read(answering(_words), cancel: Future.value()),
+      _fails(AiFailure.cancelled),
+    );
+    expect(sent, isEmpty);
+  });
+
+  group('over a real connection', () {
+    late HttpServer server;
+    late HttpClient inner;
+
+    setUp(() async {
+      server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+      // The widget test binding replaces every client with a fake one.
+      HttpOverrides.global = null;
+      // Every address leads to the test server.
+      inner = HttpClient()
+        ..connectionFactory = (_, _, _) =>
+            Socket.startConnect(InternetAddress.loopbackIPv4, server.port);
+      addTearDown(() async {
+        inner.close(force: true);
+        await server.close(force: true);
+      });
+    });
+
+    test('cancel breaks the connection', () async {
+      final cancel = Completer<void>();
+      final closed = Completer<void>();
+      server.listen((request) async {
+        await request.drain<void>();
+        // Promises more than it sends, so only the client can end this.
+        request.response.contentLength = 1000;
+        final socket = await request.response.detachSocket();
+        // The client resets the connection, which is an error for the server.
+        socket.done.ignore();
+        socket.write('{"choices":');
+        socket.listen((_) {}, onDone: closed.complete, onError: (_) {});
+        cancel.complete();
+      });
+      await expectLater(
+        _read(IOClient(inner), cancel: cancel.future),
+        _fails(AiFailure.cancelled),
+      );
+      await closed.future.timeout(const Duration(seconds: 5));
+    });
+
+    test('a redirect does not take the key away', () async {
+      final paths = <String>[];
+      server.listen((request) async {
+        paths.add(request.uri.path);
+        await request.drain<void>();
+        request.response
+          ..statusCode = 302
+          ..headers.set('location', 'https://example.com/elsewhere');
+        await request.response.close();
+      });
+      await expectLater(
+        AiClient(
+          IOClient(inner),
+          const AiKeys(),
+        ).checkKey(AiProvider.google, 'key-1'),
+        _fails(AiFailure.noAnswer),
+      );
+      expect(paths, ['/v1beta/openai/models']);
+    });
+  });
+
+  test('a key never gets into the database, the log or an error', () async {
+    const key = 'key-of-google';
+    final folder = Directory.systemTemp.createTempSync('ai_client_test');
+    addTearDown(() => folder.deleteSync(recursive: true));
+    final db = sqlite3.open('${folder.path}/test.db');
+    final store = Store(db, now: DateTime.now)
+      ..setSetting(Setting.provider, AiProvider.google.name)
+      ..setSetting(Setting.model, AiProvider.google.models.first);
+    addTearDown(store.dispose);
+
+    final log = <String>[];
+    final errors = <Object>[];
+    await runZoned(
+      () async {
+        await _read(answering(_words));
+        for (final client in [
+          answering('Incorrect API key provided: $key', 401),
+          answering('API key $key', 400),
+          answering(key, 500),
+          answering(key),
+          MockClient((_) => throw http.ClientException(key)),
+        ]) {
+          await _read(client).catchError((Object e) {
+            errors.add(e);
+          });
+        }
+        // Dart refuses such a header and repeats it in its own error.
+        await AiClient(
+          answering(''),
+          const AiKeys(),
+        ).checkKey(AiProvider.google, '$key\n$key').catchError((Object e) {
+          errors.add(e);
+        });
+      },
+      zoneSpecification: ZoneSpecification(
+        print: (_, _, _, line) => log.add(line),
+      ),
+    );
+
+    expect(errors, hasLength(6));
+    expect(errors.join(), isNot(contains(key)));
+    expect(log, isEmpty);
+    for (final request in sent) {
+      expect('${request.url}${request.body}', isNot(contains(key)));
+    }
+    for (final file in folder.listSync().cast<File>()) {
+      expect(latin1.decode(file.readAsBytesSync()), isNot(contains(key)));
+    }
+  });
+}
