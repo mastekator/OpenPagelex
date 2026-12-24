@@ -1,0 +1,9 @@
+// Copy this file to ios/Flutter/Signing.xcconfig and put your own values in. Git ignores the copy.
+// See docs/install-ios.md.
+
+// Your Apple team: 10 letters and digits.
+DEVELOPMENT_TEAM = ABCDE12345
+
+// Must be unique among all apps, so use your own, not the project's default one.
+// Do not change it after the first install: iOS would treat the app as a new one with an empty database.
+PRODUCT_BUNDLE_IDENTIFIER = com.example.openpagelex
