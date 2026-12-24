@@ -161,7 +161,14 @@
   "addWord": "Add a word",
   "rename": "Rename",
   "deleteLesson": "Delete lesson",
-  "deleteLessonQuestion": "Delete this lesson?",
+  "deleteLessonQuestion": "Delete “{title}”?",
+  "@deleteLessonQuestion": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
   "deleteLessonText": "{count, plural, =0{It has no words.} =1{Its word and review progress will be deleted.} other{Its {count} words and review progress will be deleted.}}",
   "@deleteLessonText": {
     "placeholders": {

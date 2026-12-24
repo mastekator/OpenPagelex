@@ -58,6 +58,13 @@ void main() {
   bool doneEnabled(WidgetTester t) =>
       t.widget<NavButton>(find.widgetWithText(NavButton, 'Done')).onTap != null;
 
+  bool focused(WidgetTester t, String label) => t
+      .widget<EditableText>(
+        find.descendant(of: field(label), matching: find.byType(EditableText)),
+      )
+      .focusNode
+      .hasFocus;
+
   Store storeWith(List<ItemInput> words, {List<String> hints = const ['yy']}) =>
       readyStore(hints: hints)..createLesson('Lesson 1', words);
 
@@ -173,6 +180,7 @@ void main() {
       }
 
       await swipe();
+      expect(find.text('Delete “\u2068Lesson 1\u2069”?'), findsOneWidget);
       expect(find.textContaining('Its word and review'), findsOneWidget);
       await tapOn(t, find.text('Cancel'));
       expect(store.lessons(), hasLength(1));
@@ -190,6 +198,7 @@ void main() {
 
       await tapOn(t, menu);
       await tapOn(t, find.text('Rename'));
+      expect(focused(t, 'Lesson name'), isTrue);
       await type(t, 'Lesson name', ' ');
       expect(doneEnabled(t), isFalse);
       await type(t, 'Lesson name', 'Lesson 9');
@@ -391,6 +400,53 @@ void main() {
     await t.showKeyboard(field('Note'));
     await t.pumpAndSettle();
     expect(t.getBottomLeft(field('Note')).dy, lessThanOrEqualTo(340));
+  });
+
+  testWidgets('"Done" stays in place while the fields scroll', (t) async {
+    const hints = ['yy', 'zz-Aaaa', 'phrase', 'word'];
+    final store = storeWith(const [word], hints: hints);
+    await open(t, store, lesson: 'Lesson 1');
+    await tapOn(t, find.text('aba'));
+    final done = find.widgetWithText(NavButton, 'Done');
+    t.view.viewInsets = const FakeViewPadding(bottom: 300);
+    await t.showKeyboard(field('Note'));
+    await t.pumpAndSettle();
+    expect(field('Xaxa').hitTestable(), findsNothing);
+    expect(field('Note').hitTestable(), findsOneWidget);
+    await type(t, 'Note', 'new');
+    await t.tap(done.hitTestable());
+    await t.pumpAndSettle();
+    expect(store.items(store.lessons().single.id).single.note, 'new');
+  });
+
+  testWidgets('the return key leads through the fields of a word', (t) async {
+    final store = storeWith(const [word], hints: ['yy', 'zz-Aaaa']);
+    await open(t, store, lesson: 'Lesson 1');
+    // A saved word opens without the keyboard.
+    await tapOn(t, find.text('aba'));
+    expect(t.testTextInput.isVisible, isFalse);
+    await back(t);
+
+    await tapOn(t, find.bySemanticsLabel('Lesson actions'));
+    await tapOn(t, find.text('Add a word'));
+    for (final label in ['Xaxa', 'Yoyo', 'Zuzu']) {
+      expect(focused(t, label), isTrue, reason: label);
+      await t.testTextInput.receiveAction(TextInputAction.next);
+      await t.pumpAndSettle();
+    }
+    expect(focused(t, 'Note'), isTrue);
+    await t.testTextInput.receiveAction(TextInputAction.done);
+    await t.pumpAndSettle();
+    expect(t.testTextInput.isVisible, isFalse);
+  });
+
+  testWidgets('"Cancel" of a screen is in line with the fields', (t) async {
+    await open(t, readyStore());
+    await tapOn(t, find.widgetWithText(AppButton, 'New lesson'));
+    expect(
+      t.getTopLeft(find.text('Cancel')).dx,
+      t.getTopLeft(find.byType(AppField)).dx,
+    );
   });
 
   testWidgets('a lesson of 52 words is shown to the end', (t) async {

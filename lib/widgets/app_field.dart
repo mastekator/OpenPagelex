@@ -17,6 +17,8 @@ class AppField extends StatelessWidget {
     this.focusNode,
     this.language,
     this.strong = false,
+    this.autofocus = false,
+    this.next = false,
   });
 
   final String label;
@@ -39,6 +41,10 @@ class AppField extends StatelessWidget {
 
   /// For the word being learned.
   final bool strong;
+  final bool autofocus;
+
+  /// The return key goes to the next field instead of closing the keyboard.
+  final bool next;
 
   @override
   Widget build(BuildContext context) {
@@ -53,6 +59,8 @@ class AppField extends StatelessWidget {
           child: CupertinoTextField(
             controller: controller,
             placeholder: placeholder,
+            autofocus: autofocus,
+            textInputAction: next ? TextInputAction.next : null,
             autocorrect: autocorrect,
             enableSuggestions: autocorrect,
             smartQuotesType: autocorrect ? null : SmartQuotesType.disabled,

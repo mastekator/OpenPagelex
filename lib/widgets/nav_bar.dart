@@ -96,17 +96,21 @@ class NavButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = AppTheme.of(context);
-    final color = onTap == null && !_back ? c.ink2 : c.link;
+    final color = onTap == null && !_back ? c.line : c.link;
     final iconOnly = icon != null && !_back;
     return Pressable(
       onTap: _back ? () => Navigator.maybePop(context) : onTap,
       label: iconOnly ? label : null,
       hint: _back ? AppLocalizations.of(context).back : null,
-      child: ConstrainedBox(
+      child: Container(
         constraints: const BoxConstraints(
           minWidth: Sizes.touch,
           minHeight: Sizes.touch,
         ),
+        // On a page the text starts in line with the title; an icon has its own margin.
+        padding: icon == null
+            ? const EdgeInsets.symmetric(horizontal: Space.s8)
+            : null,
         child: Row(
           mainAxisSize: MainAxisSize.min,
           mainAxisAlignment: MainAxisAlignment.center,

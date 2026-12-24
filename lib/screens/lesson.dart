@@ -19,7 +19,8 @@ Future<bool> confirmDeleteLesson(BuildContext context, Lesson lesson) {
   final l10n = AppLocalizations.of(context);
   return confirmDelete(
     context,
-    title: l10n.deleteLessonQuestion,
+    // The title may be in any language, so its first letter sets the direction.
+    title: l10n.deleteLessonQuestion('\u2068${lesson.title}\u2069'),
     text: l10n.deleteLessonText(lesson.itemCount),
     action: l10n.delete,
   );
@@ -52,28 +53,31 @@ class _LessonScreenState extends State<LessonScreen> {
     final action = await showAppSheet<VoidCallback>(
       context,
       title: lesson.title,
-      children: (context) => [
-        Column(
-          children: [
-            AppRow(
-              l10n.addWord,
-              icon: 'plus',
-              onTap: () => Navigator.pop(context, _addWord),
-            ),
-            const Hairline(),
-            AppRow(
-              l10n.rename,
-              icon: 'pen',
-              onTap: () => Navigator.pop(context, () => _rename(lesson)),
-            ),
-          ],
-        ),
-        AppButton(
-          l10n.deleteLesson,
-          kind: AppButtonKind.danger,
-          onTap: () => Navigator.pop(context, () => _delete(lesson)),
-        ),
-      ],
+      builder: (context) => AppSheet(
+        title: lesson.title,
+        children: [
+          Column(
+            children: [
+              AppRow(
+                l10n.addWord,
+                icon: 'plus',
+                onTap: () => Navigator.pop(context, _addWord),
+              ),
+              const Hairline(),
+              AppRow(
+                l10n.rename,
+                icon: 'pen',
+                onTap: () => Navigator.pop(context, () => _rename(lesson)),
+              ),
+            ],
+          ),
+          AppButton(
+            l10n.deleteLesson,
+            kind: AppButtonKind.danger,
+            onTap: () => Navigator.pop(context, () => _delete(lesson)),
+          ),
+        ],
+      ),
     );
     if (mounted) action?.call();
   }
@@ -101,13 +105,10 @@ class _LessonScreenState extends State<LessonScreen> {
     showAppSheet<void>(
       context,
       title: AppLocalizations.of(context).rename,
-      showTitle: false,
-      children: (_) => [
-        _RenameForm(
-          title: lesson.title,
-          onSave: (title) => store.renameLesson(lesson.id, title),
-        ),
-      ],
+      builder: (_) => _RenameForm(
+        title: lesson.title,
+        onSave: (title) => store.renameLesson(lesson.id, title),
+      ),
     );
   }
 
@@ -193,23 +194,22 @@ class _RenameFormState extends State<_RenameForm> {
     final l10n = AppLocalizations.of(context);
     return ListenableBuilder(
       listenable: _title,
-      builder: (context, _) => Column(
-        spacing: Space.s12,
-        children: [
-          NavBar(
-            leading: NavButton(
-              l10n.cancel,
-              onTap: () => Navigator.maybePop(context),
-            ),
-            title: l10n.rename,
-            showTitle: true,
-            trailing: NavButton(
-              l10n.done,
-              strong: true,
-              onTap: _title.text.trim().isEmpty ? null : _save,
-            ),
+      builder: (context, _) => AppSheet(
+        bar: NavBar(
+          leading: NavButton(
+            l10n.cancel,
+            onTap: () => Navigator.maybePop(context),
           ),
-          AppField(label: l10n.lessonName, controller: _title),
+          title: l10n.rename,
+          showTitle: true,
+          trailing: NavButton(
+            l10n.done,
+            strong: true,
+            onTap: _title.text.trim().isEmpty ? null : _save,
+          ),
+        ),
+        children: [
+          AppField(label: l10n.lessonName, controller: _title, autofocus: true),
         ],
       ),
     );

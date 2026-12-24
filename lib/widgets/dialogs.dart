@@ -133,12 +133,11 @@ Future<bool?> askToSave(
 );
 
 /// Panel at the bottom, above the keyboard. Also closes with a tap above it, a swipe down or
-/// the system "back". Without [showTitle] the title is only read aloud.
+/// the system "back". [title] is only read aloud; [builder] returns an [AppSheet].
 Future<T?> showAppSheet<T>(
   BuildContext context, {
   required String title,
-  bool showTitle = true,
-  required List<Widget> Function(BuildContext context) children,
+  required WidgetBuilder builder,
 }) {
   final reduceMotion = AppScope.of(context).reduceMotion;
   return showGeneralDialog<T>(
@@ -181,43 +180,69 @@ Future<T?> showAppSheet<T>(
                 ),
                 boxShadow: [c.shadow],
               ),
-              child: SingleChildScrollView(
-                padding: EdgeInsets.fromLTRB(
-                  Space.s16,
-                  Space.s8,
-                  Space.s16,
-                  insets.bottom + Space.s8,
-                ),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  spacing: Space.s8,
-                  children: [
-                    Center(
-                      child: Container(
-                        width: 36,
-                        height: 5,
-                        decoration: BoxDecoration(
-                          color: c.line,
-                          borderRadius: BorderRadius.circular(3),
-                        ),
-                      ),
-                    ),
-                    if (showTitle)
-                      Semantics(
-                        header: true,
-                        child: DisplayTextScale(
-                          child: Text(title, style: AppText.title),
-                        ),
-                      ),
-                    ...children(context),
-                  ],
-                ),
-              ),
+              child: builder(context),
             ),
           ),
         ),
       );
     },
+  );
+}
+
+/// Contents of [showAppSheet]: the handle and [bar] stay in place, the rest scrolls.
+class AppSheet extends StatelessWidget {
+  const AppSheet({super.key, this.title, this.bar, required this.children});
+
+  final String? title;
+  final Widget? bar;
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) => Column(
+    mainAxisSize: MainAxisSize.min,
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      Center(
+        child: Container(
+          width: 36,
+          height: 5,
+          margin: const EdgeInsets.symmetric(vertical: Space.s8),
+          decoration: BoxDecoration(
+            color: AppTheme.of(context).line,
+            borderRadius: BorderRadius.circular(3),
+          ),
+        ),
+      ),
+      if (bar case final bar?)
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: Space.s8),
+          child: bar,
+        ),
+      Flexible(
+        child: SingleChildScrollView(
+          padding: EdgeInsets.fromLTRB(
+            Space.s16,
+            bar == null ? 0 : Space.s12,
+            Space.s16,
+            MediaQuery.paddingOf(context).bottom + Space.s8,
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            spacing: bar == null ? Space.s8 : Space.s12,
+            children: [
+              if (title case final title?)
+                Semantics(
+                  header: true,
+                  child: DisplayTextScale(
+                    child: Text(title, style: AppText.title),
+                  ),
+                ),
+              ...children,
+            ],
+          ),
+        ),
+      ),
+    ],
   );
 }

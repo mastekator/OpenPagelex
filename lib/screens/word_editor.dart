@@ -20,10 +20,7 @@ Future<void> showWordEditor(
 }) => showAppSheet<void>(
   context,
   title: AppLocalizations.of(context).word,
-  showTitle: false,
-  children: (_) => [
-    _WordEditor(word: word, onSave: onSave, onDelete: onDelete),
-  ],
+  builder: (_) => _WordEditor(word: word, onSave: onSave, onDelete: onDelete),
 );
 
 class _WordEditor extends StatefulWidget {
@@ -140,29 +137,29 @@ class _WordEditorState extends State<_WordEditor> {
         onPopInvokedWithResult: (didPop, _) {
           if (!didPop) _leave();
         },
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          spacing: Space.s12,
-          children: [
-            NavBar(
-              leading: NavButton(
-                l10n.cancel,
-                onTap: () => Navigator.maybePop(context),
-              ),
-              title: l10n.word,
-              showTitle: true,
-              trailing: NavButton(
-                l10n.done,
-                strong: true,
-                onTap: _canSave ? _save : null,
-              ),
+        child: AppSheet(
+          bar: NavBar(
+            leading: NavButton(
+              l10n.cancel,
+              onTap: () => Navigator.maybePop(context),
             ),
+            title: l10n.word,
+            showTitle: true,
+            trailing: NavButton(
+              l10n.done,
+              strong: true,
+              onTap: _canSave ? _save : null,
+            ),
+          ),
+          children: [
             AppField(
               label: _learning.label,
               controller: _term,
               language: _learning,
               strong: true,
               autocorrect: false,
+              autofocus: word == null,
+              next: true,
             ),
             for (final MapEntry(key: code, value: controller)
                 in _translations.entries)
@@ -181,6 +178,7 @@ class _WordEditorState extends State<_WordEditor> {
                   controller: controller,
                   language: controller.language,
                   autocorrect: false,
+                  next: true,
                   error:
                       code == main &&
                           _mainVisited &&
