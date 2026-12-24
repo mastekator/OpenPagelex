@@ -77,6 +77,6 @@
   {"code": "km", "name": "ខ្មែរ", "dir": "ltr", "names": {"en": "Khmer", "ru": "кхмерский"}},
   {"code": "ko", "name": "한국어", "dir": "ltr", "names": {"en": "Korean", "ru": "корейский"}},
   {"code": "ja", "name": "日本語", "dir": "ltr", "names": {"en": "Japanese", "ru": "японский"}},
-  {"code": "zh-Hans", "name": "简体中文", "dir": "ltr", "names": {"en": "Simplified Chinese", "ru": "китайский (упрощённый)"}},
-  {"code": "zh-Hant", "name": "繁體中文", "dir": "ltr", "names": {"en": "Traditional Chinese", "ru": "китайский (традиционный)"}}
+  {"code": "zh-Hans", "name": "简体中文", "dir": "ltr", "voice": "zh-CN", "names": {"en": "Simplified Chinese", "ru": "китайский (упрощённый)"}},
+  {"code": "zh-Hant", "name": "繁體中文", "dir": "ltr", "voice": "zh-TW", "names": {"en": "Traditional Chinese", "ru": "китайский (традиционный)"}}
 ]

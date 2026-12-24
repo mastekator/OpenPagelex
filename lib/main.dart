@@ -12,6 +12,7 @@ import 'data/languages.dart';
 import 'data/schema.dart';
 import 'data/store.dart';
 import 'screens/data_error.dart';
+import 'speech/speech.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -54,6 +55,7 @@ Future<Widget> startApp(
     languages: languages,
     keys: keys,
     ai: AiClient(http.Client(), keys),
+    speech: Speech(store, languages),
     child: OpenPagelexApp(home: home),
   );
 }

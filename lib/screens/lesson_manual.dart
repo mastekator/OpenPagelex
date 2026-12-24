@@ -12,6 +12,7 @@ import '../widgets/language_text.dart';
 import '../widgets/nav_bar.dart';
 import '../widgets/pressable.dart';
 import '../widgets/row_group.dart';
+import '../widgets/speak_button.dart';
 import 'word_editor.dart';
 
 /// A new lesson without photos and AI. Everything stays in memory until it is saved; then the
@@ -82,6 +83,7 @@ class _ManualLessonScreenState extends State<ManualLessonScreen> {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
+    final hasVoice = AppScope.of(context).hasVoice;
     return ListenableBuilder(
       listenable: _title,
       builder: (context, _) => PopScope(
@@ -117,16 +119,25 @@ class _ManualLessonScreenState extends State<ManualLessonScreen> {
               RowGroup(
                 children: [
                   for (final (i, word) in _words.indexed)
-                    Pressable(
-                      onTap: () => _edit(i),
-                      child: Container(
-                        constraints: const BoxConstraints(minHeight: Sizes.row),
-                        padding: const EdgeInsets.symmetric(
-                          vertical: Space.s12,
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Pressable(
+                            onTap: () => _edit(i),
+                            child: Container(
+                              constraints: const BoxConstraints(
+                                minHeight: Sizes.row,
+                              ),
+                              padding: const EdgeInsets.symmetric(
+                                vertical: Space.s12,
+                              ),
+                              alignment: AlignmentDirectional.centerStart,
+                              child: WordSummary(word, style: AppText.answer),
+                            ),
+                          ),
                         ),
-                        alignment: AlignmentDirectional.centerStart,
-                        child: WordSummary(word, style: AppText.answer),
-                      ),
+                        if (hasVoice ?? false) SpeakButton(word.term),
+                      ],
                     ),
                 ],
               ),

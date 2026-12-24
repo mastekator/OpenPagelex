@@ -57,6 +57,15 @@ void main() {
       }
     });
 
+    test('a voice is given with a region of the same language', () {
+      for (final l in languages.all) {
+        if (l.voice case final voice?) {
+          expect(voice, matches(RegExp(r'^[a-z]{2,3}-[A-Z]{2}$')));
+          expect(voice.split('-').first, l.code.split('-').first);
+        }
+      }
+    });
+
     test('self-names in right-to-left scripts are marked so', () {
       final rtl = RegExp('[\u0590-\u08FF]');
       for (final l in languages.all) {

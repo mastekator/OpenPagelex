@@ -9,6 +9,7 @@ import 'screens/first_run.dart';
 import 'screens/lessons.dart';
 import 'screens/settings.dart';
 import 'screens/today.dart';
+import 'speech/speech.dart';
 import 'theme/theme.dart';
 import 'widgets/tab_shell.dart';
 
@@ -22,7 +23,8 @@ class OpenPagelexApp extends StatelessWidget {
     final dark = MediaQuery.platformBrightnessOf(context) == Brightness.dark;
     final colors = dark ? darkColors : lightColors;
     final bars = dark ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark;
-    final store = AppScope.of(context).store;
+    final AppScopeData(:store, :speech) = AppScope.of(context);
+    final observers = <NavigatorObserver>[SpeechObserver(speech)];
     return ListenableBuilder(
       listenable: store,
       builder: (context, _) => CupertinoApp(
@@ -49,6 +51,7 @@ class OpenPagelexApp extends StatelessWidget {
             child: InkStage(child: child!),
           ),
         ),
+        navigatorObservers: observers,
         home: home,
       ),
     );

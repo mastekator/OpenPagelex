@@ -17,6 +17,7 @@ import 'package:openpagelex/data/languages.dart';
 import 'package:openpagelex/data/store.dart';
 import 'package:openpagelex/ink/ink_body.dart';
 import 'package:openpagelex/ink/ink_stage.dart';
+import 'package:openpagelex/speech/speech.dart';
 import 'package:openpagelex/theme/theme.dart';
 import 'package:openpagelex/widgets/app_page.dart';
 import 'package:sqlite3/sqlite3.dart' show sqlite3;
@@ -33,15 +34,21 @@ const _poses = {
 
 InkPose _day(double left) => InkPose.day(left, numberOutside: left < .75);
 
-void main() => runApp(
-  AppScope(
-    store: Store(sqlite3.openInMemory(), now: DateTime.now),
-    languages: const Languages([]),
-    keys: const AiKeys(),
-    ai: AiClient(Client(), const AiKeys()),
-    child: const OpenPagelexApp(home: _auto ? _Live() : _Gallery()),
-  ),
-);
+void main() {
+  WidgetsFlutterBinding.ensureInitialized();
+  const languages = Languages([]);
+  final store = Store(sqlite3.openInMemory(), now: DateTime.now);
+  runApp(
+    AppScope(
+      store: store,
+      languages: languages,
+      keys: const AiKeys(),
+      ai: AiClient(Client(), const AiKeys()),
+      speech: Speech(store, languages),
+      child: const OpenPagelexApp(home: _auto ? _Live() : _Gallery()),
+    ),
+  );
+}
 
 class _Gallery extends StatelessWidget {
   const _Gallery();
@@ -67,6 +74,8 @@ class _Gallery extends StatelessWidget {
           languages: scope.languages,
           keys: scope.keys,
           ai: scope.ai,
+          speech: scope.speech,
+          hasVoice: scope.hasVoice,
           reduceMotion: true,
           reduceTransparency: scope.reduceTransparency,
           child: Column(

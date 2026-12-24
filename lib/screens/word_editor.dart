@@ -9,6 +9,7 @@ import '../widgets/app_field.dart';
 import '../widgets/dialogs.dart';
 import '../widgets/language_text.dart';
 import '../widgets/nav_bar.dart';
+import '../widgets/speak_button.dart';
 
 /// Panel to edit [word], or to enter a new one. It saves nothing itself: [onSave] and
 /// [onDelete] are called just before it closes.
@@ -130,6 +131,7 @@ class _WordEditorState extends State<_WordEditor> {
     final l10n = AppLocalizations.of(context);
     final word = widget.word;
     final main = _translations.keys.first;
+    final hasVoice = AppScope.of(context).hasVoice;
     return ListenableBuilder(
       listenable: Listenable.merge([_term, ..._translations.values, _note]),
       builder: (context, _) => PopScope(
@@ -152,14 +154,23 @@ class _WordEditorState extends State<_WordEditor> {
             ),
           ),
           children: [
-            AppField(
-              label: _learning.label,
-              controller: _term,
-              language: _learning,
-              strong: true,
-              autocorrect: false,
-              autofocus: word == null,
-              next: true,
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: [
+                Expanded(
+                  child: AppField(
+                    label: _learning.label,
+                    controller: _term,
+                    language: _learning,
+                    strong: true,
+                    autocorrect: false,
+                    autofocus: word == null,
+                    next: true,
+                  ),
+                ),
+                if ((hasVoice ?? false) && _canSave)
+                  SpeakButton(_term.text.trim()),
+              ],
             ),
             for (final MapEntry(key: code, value: controller)
                 in _translations.entries)

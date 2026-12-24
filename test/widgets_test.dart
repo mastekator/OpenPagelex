@@ -435,6 +435,8 @@ void main() {
             languages: testLanguages,
             keys: const AiKeys(),
             ai: testAi(),
+            speech: testSpeech(store),
+            hasVoice: true,
             reduceMotion: false,
             reduceTransparency: reduce,
             child: Glass(

@@ -2,6 +2,8 @@ import 'dart:math';
 
 import 'package:flutter/cupertino.dart';
 
+import '../app_scope.dart';
+import '../speech/speech.dart';
 import '../theme/theme.dart';
 import 'app_icon.dart';
 import 'glass.dart';
@@ -29,6 +31,15 @@ class TabShell extends StatefulWidget {
 
 class _TabShellState extends State<TabShell> {
   int _current = 0;
+  late final _speech = AppScope.of(context).speech;
+  late final _observers = [
+    for (final _ in widget.tabs) <NavigatorObserver>[SpeechObserver(_speech)],
+  ];
+
+  void _show(int tab) {
+    if (tab != _current) _speech.stop();
+    setState(() => _current = tab);
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -54,7 +65,10 @@ class _TabShellState extends State<TabShell> {
                     enabled: i == _current,
                     child: ExcludeFocus(
                       excluding: i != _current,
-                      child: CupertinoTabView(builder: (_) => tab.screen),
+                      child: CupertinoTabView(
+                        navigatorObservers: _observers[i],
+                        builder: (_) => tab.screen,
+                      ),
                     ),
                   ),
               ],
@@ -87,7 +101,7 @@ class _TabShellState extends State<TabShell> {
                     Expanded(
                       child: Pressable(
                         selected: i == _current,
-                        onTap: () => setState(() => _current = i),
+                        onTap: () => _show(i),
                         child: _item(c, tab, i == _current),
                       ),
                     ),
