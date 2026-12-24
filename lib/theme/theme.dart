@@ -238,6 +238,9 @@ abstract final class Motion {
   /// How far the outline of a resting blot sways, and how often it is redrawn.
   static const idleSway = .75, idleFrame = Duration(milliseconds: 33);
 
+  /// From one end of the waiting bar to the other.
+  static const wait = Duration(milliseconds: 1600);
+
   /// With reduced motion a new pose fades in over the old one.
   static const poseFade = Duration(milliseconds: 200);
 }
@@ -254,6 +257,9 @@ abstract final class Sizes {
 
   /// Frame of a crop and the dot on its corner; a photo tile is 3 by 4.
   static const double cropFrame = 3, cropDot = 20, photoTile = 3 / 4;
+
+  /// Width of a small photo and height of the bar that runs while the AI is working.
+  static const double thumb = 78, waitBar = 12;
 
   /// The Today blot at the start of the day: points and share of the screen width.
   static const double blot = 286, blotShare = .73;

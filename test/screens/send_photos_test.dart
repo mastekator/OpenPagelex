@@ -1,0 +1,633 @@
+import 'dart:async';
+import 'dart:convert';
+
+import 'package:flutter/cupertino.dart';
+import 'package:flutter/semantics.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:openpagelex/ai/ai_client.dart' show wordsInstruction;
+import 'package:openpagelex/data/draft_photos.dart';
+import 'package:openpagelex/data/models.dart';
+import 'package:openpagelex/data/prepare_photo.dart' show wholePhoto;
+import 'package:openpagelex/data/store.dart';
+import 'package:openpagelex/screens/ai_settings.dart';
+import 'package:openpagelex/screens/check.dart';
+import 'package:openpagelex/screens/lesson.dart';
+import 'package:openpagelex/screens/lesson_manual.dart';
+import 'package:openpagelex/screens/photos.dart';
+import 'package:openpagelex/screens/send_photos.dart';
+import 'package:openpagelex/widgets/app_button.dart';
+import 'package:sqlite3/sqlite3.dart';
+
+import '../helpers.dart';
+
+Map<String, Object?> word(String term, {String? text, String? doubt}) => {
+  'term': term,
+  'translations': [
+    for (final lang in ['Yoyish', 'Zuzish'])
+      {'lang': lang, 'text': text ?? 'one'},
+  ],
+  'note': '',
+  'doubt': doubt,
+};
+
+/// The answer of a provider. A [cut] one has ended in the middle.
+http.Response answer(
+  List<Object> words, {
+  String title = 'Rain',
+  bool cut = false,
+}) => http.Response.bytes(
+  utf8.encode(
+    jsonEncode({
+      'choices': [
+        {
+          'finish_reason': cut ? 'length' : 'stop',
+          'message': {
+            'content': jsonEncode({'title': title, 'items': words}),
+          },
+        },
+      ],
+    }),
+  ),
+  200,
+);
+
+void main() {
+  late Store store;
+  late DraftPhotos photos;
+  late int draft;
+  late List<http.Request> sent;
+  late Future<http.Response> Function() respond;
+
+  /// What the phone was told about its screen.
+  late List<Object?> screen;
+
+  setUp(() {
+    FlutterSecureStorage.setMockInitialValues({'google': 'key-1'});
+    sent = [];
+    screen = [];
+    respond = () async => answer([word('aba'), word('ebe')]);
+  });
+
+  /// Opens a draft with [count] ready photos on the screen of photos.
+  Future<void> open(
+    WidgetTester t, {
+    int count = 2,
+    String? lesson,
+    bool noticeSeen = true,
+    double textScale = 1,
+    Brightness brightness = Brightness.light,
+    Store? into,
+  }) async {
+    t.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+      const MethodChannel('openpagelex/screen'),
+      (call) async {
+        screen.add(call.arguments);
+        return null;
+      },
+    );
+    store = into ?? readyStore(hints: ['yy', 'zz-Aaaa']);
+    if (noticeSeen) store.setSetting(Setting.aiNoticeSeen, '1');
+    final picker = FakePicker();
+    photos = testPhotos(store, picker: picker);
+    picker.pictures.addAll([for (var i = 0; i < count; i++) testPicture()]);
+    final lessonId = lesson == null
+        ? null
+        : store.createLesson(lesson, const []);
+    final id = await t.runAsync(
+      () => photos.pick(.gallery, lessonId: lessonId),
+    );
+    draft = id!;
+    await pumpApp(
+      t,
+      store: store,
+      photos: photos,
+      textScale: textScale,
+      brightness: brightness,
+      respond: (request) {
+        sent.add(request);
+        return respond();
+      },
+    );
+    await tapOn(t, find.text('Lessons').last);
+    await scrollTo(t, find.textContaining('not sent yet'));
+    await t.tap(find.textContaining('not sent yet'));
+    await settlePhotos(t);
+    expect(find.byType(PhotosScreen), findsOneWidget);
+  }
+
+  Future<void> openSend(WidgetTester t) => tapOn(t, find.text('Next'));
+
+  /// Taps "Send" and waits a little: the bar never stops.
+  Future<void> send(WidgetTester t) async {
+    await scrollTo(t, find.text('Send'));
+    await t.tap(find.text('Send'));
+    await t.pump();
+    await t.pump(const Duration(milliseconds: 400));
+  }
+
+  Future<void> back(WidgetTester t) async {
+    await t.binding.handlePopRoute();
+    await t.pumpAndSettle();
+  }
+
+  void expectPhotosKept({int count = 2}) {
+    expect(photos.of(draft), hasLength(count));
+    expect(store.drafts().single.wordCount, 0);
+  }
+
+  group('"Next" is inactive', () {
+    AppButton next(WidgetTester t) =>
+        t.widget(find.widgetWithText(AppButton, 'Next'));
+
+    testWidgets('without photos', (t) async {
+      await open(t, count: 1);
+      expect(next(t).onTap, isNotNull);
+      await tapOn(t, find.bySemanticsLabel('Delete photo 1'));
+      expect(next(t).onTap, isNull);
+    });
+
+    testWidgets('while a photo is being cropped or is not ready', (t) async {
+      await open(t);
+      unawaited(photos.crop(photos.of(draft).first, wholePhoto));
+      await t.pump();
+      expect(next(t).onTap, isNull);
+      await settlePhotos(t);
+      expect(next(t).onTap, isNotNull);
+      photos.of(draft).last.file.deleteSync();
+      photos.delete(photos.of(draft).first);
+      await t.pump();
+      expect(next(t).onTap, isNull);
+    });
+  });
+
+  testWidgets('shows everything, sends exactly that after a tap', (t) async {
+    await open(t);
+    await openSend(t);
+    expect(
+      find.textContaining('Google Gemini, model gemini-helium'),
+      findsOneWidget,
+    );
+    expect(find.text('2 photos'), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byType(SendPhotosScreen),
+        matching: find.byType(Image),
+      ),
+      findsNWidgets(2),
+    );
+    expect(
+      find.text(
+        '${testLanguages['xx'].label} → ${testLanguages['yy'].label}, '
+        '${testLanguages['zz-Aaaa'].label}',
+      ),
+      findsOneWidget,
+    );
+    final instruction = wordsInstruction('Xaxish', ['Yoyish', 'Zuzish']);
+    expect(find.text(instruction), findsNothing);
+    await tapOn(t, find.text('Show in full'));
+    expect(find.text(instruction), findsOneWidget);
+    expect(sent, isEmpty);
+
+    await send(t);
+    await t.pumpAndSettle();
+    final body = jsonDecode(sent.single.body) as Map<String, Object?>;
+    expect(sent.single.url.host, 'generativelanguage.googleapis.com');
+    expect(body['model'], 'gemini-helium');
+    expect(body['messages'], [
+      {'role': 'system', 'content': instruction},
+      {
+        'role': 'user',
+        'content': [
+          for (final photo in photos.of(draft))
+            {
+              'type': 'image_url',
+              'image_url': {
+                'url':
+                    'data:image/jpeg;base64,'
+                    '${base64Encode(photo.file.readAsBytesSync())}',
+              },
+            },
+        ],
+      },
+    ]);
+  });
+
+  testWidgets('the words are kept in the draft and open from the list', (
+    t,
+  ) async {
+    await open(t);
+    await openSend(t);
+    await send(t);
+    await t.pumpAndSettle();
+    expect(find.byType(CheckScreen), findsOneWidget);
+    expect(find.text('Rain'), findsOneWidget);
+    expect(find.text('2 words'), findsOneWidget);
+    expect(find.text('aba'), findsOneWidget);
+    expect(find.textContaining('Not everything'), findsNothing);
+    expect(screen, [true, false]);
+
+    await tapOn(t, find.text('Close'));
+    expect(find.byType(PhotosScreen), findsNothing);
+    expect(find.byType(SendPhotosScreen), findsNothing);
+    expect(photos.of(draft), hasLength(2));
+    await tapOn(t, find.text('2 words, not checked yet'));
+    expect(find.byType(CheckScreen), findsOneWidget);
+    expect(sent, hasLength(1));
+  });
+
+  testWidgets('a cut answer keeps its words and says so', (t) async {
+    respond = () async => answer([word('aba')], cut: true);
+    await open(t, lesson: 'Lesson 1');
+    await openSend(t);
+    await send(t);
+    await t.pumpAndSettle();
+    expect(find.textContaining('Not everything'), findsOneWidget);
+    // The lesson has its name already.
+    expect(find.text('Lesson 1'), findsOneWidget);
+    expect(find.text('Rain'), findsNothing);
+  });
+
+  testWidgets('a double tap makes one request', (t) async {
+    final wait = Completer<http.Response>();
+    respond = () => wait.future;
+    await open(t);
+    await openSend(t);
+    await t.tap(find.text('Send'));
+    await t.tap(find.text('Send'));
+    await t.pump(const Duration(seconds: 1));
+    expect(sent, hasLength(1));
+    wait.complete(answer([word('aba')]));
+    await t.pumpAndSettle();
+    expect(find.byType(CheckScreen), findsOneWidget);
+  });
+
+  group('the first notice', () {
+    final notice = find.text('Before your first photo');
+    final aboutGoogle = find.textContaining('On the free plan, Google');
+
+    testWidgets('is shown until it is accepted', (t) async {
+      await open(t, noticeSeen: false);
+      await openSend(t);
+      expect(notice, findsOneWidget);
+      expect(aboutGoogle, findsOneWidget);
+      await back(t);
+      expect(find.byType(SendPhotosScreen), findsNothing);
+      expect(find.byType(PhotosScreen), findsOneWidget);
+
+      await openSend(t);
+      await tapOn(t, find.text('OK'));
+      expect(notice, findsNothing);
+      expect(find.text('Send'), findsOneWidget);
+      await tapOn(t, find.text('Cancel'));
+      await openSend(t);
+      expect(notice, findsNothing);
+      expect(sent, isEmpty);
+    });
+
+    testWidgets('warns about the free plan only for Google', (t) async {
+      FlutterSecureStorage.setMockInitialValues({'openai': 'key-1'});
+      final store = readyStore(hints: ['yy'])
+        ..setSetting(Setting.provider, 'openai');
+      await open(t, noticeSeen: false, into: store);
+      await openSend(t);
+      expect(notice, findsOneWidget);
+      expect(aboutGoogle, findsNothing);
+    });
+  });
+
+  for (final (how, leave) in <(String, Future<void> Function(WidgetTester))>[
+    ('"Cancel"', (t) => t.tap(find.text('Cancel'))),
+    ('the system "back"', (t) => t.binding.handlePopRoute()),
+  ]) {
+    testWidgets('$how stops the request, a late answer is dropped', (t) async {
+      final wait = Completer<http.Response>();
+      respond = () => wait.future;
+      await open(t);
+      await openSend(t);
+      await send(t);
+      expect(find.text('Finding words in 2 photos'), findsOneWidget);
+      expect(screen, [true]);
+      await leave(t);
+      await t.pump();
+      expect(screen, [true, false]);
+      // The screen is still closing.
+      wait.complete(answer([word('aba')]));
+      await t.pump();
+      expect(find.text('Send'), findsNothing);
+      await t.pumpAndSettle();
+      expect(find.byType(SendPhotosScreen), findsNothing);
+      expect(find.byType(PhotosScreen), findsOneWidget);
+      expectPhotosKept();
+    });
+  }
+
+  for (final (name, fail, title)
+      in <(String, http.Response Function(), String)>[
+        (
+          'no network',
+          () => throw http.ClientException('no network'),
+          'No internet connection',
+        ),
+        ('401', () => http.Response('', 401), 'The key was not accepted'),
+        ('429', () => http.Response('', 429), 'Provider limit reached'),
+        ('500', () => http.Response('', 500), 'The provider did not answer'),
+        (
+          'nonsense',
+          () => http.Response('hello', 200),
+          'The provider did not answer',
+        ),
+      ]) {
+    testWidgets('$name: the reason, and everything is shown again', (t) async {
+      respond = () async => fail();
+      await open(t);
+      await openSend(t);
+      await send(t);
+      await t.pumpAndSettle();
+      expect(find.text(title), findsOneWidget);
+      expect(
+        find.textContaining('Your photos are saved in the draft.'),
+        findsOneWidget,
+      );
+      expect(screen, [true, false]);
+      expectPhotosKept();
+
+      respond = () async => answer([word('aba')]);
+      await tapOn(t, find.text('Try again'));
+      expect(find.text('What the AI will get'), findsWidgets);
+      expect(sent, hasLength(1));
+      await send(t);
+      await t.pumpAndSettle();
+      expect(find.byType(CheckScreen), findsOneWidget);
+    });
+  }
+
+  testWidgets('no answer in two minutes', (t) async {
+    respond = () => Completer<http.Response>().future;
+    await open(t);
+    await openSend(t);
+    await send(t);
+    await t.pump(const Duration(seconds: 120));
+    await t.pumpAndSettle();
+    expect(find.text('The provider did not answer'), findsOneWidget);
+    expect(screen, [true, false]);
+  });
+
+  for (final how in ['Close', 'back']) {
+    testWidgets('$how after a failure leads to the lessons', (t) async {
+      respond = () async => http.Response('', 500);
+      await open(t);
+      await openSend(t);
+      await send(t);
+      await t.pumpAndSettle();
+      how == 'back' ? await back(t) : await tapOn(t, find.text(how));
+      expect(find.byType(PhotosScreen), findsNothing);
+      expect(find.text('2 photos, not sent yet'), findsOneWidget);
+    });
+  }
+
+  group('no words:', () {
+    for (final cut in [false, true]) {
+      testWidgets('nothing is saved, new photos can be taken, cut: $cut', (
+        t,
+      ) async {
+        respond = () async => answer([], cut: cut);
+        await open(t);
+        await openSend(t);
+        await send(t);
+        await t.pumpAndSettle();
+        expect(find.text('No words found'), findsOneWidget);
+        expectPhotosKept();
+        await tapOn(t, find.text('Retake'));
+        expect(find.byType(PhotosScreen), findsOneWidget);
+        expect(find.byType(SendPhotosScreen), findsNothing);
+      });
+    }
+
+    testWidgets('a new lesson by hand', (t) async {
+      respond = () async => answer([]);
+      await open(t);
+      await openSend(t);
+      await send(t);
+      await t.pumpAndSettle();
+      await tapOn(t, find.text('Enter by hand'));
+      expect(find.byType(ManualLessonScreen), findsOneWidget);
+      await tapOn(t, find.text('Cancel'));
+      expect(find.text('No words found'), findsOneWidget);
+
+      await tapOn(t, find.text('Enter by hand'));
+      await t.enterText(find.byType(EditableText), 'Lesson 7');
+      await tapOn(t, find.text('Add a word'));
+      await t.enterText(find.byType(EditableText).at(1), 'aba');
+      await t.pump();
+      await tapOn(t, find.text('Done'));
+      await tapOn(t, find.text('Save 1 word'));
+      expect(find.byType(SendPhotosScreen), findsNothing);
+      expect(find.text('Lesson 7'), findsOneWidget);
+      expectPhotosKept();
+    });
+
+    testWidgets('a word for the lesson of the draft', (t) async {
+      respond = () async => http.Response('', 429);
+      await open(t, lesson: 'Lesson 1');
+      await openSend(t);
+      await send(t);
+      await t.pumpAndSettle();
+      await tapOn(t, find.text('Enter by hand'));
+      await t.enterText(find.byType(EditableText).first, 'aba');
+      await t.pump();
+      await tapOn(t, find.text('Done'));
+      expect(find.byType(SendPhotosScreen), findsNothing);
+      expect(store.lessons().single.itemCount, 1);
+      expectPhotosKept();
+    });
+  });
+
+  group('the key:', () {
+    testWidgets('without one the user can add it and go on', (t) async {
+      FlutterSecureStorage.setMockInitialValues({});
+      await open(t);
+      await openSend(t);
+      expect(find.text('An AI key is needed'), findsOneWidget);
+      expect(find.text('Send'), findsNothing);
+      await tapOn(t, find.text('Add a key'));
+      expect(find.byType(AiSettingsScreen), findsOneWidget);
+      await back(t);
+      expect(find.text('An AI key is needed'), findsOneWidget);
+      await tapOn(t, find.text('Add a key'));
+      FlutterSecureStorage.setMockInitialValues({'google': 'key-1'});
+      await back(t);
+      expect(find.text('Send'), findsOneWidget);
+      expect(sent, isEmpty);
+    });
+
+    testWidgets('after the settings the new provider is shown and used', (
+      t,
+    ) async {
+      FlutterSecureStorage.setMockInitialValues({
+        'google': 'key-1',
+        'openai': 'key-2',
+      });
+      respond = () async => http.Response('', 401);
+      await open(t);
+      await openSend(t);
+      await send(t);
+      await t.pumpAndSettle();
+      expect(find.textContaining('Google Gemini rejected'), findsOneWidget);
+      await tapOn(t, find.text('Open AI settings'));
+      store.setSetting(Setting.provider, 'openai');
+      await t.pumpAndSettle();
+      await back(t);
+      expect(find.textContaining('OpenAI, model gpt-6.2-sol'), findsOneWidget);
+      await send(t);
+      await t.pumpAndSettle();
+      expect(sent.last.url.host, 'api.openai.com');
+      expect(sent.last.headers['authorization'], 'Bearer key-2');
+    });
+  });
+
+  testWidgets('a full phone: the same answer is saved without a request', (
+    t,
+  ) async {
+    final db = sqlite3.openInMemory();
+    final full = Store(db, now: () => DateTime(2030))
+      ..setUpLanguages(learning: 'xx', hints: ['yy', 'zz-Aaaa']);
+    addTearDown(full.dispose);
+    respond = () async => answer([
+      for (var i = 0; i < 500; i++) word('aba $i', text: longPhrase),
+    ]);
+    await open(t, into: full);
+    await openSend(t);
+    final pages = db.select('PRAGMA page_count').single.values.single;
+    db.execute('PRAGMA max_page_count = $pages');
+    await send(t);
+    await t.pumpAndSettle();
+    expect(find.text('Not enough space on the phone'), findsOneWidget);
+    expect(find.textContaining('not saved yet'), findsOneWidget);
+    expectPhotosKept();
+
+    await tapOn(t, find.text('Try again'));
+    expect(find.text('Not enough space on the phone'), findsOneWidget);
+    db.execute('PRAGMA max_page_count = 100000');
+    await tapOn(t, find.text('Try again'));
+    expect(find.byType(CheckScreen), findsOneWidget);
+    expect(store.drafts().single.wordCount, 500);
+    expect(sent, hasLength(1));
+  });
+
+  group('a draft with words and without photos', () {
+    Future<void> openList(WidgetTester t) async {
+      store = readyStore();
+      draft = store.createDraft();
+      store.saveDraftWords(
+        draft,
+        const WordsAnswer(
+          title: '',
+          isComplete: true,
+          words: [
+            FoundWord(
+              'aba',
+              translations: {'yy': 'one'},
+              note: '',
+              otherTranslations: {},
+              doubt: null,
+            ),
+          ],
+        ),
+      );
+      await pumpApp(t, store: store);
+      await tapOn(t, find.text('Lessons').last);
+    }
+
+    testWidgets('is in the list and opens', (t) async {
+      await openList(t);
+      await tapOn(t, find.text('1 word, not checked yet'));
+      expect(find.byType(CheckScreen), findsOneWidget);
+      expect(find.text('aba'), findsOneWidget);
+    });
+
+    testWidgets('is deleted with a swipe', (t) async {
+      await openList(t);
+      await t.drag(find.text('Draft'), const Offset(-300, 0));
+      await t.pumpAndSettle();
+      expect(find.textContaining('Its photos'), findsNothing);
+      await tapOn(t, find.text('Delete'));
+      expect(store.canChangeLearningLanguage, isTrue);
+    });
+
+    testWidgets('is deleted with a screen reader', (t) async {
+      final semantics = t.ensureSemantics();
+      await openList(t);
+      final row = t.getSemantics(find.text('Draft')).getSemanticsData();
+      expect(row.label, contains('1 word, not checked yet'));
+      expect(row.flagsCollection.isButton, isTrue);
+      t.semantics.customAction(
+        find.semantics.byPredicate(
+          (node) =>
+              node.mergeAllDescendantsIntoThisNode &&
+              node.getSemanticsData().label.contains('1 word, not checked yet'),
+        ),
+        const CustomSemanticsAction(label: 'Delete'),
+      );
+      await t.pumpAndSettle();
+      expect(find.text('Delete the draft?'), findsOneWidget);
+      await tapOn(t, find.text('Delete'));
+      expect(store.drafts(), isEmpty);
+      expect(find.text('No lessons yet'), findsOneWidget);
+      semantics.dispose();
+    });
+  });
+
+  for (final brightness in Brightness.values) {
+    for (final long in [longPhrase, longWord]) {
+      testWidgets(
+        'no overflow: ${long.length} characters, ${brightness.name}',
+        (t) async {
+          final store = newStore()
+            ..setUpLanguages(
+              learning: 'xx',
+              hints: ['yy', 'zz-Aaaa', 'phrase', 'word'],
+            );
+          respond = () async => http.Response('', 429);
+          await open(
+            t,
+            count: 4,
+            textScale: 3,
+            brightness: brightness,
+            noticeSeen: false,
+            into: store,
+          );
+          await openSend(t);
+          await t.ensureVisible(find.text('OK'));
+          await t.pumpAndSettle();
+          await tapOn(t, find.text('OK'));
+          await tapOn(t, find.text('Show in full'));
+          await send(t);
+          await t.pumpAndSettle();
+          expect(find.text('Provider limit reached'), findsOneWidget);
+          await tapOn(t, find.text('Try again'));
+
+          final wait = Completer<http.Response>();
+          respond = () => wait.future;
+          await send(t);
+          expect(find.text('Finding words in 4 photos'), findsOneWidget);
+          wait.complete(
+            answer(
+              [for (var i = 0; i < 52; i++) word('$long$i', text: long)],
+              title: long,
+              cut: true,
+            ),
+          );
+          await t.pumpAndSettle();
+          expect(find.byType(CheckScreen), findsOneWidget);
+          await tapOn(t, find.text('Close'));
+          expect(find.text('52 words, not checked yet'), findsOneWidget);
+          expect(find.byType(LessonScreen), findsNothing);
+          expect(t.takeException(), isNull);
+        },
+      );
+    }
+  }
+}

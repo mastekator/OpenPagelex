@@ -3,6 +3,7 @@ package io.github.mastekator.openpagelex
 import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.net.Uri
+import android.view.WindowManager
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
@@ -22,6 +23,13 @@ class MainActivity : FlutterActivity() {
                 } catch (_: ActivityNotFoundException) {
                     result.success(false)
                 }
+            }
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "openpagelex/screen")
+            .setMethodCallHandler { call, result ->
+                if (call.method != "keepOn") return@setMethodCallHandler result.notImplemented()
+                val flag = WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON
+                if (call.arguments as Boolean) window.addFlags(flag) else window.clearFlags(flag)
+                result.success(null)
             }
     }
 

@@ -42,6 +42,9 @@ class Language {
   /// inside any other text.
   String isolate(String text) => '${isRtl ? '\u2067' : '\u2066'}$text\u2069';
 
+  /// For the instructions of the AI.
+  String get englishName => names['en'] ?? name;
+
   String nameIn(String interfaceLanguage) => names[interfaceLanguage] ?? label;
 }
 

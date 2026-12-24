@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:math';
 
 import 'package:flutter/foundation.dart';
@@ -171,7 +172,7 @@ class Store extends ChangeNotifier {
   List<Draft> drafts() => [
     for (final row in _db.select(
       'SELECT draft.id, lesson_id, lesson.title AS lesson_title, '
-      "items <> '[]' AS has_items FROM draft "
+      "coalesce(json_array_length(items, '\$.words'), 0) AS word_count FROM draft "
       'LEFT JOIN lesson ON lesson.id = lesson_id ORDER BY draft.created_at',
     ))
       Draft(
@@ -182,7 +183,7 @@ class Store extends ChangeNotifier {
                 id: row['lesson_id'] as int,
                 title: row['lesson_title'] as String,
               ),
-        hasItems: row['has_items'] == 1,
+        wordCount: row['word_count'] as int,
       ),
   ];
 
@@ -193,6 +194,59 @@ class Store extends ChangeNotifier {
       [lessonId, _now().millisecondsSinceEpoch],
     ),
   );
+
+  /// Keeps what the AI has found until the user checks it.
+  void saveDraftWords(int id, WordsAnswer answer) => _write(() {
+    _db.execute('UPDATE draft SET title = ?, items = ? WHERE id = ?', [
+      answer.title,
+      jsonEncode({
+        'isComplete': answer.isComplete,
+        'words': [
+          for (final word in answer.words)
+            {
+              'term': word.term,
+              'translations': word.translations,
+              'otherTranslations': word.otherTranslations,
+              'note': word.note,
+              'doubt': word.doubt,
+            },
+        ],
+      }),
+      id,
+    ]);
+  });
+
+  /// Null if the draft has no words.
+  WordsAnswer? draftWords(int id) {
+    final row = _db.select('SELECT title, items FROM draft WHERE id = ?', [
+      id,
+    ]).firstOrNull;
+    if (row == null) return null;
+    if (jsonDecode(row['items'] as String) case {
+      'isComplete': final bool isComplete,
+      'words': final List<Object?> words,
+    }) {
+      return WordsAnswer(
+        title: row['title'] as String,
+        isComplete: isComplete,
+        words: [
+          for (final word in words.cast<Map<String, Object?>>())
+            FoundWord(
+              word['term']! as String,
+              translations: (word['translations']! as Map).cast(),
+              otherTranslations: {
+                for (final MapEntry(:key, :value)
+                    in (word['otherTranslations']! as Map).entries)
+                  key as String: (value as List).cast(),
+              },
+              note: word['note']! as String,
+              doubt: word['doubt'] as String?,
+            ),
+        ],
+      );
+    }
+    return null;
+  }
 
   void deleteDraft(int id) => _write(() {
     _db.execute('DELETE FROM draft WHERE id = ?', [id]);

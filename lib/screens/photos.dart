@@ -16,7 +16,9 @@ import '../widgets/dialogs.dart';
 import '../widgets/nav_bar.dart';
 import '../widgets/pressable.dart';
 import '../widgets/row_group.dart';
+import 'check.dart';
 import 'crop.dart';
+import 'send_photos.dart';
 
 /// Asks where to take photos from. [byHand] adds the way without them.
 Future<void> choosePhotoSource(
@@ -71,14 +73,16 @@ Future<void> startDraft(
   if (id != null && context.mounted) openDraft(context, id);
 }
 
-/// Over the tabs.
-void openDraft(BuildContext context, int id) =>
-    Navigator.of(context, rootNavigator: true).push(
-      CupertinoPageRoute<void>(
-        fullscreenDialog: true,
-        builder: (_) => PhotosScreen(id),
-      ),
-    );
+/// Over the tabs. The words that are already found open instead of the photos.
+void openDraft(BuildContext context, int id) {
+  final hasWords = AppScope.of(context).store.draftWords(id) != null;
+  Navigator.of(context, rootNavigator: true).push(
+    CupertinoPageRoute<void>(
+      fullscreenDialog: true,
+      builder: (_) => hasWords ? CheckScreen(id) : PhotosScreen(id),
+    ),
+  );
+}
 
 /// [DraftPhotos.pick] that explains to the user what went wrong.
 Future<int?> _pick(
@@ -211,6 +215,17 @@ class _PhotosScreenState extends State<PhotosScreen> {
     if (crop != null) await _check(await _photos.crop(photo, crop));
   }
 
+  void _next() {
+    // A second tap must not open the screen twice.
+    if (!ModalRoute.of(context)!.isCurrent) return;
+    Navigator.push(
+      context,
+      CupertinoPageRoute<void>(
+        builder: (_) => SendPhotosScreen(widget.draftId),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
@@ -228,6 +243,16 @@ class _PhotosScreenState extends State<PhotosScreen> {
             leading: NavButton(
               l10n.close,
               onTap: () => Navigator.maybePop(context),
+            ),
+            footer: AppButton(
+              l10n.next,
+              work: true,
+              // Everything on the screen is sent, so all of it has to be ready.
+              onTap:
+                  photos.isNotEmpty &&
+                      photos.every((p) => p.isReady && !_photos.isBusy(p))
+                  ? _next
+                  : null,
             ),
             children: [
               Text(
