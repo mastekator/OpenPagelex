@@ -14,6 +14,7 @@ import '../widgets/key_editor.dart';
 import '../widgets/nav_bar.dart';
 import '../widgets/note.dart';
 import '../widgets/row_group.dart';
+import '../widgets/steps.dart';
 
 class AiSettingsScreen extends StatelessWidget {
   const AiSettingsScreen({super.key});
@@ -224,7 +225,6 @@ class FreeKeyScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    final steps = [l10n.freeKeyStep1, l10n.freeKeyStep2, l10n.freeKeyStep3];
     return AppPage(
       title: l10n.freeKeyTitle,
       work: true,
@@ -237,33 +237,7 @@ class FreeKeyScreen extends StatelessWidget {
       ),
       children: [
         Text(l10n.freeKeyIntro, style: AppText.body),
-        for (final (i, step) in steps.indexed)
-          Padding(
-            padding: const EdgeInsets.only(top: Space.s8),
-            child: MergeSemantics(
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                spacing: Space.s8,
-                children: [
-                  Text('${i + 1}.', style: AppText.body),
-                  Expanded(
-                    child: Text.rich(
-                      TextSpan(
-                        children: [
-                          for (final (j, part) in step.split('*').indexed)
-                            TextSpan(
-                              text: part,
-                              style: j.isOdd ? AppText.headline : null,
-                            ),
-                        ],
-                      ),
-                      style: AppText.body,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
+        Steps([l10n.freeKeyStep1, l10n.freeKeyStep2, l10n.freeKeyStep3]),
         const SizedBox(height: Space.s16),
         Note.warning(l10n.googleFreeNotice),
         const SizedBox(height: Space.s8),

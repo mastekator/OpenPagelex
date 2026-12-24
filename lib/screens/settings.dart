@@ -12,6 +12,7 @@ import '../widgets/dialogs.dart';
 import '../widgets/row_group.dart';
 import 'ai_settings.dart';
 import 'language_settings.dart';
+import 'no_voice.dart';
 
 class SettingsScreen extends StatelessWidget {
   const SettingsScreen({super.key});
@@ -19,7 +20,7 @@ class SettingsScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    final AppScopeData(:store, :languages) = AppScope.of(context);
+    final AppScopeData(:store, :languages, :hasVoice) = AppScope.of(context);
     void open(Widget screen) => Navigator.push(
       context,
       CupertinoPageRoute<void>(builder: (_) => screen),
@@ -89,6 +90,11 @@ class SettingsScreen extends StatelessWidget {
                   value: chosenAi(store).provider.title,
                   onTap: () => open(const AiSettingsScreen()),
                 ),
+                if (hasVoice == false)
+                  AppRow(
+                    l10n.howToTurnOnAudio,
+                    onTap: () => open(const NoVoiceScreen()),
+                  ),
               ],
             ),
           ],

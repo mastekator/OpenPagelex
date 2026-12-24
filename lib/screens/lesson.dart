@@ -13,6 +13,7 @@ import '../widgets/dialogs.dart';
 import '../widgets/language_text.dart';
 import '../widgets/nav_bar.dart';
 import '../widgets/row_group.dart';
+import '../widgets/speak_button.dart';
 import 'word_editor.dart';
 
 Future<bool> confirmDeleteLesson(BuildContext context, Lesson lesson) {
@@ -122,7 +123,7 @@ class _LessonScreenState extends State<LessonScreen> {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    final store = AppScope.of(context).store;
+    final AppScopeData(:store, :hasVoice) = AppScope.of(context);
     return ListenableBuilder(
       listenable: store,
       builder: (context, _) {
@@ -155,6 +156,7 @@ class _LessonScreenState extends State<LessonScreen> {
                 padding: const EdgeInsets.only(bottom: Space.s8),
                 child: AppCard(
                   onTap: () => _editWord(item),
+                  trailing: hasVoice ?? false ? SpeakButton(item.term) : null,
                   child: WordSummary(item, style: AppText.wordM),
                 ),
               ),

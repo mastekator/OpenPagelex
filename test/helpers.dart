@@ -1,4 +1,5 @@
 import 'package:flutter/cupertino.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/testing.dart';
 import 'package:openpagelex/ai/ai_client.dart' hide Language;
@@ -7,6 +8,7 @@ import 'package:openpagelex/app.dart';
 import 'package:openpagelex/app_scope.dart';
 import 'package:openpagelex/data/languages.dart';
 import 'package:openpagelex/data/store.dart';
+import 'package:openpagelex/speech/speech.dart';
 import 'package:sqlite3/sqlite3.dart';
 
 /// 80 characters with spaces and 40 characters without them.
@@ -55,6 +57,66 @@ AiClient testAi([MockClientHandler? respond]) => AiClient(
   const AiKeys(),
 );
 
+/// The voices of the phone. Install it before creating a [Speech].
+class FakePhoneVoice {
+  FakePhoneVoice({this.voices = const [xaxa]}) {
+    _messenger.setMockMethodCallHandler(channel, (call) async {
+      calls.add(call);
+      if (call.method != 'voices') return null;
+      await answer;
+      return {'voices': voices, 'preferred': preferred};
+    });
+    addTearDown(() => _messenger.setMockMethodCallHandler(channel, null));
+  }
+
+  static const channel = MethodChannel('openpagelex/speech');
+  static const xaxa = {
+    'id': 'xaxa',
+    'language': 'xx-XX',
+    'quality': 1,
+    'offline': true,
+  };
+
+  /// What [voices] waits for before it answers.
+  Future<void>? answer;
+  List<Map<String, Object?>> voices;
+  String? preferred;
+  final calls = <MethodCall>[];
+
+  TestDefaultBinaryMessenger get _messenger =>
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+
+  int count(String method) => calls.where((c) => c.method == method).length;
+
+  Map<Object?, Object?> get _last =>
+      calls.lastWhere((c) => c.method == 'speak').arguments as Map;
+  int get id => _last['id']! as int;
+
+  /// The words the app asked to read, in order.
+  List<Object?> get words => [
+    for (final call in calls)
+      if (call.method == 'speak') (call.arguments as Map)['text'],
+  ];
+
+  Future<void> started([int? id]) => _send('started', [id ?? this.id]);
+  Future<void> finished(String result, [int? id]) =>
+      _send('finished', [id ?? this.id, result]);
+
+  Future<void> _send(String method, List<Object?> arguments) =>
+      _messenger.handlePlatformMessage(
+        channel.name,
+        channel.codec.encodeMethodCall(MethodCall(method, arguments)),
+        null,
+      );
+}
+
+/// Needs a [FakePhoneVoice] if a language is chosen in [store].
+Speech testSpeech(Store store, [Languages? languages]) {
+  final speech = Speech(store, languages ?? testLanguages);
+  addTearDown(speech.dispose);
+  return speech;
+}
+
 /// Shows [app], or [home] in the real app, or the real app itself on a narrow phone with system bars.
 Future<void> pumpApp(
   WidgetTester tester, {
@@ -63,6 +125,7 @@ Future<void> pumpApp(
   Store? store,
   AiKeys keys = const AiKeys(),
   MockClientHandler? respond,
+  FakePhoneVoice? voice,
   double width = 320,
   double textScale = 1,
   Brightness brightness = Brightness.light,
@@ -77,13 +140,18 @@ Future<void> pumpApp(
     ..platformBrightnessTestValue = brightness;
   addTearDown(tester.view.reset);
   addTearDown(tester.platformDispatcher.clearAllTestValues);
+  if (app == null) {
+    voice ?? FakePhoneVoice();
+    store ??= readyStore();
+  }
   await tester.pumpWidget(
     app ??
         AppScope(
-          store: store ?? readyStore(),
+          store: store!,
           languages: testLanguages,
           keys: keys,
           ai: testAi(respond),
+          speech: testSpeech(store),
           child: home == null
               ? const OpenPagelexApp()
               : OpenPagelexApp(home: home),

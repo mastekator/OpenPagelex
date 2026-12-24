@@ -8,6 +8,7 @@ import 'ai/ai_client.dart';
 import 'ai/ai_keys.dart';
 import 'data/languages.dart';
 import 'data/store.dart';
+import 'speech/speech.dart';
 
 /// What the whole app depends on. Tests pass fakes here.
 class AppScope extends StatefulWidget {
@@ -18,6 +19,7 @@ class AppScope extends StatefulWidget {
     required this.languages,
     required this.keys,
     required this.ai,
+    required this.speech,
     required this.child,
   });
 
@@ -27,6 +29,7 @@ class AppScope extends StatefulWidget {
   final Languages languages;
   final AiKeys keys;
   final AiClient ai;
+  final Speech speech;
   final Widget child;
 
   static AppScopeData of(BuildContext context) =>
@@ -42,10 +45,13 @@ class _AppScopeState extends State<AppScope> with WidgetsBindingObserver {
   StreamSubscription<Object?>? _subscription;
   bool _reduceTransparency = false;
 
+  void _rebuild() => setState(() {});
+
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    widget.speech.addListener(_rebuild);
     // Android has no such system setting.
     if (defaultTargetPlatform == TargetPlatform.iOS) {
       _subscription = _transparency.receiveBroadcastStream().listen(
@@ -57,12 +63,13 @@ class _AppScopeState extends State<AppScope> with WidgetsBindingObserver {
   @override
   void dispose() {
     unawaited(_subscription?.cancel());
+    widget.speech.removeListener(_rebuild);
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
   }
 
   @override
-  void didChangeAccessibilityFeatures() => setState(() {});
+  void didChangeAccessibilityFeatures() => _rebuild();
 
   @override
   Widget build(BuildContext context) {
@@ -73,6 +80,8 @@ class _AppScopeState extends State<AppScope> with WidgetsBindingObserver {
       languages: widget.languages,
       keys: widget.keys,
       ai: widget.ai,
+      speech: widget.speech,
+      hasVoice: widget.speech.hasVoice,
       // iPhone sets the first flag, Android the second.
       reduceMotion: system.reduceMotion || system.disableAnimations,
       reduceTransparency: _reduceTransparency,
@@ -89,6 +98,8 @@ class AppScopeData extends InheritedWidget {
     required this.languages,
     required this.keys,
     required this.ai,
+    required this.speech,
+    required this.hasVoice,
     required this.reduceMotion,
     required this.reduceTransparency,
     required super.child,
@@ -101,6 +112,10 @@ class AppScopeData extends InheritedWidget {
   final Languages languages;
   final AiKeys keys;
   final AiClient ai;
+  final Speech speech;
+
+  /// See [Speech.hasVoice].
+  final bool? hasVoice;
   final bool reduceMotion;
   final bool reduceTransparency;
 
@@ -111,6 +126,8 @@ class AppScopeData extends InheritedWidget {
       languages != oldWidget.languages ||
       keys != oldWidget.keys ||
       ai != oldWidget.ai ||
+      speech != oldWidget.speech ||
+      hasVoice != oldWidget.hasVoice ||
       reduceMotion != oldWidget.reduceMotion ||
       reduceTransparency != oldWidget.reduceTransparency;
 }

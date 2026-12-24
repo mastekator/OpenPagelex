@@ -8,8 +8,11 @@ import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
 
 class MainActivity : FlutterActivity() {
+    private var voice: SystemVoice? = null
+
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+        voice = SystemVoice(applicationContext, flutterEngine.dartExecutor.binaryMessenger)
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "openpagelex/open_url")
             .setMethodCallHandler { call, result ->
                 if (call.method != "open") return@setMethodCallHandler result.notImplemented()
@@ -20,6 +23,11 @@ class MainActivity : FlutterActivity() {
                     result.success(false)
                 }
             }
+    }
+
+    override fun cleanUpFlutterEngine(flutterEngine: FlutterEngine) {
+        voice?.close()
+        super.cleanUpFlutterEngine(flutterEngine)
     }
 
     // Back on a tab minimizes the app; the default finishes the activity on Android 11 and older.

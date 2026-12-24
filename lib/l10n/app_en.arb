@@ -248,5 +248,55 @@
   "newerDataTitle": "A newer app version is needed",
   "newerDataText": "Update OpenPagelex and open it again. Your data has not changed.",
   "dataErrorTitle": "Can’t open your data",
-  "dataErrorText": "Close the app and open it again. Don’t delete it: your data would be deleted with it."
+  "dataErrorText": "Close the app and open it again. Don’t delete it: your data would be deleted with it.",
+  "speakWord": "Play: {word}",
+  "@speakWord": {
+    "placeholders": {
+      "word": {
+        "type": "String"
+      }
+    }
+  },
+  "howToTurnOnAudio": "How to turn on audio",
+  "noVoiceIphone": "This iPhone has no {language} voice, so Listen cards and Dictation are off.",
+  "@noVoiceIphone": {
+    "placeholders": {
+      "language": {
+        "type": "String"
+      }
+    }
+  },
+  "noVoiceAndroid": "This phone has no {language} voice that works offline, so Listen cards and Dictation are off.",
+  "@noVoiceAndroid": {
+    "placeholders": {
+      "language": {
+        "type": "String"
+      }
+    }
+  },
+  "installVoice": "Install a voice on the phone",
+  "voiceIphoneStep1": "Open iPhone Settings, then *Accessibility*.",
+  "voiceIphoneStep2": "Choose *Read & Speak*. Before iOS 26 it is called *Spoken Content*.",
+  "voiceIphoneStep3": "Open *Voices*, then {language}, and download a voice.",
+  "@voiceIphoneStep3": {
+    "placeholders": {
+      "language": {
+        "type": "String"
+      }
+    }
+  },
+  "voiceAndroidStep1": "Open the phone’s settings, then *Accessibility* and *Text-to-speech output*.",
+  "voiceAndroidStep2": "Press the gear next to *Speech Recognition and Synthesis from Google*.",
+  "voiceAndroidStep3": "Choose *Install voice data*, then {language}, and download a voice.",
+  "@voiceAndroidStep3": {
+    "placeholders": {
+      "language": {
+        "type": "String"
+      }
+    }
+  },
+  "voiceTurnsOn": "Come back here, and audio will turn on by itself.",
+  "namesDiffer": "On some phones the names are slightly different.",
+  "openVoiceSettings": "Open text-to-speech settings",
+  "audioIsOn": "Audio is on"
 }

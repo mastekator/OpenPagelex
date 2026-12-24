@@ -8,6 +8,7 @@ class Language {
     required this.name,
     this.isRtl = false,
     this.names = const {},
+    this.voice,
   });
 
   /// BCP 47. It is stored in the database and in backups: never change a released one.
@@ -19,6 +20,9 @@ class Language {
 
   /// Interface language code to the name in that language.
   final Map<String, String> names;
+
+  /// BCP 47 with a region: the only voices that fit, when [code] is not enough to find them.
+  final String? voice;
 
   /// The own name for use inside any text, see [isolate].
   String get label => isolate(name);
@@ -52,6 +56,7 @@ class Languages {
         name: row['name']! as String,
         isRtl: row['dir'] == 'rtl',
         names: (row['names']! as Map<String, Object?>).cast(),
+        voice: row['voice'] as String?,
       ),
   ]);
 

@@ -1,0 +1,250 @@
+import 'package:flutter/foundation.dart';
+import 'package:flutter/widgets.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:openpagelex/app_scope.dart';
+import 'package:openpagelex/data/models.dart';
+import 'package:openpagelex/data/store.dart';
+import 'package:openpagelex/screens/lesson.dart';
+import 'package:openpagelex/screens/no_voice.dart';
+import 'package:openpagelex/speech/speech.dart';
+import 'package:openpagelex/widgets/app_button.dart';
+import 'package:openpagelex/widgets/app_field.dart';
+import 'package:openpagelex/widgets/speak_button.dart';
+
+import '../helpers.dart';
+
+void main() {
+  const aba = ItemInput('aba', translations: {'yy': 'one'});
+  Store storeWith(List<ItemInput> words) =>
+      readyStore()..createLesson('Lesson 1', words);
+
+  Future<void> openLesson(
+    WidgetTester t,
+    FakePhoneVoice phone, {
+    List<ItemInput> words = const [aba],
+    double textScale = 1,
+  }) async {
+    await pumpApp(
+      t,
+      store: storeWith(words),
+      voice: phone,
+      textScale: textScale,
+    );
+    await tapOn(t, find.text('Lessons').last);
+    await tapOn(t, find.text('Lesson 1'));
+  }
+
+  Finder play(String word) => find.bySemanticsLabel('Play: $word');
+  final term = find.byWidgetPredicate((w) => w is AppField && w.strong);
+
+  testWidgets('a word of a lesson is read without opening it', (t) async {
+    final semantics = t.ensureSemantics();
+    final phone = FakePhoneVoice();
+    await openLesson(t, phone);
+    expect(
+      t.getSemantics(play('aba')),
+      isSemantics(isButton: true, hasTapAction: true),
+    );
+    await tapOn(t, play('aba'));
+    expect(phone.words, ['aba']);
+    expect(term, findsNothing);
+    await phone.finished('spoken');
+    // The rest of the card still opens the word.
+    await tapOn(t, find.text('aba'));
+    expect(term, findsOneWidget);
+    semantics.dispose();
+  });
+
+  testWidgets('the word editor reads what is typed now', (t) async {
+    final phone = FakePhoneVoice();
+    await openLesson(t, phone);
+    await tapOn(t, find.text('aba'));
+    final button = find
+        .descendant(of: find.byType(Row), matching: find.byType(SpeakButton))
+        .last;
+    await t.enterText(term, ' ebe ');
+    await t.pumpAndSettle();
+    await t.tap(button);
+    await t.pump();
+    expect(phone.words, ['ebe']);
+    await phone.finished('spoken');
+    await t.enterText(term, ' ');
+    await t.pumpAndSettle();
+    expect(play(''), findsNothing);
+    // Only the one of the lesson below is left.
+    expect(find.byType(SpeakButton), findsOneWidget);
+  });
+
+  testWidgets('words of a new lesson can be heard', (t) async {
+    final phone = FakePhoneVoice();
+    await pumpApp(t, voice: phone);
+    await tapOn(t, find.text('Lessons').last);
+    await tapOn(t, find.widgetWithText(AppButton, 'New lesson'));
+    await tapOn(t, find.text('Add a word'));
+    await t.enterText(term, 'aba');
+    await t.pumpAndSettle();
+    await tapOn(t, find.text('Done'));
+    await tapOn(t, play('aba'));
+    expect(phone.words, ['aba']);
+    expect(term, findsNothing);
+    await phone.finished('spoken');
+  });
+
+  group('the word stops', () {
+    for (final (how, leave) in <(String, Future<void> Function(WidgetTester))>[
+      ('when the screen is closed', (t) => t.binding.handlePopRoute()),
+      ('when a panel covers it', (t) => t.tap(find.text('aba'))),
+      ('on another tab', (t) => t.tap(find.text('Today').last)),
+    ]) {
+      testWidgets(how, (t) async {
+        final phone = FakePhoneVoice();
+        await openLesson(t, phone);
+        await tapOn(t, play('aba'));
+        await phone.started();
+        expect(phone.count('stop'), 0);
+        await leave(t);
+        await t.pumpAndSettle();
+        expect(phone.count('stop'), 1);
+      });
+    }
+
+    testWidgets('with its panel, but not if another screen said it', (t) async {
+      final phone = FakePhoneVoice();
+      await openLesson(t, phone);
+      final speech = AppScope.of(t.element(find.byType(LessonScreen))).speech;
+      for (final (owner, stops) in [(null, 1), ('another screen', 1)]) {
+        await tapOn(t, find.text('aba'));
+        if (owner == null) {
+          await t.tap(play('aba').last);
+        } else {
+          speech.speak('ebe', owner: owner).ignore();
+        }
+        await t.pump();
+        await phone.started();
+        await tapOn(t, find.text('Cancel'));
+        expect(phone.count('stop'), stops);
+      }
+      await phone.finished('spoken');
+    });
+  });
+
+  testWidgets('nothing to press without a voice or before it is known', (
+    t,
+  ) async {
+    final phone = FakePhoneVoice(voices: []);
+    await openLesson(t, phone);
+    expect(find.byType(SpeakButton), findsNothing);
+    await tapOn(t, find.text('aba'));
+    expect(find.byType(SpeakButton), findsNothing);
+  });
+
+  group('how to turn on audio', () {
+    const title = 'How to turn on audio';
+    Future<Speech> open(
+      WidgetTester t,
+      FakePhoneVoice phone, {
+      double textScale = 1,
+    }) async {
+      await pumpApp(t, voice: phone, textScale: textScale);
+      await tapOn(t, find.text('Settings').last);
+      await tapOn(t, find.text(title));
+      return AppScope.of(t.element(find.byType(NoVoiceScreen))).speech;
+    }
+
+    testWidgets('is offered only when there is surely no voice', (t) async {
+      await pumpApp(t);
+      await tapOn(t, find.text('Settings').last);
+      expect(find.text(title), findsNothing);
+    });
+
+    testWidgets(
+      'steps for this phone, and good news after coming back',
+      (t) async {
+        final phone = FakePhoneVoice(voices: []);
+        await open(t, phone);
+        final isIphone = defaultTargetPlatform == TargetPlatform.iOS;
+        expect(
+          find.textContaining('Speech Recognition and Synthesis'),
+          isIphone ? findsNothing : findsOne,
+        );
+        expect(
+          find.textContaining('Read & Speak'),
+          isIphone ? findsOne : findsNothing,
+        );
+        expect(find.textContaining('then Xaxish'), findsOne);
+        expect(find.textContaining('\u2066Xaxa\u2069'), findsOne);
+        final button = find.text(
+          'Open text-to-speech settings',
+          skipOffstage: false,
+        );
+        if (isIphone) {
+          expect(button, findsNothing);
+        } else {
+          await tapOn(t, find.text('Open text-to-speech settings'));
+          expect(phone.count('openSettings'), 1);
+        }
+
+        phone.voices = [FakePhoneVoice.xaxa];
+        for (final state in [
+          AppLifecycleState.inactive,
+          AppLifecycleState.hidden,
+          AppLifecycleState.inactive,
+          AppLifecycleState.resumed,
+        ]) {
+          t.binding.handleAppLifecycleStateChanged(state);
+        }
+        await t.pumpAndSettle();
+        expect(find.text('Audio is on'), findsOne);
+        expect(find.textContaining('then Xaxish'), findsNothing);
+      },
+      variant: const TargetPlatformVariant({
+        TargetPlatform.android,
+        TargetPlatform.iOS,
+      }),
+    );
+  });
+
+  for (final scale in [1.0, 3.0]) {
+    for (final word in [longPhrase, longWord]) {
+      testWidgets('no overflow: ${word.length} characters, text x$scale', (
+        t,
+      ) async {
+        final phone = FakePhoneVoice();
+        await openLesson(
+          t,
+          phone,
+          words: [
+            ItemInput(word, translations: {'yy': word}),
+          ],
+          textScale: scale,
+        );
+        await tapOn(t, play(word));
+        expect(phone.words, [word]);
+        await phone.finished('spoken');
+        await tapOn(t, find.text(word).first);
+        expect(play(word).hitTestable(), findsOneWidget);
+      });
+    }
+
+    for (final locale in ['en', 'ru']) {
+      testWidgets('the instructions fit, $locale, text x$scale', (t) async {
+        t.platformDispatcher.localesTestValue = [Locale(locale)];
+        for (final platform in [TargetPlatform.android, TargetPlatform.iOS]) {
+          debugDefaultTargetPlatformOverride = platform;
+          final store = newStore()
+            ..setUpLanguages(learning: 'phrase', hints: ['yy']);
+          await t.pumpWidget(const SizedBox());
+          await pumpApp(
+            t,
+            store: store,
+            home: const NoVoiceScreen(),
+            textScale: scale,
+          );
+          await t.drag(find.byType(NoVoiceScreen), const Offset(0, -5000));
+          await t.pumpAndSettle();
+        }
+        debugDefaultTargetPlatformOverride = null;
+      });
+    }
+  }
+}
