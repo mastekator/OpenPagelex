@@ -468,5 +468,58 @@
   },
   "notMistake": "This is not a mistake.",
   "voiceFailed": "The voice did not answer",
-  "voiceGone": "No voice on the phone"
+  "voiceGone": "No voice on the phone",
+  "backup": "Backup",
+  "saveCopy": "Save a copy",
+  "restoreFromFile": "Restore from a file",
+  "copySaved": "Copy saved",
+  "lastCopy": "Last copy: {date}.",
+  "@lastCopy": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "lastCopyToday": "Last copy: today, {time}.",
+  "@lastCopyToday": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "noCopyYet": "No copy yet. If you lose the phone, your words will be lost too.",
+  "inFile": "In the file",
+  "inFileLessons": "Lessons, words and texts",
+  "inFileProgress": "Review progress",
+  "inFileSettings": "Languages and settings",
+  "notInFile": "Not in the file",
+  "notInFileKeys": "AI keys. Enter them again on another phone",
+  "notInFilePhotos": "Photos and voice recordings",
+  "fileOpensOnBoth": "The file opens on both iPhone and Android.",
+  "saveToFiles": "Save to files",
+  "share": "Share",
+  "copyNotSaved": "Can’t save the copy",
+  "freeUpSpace": "Free up some space on the phone and try again. Your data has not changed.",
+  "tryAgain": "Try again",
+  "replaceQuestion": "Replace everything with this copy?",
+  "copyMade": "Copy made",
+  "replaceText": "Everything now in the app will be deleted. You can’t undo this.",
+  "replaceTextDraft": "{photos, plural, =0{Everything now in the app will be deleted, including the draft. You can’t undo this.} =1{Everything now in the app will be deleted, including the draft with 1 photo. You can’t undo this.} other{Everything now in the app will be deleted, including the draft with {photos} photos. You can’t undo this.}}",
+  "@replaceTextDraft": {
+    "placeholders": {
+      "photos": {
+        "type": "int"
+      }
+    }
+  },
+  "replaceTextDrafts": "Everything now in the app will be deleted, including the drafts. You can’t undo this.",
+  "saveCopyFirst": "Save a copy first",
+  "replace": "Replace",
+  "cannotOpenFile": "Can’t open this file",
+  "cannotOpenFileText": "It is damaged or is not an OpenPagelex copy. Your data has not changed.",
+  "chooseAnotherFile": "Choose another file",
+  "newerCopy": "This copy needs a newer app",
+  "newerCopyText": "The copy was made in a newer version of OpenPagelex. Update the app and try again. Your data has not changed."
 }

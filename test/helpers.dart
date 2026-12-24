@@ -12,6 +12,7 @@ import 'package:openpagelex/ai/ai_client.dart' hide Language;
 import 'package:openpagelex/ai/ai_keys.dart';
 import 'package:openpagelex/app.dart';
 import 'package:openpagelex/app_scope.dart';
+import 'package:openpagelex/data/backup.dart';
 import 'package:openpagelex/data/draft_photos.dart';
 import 'package:openpagelex/data/languages.dart';
 import 'package:openpagelex/data/store.dart';
@@ -147,6 +148,47 @@ class FakePicker extends Fake implements ImagePicker {
       LostDataResponse(file: lost?.last, files: lost, type: RetrieveType.image);
 }
 
+/// Takes the place of the system windows for files.
+class FakeSystemFiles extends Fake implements SystemFiles {
+  /// What [save] and [share] answer, unless there is an [error].
+  bool result = false;
+  Exception? error;
+
+  /// The last file that left the app.
+  String? name;
+  Uint8List? sent;
+
+  /// What the user chooses, [parts] times in a row. Null if nothing.
+  List<int>? toOpen;
+  int parts = 1;
+
+  /// Whether the copy of the chosen file is deleted.
+  bool isClear = true;
+
+  @override
+  Future<bool> save(File file) async {
+    if (error case final error?) throw error;
+    name = file.uri.pathSegments.last;
+    sent = file.readAsBytesSync();
+    return result;
+  }
+
+  @override
+  Future<bool> share(File file, Rect origin) => save(file);
+
+  @override
+  Future<Stream<List<int>>?> open() async {
+    isClear = false;
+    if (toOpen case final bytes?) {
+      return Stream.fromIterable(List.filled(parts, bytes));
+    }
+    return null;
+  }
+
+  @override
+  Future<void> clear() async => isClear = true;
+}
+
 /// Finds the self-name of a language, which is shown with direction marks.
 Finder findLanguage(String code) => find.text(testLanguages[code].label);
 
@@ -271,6 +313,7 @@ Future<void> pumpApp(
   Widget? home,
   Store? store,
   DraftPhotos? photos,
+  Backup? backup,
   AiKeys keys = const AiKeys(),
   MockClientHandler? respond,
   FakePhoneVoice? voice,
@@ -306,6 +349,7 @@ Future<void> pumpApp(
           now: now,
           store: store!,
           photos: photos ?? testPhotos(store),
+          backup: backup ?? Backup(newFolder(), store),
           languages: testLanguages,
           keys: keys,
           ai: testAi(respond),

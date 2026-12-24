@@ -19,11 +19,19 @@ class AppTab {
 
 /// Tabs with their own screen stacks and a translucent menu that stays over them.
 class TabShell extends StatefulWidget {
-  const TabShell({super.key, required this.label, required this.tabs});
+  const TabShell({
+    super.key,
+    required this.label,
+    required this.tabs,
+    this.epoch = 0,
+  });
 
   /// Read aloud as the name of the menu.
   final String label;
   final List<AppTab> tabs;
+
+  /// A new number closes everything that is open in the tabs.
+  final int epoch;
 
   @override
   State<TabShell> createState() => _TabShellState();
@@ -32,9 +40,18 @@ class TabShell extends StatefulWidget {
 class _TabShellState extends State<TabShell> {
   int _current = 0;
   late final _speech = AppScope.of(context).speech;
-  late final _observers = [
-    for (final _ in widget.tabs) <NavigatorObserver>[SpeechObserver(_speech)],
+  late var _observers = _newObservers();
+
+  List<List<NavigatorObserver>> _newObservers() => [
+    for (final _ in widget.tabs) [SpeechObserver(_speech)],
   ];
+
+  @override
+  void didUpdateWidget(TabShell old) {
+    super.didUpdateWidget(old);
+    // An observer cannot move from one navigator to another.
+    if (widget.epoch != old.epoch) _observers = _newObservers();
+  }
 
   void _show(int tab) {
     if (tab != _current) _speech.stop();
@@ -66,6 +83,7 @@ class _TabShellState extends State<TabShell> {
                     child: ExcludeFocus(
                       excluding: i != _current,
                       child: CupertinoTabView(
+                        key: ValueKey(widget.epoch),
                         navigatorObservers: _observers[i],
                         builder: (_) => tab.screen,
                       ),

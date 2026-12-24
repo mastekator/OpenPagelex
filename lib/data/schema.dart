@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:sqlite3/sqlite3.dart';
 
 /// Marks the file as ours: "OPLX" in ASCII.
@@ -106,6 +108,24 @@ class UnsupportedDatabaseException implements Exception {
 /// The file was made by a newer version of the app: an update opens it.
 class NewerDatabaseException extends UnsupportedDatabaseException {
   const NewerDatabaseException(super.message);
+}
+
+/// Where the database is while `Store.replaceWith` puts another one in its place. As long as this
+/// file exists, the replacement is not finished.
+File oldDatabase(String path) => File('$path.old');
+
+/// Opens the database at [path], first undoing a replacement that was not finished.
+///
+/// If that fails, nothing is opened: SQLite would create an empty database there.
+Database openDatabase(String path) {
+  final old = oldDatabase(path);
+  if (old.existsSync()) {
+    // Before the renaming: SQLite would apply the journal of the new file to the old one.
+    final journal = File('$path-journal');
+    if (journal.existsSync()) journal.deleteSync();
+    old.renameSync(path);
+  }
+  return sqlite3.open(path);
 }
 
 /// Creates the schema in an empty database or brings an older one up to date.

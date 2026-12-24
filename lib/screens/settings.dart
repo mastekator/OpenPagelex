@@ -11,6 +11,7 @@ import '../widgets/app_page.dart';
 import '../widgets/dialogs.dart';
 import '../widgets/row_group.dart';
 import 'ai_settings.dart';
+import 'backup.dart';
 import 'language_settings.dart';
 import 'no_voice.dart';
 
@@ -99,6 +100,7 @@ class SettingsScreen extends StatelessWidget {
                   ),
               ],
             ),
+            const BackupSettings(),
           ],
         );
       },

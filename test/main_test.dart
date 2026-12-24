@@ -87,6 +87,18 @@ void main() {
     expect((photo.existsSync(), recording.existsSync()), (false, false));
   });
 
+  testWidgets('unfinished backups are deleted at the start', (t) async {
+    final folder = newFolder();
+    final file = File('${folder.path}/backup/import/backup')
+      ..createSync(recursive: true);
+    await startApp(
+      testLanguages,
+      () async => sqlite3.openInMemory(),
+      () async => folder,
+    );
+    expect(file.existsSync(), isFalse);
+  });
+
   for (final (name, openDatabase, texts) in [
     ('a newer database', _newerDatabase, _newer),
     ('a database of another app', _foreignDatabase, _error),

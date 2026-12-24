@@ -6,6 +6,7 @@ import 'package:flutter/widgets.dart';
 
 import 'ai/ai_client.dart';
 import 'ai/ai_keys.dart';
+import 'data/backup.dart';
 import 'data/draft_photos.dart';
 import 'data/languages.dart';
 import 'data/store.dart';
@@ -19,6 +20,7 @@ class AppScope extends StatefulWidget {
     this.now = DateTime.now,
     required this.store,
     required this.photos,
+    required this.backup,
     required this.languages,
     required this.keys,
     required this.ai,
@@ -30,6 +32,7 @@ class AppScope extends StatefulWidget {
   final DateTime Function() now;
   final Store store;
   final DraftPhotos photos;
+  final Backup backup;
   final Languages languages;
   final AiKeys keys;
   final AiClient ai;
@@ -89,6 +92,7 @@ class _AppScopeState extends State<AppScope> with WidgetsBindingObserver {
       day: dayNumber(widget.now()),
       store: widget.store,
       photos: widget.photos,
+      backup: widget.backup,
       languages: widget.languages,
       keys: widget.keys,
       ai: widget.ai,
@@ -111,6 +115,7 @@ class AppScopeData extends InheritedWidget {
     required this.day,
     required this.store,
     required this.photos,
+    required this.backup,
     required this.languages,
     required this.keys,
     required this.ai,
@@ -133,6 +138,7 @@ class AppScopeData extends InheritedWidget {
 
   /// Also to be listened to.
   final DraftPhotos photos;
+  final Backup backup;
   final Languages languages;
   final AiKeys keys;
   final AiClient ai;
@@ -155,6 +161,7 @@ class AppScopeData extends InheritedWidget {
       day != oldWidget.day ||
       store != oldWidget.store ||
       photos != oldWidget.photos ||
+      backup != oldWidget.backup ||
       languages != oldWidget.languages ||
       keys != oldWidget.keys ||
       ai != oldWidget.ai ||

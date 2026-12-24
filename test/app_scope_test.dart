@@ -3,6 +3,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:openpagelex/ai/ai_keys.dart';
 import 'package:openpagelex/app_scope.dart';
+import 'package:openpagelex/data/backup.dart';
 import 'package:openpagelex/data/store.dart';
 
 import 'helpers.dart';
@@ -12,6 +13,7 @@ void main() {
   AppScope probe([Store? s]) => AppScope(
     store: s ??= newStore(),
     photos: testPhotos(s),
+    backup: Backup(newFolder(), s),
     languages: testLanguages,
     keys: const AiKeys(),
     ai: testAi(),
