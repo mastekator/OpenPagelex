@@ -1,5 +1,7 @@
 import 'dart:math';
+import 'dart:ui' show BoxHeightStyle;
 
+import 'package:flutter/rendering.dart';
 import 'package:flutter/widgets.dart';
 
 import '../data/languages.dart';
@@ -144,7 +146,7 @@ class TypedText extends StatelessWidget {
 /// A word with the place of a typo, which is seen without colors too.
 ///
 /// It is one paragraph and one font: otherwise letters that join would come apart.
-class HighlightedText extends StatelessWidget {
+class HighlightedText extends StatefulWidget {
   const HighlightedText(
     this.text,
     this.language, {
@@ -163,34 +165,87 @@ class HighlightedText extends StatelessWidget {
   final TextStyle style;
 
   @override
+  State<HighlightedText> createState() => _HighlightedTextState();
+}
+
+class _HighlightedTextState extends State<HighlightedText> {
+  final _paragraph = GlobalKey();
+
+  @override
   Widget build(BuildContext context) {
-    final spot = this.spot;
+    final HighlightedText(:text, :language, :spot, :colors, :style) = widget;
     if (spot == null) return LanguageText(text, language, style: style);
     final chars = text.characters;
-    final end = spot.start + spot.length;
-    final plate = TextStyle(color: colors.face, backgroundColor: colors.text);
-    final letter = plate.copyWith(
+    final before = chars.getRange(0, spot.start).string;
+    final hit = chars.getRange(spot.start, spot.start + spot.length);
+    final sign = TextStyle(color: colors.face);
+    final letter = sign.copyWith(
       decoration: TextDecoration.underline,
       decorationColor: colors.face,
       decorationThickness: 2,
     );
-    return Text.rich(
-      TextSpan(
-        locale: language.locale,
-        children: [
-          TextSpan(text: chars.getRange(0, spot.start).string),
-          for (final char in chars.getRange(spot.start, end))
-            _isSpace(char)
-                ? TextSpan(text: '⎵', semanticsLabel: char, style: plate)
-                : TextSpan(text: char, style: letter),
-          TextSpan(text: chars.getRange(end).string),
-        ],
+    return CustomPaint(
+      painter: _PlatePainter(
+        _paragraph,
+        TextSelection(
+          baseOffset: before.length,
+          extentOffset: before.length + hit.string.length,
+        ),
+        colors.text,
       ),
-      locale: language.locale,
-      textDirection: language.direction,
-      style: style,
+      child: Text.rich(
+        key: _paragraph,
+        TextSpan(
+          locale: language.locale,
+          children: [
+            TextSpan(text: before),
+            for (final char in hit)
+              _isSpace(char)
+                  ? TextSpan(text: '⎵', semanticsLabel: char, style: sign)
+                  : TextSpan(text: char, style: letter),
+            TextSpan(text: chars.getRange(spot.start + spot.length).string),
+          ],
+        ),
+        locale: language.locale,
+        textDirection: language.direction,
+        style: style,
+      ),
     );
   }
+}
+
+/// One plate under [range]. The background of a text style would be uneven: ⎵ comes from another
+/// font.
+class _PlatePainter extends CustomPainter {
+  _PlatePainter(this.paragraph, this.range, this.color);
+
+  final GlobalKey paragraph;
+  final TextSelection range;
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final text =
+        paragraph.currentContext!.findRenderObject()! as RenderParagraph;
+    final lines = <double, Rect>{};
+    for (final box in text.getBoxesForSelection(
+      range,
+      boxHeightStyle: BoxHeightStyle.max,
+    )) {
+      final rect = box.toRect();
+      lines[rect.top] = lines[rect.top]?.expandToInclude(rect) ?? rect;
+    }
+    for (final line in lines.values) {
+      canvas.drawRRect(
+        RRect.fromRectAndRadius(line, const Radius.circular(Radii.mark)),
+        Paint()..color = color,
+      );
+    }
+  }
+
+  @override
+  bool shouldRepaint(_PlatePainter old) =>
+      range != old.range || color != old.color;
 }
 
 /// What is wrong, in words. [typed] is the text that was checked against [right].

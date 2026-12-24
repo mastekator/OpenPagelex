@@ -119,7 +119,9 @@ void main() {
       ),
     )) {
       paragraph.text.visitChildren((span) {
-        if (span is TextSpan && span.style?.backgroundColor != null) {
+        if (span is TextSpan &&
+            (span.text == '⎵' ||
+                span.style?.decoration == TextDecoration.underline)) {
           all.write(span.text);
         }
         return true;
