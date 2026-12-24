@@ -394,3 +394,21 @@ Future<void> tapOn(WidgetTester t, Finder finder) async {
   await t.tap(finder.hitTestable());
   await t.pumpAndSettle();
 }
+
+/// Photos are prepared in real time, which stands still in a widget test.
+Future<void> settlePhotos(WidgetTester t) async {
+  for (var i = 0; i < 2000; i++) {
+    await t.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 5)),
+    );
+    await t.pump(const Duration(milliseconds: 50));
+    if (i > 15 &&
+        find
+            .byType(CupertinoActivityIndicator, skipOffstage: false)
+            .evaluate()
+            .isEmpty) {
+      break;
+    }
+  }
+  await t.pumpAndSettle();
+}

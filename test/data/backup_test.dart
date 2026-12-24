@@ -174,7 +174,9 @@ void main() {
         i,
         lesson,
         title,
-        '$title ' * 5000,
+        jsonEncode({
+          'words': ['$title ' * 5000],
+        }),
       ]);
     }
     db.execute("DELETE FROM draft WHERE title = 'deletedraft'");

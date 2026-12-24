@@ -28,13 +28,15 @@ class Lesson {
 
 /// Photos and recognized words that are not a lesson yet, or not a part of it.
 class Draft {
-  const Draft({required this.id, this.lesson, required this.hasItems});
+  const Draft({required this.id, this.lesson, required this.wordCount});
 
   final int id;
 
   /// The title of the lesson that the words will be added to, with its id.
   final ({int id, String title})? lesson;
-  final bool hasItems;
+
+  /// Words the AI has found, 0 until the photos are sent.
+  final int wordCount;
 }
 
 /// What the user enters for a word or an expression.
@@ -46,6 +48,38 @@ class ItemInput {
   /// Hint language code to text. A missing language means there is no translation.
   final Map<String, String> translations;
   final String note;
+}
+
+/// A word read from the photos, to be checked by the user.
+class FoundWord extends ItemInput {
+  const FoundWord(
+    super.term, {
+    required super.translations,
+    required super.note,
+    required this.otherTranslations,
+    required this.doubt,
+  });
+
+  /// Hint language code to the different translations that came with repeats of the word.
+  final Map<String, List<String>> otherTranslations;
+
+  /// Why the AI is not sure about the word, in the main hint language.
+  final String? doubt;
+}
+
+class WordsAnswer {
+  const WordsAnswer({
+    required this.title,
+    required this.words,
+    required this.isComplete,
+  });
+
+  /// Empty if the AI did not suggest one.
+  final String title;
+  final List<FoundWord> words;
+
+  /// False if a part of the answer was cut off or could not be used.
+  final bool isComplete;
 }
 
 class Item extends ItemInput {

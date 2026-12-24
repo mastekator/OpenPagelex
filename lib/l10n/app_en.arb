@@ -322,7 +322,7 @@
   },
   "deleteDraftQuestion": "Delete the draft?",
   "deleteDraftText": "Its photos will be deleted too.",
-  "deleteLessonDraft": "Its draft with photos will be deleted too.",
+  "deleteLessonDraft": "Its draft will be deleted too.",
   "lockedDraftText": "You have a draft. The language can only be changed while there are no lessons and no drafts.",
   "noCamera": "No access to the camera",
   "noCameraText": "Allow the camera for OpenPagelex in iPhone Settings, or choose a photo you already have.",
@@ -469,6 +469,85 @@
   "notMistake": "This is not a mistake.",
   "voiceFailed": "The voice did not answer",
   "voiceGone": "No voice on the phone",
+  "sendTitle": "What the AI will get",
+  "sendTo": "We will send this to *{provider}*, model *{model}*.",
+  "@sendTo": {
+    "placeholders": {
+      "provider": {
+        "type": "String"
+      },
+      "model": {
+        "type": "String"
+      }
+    }
+  },
+  "photoCount": "{count, plural, =1{1 photo} other{{count} photos}}",
+  "@photoCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "languages": "Languages",
+  "instructions": "Instructions",
+  "wordsTask": "Find the words and phrases, translate them and suggest a lesson name.",
+  "showInFull": "Show in full",
+  "showLess": "Show less",
+  "providerTerms": "The data goes to the provider under its own terms. OpenPagelex has no server of its own.",
+  "send": "Send",
+  "beforeSending": "Before your first photo",
+  "providerKeeps": "The provider will receive photos of your textbook pages and may keep them under its own rules.",
+  "shownEveryTime": "You will see what is being sent every time.",
+  "findingWords": "{count, plural, =1{Finding words in 1 photo} other{Finding words in {count} photos}}",
+  "@findingWords": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "findingWordsText": "This can take a minute. If you leave, the photos stay in the draft.",
+  "photosKept": "Your photos are saved in the draft.",
+  "tryAgain": "Try again",
+  "byHand": "Enter by hand",
+  "noWords": "No words found",
+  "noWordsText": "Lay the page flat, add light and move closer so the text is larger.",
+  "retake": "Retake",
+  "offline": "No internet connection",
+  "offlineText": "Connect to the internet and try again.",
+  "wrongKey": "The key was not accepted",
+  "wrongKeyText": "{provider} rejected the key. Check it in settings.",
+  "@wrongKeyText": {
+    "placeholders": {
+      "provider": {
+        "type": "String"
+      }
+    }
+  },
+  "openAiSettings": "Open AI settings",
+  "limitReached": "Provider limit reached",
+  "limitReachedText": "This happens on the free plan. Try again later or enter the words by hand.",
+  "noAnswer": "The provider did not answer",
+  "noAnswerText": "Try again in a minute.",
+  "noKey": "An AI key is needed",
+  "noKeyText": "Add a key and the AI will read the words from your photos. A free Google key is enough.",
+  "addKey": "Add a key",
+  "noSpace": "Not enough space on the phone",
+  "noSpaceText": "Free up some space and try again.",
+  "wordsNotSaved": "The words could not be saved",
+  "wordsStayHere": "The words are found, but not saved yet. Do not close this screen.",
+  "checkWords": "Check the words",
+  "notAllFound": "Not everything was recognized. Check against the textbook.",
+  "draftWords": "{count, plural, =1{1 word, not checked yet} other{{count} words, not checked yet}}",
+  "@draftWords": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "deleteDraftWords": "The words found for it will be deleted too.",
   "backup": "Backup",
   "saveCopy": "Save a copy",
   "restoreFromFile": "Restore from a file",
@@ -502,7 +581,6 @@
   "share": "Share",
   "copyNotSaved": "Can’t save the copy",
   "freeUpSpace": "Free up some space on the phone and try again. Your data has not changed.",
-  "tryAgain": "Try again",
   "replaceQuestion": "Replace everything with this copy?",
   "copyMade": "Copy made",
   "replaceText": "Everything now in the app will be deleted. You can’t undo this.",

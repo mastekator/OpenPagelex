@@ -36,27 +36,12 @@ void main() {
     photos = testPhotos(store, picker: picker);
   }
 
-  /// Photos are prepared in real time, which stands still in a widget test.
-  Future<void> settle(WidgetTester t) async {
-    for (var i = 0; i < 400; i++) {
-      await t.runAsync(
-        () => Future<void>.delayed(const Duration(milliseconds: 5)),
-      );
-      await t.pump(const Duration(milliseconds: 50));
-      if (i > 15 &&
-          find.byType(CupertinoActivityIndicator).evaluate().isEmpty) {
-        break;
-      }
-    }
-    await t.pumpAndSettle();
-  }
-
   Future<void> tap(WidgetTester t, Finder finder) async {
     await scrollTo(t, finder);
     await t.ensureVisible(finder);
     await t.pumpAndSettle();
     await t.tap(finder);
-    await settle(t);
+    await settlePhotos(t);
   }
 
   void take(int count) =>
@@ -163,7 +148,7 @@ void main() {
     expect(find.text('Draft for “\u2068Lesson 1\u2069”'), findsOneWidget);
     await t.drag(find.text('Lesson 1'), const Offset(-300, 0));
     await t.pumpAndSettle();
-    expect(find.textContaining('Its draft with photos'), findsOneWidget);
+    expect(find.textContaining('Its draft will be'), findsOneWidget);
     await tapOn(t, find.text('Delete'));
     expect(store.drafts(), isEmpty);
   });

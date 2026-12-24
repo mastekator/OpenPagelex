@@ -233,7 +233,7 @@ class Speech extends ChangeNotifier {
         _client,
         key: key,
         word: word,
-        language: language.names['en'] ?? language.name,
+        language: language.englishName,
       );
       _recordings.save(recording, wav);
       return null;

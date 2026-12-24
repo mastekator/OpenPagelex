@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:openpagelex/ai/ai_answer.dart';
+import 'package:openpagelex/data/models.dart';
 
 // All words and languages are made up.
 void main() {

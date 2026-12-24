@@ -202,7 +202,7 @@ class DraftPhotos extends ChangeNotifier {
   /// A draft with neither photos nor words is not shown, but it would lock the learning language.
   void deleteIfEmpty(int draftId) {
     final draft = _store.drafts().where((d) => d.id == draftId).firstOrNull;
-    if (draft != null && !draft.hasItems && _numbers(draftId).isEmpty) {
+    if (draft != null && draft.wordCount == 0 && _numbers(draftId).isEmpty) {
       _store.deleteDraft(draftId);
     }
   }
