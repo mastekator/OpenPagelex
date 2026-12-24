@@ -10,26 +10,42 @@ import 'nav_bar.dart';
 class AppPage extends StatefulWidget {
   const AppPage({
     super.key,
-    required this.title,
+    this.title,
+    this.centerTitle = false,
     this.work = false,
     this.navBar = true,
+    this.bar,
     this.leading,
     this.trailing,
     this.footer,
+    this.footerColor,
     required this.children,
-  });
+    this.bottom,
+  }) : assert(title != null || bar != null);
 
-  final String title;
+  /// Null on a screen with its own [bar].
+  final String? title;
+  final bool centerTitle;
 
   /// Pale background of the work screens instead of the study one.
   final bool work;
   final bool navBar;
+
+  /// Replaces the navigation line and has the same height.
+  final Widget? bar;
   final Widget? leading;
   final Widget? trailing;
 
   /// Buttons fixed at the bottom.
   final Widget? footer;
+
+  /// Solid background of the [footer], when it continues [bottom].
+  final Color? footerColor;
   final List<Widget> children;
+
+  /// As wide as the page and goes down to its end, even if there are few [children]. Has to leave
+  /// room for the [footer], which is the bottom padding of [MediaQuery].
+  final Widget? bottom;
 
   @override
   State<AppPage> createState() => _AppPageState();
@@ -101,7 +117,19 @@ class _AppPageState extends State<AppPage> with WidgetsBindingObserver {
     final page = widget.work ? c.bgWork : c.bg;
     final media = MediaQuery.of(context);
     final footer = widget.footer;
-    final top = media.padding.top + (widget.navBar ? Sizes.navBar : 0);
+    final footerColor = widget.footerColor ?? page;
+    final title = widget.title;
+    final bar =
+        widget.bar ??
+        (widget.navBar
+            ? NavBar(
+                leading: widget.leading,
+                title: title!,
+                showTitle: _above,
+                trailing: widget.trailing,
+              )
+            : null);
+    final top = media.padding.top + (bar == null ? 0 : Sizes.navBar);
     final bottom = footer == null ? media.padding.bottom : _footerHeight;
     return ColoredBox(
       color: page,
@@ -122,25 +150,44 @@ class _AppPageState extends State<AppPage> with WidgetsBindingObserver {
                   child: NotificationListener<ScrollUpdateNotification>(
                     onNotification: (n) =>
                         n.depth == 0 && _onMetrics(n.metrics),
-                    child: ListView(
-                      padding: EdgeInsets.fromLTRB(
-                        Space.s16,
-                        top + Space.s12,
-                        Space.s16,
-                        bottom + Space.s20,
-                      ),
-                      children: [
-                        Semantics(
-                          header: true,
-                          child: DisplayTextScale(
-                            child: Text(
-                              widget.title,
-                              style: AppText.largeTitle,
-                            ),
+                    child: CustomScrollView(
+                      slivers: [
+                        SliverPadding(
+                          padding: EdgeInsets.fromLTRB(
+                            Space.s16,
+                            top + Space.s12,
+                            Space.s16,
+                            widget.bottom == null ? bottom + Space.s20 : 0,
+                          ),
+                          sliver: SliverList.list(
+                            children: [
+                              if (title != null) ...[
+                                Semantics(
+                                  header: true,
+                                  child: DisplayTextScale(
+                                    child: Text(
+                                      title,
+                                      textAlign: widget.centerTitle
+                                          ? TextAlign.center
+                                          : null,
+                                      style: AppText.largeTitle,
+                                    ),
+                                  ),
+                                ),
+                                const SizedBox(height: Space.s16),
+                              ],
+                              ...widget.children,
+                            ],
                           ),
                         ),
-                        const SizedBox(height: Space.s16),
-                        ...widget.children,
+                        if (widget.bottom case final bottom?)
+                          SliverFillRemaining(
+                            hasScrollBody: false,
+                            child: Align(
+                              alignment: Alignment.bottomCenter,
+                              child: bottom,
+                            ),
+                          ),
                       ],
                     ),
                   ),
@@ -159,18 +206,8 @@ class _AppPageState extends State<AppPage> with WidgetsBindingObserver {
                 solid: page,
               ),
             ),
-            if (widget.navBar)
-              Positioned(
-                top: media.padding.top,
-                left: 0,
-                right: 0,
-                child: NavBar(
-                  leading: widget.leading,
-                  title: widget.title,
-                  showTitle: _above,
-                  trailing: widget.trailing,
-                ),
-              ),
+            if (bar != null)
+              Positioned(top: media.padding.top, left: 0, right: 0, child: bar),
             if (footer != null) ...[
               Positioned(
                 bottom: 0,
@@ -180,8 +217,8 @@ class _AppPageState extends State<AppPage> with WidgetsBindingObserver {
                 child: Glass(
                   visible: _below,
                   softTop: true,
-                  tint: page.withValues(alpha: .8),
-                  solid: page,
+                  tint: footerColor.withValues(alpha: .8),
+                  solid: footerColor,
                 ),
               ),
               Positioned(
@@ -190,7 +227,8 @@ class _AppPageState extends State<AppPage> with WidgetsBindingObserver {
                 right: 0,
                 child: _ReportHeight(
                   onChange: (height) => setState(() => _footerHeight = height),
-                  child: Padding(
+                  child: Container(
+                    color: widget.footerColor,
                     padding: EdgeInsets.fromLTRB(
                       Space.s16,
                       Space.s8,

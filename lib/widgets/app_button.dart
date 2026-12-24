@@ -16,6 +16,7 @@ class AppButton extends StatelessWidget {
     this.icon,
     this.work = false,
     this.busy = false,
+    this.colors,
     required this.onTap,
   });
 
@@ -28,6 +29,9 @@ class AppButton extends StatelessWidget {
 
   /// Shows that the action is going on; until it ends the button is disabled.
   final bool busy;
+
+  /// Instead of the usual ones, on a colored panel.
+  final ({Color face, Color text})? colors;
   final VoidCallback? onTap;
 
   @override
@@ -38,12 +42,13 @@ class AppButton extends StatelessWidget {
         kind == AppButtonKind.primary || kind == AppButtonKind.secondary;
     final color = onTap == null
         ? c.ink2
-        : switch (kind) {
-            AppButtonKind.primary => c.onPri,
-            AppButtonKind.secondary => c.ink,
-            AppButtonKind.quiet => c.link,
-            AppButtonKind.danger => c.danger,
-          };
+        : colors?.text ??
+              switch (kind) {
+                AppButtonKind.primary => c.onPri,
+                AppButtonKind.secondary => c.ink,
+                AppButtonKind.quiet => c.link,
+                AppButtonKind.danger => c.danger,
+              };
     final content = Container(
       constraints: BoxConstraints(
         minHeight: raised ? Sizes.button : Sizes.quietButton,
@@ -100,13 +105,14 @@ class AppButton extends StatelessWidget {
           : DecoratedBox(
               decoration: BoxDecoration(
                 borderRadius: Radii.blobby,
-                boxShadow: work ? null : [c.shadowButton],
+                boxShadow: work || colors != null ? null : [c.shadowButton],
               ),
               child: CustomPaint(
                 painter: _RaisedPainter(
                   c,
                   primary: kind == AppButtonKind.primary,
                   work: work,
+                  colors: colors,
                 ),
                 child: content,
               ),
@@ -119,15 +125,30 @@ class AppButton extends StatelessWidget {
 /// Face with a lip below: 5 pt, or 4 pt on work screens. The main button of the
 /// study screens also has a light rim on top.
 class _RaisedPainter extends CustomPainter {
-  _RaisedPainter(this.c, {required this.primary, required this.work});
+  _RaisedPainter(
+    this.c, {
+    required this.primary,
+    required this.work,
+    required this.colors,
+  });
 
   final AppColors c;
   final bool primary, work;
+  final ({Color face, Color text})? colors;
 
   @override
   void paint(Canvas canvas, Size size) {
     final shape = Radii.blobby.toRRect(Offset.zero & size);
     final face = Paint();
+    if (colors case (:final face, :final text)?) {
+      canvas
+        ..save()
+        ..clipRRect(shape)
+        ..drawRRect(shape, Paint()..color = Color.lerp(face, text, .38)!)
+        ..drawRRect(shape.shift(const Offset(0, -5)), Paint()..color = face)
+        ..restore();
+      return;
+    }
     if (primary) {
       face.shader = LinearGradient(
         begin: Alignment.topCenter,
@@ -159,5 +180,8 @@ class _RaisedPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_RaisedPainter old) =>
-      c != old.c || primary != old.primary || work != old.work;
+      c != old.c ||
+      primary != old.primary ||
+      work != old.work ||
+      colors != old.colors;
 }

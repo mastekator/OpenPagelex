@@ -206,4 +206,22 @@ void main() {
     await t.pump();
     expect(speech.hasVoice, isFalse);
   });
+
+  testWidgets('remembers a failure until a word is read', (t) async {
+    final (phone, speech) = await ready(t);
+    var notifications = 0;
+    speech.addListener(() => notifications++);
+    for (final (result, hasFailed) in [
+      ('failed', true),
+      ('interrupted', true),
+      ('spoken', false),
+      ('interrupted', false),
+    ]) {
+      say(speech, ['aba']);
+      await t.pump();
+      await phone.finished(result);
+      expect(speech.hasFailed, hasFailed, reason: result);
+    }
+    expect(notifications, 2);
+  });
 }

@@ -17,6 +17,8 @@ class ReviewQueue {
 
   int get length => _cards.length;
 
+  List<StudyCard> get cards => List.unmodifiable(_cards);
+
   /// Moves on from [current]. [again] is what `Store.answer` returned: the same card with its new
   /// progress if it has to come back in this session.
   void next(StudyCard? again) {

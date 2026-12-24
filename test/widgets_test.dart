@@ -85,7 +85,7 @@ void main() {
           final list = t.state<ScrollableState>(
             find
                 .descendant(
-                  of: find.byType(ListView),
+                  of: findPage,
                   matching: find.byWidgetPredicate(
                     (w) => w is Scrollable && w.axis == Axis.vertical,
                   ),
@@ -139,10 +139,7 @@ void main() {
           ),
         );
         final texts = t.renderObjectList<RenderParagraph>(
-          find.descendant(
-            of: find.byType(ListView),
-            matching: find.byType(RichText),
-          ),
+          find.descendant(of: findPage, matching: find.byType(RichText)),
         );
         expect(texts, hasLength(3));
         for (final text in texts) {
@@ -392,12 +389,12 @@ void main() {
       expect(shown(t), [false, true]);
       expect(lateTitle(t), 0);
 
-      await t.drag(find.byType(ListView), const Offset(0, -300));
+      await t.drag(findPage, const Offset(0, -300));
       await t.pumpAndSettle();
       expect(shown(t), [true, true]);
       expect(lateTitle(t), 1);
 
-      await t.drag(find.byType(ListView), const Offset(0, -5000));
+      await t.drag(findPage, const Offset(0, -5000));
       await t.pumpAndSettle();
       expect(shown(t), [true, false]);
       expect(
@@ -431,6 +428,7 @@ void main() {
           colors: darkColors,
           child: AppScopeData(
             now: DateTime.now,
+            day: 0,
             store: store,
             photos: testPhotos(store),
             languages: testLanguages,
@@ -438,6 +436,7 @@ void main() {
             ai: testAi(),
             speech: testSpeech(store),
             hasVoice: true,
+            speechFailed: false,
             reduceMotion: false,
             reduceTransparency: reduce,
             child: Glass(

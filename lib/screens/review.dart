@@ -1,0 +1,784 @@
+import 'dart:math';
+
+import 'package:flutter/cupertino.dart';
+import 'package:flutter/rendering.dart';
+
+import '../app_scope.dart';
+import '../data/models.dart';
+import '../ink/ink_body.dart';
+import '../ink/ink_stage.dart';
+import '../l10n/app_localizations.dart';
+import '../speech/speech.dart';
+import '../study/review_queue.dart';
+import '../theme/theme.dart';
+import '../widgets/app_button.dart';
+import '../widgets/app_icon.dart';
+import '../widgets/app_page.dart';
+import '../widgets/language_text.dart';
+import '../widgets/nav_bar.dart';
+import '../widgets/pressable.dart';
+import '../widgets/speak_button.dart';
+
+/// Reviews the cards of today, all or of one lesson, over the tabs.
+void startReview(BuildContext context, {int? lessonId}) =>
+    Navigator.of(context, rootNavigator: true).push(
+      CupertinoPageRoute<void>(
+        fullscreenDialog: true,
+        builder: (_) => ReviewScreen(lessonId: lessonId),
+      ),
+    );
+
+enum _Result { correct, wrong, unknown, postponed }
+
+/// One session. An answer is saved as soon as it is given, so closing loses nothing.
+class ReviewScreen extends StatefulWidget {
+  const ReviewScreen({super.key, this.lessonId});
+
+  final int? lessonId;
+
+  @override
+  State<ReviewScreen> createState() => _ReviewScreenState();
+}
+
+class _ReviewScreenState extends State<ReviewScreen> {
+  final _random = Random();
+  final _question = GlobalKey(), _title = GlobalKey(), _panel = GlobalKey();
+  ReviewQueue? _queue;
+
+  /// Cards of the session without the postponed ones.
+  int _total = 0;
+
+  // The card on the screen. It stays while the screen is closing after the last one.
+  late StudyCard _card;
+  late List<Item> _options;
+  late int _number;
+  _Result? _result;
+  Item? _picked;
+
+  /// What `Store.answer` returned.
+  StudyCard? _again;
+
+  /// Cards that go away together with this one because they cannot be played.
+  List<StudyCard> _postponed = const [];
+  bool _isVoiceGone = false;
+
+  bool get _canSpeak => AppScope.of(context).hasVoice ?? false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_queue != null) return;
+    final (:cards, needsMoreWords: _) = AppScope.of(context).store
+        .today(canSpeak: _canSpeak, lessonId: widget.lessonId);
+    _queue = ReviewQueue(cards, _random);
+    _total = cards.length;
+    _show();
+  }
+
+  void _show() {
+    _card = _queue!.current!;
+    _options = AppScope.of(context).store.options(_card, _random);
+    _number = _total - _queue!.length + 1;
+    _result = null;
+    _picked = null;
+    _again = null;
+    _postponed = const [];
+    if (_card.direction == Direction.listen) _play();
+  }
+
+  Future<void> _play() async {
+    final card = _card;
+    final result = await AppScope.of(context).speech
+        .speak(card.item.term, owner: ModalRoute.of(context));
+    if (!mounted || card != _card || _result != null) return;
+    final isGone = result == SpeechResult.noVoice;
+    if (!isGone && result != SpeechResult.failed) return;
+    setState(() {
+      _result = _Result.postponed;
+      _isVoiceGone = isGone;
+      _postponed = [
+        for (final other in _queue!.cards)
+          if (other == card || isGone && other.direction == Direction.listen)
+            other,
+      ];
+    });
+    _onAnswerShown();
+  }
+
+  /// Without [option] the user does not know.
+  void _answer([Item? option]) {
+    if (_result != null) return;
+    final correct = option?.id == _card.item.id;
+    final again = AppScope.of(context).store
+        .answer(_card, correct: correct, canSpeak: _canSpeak);
+    setState(() {
+      _again = again;
+      _picked = option;
+      _result = correct
+          ? _Result.correct
+          : option == null
+          ? _Result.unknown
+          : _Result.wrong;
+    });
+    _onAnswerShown();
+  }
+
+  void _next() {
+    final route = ModalRoute.of(context)!;
+    // A second tap while the screen is closing.
+    if (!route.isCurrent) return;
+    AppScope.of(context).speech.stop(owner: route);
+    final queue = _queue!;
+    if (_result == _Result.postponed) {
+      queue.postpone(_postponed);
+      _total -= _postponed.length;
+    } else {
+      queue.next(_again);
+    }
+    if (queue.current == null) return Navigator.pop(context);
+    setState(_show);
+    PrimaryScrollController.of(context).jumpTo(0);
+    _focus(_question);
+  }
+
+  void _onAnswerShown() {
+    _focus(_title);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final panel = _panel.currentContext;
+      if (panel == null) return;
+      final box = panel.findRenderObject()!;
+      final top = RenderAbstractViewport.of(box).getOffsetToReveal(box, 0);
+      final position = Scrollable.of(panel).position;
+      // The whole panel if it fits, or its beginning together with the blot above it.
+      final offset = min(
+        position.maxScrollExtent,
+        top.offset - MediaQuery.paddingOf(panel).top - Sizes.answerBlot / 2,
+      );
+      position.jumpTo(max(0, offset));
+    });
+  }
+
+  /// Moves the focus of a screen reader.
+  void _focus(GlobalKey key) => WidgetsBinding.instance.addPostFrameCallback(
+    (_) => key.currentContext?.findRenderObject()?.sendSemanticsEvent(
+      const FocusSemanticEvent(),
+    ),
+  );
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final c = AppTheme.of(context);
+    final result = _result;
+    final colors = switch (result) {
+      _Result.correct => (face: c.good, text: c.onGood),
+      _Result.wrong => (face: c.bad, text: c.onBad),
+      _ => (face: c.surf, text: c.ink),
+    };
+    final width = MediaQuery.widthOf(context) - 2 * Space.s16;
+    final scale = MediaQuery.textScalerOf(context).scale(1);
+    // One option in a row takes the place of two.
+    final isNarrow = width < 2 * Sizes.optionWidth * scale + Space.s12;
+    return AppPage(
+      bar: _Bar(number: _number, total: _total),
+      footer: result == null
+          ? AppButton(
+              l10n.dontKnow,
+              kind: AppButtonKind.secondary,
+              onTap: _answer,
+            )
+          : AppButton(
+              l10n.next,
+              colors: (face: colors.text, text: colors.face),
+              onTap: _next,
+            ),
+      footerColor: result == null ? null : colors.face,
+      bottom: result != null
+          ? _AnswerPanel(
+              key: _panel,
+              titleKey: _title,
+              card: _card,
+              result: result,
+              postponedCount: _postponed.length,
+              comesBack: _again != null,
+              colors: colors,
+              isNarrow: isNarrow,
+            )
+          : isNarrow
+          ? const SizedBox()
+          : const _Peek(),
+      children: [
+        _Question(
+          textKey: _question,
+          card: _card,
+          result: result,
+          isVoiceGone: _isVoiceGone,
+          isNarrow: isNarrow,
+          onPlay: _play,
+        ),
+        const SizedBox(height: Space.s24),
+        _Options(
+          _options,
+          card: _card,
+          result: result,
+          picked: _picked,
+          isNarrow: isNarrow,
+          onTap: _answer,
+        ),
+      ],
+    );
+  }
+}
+
+/// Closes the session and shows how far it is.
+class _Bar extends StatelessWidget {
+  const _Bar({required this.number, required this.total});
+
+  final int number;
+  final int total;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final c = AppTheme.of(context);
+    return MediaQuery.withClampedTextScaling(
+      maxScaleFactor: 1.5,
+      child: SizedBox(
+        height: Sizes.navBar,
+        child: Padding(
+          padding: const EdgeInsetsDirectional.only(
+            start: Space.s8,
+            end: Space.s16,
+          ),
+          child: Row(
+            spacing: Space.s8,
+            children: [
+              NavButton.icon(
+                'close',
+                l10n.endSession,
+                onTap: () => Navigator.maybePop(context),
+              ),
+              Expanded(
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(Radii.mark),
+                  child: ColoredBox(
+                    color: c.track,
+                    child: FractionallySizedBox(
+                      alignment: AlignmentDirectional.centerStart,
+                      widthFactor: number / total,
+                      child: Container(
+                        height: Sizes.progress,
+                        decoration: BoxDecoration(
+                          color: c.ink,
+                          borderRadius: BorderRadius.circular(Radii.mark),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+              Text(l10n.sessionProgress(number, total), style: AppText.sub),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// The blue blot looks out from behind the button, under its place in the answer.
+class _Peek extends StatelessWidget {
+  const _Peek();
+
+  @override
+  Widget build(BuildContext context) => Container(
+    alignment: Alignment.bottomRight,
+    padding: EdgeInsets.only(
+      top: Space.s16,
+      right: Space.s32,
+      bottom: MediaQuery.paddingOf(context).bottom,
+    ),
+    // Most of the lower half is behind the button.
+    child: const Align(
+      alignment: Alignment.topRight,
+      heightFactor: .6,
+      child: Blot(Ink.blot, pose: InkPose.calm, width: Sizes.answerBlot),
+    ),
+  );
+}
+
+/// The pink blot asks.
+class _Question extends StatelessWidget {
+  const _Question({
+    required this.textKey,
+    required this.card,
+    required this.result,
+    required this.isVoiceGone,
+    required this.isNarrow,
+    required this.onPlay,
+  });
+
+  final GlobalKey textKey;
+  final StudyCard card;
+  final _Result? result;
+  final bool isVoiceGone;
+  final bool isNarrow;
+  final VoidCallback onPlay;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final c = AppTheme.of(context);
+    final AppScopeData(:store, :languages, :hasVoice) = AppScope.of(context);
+    final item = card.item;
+    final sub = AppText.sub.copyWith(color: c.ink2);
+    // The heard word is a secret until the answer, and a postponed one is asked again.
+    final isSecret =
+        card.direction == Direction.listen &&
+        (result == null || result == _Result.postponed);
+    final blot = Blot(
+      Ink.pink,
+      pose: result == _Result.correct ? InkPose.good : InkPose.calm,
+      width: isNarrow ? Sizes.askBlotSmall : Sizes.askBlot,
+    );
+    final text = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(switch (card.direction) {
+          Direction.recognize => l10n.whatDoesItMean,
+          Direction.recall => l10n.howDoYouSay,
+          Direction.listen => l10n.whatDoesWordMean,
+        }, style: sub),
+        if (card.direction == Direction.recall) ...[
+          LanguageText(
+            item.translations[card.language]!,
+            languages[card.language],
+            style: AppText.word(item.translations[card.language]!),
+          ),
+          for (final code in store.hintLanguages)
+            if (item.translations[code] case final other?
+                when code != card.language)
+              LanguageText(other, languages[code], style: sub),
+        ] else if (!isSecret)
+          LanguageText(
+            item.term,
+            languages[store.learningLanguage!],
+            style: AppText.word(item.term),
+          )
+        else if (result == _Result.postponed)
+          Row(
+            spacing: Space.s8,
+            children: [
+              AppIcon('mute', color: c.ink),
+              Expanded(
+                child: Text(
+                  isVoiceGone ? l10n.voiceGone : l10n.voiceFailed,
+                  style: AppText.headline,
+                ),
+              ),
+            ],
+          ),
+      ],
+    );
+    final bubble = Container(
+      constraints: const BoxConstraints(minHeight: Sizes.bubble),
+      padding: const EdgeInsets.fromLTRB(
+        Space.s16,
+        Space.s16,
+        Space.s12,
+        Space.s16,
+      ),
+      decoration: BoxDecoration(
+        color: c.surf,
+        borderRadius: isNarrow ? Radii.bubbleBelow : Radii.bubble,
+      ),
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: Space.s8,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Semantics(key: textKey, container: true, child: text),
+              ),
+              if (card.direction != Direction.recall &&
+                  !isSecret &&
+                  (hasVoice ?? false))
+                SpeakButton(item.term),
+            ],
+          ),
+          if (isSecret && result == null) _PlayButton(onTap: onPlay),
+        ],
+      ),
+    );
+    return isNarrow
+        ? Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            spacing: Space.s4,
+            children: [
+              blot,
+              SizedBox(width: double.infinity, child: bubble),
+            ],
+          )
+        : Row(
+            crossAxisAlignment: CrossAxisAlignment.end,
+            spacing: Space.s16,
+            children: [
+              blot,
+              Expanded(
+                child: CustomPaint(
+                  painter: _TailPainter(c.surf),
+                  child: bubble,
+                ),
+              ),
+            ],
+          );
+  }
+}
+
+/// Its label does not tell the word.
+class _PlayButton extends StatelessWidget {
+  const _PlayButton({required this.onTap});
+
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = AppTheme.of(context);
+    return Pressable(
+      label: AppLocalizations.of(context).playAgain,
+      onTap: onTap,
+      child: Container(
+        constraints: const BoxConstraints(minHeight: Sizes.playButton),
+        alignment: Alignment.center,
+        decoration: BoxDecoration(
+          color: c.link,
+          borderRadius: Radii.blobbyCard,
+        ),
+        child: AppIcon('say', color: c.onLink),
+      ),
+    );
+  }
+}
+
+/// The corner of the bubble that points at the blot.
+class _TailPainter extends CustomPainter {
+  _TailPainter(this.color);
+
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) => canvas.drawPath(
+    (Path()
+          ..moveTo(28, 0)
+          ..cubicTo(24, 14, 14, 22, 0, 23)
+          ..cubicTo(10, 26, 24, 26, 28, 24)
+          ..close())
+        .shift(Offset(-13, size.height - 36)),
+    Paint()..color = color,
+  );
+
+  @override
+  bool shouldRepaint(_TailPainter old) => color != old.color;
+}
+
+class _Options extends StatelessWidget {
+  const _Options(
+    this.items, {
+    required this.card,
+    required this.result,
+    required this.picked,
+    required this.isNarrow,
+    required this.onTap,
+  });
+
+  final List<Item> items;
+  final StudyCard card;
+  final _Result? result;
+  final Item? picked;
+  final bool isNarrow;
+  final ValueChanged<Item> onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final AppScopeData(:store, :languages) = AppScope.of(context);
+    final isRecall = card.direction == Direction.recall;
+    final language =
+        languages[isRecall ? store.learningLanguage! : card.language];
+    String textOf(Item item) =>
+        isRecall ? item.term : item.translations[card.language]!;
+    final isLong = items.any(
+      (item) =>
+          textOf(item).characters.length > 24 ||
+          textOf(item).split(' ').any((word) => word.characters.length > 14),
+    );
+    final options = [
+      for (final (i, item) in items.indexed)
+        _Option(
+          LanguageText(textOf(item), language, style: AppText.answer),
+          look: switch (result) {
+            null => _OptionLook.open,
+            _Result.postponed => _OptionLook.dim,
+            _ when item.id == card.item.id => _OptionLook.right,
+            _ when item.id == picked?.id => _OptionLook.wrong,
+            _ => _OptionLook.dim,
+          },
+          isExplained: result != _Result.correct,
+          radius: Radii.options[i % 2],
+          minHeight: isLong
+              ? Sizes.optionLong
+              : isNarrow
+              ? Sizes.optionLow
+              : Sizes.option,
+          onTap: () => onTap(item),
+        ),
+    ];
+    if (isLong || isNarrow) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: Space.s12,
+        children: options,
+      );
+    }
+    return Column(
+      spacing: Space.s12,
+      children: [
+        for (var i = 0; i < options.length; i += 2)
+          IntrinsicHeight(
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              spacing: Space.s12,
+              children: [
+                Expanded(child: options[i]),
+                Expanded(
+                  child: i + 1 < options.length
+                      ? options[i + 1]
+                      : const SizedBox(),
+                ),
+              ],
+            ),
+          ),
+      ],
+    );
+  }
+}
+
+enum _OptionLook { open, right, wrong, dim }
+
+class _Option extends StatelessWidget {
+  const _Option(
+    this.text, {
+    required this.look,
+    required this.isExplained,
+    required this.radius,
+    required this.minHeight,
+    required this.onTap,
+  });
+
+  final LanguageText text;
+  final _OptionLook look;
+
+  /// Whether the right one is called so in words.
+  final bool isExplained;
+  final BorderRadius radius;
+  final double minHeight;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final c = AppTheme.of(context);
+    final (back, color, border) = switch (look) {
+      _OptionLook.open => (c.surf, c.ink, c.line),
+      _OptionLook.right => (c.good, c.onGood, c.onGood),
+      _OptionLook.wrong => (c.bad, c.onBad, c.onBad),
+      _OptionLook.dim => (null, c.ink2, c.line),
+    };
+    final comment = switch (look) {
+      _OptionLook.right when isExplained => l10n.correctAnswer,
+      _OptionLook.wrong => l10n.yourAnswer,
+      _ => null,
+    };
+    final card = Container(
+      constraints: BoxConstraints(minHeight: minHeight),
+      padding: const EdgeInsets.symmetric(
+        horizontal: Space.s16,
+        vertical: Space.s12,
+      ),
+      decoration: BoxDecoration(
+        color: back,
+        borderRadius: radius,
+        border: Border(
+          top: BorderSide(color: border, width: 2),
+          left: BorderSide(color: border, width: 2),
+          right: BorderSide(color: border, width: 2),
+          bottom: BorderSide(
+            color: border,
+            width: look == _OptionLook.dim ? 2 : 6,
+          ),
+        ),
+      ),
+      child: DefaultTextStyle.merge(
+        textAlign: TextAlign.center,
+        style: TextStyle(color: color),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            text,
+            if (comment != null) Text(comment, style: AppText.foot),
+            if (look == _OptionLook.right)
+              AppIcon('ok', color: color)
+            else if (look == _OptionLook.wrong)
+              AppIcon('close', color: color),
+          ],
+        ),
+      ),
+    );
+    return look == _OptionLook.open
+        ? Pressable(onTap: onTap, child: card)
+        : Semantics(container: true, child: card);
+  }
+}
+
+/// Everything about the word after an answer, or why it is postponed.
+class _AnswerPanel extends StatelessWidget {
+  const _AnswerPanel({
+    super.key,
+    required this.titleKey,
+    required this.card,
+    required this.result,
+    required this.postponedCount,
+    required this.comesBack,
+    required this.colors,
+    required this.isNarrow,
+  });
+
+  final GlobalKey titleKey;
+  final StudyCard card;
+  final _Result result;
+  final int postponedCount;
+  final bool comesBack;
+  final ({Color face, Color text}) colors;
+  final bool isNarrow;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final AppScopeData(:store, :languages, :hasVoice) = AppScope.of(context);
+    final item = card.item;
+    final blotWidth = Sizes.answerBlot * (isNarrow ? .72 : 1);
+    return Padding(
+      padding: const EdgeInsets.only(top: Space.s24 + Sizes.wave),
+      child: CustomPaint(
+        painter: _WavePainter(colors.face),
+        child: Stack(
+          clipBehavior: Clip.none,
+          children: [
+            Positioned(
+              top: -blotWidth * .59,
+              right: isNarrow ? Space.s12 : Space.s32,
+              child: Blot(
+                Ink.blot,
+                pose: switch (result) {
+                  _Result.correct => InkPose.good,
+                  _Result.wrong => InkPose.bad,
+                  _ => InkPose.calm,
+                },
+                width: blotWidth,
+              ),
+            ),
+            Container(
+              width: double.infinity,
+              padding: EdgeInsets.fromLTRB(
+                Space.s16,
+                Space.s16,
+                Space.s16,
+                MediaQuery.paddingOf(context).bottom + Space.s8,
+              ),
+              child: DefaultTextStyle.merge(
+                style: AppText.body.copyWith(color: colors.text),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  spacing: Space.s4,
+                  children: [
+                    Padding(
+                      padding: EdgeInsets.only(right: blotWidth + Space.s12),
+                      child: Semantics(
+                        key: titleKey,
+                        container: true,
+                        header: true,
+                        child: DisplayTextScale(
+                          child: Text(switch (result) {
+                            _Result.correct => l10n.correct,
+                            _Result.wrong => l10n.incorrect,
+                            _Result.unknown => l10n.hereItIs,
+                            _Result.postponed when postponedCount == 1 =>
+                              l10n.postponed,
+                            _Result.postponed => l10n.postponedMany(
+                              postponedCount,
+                            ),
+                          }, style: AppText.largeTitle),
+                        ),
+                      ),
+                    ),
+                    if (result == _Result.postponed) ...[
+                      Text(l10n.postponedText(postponedCount)),
+                      Text(l10n.notMistake, style: AppText.sub),
+                    ] else ...[
+                      if (comesBack) Text(l10n.comesBack),
+                      if (card.direction == Direction.recall)
+                        Row(
+                          children: [
+                            Flexible(
+                              child: LanguageText(
+                                item.term,
+                                languages[store.learningLanguage!],
+                                style: AppText.word(item.term),
+                              ),
+                            ),
+                            if (hasVoice ?? false)
+                              SpeakButton(item.term, color: colors.text),
+                          ],
+                        ),
+                      Translations(item, color: colors.text),
+                      if (item.note.isNotEmpty)
+                        Text(l10n.noteText(item.note), style: AppText.sub),
+                    ],
+                  ],
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// The panel with its wavy upper edge.
+class _WavePainter extends CustomPainter {
+  _WavePainter(this.color);
+
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final x = size.width / 393;
+    // One pixel over the panel, so that no gap shows between them.
+    const y = 1 - Sizes.wave;
+    final path = Path()
+      ..moveTo(0, size.height)
+      ..lineTo(0, y + 8)
+      ..cubicTo(30 * x, y, 60 * x, y, 95 * x, y + 12)
+      ..cubicTo(130 * x, y + 24, 165 * x, y + 26, 205 * x, y + 12)
+      ..cubicTo(245 * x, y - 2, 290 * x, y + 2, 320 * x, y + 12)
+      ..cubicTo(350 * x, y + 22, 370 * x, y + 20, size.width, y + 8)
+      ..lineTo(size.width, size.height)
+      ..close();
+    canvas.drawPath(path, Paint()..color = color);
+  }
+
+  @override
+  bool shouldRepaint(_WavePainter old) => color != old.color;
+}

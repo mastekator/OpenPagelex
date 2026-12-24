@@ -58,10 +58,6 @@ class WordSummary extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final AppScopeData(:store, :languages) = AppScope.of(context);
-    final sub = AppText.sub.copyWith(color: AppTheme.of(context).ink2);
-    // Like icons, codes stop growing so that the text next to them keeps its room.
-    final codeScaler = MediaQuery.textScalerOf(context)
-        .clamp(maxScaleFactor: 1.6);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -70,6 +66,28 @@ class WordSummary extends StatelessWidget {
           languages[store.learningLanguage!],
           style: style,
         ),
+        Translations(word, color: AppTheme.of(context).ink2),
+      ],
+    );
+  }
+}
+
+/// All translations of a word with the codes of their languages, the main one first.
+class Translations extends StatelessWidget {
+  const Translations(this.word, {super.key, required this.color});
+
+  final ItemInput word;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) {
+    final AppScopeData(:store, :languages) = AppScope.of(context);
+    // Like icons, codes stop growing so that the text next to them keeps its room.
+    final codeScaler = MediaQuery.textScalerOf(context)
+        .clamp(maxScaleFactor: 1.6);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
         for (final code in store.hintLanguages)
           if (word.translations[code] case final text?)
             Row(
@@ -84,11 +102,15 @@ class WordSummary extends StatelessWidget {
                     code.toUpperCase(),
                     textScaler: codeScaler,
                     semanticsLabel: languages[code].label,
-                    style: AppText.code.copyWith(color: sub.color),
+                    style: AppText.code.copyWith(color: color),
                   ),
                 ),
                 Flexible(
-                  child: LanguageText(text, languages[code], style: sub),
+                  child: LanguageText(
+                    text,
+                    languages[code],
+                    style: AppText.sub.copyWith(color: color),
+                  ),
                 ),
               ],
             ),

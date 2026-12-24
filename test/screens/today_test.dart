@@ -1,0 +1,207 @@
+import 'dart:async';
+
+import 'package:flutter/widgets.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:openpagelex/data/models.dart';
+import 'package:openpagelex/data/store.dart';
+import 'package:openpagelex/ink/ink_body.dart';
+import 'package:openpagelex/ink/ink_stage.dart';
+import 'package:openpagelex/theme/theme.dart';
+import 'package:openpagelex/widgets/app_button.dart';
+
+import '../helpers.dart';
+
+void main() {
+  List<ItemInput> words(int count, [String prefix = 'w']) => [
+    for (var i = 0; i < count; i++)
+      ItemInput('$prefix$i', translations: {'yy': 'to $prefix$i'}),
+  ];
+
+  final review = find.widgetWithText(AppButton, 'Review');
+
+  Blot blot(WidgetTester t) => t
+      .widgetList<Blot>(find.byType(Blot))
+      .singleWhere((blot) => blot.who == Ink.blot);
+
+  void answer(Store store, int count) {
+    for (final card in store.today(canSpeak: true).cards.take(count)) {
+      store.answer(card, correct: true, canSpeak: true);
+    }
+  }
+
+  testWidgets('without lessons offers a photo and typing', (t) async {
+    final store = readyStore();
+    await pumpApp(t, store: store);
+    expect(find.text('Start with a page from your textbook'), findsOneWidget);
+    expect(find.widgetWithText(AppButton, 'Take a photo'), findsOneWidget);
+    expect(blot(t).pose, InkPose.calm);
+    await tapOn(t, find.text('Enter words by hand'));
+    expect(find.text('Lesson name'), findsOneWidget);
+  });
+
+  for (final (name, items) in [
+    ('one word', words(1)),
+    ('an empty lesson', <ItemInput>[]),
+    ('words without translations', const [ItemInput('aba'), ItemInput('ebe')]),
+  ]) {
+    testWidgets('$name is not a finished day', (t) async {
+      final store = readyStore();
+      final lesson = store.createLesson('Lesson 1', items);
+      await pumpApp(t, store: store);
+      expect(find.text('Add at least one more word'), findsOneWidget);
+      expect(find.text('All done for today'), findsNothing);
+      expect(store.minLeft(canSpeak: true), 1);
+      await tapOn(t, find.widgetWithText(AppButton, 'Add a word'));
+      await t.enterText(find.byType(EditableText).first, 'new');
+      await t.enterText(find.byType(EditableText).at(1), 'to new');
+      await t.pumpAndSettle();
+      await tapOn(t, find.text('Done'));
+      expect(store.items(lesson).last.term, 'new');
+    });
+  }
+
+  testWidgets('shows how much is left, in all and in each lesson', (t) async {
+    final semantics = t.ensureSemantics();
+    final store = readyStore()
+      ..createLesson('Lesson 1', words(2))
+      ..createLesson('Lesson 2', words(3, 'x'));
+    store.setSetting(Setting.newPerDay, '8');
+    await pumpApp(t, store: store, width: 393, height: 852);
+    expect(find.text('8'), findsNWidgets(2));
+    expect(find.bySemanticsLabel('8 cards'), findsOneWidget);
+    expect(find.text('8 of them are new'), findsOneWidget);
+    expect(find.text('6'), findsOneWidget);
+    expect(blot(t).pose, InkPose.day(1, numberOutside: false));
+    answer(store, 6);
+    await t.pumpAndSettle();
+    expect(find.text('Lesson 1'), findsNothing);
+    expect(find.bySemanticsLabel('2 cards'), findsWidgets);
+    expect(blot(t).pose, InkPose.day(.25, numberOutside: true));
+    semantics.dispose();
+  });
+
+  testWidgets('the blot does not grow after a new lesson', (t) async {
+    final store = readyStore()..createLesson('Lesson 1', words(2));
+    await pumpApp(t, store: store, width: 393, height: 852);
+    expect(blot(t).width, Sizes.blot);
+    answer(store, 3);
+    await t.pumpAndSettle();
+    final width = blot(t).width;
+    expect(width, closeTo(Sizes.blot * .72, .01));
+    final top = t.getTopLeft(review).dy;
+    store.createLesson('Lesson 2', words(9, 'x'));
+    await t.pumpAndSettle();
+    expect(blot(t).width, width);
+    expect(find.bySemanticsLabel('17 cards'), findsOneWidget);
+    expect(t.getTopLeft(review).dy, top, reason: 'the button stays');
+  });
+
+  testWidgets('a finished day tells about tomorrow', (t) async {
+    var now = testNow();
+    final store = readyStore(now: () => now)
+      ..createLesson('Lesson 1', words(2));
+    answer(store, 6);
+    await pumpApp(t, store: store, now: () => now);
+    expect(find.text('All done for today'), findsOneWidget);
+    expect(find.text('6 cards reviewed. Tomorrow: 6.'), findsOneWidget);
+    expect(review, findsNothing);
+    expect(blot(t).pose, InkPose.day(0, numberOutside: true));
+
+    // The app stays in memory until the morning.
+    now = now.add(const Duration(days: 1));
+    for (final state in const [
+      AppLifecycleState.inactive,
+      AppLifecycleState.hidden,
+      AppLifecycleState.paused,
+      AppLifecycleState.hidden,
+      AppLifecycleState.inactive,
+      AppLifecycleState.resumed,
+    ]) {
+      t.binding.handleAppLifecycleStateChanged(state);
+    }
+    await t.pumpAndSettle();
+    expect(find.bySemanticsLabel('6 cards'), findsWidgets);
+
+    answer(store, 6);
+    await t.pumpAndSettle();
+    expect(
+      find.text('6 cards reviewed. Nothing to review tomorrow.'),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('nothing is counted until the voice is known', (t) async {
+    final phone = FakePhoneVoice();
+    final gate = Completer<void>();
+    phone.answer = gate.future;
+    final store = readyStore()..createLesson('Lesson 1', words(2));
+    // Only listening is left.
+    for (final card in store.today(canSpeak: true).cards) {
+      if (card.direction == Direction.listen) continue;
+      store.answer(card, correct: true, canSpeak: true);
+    }
+    await pumpApp(t, store: store, voice: phone);
+    expect(find.text('All done for today'), findsNothing);
+    expect(review, findsNothing);
+    await tapOn(t, find.text('Lessons').last);
+    await tapOn(t, find.text('Lesson 1'));
+    expect(t.widget<AppButton>(review).onTap, isNull);
+    gate.complete();
+    await t.pumpAndSettle();
+    expect(find.widgetWithText(AppButton, 'Review 2'), findsOneWidget);
+    expect(store.minLeft(canSpeak: true), closeTo(1 / 3, .01));
+  });
+
+  testWidgets('says why only listening is left', (t) async {
+    const reason =
+        'Only Listen cards are left: they could not be played last time.';
+    final phone = FakePhoneVoice();
+    final store = readyStore()..createLesson('Lesson 1', words(2));
+    for (final card in store.today(canSpeak: true).cards) {
+      if (card.direction == Direction.listen) continue;
+      store.answer(card, correct: true, canSpeak: true);
+    }
+    await pumpApp(t, store: store, voice: phone);
+    expect(find.text(reason), findsNothing);
+    await tapOn(t, review);
+    await phone.finished('failed');
+    await t.pumpAndSettle();
+    await t.binding.handlePopRoute();
+    await t.pumpAndSettle();
+    expect(find.text(reason), findsOneWidget);
+    await tapOn(t, review);
+    await phone.finished('spoken');
+    await t.binding.handlePopRoute();
+    await t.pumpAndSettle();
+    expect(find.text(reason), findsNothing);
+  });
+
+  for (final scale in [1.0, 1.2, 1.5, 3.0]) {
+    testWidgets('three digits and long titles fit, x$scale', (t) async {
+      final store = readyStore();
+      store.setSetting(Setting.newPerDay, '100');
+      store
+        ..createLesson(longPhrase, words(40))
+        ..createLesson(longWord, words(40, 'x'));
+      await pumpApp(t, store: store, textScale: scale);
+      final number = find.text('100').first;
+      final place = t.getRect(find.byWidget(blot(t)));
+      final rect = t.getRect(number);
+      if (scale <= 1.2) {
+        expect(place.contains(rect.topLeft), isTrue);
+        expect(place.contains(rect.bottomRight), isTrue);
+      } else {
+        expect(rect.top, greaterThanOrEqualTo(place.bottom));
+      }
+      await scrollTo(t, find.text(longWord));
+      expect(find.text(longWord).hitTestable(), findsOneWidget);
+    });
+  }
+
+  testWidgets('the blots stand in the empty list of lessons', (t) async {
+    await pumpApp(t);
+    await tapOn(t, find.text('Lessons').last);
+    expect(find.text('No lessons yet'), findsOneWidget);
+    expect(find.byType(Blot), findsNWidgets(2));
+  });
+}

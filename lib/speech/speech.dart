@@ -44,6 +44,10 @@ class Speech extends ChangeNotifier {
   bool? get hasVoice => _hasVoice;
   bool? _hasVoice;
 
+  /// Whether the last word could not be read. An interrupted one says nothing about the voice.
+  bool get hasFailed => _hasFailed;
+  bool _hasFailed = false;
+
   /// Reads [text] and tells how it ended. [owner] is the route of the screen, see [stop].
   Future<SpeechResult> speak(String text, {Object? owner}) async {
     final voice = _voice;
@@ -91,6 +95,7 @@ class Speech extends ChangeNotifier {
     if (_store.learningLanguage == _language) return;
     _language = _store.learningLanguage;
     stop();
+    _hasFailed = false;
     _setVoice(null, known: false);
     _refresh();
   }
@@ -167,6 +172,11 @@ class Speech extends ChangeNotifier {
     phrase.result.complete(result);
     // Also connects to the speech engine of Android again.
     if (result == SpeechResult.failed) _refresh();
+    if (result == SpeechResult.interrupted) return;
+    final hasFailed = result != SpeechResult.spoken;
+    if (hasFailed == _hasFailed) return;
+    _hasFailed = hasFailed;
+    notifyListeners();
   }
 }
 

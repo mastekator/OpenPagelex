@@ -404,4 +404,39 @@ void main() {
       expect(minLeft(), 1);
     });
   });
+
+  group('overview', () {
+    test('counts what a review of each lesson has', () {
+      final one = store.createLesson('One', words(3));
+      final two = store.createLesson('Two', words(4, prefix: 'x'));
+      final empty = store.createLesson('Three', const []);
+      setLimit(8);
+      answer(today().first, correct: false);
+      answer(today().last);
+      final overview = store.overview(canSpeak: true);
+      expect(names(overview.cards), names(today()));
+      expect(overview.byLesson, {
+        for (final id in [one, two]) id: today(lessonId: id).length,
+      });
+      expect(today(lessonId: empty), isEmpty);
+      expect(overview.done, 1);
+      expect(overview.minLeft, minLeft());
+      expect(overview.isFinished, isFalse);
+      answerAll();
+      expect(store.overview(canSpeak: true).isFinished, isTrue);
+      expect(store.overview(canSpeak: true).done, 8);
+    });
+
+    test('tomorrow has due cards and new ones within the limit', () {
+      store.createLesson('One', words(4));
+      setLimit(5);
+      answerAll();
+      expect(store.tomorrow(canSpeak: true), 10);
+      setLimit(0);
+      expect(store.tomorrow(canSpeak: true), 5);
+      final expected = store.tomorrow(canSpeak: false);
+      nextDay();
+      expect(store.today(canSpeak: false).cards, hasLength(expected));
+    });
+  });
 }

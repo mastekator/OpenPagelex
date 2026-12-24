@@ -73,6 +73,7 @@ class _Gallery extends StatelessWidget {
         // own still pose.
         AppScopeData(
           now: scope.now,
+          day: scope.day,
           store: scope.store,
           photos: scope.photos,
           languages: scope.languages,
@@ -80,6 +81,7 @@ class _Gallery extends StatelessWidget {
           ai: scope.ai,
           speech: scope.speech,
           hasVoice: scope.hasVoice,
+          speechFailed: scope.speechFailed,
           reduceMotion: true,
           reduceTransparency: scope.reduceTransparency,
           child: Column(

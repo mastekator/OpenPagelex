@@ -15,6 +15,8 @@ final _random = Random.secure();
 /// 63 random bits, so that records made on different phones never share an id.
 int _randomId() => _random.nextInt(1 << 31) << 32 | _random.nextInt(1 << 32);
 
+typedef _Day = ({List<StudyCard> cards, bool needsMoreWords});
+
 /// All user data. Every change is one transaction followed by one notification.
 class Store extends ChangeNotifier {
   /// Takes over [db] and closes it in [dispose], or right away if the file cannot be used.
@@ -273,6 +275,45 @@ class Store extends ChangeNotifier {
     int? lessonId,
   }) => _cardsOn(dayNumber(_now()), _words(), canSpeak, lessonId: lessonId);
 
+  /// Everything about today at once: [today] with the number of cards that a review of each
+  /// lesson has, and [minLeft].
+  ///
+  /// `done` cards were answered today and do not come back today. `isFinished` is not the same
+  /// as having no cards: maybe there are no words yet that could be reviewed.
+  ({
+    List<StudyCard> cards,
+    Map<int, int> byLesson,
+    int done,
+    double minLeft,
+    bool isFinished,
+  })
+  overview({required bool canSpeak}) {
+    final day = dayNumber(_now());
+    final words = _words();
+    final progress = _progressOn(day);
+    final today = _cardsOn(day, words, canSpeak, progress: progress);
+    return (
+      cards: today.cards,
+      byLesson: {
+        for (final id in {for (final word in words) word.lessonId})
+          id: _cardsOn(
+            day,
+            words,
+            canSpeak,
+            lessonId: id,
+            progress: progress,
+          ).cards.length,
+      },
+      done: _doneOn(day),
+      minLeft: _updateMinLeft(day, words, today),
+      isFinished: _isFinished(words, today),
+    );
+  }
+
+  /// How many cards there will be tomorrow if everything stays as it is now.
+  int tomorrow({required bool canSpeak}) =>
+      _cardsOn(dayNumber(_now()) + 1, _words(), canSpeak).cards.length;
+
   /// The answer to [card] and wrong ones in random order, two to four in total.
   List<Item> options(StudyCard card, Random random) {
     final words = _words();
@@ -323,7 +364,7 @@ class Store extends ChangeNotifier {
       [...key, day, now.millisecondsSinceEpoch, correct ? 1 : 0, typed],
     );
     final words = _words();
-    _updateMinLeft(day, words, canSpeak);
+    _updateMinLeft(day, words, _cardsOn(day, words, canSpeak));
     if (correct) return null;
     final word = words.firstWhere((word) => word.item.id == card.item.id);
     return _studyCard(word, card.direction, card.language, after, words);
@@ -332,8 +373,11 @@ class Store extends ChangeNotifier {
   /// The smallest share of cards left today, from 1 to 0. It never grows during a day.
   ///
   /// Saves a smaller share without a notification: screens read it while they are being built.
-  double minLeft({required bool canSpeak}) =>
-      _updateMinLeft(dayNumber(_now()), _words(), canSpeak);
+  double minLeft({required bool canSpeak}) {
+    final day = dayNumber(_now());
+    final words = _words();
+    return _updateMinLeft(day, words, _cardsOn(day, words, canSpeak));
+  }
 
   // Helpers
 
@@ -363,19 +407,24 @@ class Store extends ChangeNotifier {
     ];
   }
 
-  ({List<StudyCard> cards, bool needsMoreWords}) _cardsOn(
+  /// New cards and those that are due on [day], by the word and the direction.
+  Map<(int, String), Progress> _progressOn(int day) => {
+    for (final row in _db.select(
+      'SELECT * FROM card WHERE introduced_on IS NULL OR due_on <= ?',
+      [day],
+    ))
+      (row['item_id'] as int, row['direction'] as String): _progress(row),
+  };
+
+  /// [progress] is [_progressOn] the same [day], if it is known already.
+  _Day _cardsOn(
     int day,
     List<Word> words,
     bool canSpeak, {
     int? lessonId,
+    Map<(int, String), Progress>? progress,
   }) {
-    final progress = <(int, String), Progress>{
-      for (final row in _db.select(
-        'SELECT * FROM card WHERE introduced_on IS NULL OR due_on <= ?',
-        [day],
-      ))
-        (row['item_id'] as int, row['direction'] as String): _progress(row),
-    };
+    progress ??= _progressOn(day);
     var newLeft =
         newPerDay -
         _int('SELECT count(*) FROM card WHERE introduced_on = ?', [day]);
@@ -433,19 +482,21 @@ class Store extends ChangeNotifier {
     );
   }
 
-  double _updateMinLeft(int day, List<Word> words, bool canSpeak) {
+  /// Nothing to review is not a finished day while there are no words that could be reviewed.
+  bool _isFinished(List<Word> words, _Day today) =>
+      today.cards.isEmpty &&
+      !today.needsMoreWords &&
+      words.any((word) => word.item.translations.isNotEmpty);
+
+  double _updateMinLeft(int day, List<Word> words, _Day today) {
     final saved =
         _db.select('SELECT min_left FROM day WHERE day = ?', [
               day,
             ]).firstOrNull?['min_left']
             as double? ??
         1;
-    final (:cards, :needsMoreWords) = _cardsOn(day, words, canSpeak);
-    // Nothing to review is not a finished day while there are no words that could be reviewed.
-    final isFinished =
-        cards.isEmpty &&
-        !needsMoreWords &&
-        words.any((word) => word.item.translations.isNotEmpty);
+    final cards = today.cards;
+    final isFinished = _isFinished(words, today);
     if (cards.isEmpty && !isFinished) return saved;
 
     final left = isFinished

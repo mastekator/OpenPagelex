@@ -72,6 +72,7 @@ class NavButton extends StatelessWidget {
     this.strong = false,
     required this.onTap,
   }) : icon = null,
+       color = null,
        _back = false;
 
   /// Shows only [icon]; [label] is read aloud.
@@ -79,6 +80,7 @@ class NavButton extends StatelessWidget {
     String this.icon,
     this.label, {
     super.key,
+    this.color,
     required this.onTap,
   }) : strong = false,
        _back = false;
@@ -86,12 +88,16 @@ class NavButton extends StatelessWidget {
   /// Closes the screen. [label] is the title of the previous one.
   const NavButton.back(this.label, {super.key})
     : icon = 'chevron_left',
+      color = null,
       strong = false,
       onTap = null,
       _back = true;
 
   final String label;
   final String? icon;
+
+  /// Of the icon, when it is not on a page.
+  final Color? color;
 
   /// Bold, for the button that saves.
   final bool strong;
@@ -101,7 +107,7 @@ class NavButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = AppTheme.of(context);
-    final color = onTap == null && !_back ? c.line : c.link;
+    final color = this.color ?? (onTap == null && !_back ? c.line : c.link);
     final iconOnly = icon != null && !_back;
     return Pressable(
       onTap: _back ? () => Navigator.maybePop(context) : onTap,
