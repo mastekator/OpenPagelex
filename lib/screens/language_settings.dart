@@ -48,24 +48,13 @@ class HintLanguagesScreen extends StatelessWidget {
     final l10n = AppLocalizations.of(context);
     final store = AppScope.of(context).store;
     final name = language.nameIn(l10n.localeName);
-    final confirmed = await showAppAlert<bool>(
+    final confirmed = await confirmDelete(
       context,
       title: l10n.removeQuestion(name),
       text: l10n.removeText(name),
-      buttons: (context) => [
-        AppButton(
-          l10n.remove,
-          kind: AppButtonKind.danger,
-          onTap: () => Navigator.pop(context, true),
-        ),
-        AppButton(
-          l10n.cancel,
-          kind: AppButtonKind.quiet,
-          onTap: () => Navigator.pop(context),
-        ),
-      ],
+      action: l10n.remove,
     );
-    if (confirmed ?? false) store.removeHintLanguage(language.code);
+    if (confirmed) store.removeHintLanguage(language.code);
   }
 
   @override

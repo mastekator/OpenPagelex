@@ -1,5 +1,6 @@
 import 'package:flutter/cupertino.dart';
 
+import '../data/languages.dart';
 import '../theme/theme.dart';
 
 /// Text field with a label above and an error or a warning below.
@@ -14,6 +15,10 @@ class AppField extends StatelessWidget {
     this.warning,
     this.autocorrect = true,
     this.focusNode,
+    this.language,
+    this.strong = false,
+    this.autofocus = false,
+    this.next = false,
   });
 
   final String label;
@@ -31,6 +36,16 @@ class AppField extends StatelessWidget {
   final bool autocorrect;
   final FocusNode? focusNode;
 
+  /// Sets the writing direction; without it the text follows the interface.
+  final Language? language;
+
+  /// For the word being learned.
+  final bool strong;
+  final bool autofocus;
+
+  /// The return key goes to the next field instead of closing the keyboard.
+  final bool next;
+
   @override
   Widget build(BuildContext context) {
     final c = AppTheme.of(context);
@@ -44,14 +59,19 @@ class AppField extends StatelessWidget {
           child: CupertinoTextField(
             controller: controller,
             placeholder: placeholder,
+            autofocus: autofocus,
+            textInputAction: next ? TextInputAction.next : null,
             autocorrect: autocorrect,
             enableSuggestions: autocorrect,
             smartQuotesType: autocorrect ? null : SmartQuotesType.disabled,
             smartDashesType: autocorrect ? null : SmartDashesType.disabled,
             enableIMEPersonalizedLearning: autocorrect,
             focusNode: focusNode,
+            textDirection: language?.direction,
             placeholderStyle: AppText.body.copyWith(color: c.ink2),
-            style: AppText.body.copyWith(color: c.ink),
+            style: (strong ? AppText.answer : AppText.body).copyWith(
+              color: c.ink,
+            ),
             cursorColor: c.link,
             padding: const EdgeInsets.symmetric(
               horizontal: Space.s16,
