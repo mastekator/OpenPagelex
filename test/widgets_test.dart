@@ -438,6 +438,7 @@ void main() {
             ai: testAi(),
             speech: testSpeech(store),
             hasVoice: true,
+            hasSystemVoice: true,
             reduceMotion: false,
             reduceTransparency: reduce,
             child: Glass(

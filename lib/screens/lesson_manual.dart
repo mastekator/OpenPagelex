@@ -83,7 +83,7 @@ class _ManualLessonScreenState extends State<ManualLessonScreen> {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    final hasVoice = AppScope.of(context).hasVoice;
+    final hasVoice = AppScope.of(context).hasSystemVoice;
     return ListenableBuilder(
       listenable: _title,
       builder: (context, _) => PopScope(
