@@ -82,6 +82,7 @@ void main() {
     await pumpApp(t, voice: phone);
     await tapOn(t, find.text('Lessons').last);
     await tapOn(t, find.widgetWithText(AppButton, 'New lesson'));
+    await tapOn(t, find.text('Enter words by hand'));
     await tapOn(t, find.text('Add a word'));
     await t.enterText(term, 'aba');
     await t.pumpAndSettle();

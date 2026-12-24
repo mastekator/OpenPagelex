@@ -26,6 +26,17 @@ class Lesson {
   final int itemCount;
 }
 
+/// Photos and recognized words that are not a lesson yet, or not a part of it.
+class Draft {
+  const Draft({required this.id, this.lesson, required this.hasItems});
+
+  final int id;
+
+  /// The title of the lesson that the words will be added to, with its id.
+  final ({int id, String title})? lesson;
+  final bool hasItems;
+}
+
 /// What the user enters for a word or an expression.
 class ItemInput {
   const ItemInput(this.term, {this.translations = const {}, this.note = ''});

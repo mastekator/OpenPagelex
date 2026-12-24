@@ -298,5 +298,75 @@
   "voiceTurnsOn": "Come back here, and audio will turn on by itself.",
   "namesDiffer": "On some phones the names are slightly different.",
   "openVoiceSettings": "Open text-to-speech settings",
-  "audioIsOn": "Audio is on"
+  "audioIsOn": "Audio is on",
+  "takePhoto": "Take a photo",
+  "chooseFromLibrary": "Choose from library",
+  "enterByHand": "Enter words by hand",
+  "addByPhoto": "Add words from a photo",
+  "draft": "Draft",
+  "draftFor": "Draft for “{title}”",
+  "@draftFor": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "draftPhotos": "{count, plural, =1{1 photo, not sent yet} other{{count} photos, not sent yet}}",
+  "@draftPhotos": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "deleteDraftQuestion": "Delete the draft?",
+  "deleteDraftText": "Its photos will be deleted too.",
+  "deleteLessonDraft": "Its draft with photos will be deleted too.",
+  "lockedDraftText": "You have a draft. The language can only be changed while there are no lessons and no drafts.",
+  "noCamera": "No access to the camera",
+  "noCameraText": "Allow the camera for OpenPagelex in iPhone Settings, or choose a photo you already have.",
+  "openSettings": "Open Settings",
+  "badPhoto": "This photo could not be opened. Choose another one.",
+  "photos": "Photos",
+  "photosIntro": "Up to 4 photos. Crop them so only the lesson is left.",
+  "addPhoto": "Add a photo",
+  "cropPhoto": "Crop photo {number}",
+  "@cropPhoto": {
+    "placeholders": {
+      "number": {
+        "type": "int"
+      }
+    }
+  },
+  "deletePhoto": "Delete photo {number}",
+  "@deletePhoto": {
+    "placeholders": {
+      "number": {
+        "type": "int"
+      }
+    }
+  },
+  "crop": "Crop",
+  "dragCorners": "Drag the corners",
+  "topLeft": "Top left corner",
+  "topRight": "Top right corner",
+  "bottomLeft": "Bottom left corner",
+  "bottomRight": "Bottom right corner",
+  "cornerAt": "{x}% from the left, {y}% from the top",
+  "@cornerAt": {
+    "placeholders": {
+      "x": {
+        "type": "int"
+      },
+      "y": {
+        "type": "int"
+      }
+    },
+    "description": "Read aloud after the name of a corner of the crop frame"
+  },
+  "moveLeft": "Move left",
+  "moveRight": "Move right",
+  "moveUp": "Move up",
+  "moveDown": "Move down"
 }

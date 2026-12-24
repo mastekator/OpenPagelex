@@ -1,0 +1,243 @@
+import 'dart:async';
+import 'dart:io';
+import 'dart:math';
+
+import 'package:flutter/foundation.dart';
+import 'package:flutter/painting.dart';
+import 'package:image_picker/image_picker.dart';
+
+import 'prepare_photo.dart';
+import 'store.dart';
+
+/// The AI gets no more photos than this at once.
+const maxPhotos = 4;
+
+/// A photo of a draft. The original has the place of the shot in it, so it is never given out:
+/// only [file] may leave the phone.
+class DraftPhoto {
+  const DraftPhoto._(this._original);
+
+  final File _original;
+
+  /// The prepared JPEG. Missing until [DraftPhotos.prepare] makes it.
+  File get file => File('${_original.path}.jpg');
+
+  bool get isReady => file.existsSync();
+
+  ImageProvider get thumbnail => _sized(file, 600);
+
+  /// The whole photo to choose a crop on.
+  ImageProvider get original => _sized(_original, 2000);
+
+  static ImageProvider _sized(File file, int side) => ResizeImage(
+    FileImage(file),
+    width: side,
+    height: side,
+    policy: ResizeImagePolicy.fit,
+  );
+
+  @override
+  bool operator ==(Object other) =>
+      other is DraftPhoto && other._original.path == _original.path;
+
+  @override
+  int get hashCode => _original.path.hashCode;
+}
+
+/// Photo files of the drafts in [Store]: `<draft>/<n>` is an original, `<draft>/<n>.jpg` is the
+/// prepared photo. Folders of deleted drafts disappear by themselves.
+class DraftPhotos extends ChangeNotifier {
+  DraftPhotos(this._root, this._store, {ImagePicker? picker})
+    : _picker = picker ?? ImagePicker() {
+    _store.addListener(_deleteOrphans);
+  }
+
+  final Directory _root;
+  final Store _store;
+  final ImagePicker _picker;
+
+  final _busy = <DraftPhoto>{};
+  Future<void> _queue = Future.value();
+
+  /// A number is not used twice: a deleted photo may still be in the queue or in the image cache.
+  int _lastNumber = 0;
+
+  Directory _folder(int draftId) => Directory('${_root.path}/$draftId');
+
+  /// Says whose photo is being taken. Android may close the app meanwhile.
+  File get _pending => File('${_root.path}/pending');
+
+  @override
+  void dispose() {
+    _store.removeListener(_deleteOrphans);
+    super.dispose();
+  }
+
+  /// In the order they were added.
+  List<DraftPhoto> of(int draftId) => [
+    for (final n in _numbers(draftId))
+      DraftPhoto._(File('${_folder(draftId).path}/$n')),
+  ];
+
+  List<int> _numbers(int draftId) {
+    final folder = _folder(draftId);
+    if (!folder.existsSync()) return const [];
+    return [
+      for (final file in folder.listSync())
+        ?int.tryParse(file.uri.pathSegments.last),
+    ]..sort();
+  }
+
+  /// Whether the photo is being prepared now or waits for it.
+  bool isBusy(DraftPhoto photo) => _busy.contains(photo);
+
+  /// Lets the user take or choose photos for [draftId], or for a new draft, which may belong to a
+  /// lesson. Returns the draft, or null if the user chose nothing for a new one.
+  ///
+  /// Throws a [PlatformException] if the camera or the gallery cannot be used.
+  Future<int?> pick(ImageSource source, {int? draftId, int? lessonId}) async {
+    final id = draftId ?? _store.createDraft(lessonId: lessonId);
+    try {
+      _pending
+        ..parent.createSync(recursive: true)
+        ..writeAsStringSync('$id', flush: true);
+      final List<XFile> picked;
+      if (source == ImageSource.camera) {
+        picked = [
+          ?await _picker.pickImage(source: source, requestFullMetadata: false),
+        ];
+      } else {
+        picked = await _picker.pickMultiImage(
+          limit: maxPhotos - _numbers(id).length,
+          requestFullMetadata: false,
+        );
+      }
+      _add(id, picked);
+    } finally {
+      if (_pending.existsSync()) _pending.deleteSync();
+      if (draftId == null) deleteIfEmpty(id);
+    }
+    return _numbers(id).isEmpty ? null : id;
+  }
+
+  /// Old systems ignore the limit of the gallery, so extra photos are dropped here.
+  void _add(int draftId, List<XFile> picked) {
+    final numbers = _numbers(draftId);
+    _lastNumber = max(_lastNumber, numbers.lastOrNull ?? 0);
+    final folder = _folder(draftId)..createSync(recursive: true);
+    for (final (i, file) in picked.indexed) {
+      final temporary = File(file.path);
+      if (i < maxPhotos - numbers.length) {
+        // The picker gives a copy in the cache of the app. Moving it cannot stop halfway.
+        temporary.renameSync('${folder.path}/${++_lastNumber}');
+      } else {
+        temporary.deleteSync();
+      }
+    }
+    notifyListeners();
+  }
+
+  /// Makes the prepared files that are missing. False if some photo could not be opened; it is
+  /// removed then.
+  Future<bool> prepare(int draftId) async {
+    final results = await Future.wait([
+      for (final photo in of(draftId))
+        if (!photo.isReady) _prepare(photo),
+    ]);
+    return !results.contains(false);
+  }
+
+  /// Prepares the photo again from its original. False if it did not work; the old file stays.
+  Future<bool> crop(DraftPhoto photo, Rect crop) => _prepare(photo, crop);
+
+  /// One at a time: a photo from the camera takes a lot of memory.
+  Future<bool> _prepare(DraftPhoto photo, [Rect? crop]) {
+    _busy.add(photo);
+    notifyListeners();
+    final result = _queue.then((_) => _run(photo, crop));
+    _queue = result;
+    return result;
+  }
+
+  Future<bool> _run(DraftPhoto photo, Rect? crop) async {
+    try {
+      if (crop == null && photo.isReady) return true;
+      final jpeg = await preparePhoto(photo._original, crop ?? wholePhoto);
+      final temporary = File('${photo.file.path}.tmp');
+      await temporary.writeAsBytes(jpeg, flush: true);
+      // Deleted meanwhile.
+      if (!photo._original.existsSync()) {
+        temporary.deleteSync();
+        return true;
+      }
+      temporary.renameSync(photo.file.path);
+      await photo.thumbnail.evict();
+      return true;
+    } catch (error, stack) {
+      if (!photo._original.existsSync()) return true;
+      FlutterError.reportError(
+        FlutterErrorDetails(
+          exception: error,
+          stack: stack,
+          library: 'openpagelex',
+          context: ErrorDescription('while preparing a photo'),
+        ),
+      );
+      // A full disk is not the fault of the photo: it is prepared next time.
+      if (!photo.isReady && error is! FileSystemException) delete(photo);
+      return false;
+    } finally {
+      _busy.remove(photo);
+      notifyListeners();
+    }
+  }
+
+  void delete(DraftPhoto photo) {
+    for (final file in [photo._original, photo.file]) {
+      if (file.existsSync()) file.deleteSync();
+    }
+    notifyListeners();
+  }
+
+  /// A draft with neither photos nor words is not shown, but it would lock the learning language.
+  void deleteIfEmpty(int draftId) {
+    final draft = _store.drafts().where((d) => d.id == draftId).firstOrNull;
+    if (draft != null && !draft.hasItems && _numbers(draftId).isEmpty) {
+      _store.deleteDraft(draftId);
+    }
+  }
+
+  /// To be called once at launch. Takes the photo that was made while Android had closed the app,
+  /// then deletes what is left from interrupted work.
+  Future<void> restore() async {
+    // First: the lost photo may belong to a draft that is still empty.
+    if (_pending.existsSync()) {
+      final draftId = int.tryParse(_pending.readAsStringSync());
+      _pending.deleteSync();
+      final lost = defaultTargetPlatform == TargetPlatform.android
+          ? (await _picker.retrieveLostData()).files
+          : null;
+      if (lost != null && _store.drafts().any((d) => d.id == draftId)) {
+        _add(draftId!, lost);
+      }
+    }
+    _deleteOrphans();
+    for (final draft in _store.drafts()) {
+      deleteIfEmpty(draft.id);
+      final folder = _folder(draft.id);
+      if (!folder.existsSync()) continue;
+      for (final file in folder.listSync()) {
+        if (file.path.endsWith('.tmp')) file.deleteSync();
+      }
+    }
+  }
+
+  void _deleteOrphans() {
+    if (!_root.existsSync()) return;
+    final ids = {for (final draft in _store.drafts()) '${draft.id}'};
+    for (final folder in _root.listSync().whereType<Directory>()) {
+      final name = folder.path.split('/').last;
+      if (!ids.contains(name)) folder.deleteSync(recursive: true);
+    }
+  }
+}

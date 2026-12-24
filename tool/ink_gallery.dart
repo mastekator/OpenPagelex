@@ -4,6 +4,7 @@
 //   flutter run --profile -t tool/ink_gallery.dart --dart-define=AUTO=true
 // With AUTO it plays the movements for 20 seconds and prints the frame times.
 import 'dart:async';
+import 'dart:io';
 import 'dart:math';
 
 import 'package:flutter/cupertino.dart';
@@ -13,6 +14,7 @@ import 'package:openpagelex/ai/ai_client.dart';
 import 'package:openpagelex/ai/ai_keys.dart';
 import 'package:openpagelex/app.dart';
 import 'package:openpagelex/app_scope.dart';
+import 'package:openpagelex/data/draft_photos.dart';
 import 'package:openpagelex/data/languages.dart';
 import 'package:openpagelex/data/store.dart';
 import 'package:openpagelex/ink/ink_body.dart';
@@ -41,6 +43,7 @@ void main() {
   runApp(
     AppScope(
       store: store,
+      photos: DraftPhotos(Directory.systemTemp.createTempSync(), store),
       languages: languages,
       keys: const AiKeys(),
       ai: AiClient(Client(), const AiKeys()),
@@ -71,6 +74,7 @@ class _Gallery extends StatelessWidget {
         AppScopeData(
           now: scope.now,
           store: scope.store,
+          photos: scope.photos,
           languages: scope.languages,
           keys: scope.keys,
           ai: scope.ai,

@@ -163,6 +163,39 @@ class Store extends ChangeNotifier {
     _db.execute('DELETE FROM lesson WHERE id = ?', [id]);
   });
 
+  // Drafts
+
+  /// In the order they were added.
+  List<Draft> drafts() => [
+    for (final row in _db.select(
+      'SELECT draft.id, lesson_id, lesson.title AS lesson_title, '
+      "items <> '[]' AS has_items FROM draft "
+      'LEFT JOIN lesson ON lesson.id = lesson_id ORDER BY draft.created_at',
+    ))
+      Draft(
+        id: row['id'] as int,
+        lesson: row['lesson_id'] == null
+            ? null
+            : (
+                id: row['lesson_id'] as int,
+                title: row['lesson_title'] as String,
+              ),
+        hasItems: row['has_items'] == 1,
+      ),
+  ];
+
+  /// Returns the id of the new draft. Its photos are in `DraftPhotos`.
+  int createDraft({int? lessonId}) => _write(
+    () => _insertWithId(
+      'INSERT INTO draft (id, lesson_id, created_at) VALUES (?, ?, ?)',
+      [lessonId, _now().millisecondsSinceEpoch],
+    ),
+  );
+
+  void deleteDraft(int id) => _write(() {
+    _db.execute('DELETE FROM draft WHERE id = ?', [id]);
+  });
+
   // Items
 
   List<Item> items(int lessonId) {
