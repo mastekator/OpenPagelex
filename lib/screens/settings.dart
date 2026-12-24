@@ -1,16 +1,175 @@
-import 'package:flutter/widgets.dart';
+import 'package:flutter/cupertino.dart';
 
+import '../app_scope.dart';
+import '../data/models.dart';
+import '../data/store.dart';
 import '../l10n/app_localizations.dart';
+import '../theme/theme.dart';
+import '../widgets/app_button.dart';
 import '../widgets/app_page.dart';
+import '../widgets/dialogs.dart';
+import '../widgets/row_group.dart';
+import 'language_settings.dart';
 
 class SettingsScreen extends StatelessWidget {
   const SettingsScreen({super.key});
 
   @override
-  Widget build(BuildContext context) => AppPage(
-    title: AppLocalizations.of(context).settings,
-    work: true,
-    navBar: false,
-    children: const [],
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final AppScopeData(:store, :languages) = AppScope.of(context);
+    void open(Widget screen) => Navigator.push(
+      context,
+      CupertinoPageRoute<void>(builder: (_) => screen),
+    );
+    return ListenableBuilder(
+      listenable: store,
+      builder: (context, _) {
+        final learning = languages[store.learningLanguage!].label;
+        final appLanguage = store.setting(Setting.interfaceLanguage);
+        return AppPage(
+          title: l10n.settings,
+          work: true,
+          navBar: false,
+          children: [
+            RowGroup(
+              children: [
+                AppRow(
+                  l10n.learning,
+                  value: learning,
+                  onTap: () => store.canChangeLearningLanguage
+                      ? open(const LearningLanguageScreen())
+                      : showAppAlert<void>(
+                          context,
+                          title: l10n.lockedTitle,
+                          text: l10n.lockedText(learning),
+                          buttons: (context) => [
+                            AppButton(
+                              l10n.ok,
+                              kind: AppButtonKind.quiet,
+                              onTap: () => Navigator.pop(context),
+                            ),
+                          ],
+                        ),
+                ),
+                AppRow(
+                  l10n.translations,
+                  value: [
+                    for (final code in store.hintLanguages)
+                      languages[code].label,
+                  ].join(', '),
+                  onTap: () => open(const HintLanguagesScreen()),
+                ),
+                AppRow(
+                  l10n.appLanguage,
+                  value: appLanguage == null
+                      ? l10n.asInSystem
+                      : languages[appLanguage].label,
+                  onTap: () => open(const AppLanguageScreen()),
+                ),
+              ],
+            ),
+            GroupTitle(l10n.review),
+            RowGroup(
+              children: [
+                AppRow(
+                  l10n.newPerDay,
+                  value: '${store.newPerDay}',
+                  onTap: () => _pickNewPerDay(context, store),
+                ),
+              ],
+            ),
+          ],
+        );
+      },
+    );
+  }
+}
+
+/// Only "Done" saves.
+Future<void> _pickNewPerDay(BuildContext context, Store store) {
+  final l10n = AppLocalizations.of(context);
+  var picked = store.newPerDay;
+  return showAppSheet<void>(
+    context,
+    title: l10n.newPerDay,
+    children: (context) => [
+      _NewPerDayWheel(initial: picked, onChanged: (value) => picked = value),
+      AppButton(
+        l10n.done,
+        work: true,
+        onTap: () {
+          store.setSetting(Setting.newPerDay, '$picked');
+          Navigator.pop(context);
+        },
+      ),
+    ],
+  );
+}
+
+/// From 0 to 100 in steps of 5. Starts at the value closest to [initial], which may be
+/// anything after a restored backup.
+class _NewPerDayWheel extends StatefulWidget {
+  const _NewPerDayWheel({required this.initial, required this.onChanged});
+
+  final int initial;
+  final ValueChanged<int> onChanged;
+
+  @override
+  State<_NewPerDayWheel> createState() => _NewPerDayWheelState();
+}
+
+class _NewPerDayWheelState extends State<_NewPerDayWheel> {
+  static const _step = 5, _last = 100 ~/ _step;
+
+  late final _wheel = FixedExtentScrollController(
+    initialItem: (widget.initial / _step).round().clamp(0, _last),
+  );
+
+  @override
+  void initState() {
+    super.initState();
+    // "Done" without a turn saves what the wheel shows.
+    widget.onChanged(_wheel.initialItem * _step);
+  }
+
+  @override
+  void dispose() {
+    _wheel.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => MediaQuery.withClampedTextScaling(
+    maxScaleFactor: 1.6,
+    child: Builder(
+      builder: (context) {
+        final row = MediaQuery.textScalerOf(context).scale(36);
+        return SizedBox(
+          height: row * 5,
+          child: MergeSemantics(
+            child: Semantics(
+              label: AppLocalizations.of(context).newPerDay,
+              child: CupertinoPicker(
+                scrollController: _wheel,
+                itemExtent: row,
+                onSelectedItemChanged: (i) => widget.onChanged(i * _step),
+                children: [
+                  for (var i = 0; i <= _last; i++)
+                    Center(
+                      child: Text(
+                        '${i * _step}',
+                        style: AppText.wordM.copyWith(
+                          color: AppTheme.of(context).ink,
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          ),
+        );
+      },
+    ),
   );
 }

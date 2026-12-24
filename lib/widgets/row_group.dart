@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:flutter/widgets.dart';
 
 import '../theme/theme.dart';
@@ -11,6 +13,25 @@ class RowGroup extends StatelessWidget {
   final List<Widget> children;
 
   @override
+  Widget build(BuildContext context) => RowSurface(
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        for (final (i, row) in children.indexed) ...[
+          if (i > 0) const Hairline(),
+          row,
+        ],
+      ],
+    ),
+  );
+}
+
+class RowSurface extends StatelessWidget {
+  const RowSurface({super.key, required this.child});
+
+  final Widget child;
+
+  @override
   Widget build(BuildContext context) {
     final c = AppTheme.of(context);
     return Container(
@@ -20,17 +41,30 @@ class RowGroup extends StatelessWidget {
         borderRadius: BorderRadius.circular(Radii.work),
         border: Border.all(color: c.edge, width: 1.5),
       ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          for (final (i, row) in children.indexed) ...[
-            if (i > 0) SizedBox(height: 1, child: ColoredBox(color: c.hair)),
-            row,
-          ],
-        ],
-      ),
+      child: child,
     );
   }
+}
+
+class Hairline extends StatelessWidget {
+  const Hairline({super.key});
+
+  @override
+  Widget build(BuildContext context) =>
+      SizedBox(height: 1, child: ColoredBox(color: AppTheme.of(context).hair));
+}
+
+/// Title of the [RowGroup] below it.
+class GroupTitle extends StatelessWidget {
+  const GroupTitle(this.text, {super.key});
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.only(top: Space.s24, bottom: Space.s8),
+    child: Semantics(header: true, child: Text(text, style: AppText.headline)),
+  );
 }
 
 class AppRow extends StatelessWidget {
@@ -41,63 +75,112 @@ class AppRow extends StatelessWidget {
     this.value,
     this.icon,
     this.trailing,
+    this.selected,
+    this.strong = false,
     this.onTap,
   });
 
   final String title;
   final String? subtitle;
 
-  /// Current value on the right, at most half of the row; with very large text it
-  /// moves under the title.
+  /// Current value on the right, at most half of the row; with very large text or when
+  /// it would split a word of the title it moves under the title.
   final String? value;
   final String? icon;
 
   /// Replaces the arrow that a tappable row has by default.
   final Widget? trailing;
+
+  /// For a list of choices: the current one has a check mark, the others have nothing.
+  final bool? selected;
+
+  /// Bold title, the same as in a row with a [subtitle].
+  final bool strong;
   final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
     final c = AppTheme.of(context);
-    final sub = AppText.sub.copyWith(color: c.ink2);
-    final valueBelow = MediaQuery.textScalerOf(context).scale(1) > 1.6;
     final row = Container(
       constraints: const BoxConstraints(minHeight: Sizes.row),
       padding: const EdgeInsets.symmetric(vertical: Space.s12),
-      child: LayoutBuilder(
-        builder: (context, box) => Row(
-          spacing: Space.s12,
-          children: [
-            if (icon case final icon?) AppIcon(icon, color: c.link),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    title,
-                    style: subtitle == null ? null : AppText.headline,
-                  ),
-                  if (subtitle case final subtitle?) Text(subtitle, style: sub),
-                  if (value case final value? when valueBelow)
-                    Text(value, style: sub),
-                ],
-              ),
+      child: Row(
+        spacing: Space.s12,
+        children: [
+          if (icon case final icon?) AppIcon(icon, color: c.link),
+          Expanded(
+            child: LayoutBuilder(
+              builder: (context, box) => _texts(context, box.maxWidth),
             ),
-            if (value case final value? when !valueBelow)
-              ConstrainedBox(
-                constraints: BoxConstraints(maxWidth: box.maxWidth / 2),
-                child: Text(value, textAlign: TextAlign.end, style: sub),
-              ),
-            if (trailing case final trailing?)
-              trailing
-            else if (onTap != null)
-              AppIcon('chevron_right', color: c.ink2),
-          ],
-        ),
+          ),
+          if (trailing case final trailing?)
+            trailing
+          else if (selected ?? false)
+            AppIcon('ok', color: c.link)
+          else if (selected == null && onTap != null)
+            AppIcon('chevron_right', color: c.ink2),
+        ],
       ),
     );
     return onTap == null
         ? Semantics(container: true, child: row)
-        : Pressable(onTap: onTap, child: row);
+        : Pressable(onTap: onTap, selected: selected, child: row);
+  }
+
+  Widget _texts(BuildContext context, double width) {
+    final sub = AppText.sub.copyWith(color: AppTheme.of(context).ink2);
+    final titleStyle = strong || subtitle != null
+        ? AppText.headline
+        : AppText.body;
+    final value = this.value;
+    final valueBelow =
+        value != null &&
+        (MediaQuery.textScalerOf(context).scale(1) > 1.6 ||
+            _measure(context, title, titleStyle).word +
+                    Space.s12 +
+                    min(_measure(context, value, sub).line, width / 2) >
+                width);
+    return Row(
+      spacing: Space.s12,
+      children: [
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(title, style: titleStyle),
+              if (subtitle case final subtitle?) Text(subtitle, style: sub),
+              if (value != null && valueBelow) Text(value, style: sub),
+            ],
+          ),
+        ),
+        if (value != null && !valueBelow)
+          ConstrainedBox(
+            constraints: BoxConstraints(maxWidth: width / 2),
+            child: Text(value, textAlign: TextAlign.end, style: sub),
+          ),
+      ],
+    );
+  }
+
+  /// Width of the longest word and of the whole text in one line.
+  static ({double word, double line}) _measure(
+    BuildContext context,
+    String text,
+    TextStyle style,
+  ) {
+    final painter = TextPainter(
+      text: TextSpan(
+        text: text,
+        style: DefaultTextStyle.of(context).style.merge(style),
+      ),
+      textDirection: Directionality.of(context),
+      textScaler: MediaQuery.textScalerOf(context),
+    )..layout();
+    final result = (
+      word: painter.minIntrinsicWidth,
+      line: painter.maxIntrinsicWidth,
+    );
+    painter.dispose();
+    return result;
   }
 }

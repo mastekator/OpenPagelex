@@ -3,9 +3,13 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:openpagelex/app_scope.dart';
 
+import 'helpers.dart';
+
 void main() {
   late AppScopeData scope;
-  final probe = AppScope(
+  AppScope probe() => AppScope(
+    store: newStore(),
+    languages: testLanguages,
     now: () => DateTime(2030),
     child: Builder(
       builder: (context) {
@@ -17,7 +21,7 @@ void main() {
 
   testWidgets('reduced motion follows either system flag', (t) async {
     addTearDown(t.platformDispatcher.clearAllTestValues);
-    await t.pumpWidget(probe);
+    await t.pumpWidget(probe());
     expect(scope.now(), DateTime(2030));
     expect(scope.reduceMotion, isFalse);
 
@@ -42,7 +46,7 @@ void main() {
         },
       ),
     );
-    await t.pumpWidget(probe);
+    await t.pumpWidget(probe());
     await t.pump();
     expect(scope.reduceTransparency, isFalse);
     for (final value in [true, false]) {

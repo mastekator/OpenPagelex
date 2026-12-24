@@ -213,7 +213,7 @@ abstract final class Space {
 
 abstract final class Sizes {
   static const double touch = 44, button = 58, quietButton = 48, input = 50;
-  static const double row = 56, card = 62, navBar = 44, menu = 56;
+  static const double row = 56, card = 62, navBar = 44, menu = 56, alert = 310;
 
   /// Soft edge and blur of the translucent panels.
   static const double softEdge = 12, blur = 10;

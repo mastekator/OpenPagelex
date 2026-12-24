@@ -43,6 +43,7 @@ Widget everything(String text) => TabShell(
             RowGroup(
               children: [
                 AppRow(text, value: text, icon: 'book', onTap: () {}),
+                AppRow(text, value: text, selected: true, onTap: () {}),
                 AppRow(
                   text,
                   subtitle: text,
@@ -55,7 +56,7 @@ Widget everything(String text) => TabShell(
               controller: TextEditingController(text: text),
               error: text,
             ),
-            AppField(label: text, placeholder: text),
+            AppField(label: text, showLabel: false, placeholder: text),
           ],
         ),
       ),
@@ -150,6 +151,42 @@ void main() {
         }
       }
     });
+  }
+
+  for (final width in [320.0, 393.0]) {
+    for (final scale in [1.0, 1.35, 1.6]) {
+      testWidgets('a value never splits a word of the title, $width pt, '
+          'x$scale', (t) async {
+        await pumpApp(
+          t,
+          width: width,
+          textScale: scale,
+          home: AppPage(
+            title: 'Page',
+            children: [
+              // The test font is as wide as it is high, so 7 letters are a long word.
+              AppRow('Letters of', value: 'Some long value', onTap: () {}),
+              const AppRow('Cards', value: '20'),
+            ],
+          ),
+        );
+        final title = t.renderObject<RenderParagraph>(
+          find.descendant(
+            of: find.text('Letters of'),
+            matching: find.byType(RichText),
+          ),
+        );
+        expect(
+          title.getMinIntrinsicWidth(double.infinity),
+          lessThanOrEqualTo(title.constraints.maxWidth),
+        );
+        expect(
+          t.getTopLeft(find.text('20')).dy,
+          lessThan(t.getBottomLeft(find.text('Cards')).dy),
+          reason: 'a short value stays on the right',
+        );
+      });
+    }
   }
 
   for (final (width, limit) in [(320.0, 1.7 * 320 / 393), (393.0, 1.7)]) {
@@ -315,11 +352,14 @@ void main() {
     });
 
     testWidgets('are solid with reduced transparency', (t) async {
+      final store = newStore();
       Future<void> pump({required bool reduce}) => t.pumpWidget(
         AppTheme(
           colors: darkColors,
           child: AppScopeData(
             now: DateTime.now,
+            store: store,
+            languages: testLanguages,
             reduceMotion: false,
             reduceTransparency: reduce,
             child: Glass(

@@ -50,6 +50,9 @@ class Store extends ChangeNotifier {
     }
   });
 
+  int get newPerDay =>
+      int.tryParse(setting(Setting.newPerDay) ?? '') ?? defaultNewPerDay;
+
   String? get learningLanguage => _setting(_learningLanguage);
 
   /// A draft counts as data too: it may already hold words in the current language.
@@ -68,6 +71,17 @@ class Store extends ChangeNotifier {
     _saveSetting(_learningLanguage, code);
   });
 
+  /// Finishes the first run: both choices are saved together or not at all.
+  void setUpLanguages({required String learning, required List<String> hints}) {
+    if (hints.isEmpty || hints.contains(learning)) {
+      throw ArgumentError.value(hints, 'hints');
+    }
+    _write(() {
+      _saveSetting(_learningLanguage, learning);
+      hints.forEach(_insertHintLanguage);
+    });
+  }
+
   // Hint languages
 
   /// Language codes in the user's order, the first one is the main one.
@@ -78,13 +92,7 @@ class Store extends ChangeNotifier {
       row['code'] as String,
   ];
 
-  void addHintLanguage(String code) => _write(() {
-    _db.execute(
-      'INSERT INTO hint_language (code, position) '
-      'SELECT ?, coalesce(max(position) + 1, 0) FROM hint_language',
-      [code],
-    );
-  });
+  void addHintLanguage(String code) => _write(() => _insertHintLanguage(code));
 
   /// Also deletes all translations into this language.
   void removeHintLanguage(String code) => _write(() {
@@ -336,7 +344,7 @@ class Store extends ChangeNotifier {
         (row['item_id'] as int, row['direction'] as String): _progress(row),
     };
     var newLeft =
-        (int.tryParse(setting(Setting.newPerDay) ?? '') ?? defaultNewPerDay) -
+        newPerDay -
         _int('SELECT count(*) FROM card WHERE introduced_on = ?', [day]);
     final languages = hintLanguages;
     final cards = <StudyCard>[];
@@ -477,6 +485,12 @@ class Store extends ChangeNotifier {
       }
     }
   }
+
+  void _insertHintLanguage(String code) => _db.execute(
+    'INSERT INTO hint_language (code, position) '
+    'SELECT ?, coalesce(max(position) + 1, 0) FROM hint_language',
+    [code],
+  );
 
   String? _setting(String key) =>
       _db.select('SELECT value FROM setting WHERE key = ?', [
