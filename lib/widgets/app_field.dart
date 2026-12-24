@@ -12,6 +12,7 @@ class AppField extends StatelessWidget {
     this.placeholder,
     this.error,
     this.autocorrect = true,
+    this.focusNode,
   });
 
   final String label;
@@ -22,8 +23,9 @@ class AppField extends StatelessWidget {
   final String? placeholder;
   final String? error;
 
-  /// Also turns suggestions on or off.
+  /// Also turns suggestions, automatic quotes and dashes, and learning from the text on or off.
   final bool autocorrect;
+  final FocusNode? focusNode;
 
   @override
   Widget build(BuildContext context) {
@@ -40,6 +42,10 @@ class AppField extends StatelessWidget {
             placeholder: placeholder,
             autocorrect: autocorrect,
             enableSuggestions: autocorrect,
+            smartQuotesType: autocorrect ? null : SmartQuotesType.disabled,
+            smartDashesType: autocorrect ? null : SmartDashesType.disabled,
+            enableIMEPersonalizedLearning: autocorrect,
+            focusNode: focusNode,
             placeholderStyle: AppText.body.copyWith(color: c.ink2),
             style: AppText.body.copyWith(color: c.ink),
             cursorColor: c.link,
@@ -60,7 +66,10 @@ class AppField extends StatelessWidget {
           ),
         ),
         if (error case final error?)
-          Text(error, style: AppText.foot.copyWith(color: c.danger)),
+          Semantics(
+            liveRegion: true,
+            child: Text(error, style: AppText.foot.copyWith(color: c.danger)),
+          ),
       ],
     );
     return MergeSemantics(

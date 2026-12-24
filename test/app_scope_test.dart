@@ -1,6 +1,7 @@
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:openpagelex/ai/ai_keys.dart';
 import 'package:openpagelex/app_scope.dart';
 
 import 'helpers.dart';
@@ -10,6 +11,8 @@ void main() {
   AppScope probe() => AppScope(
     store: newStore(),
     languages: testLanguages,
+    keys: const AiKeys(),
+    ai: testAi(),
     now: () => DateTime(2030),
     child: Builder(
       builder: (context) {

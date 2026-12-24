@@ -1,5 +1,11 @@
+import 'dart:async';
+
 import 'package:flutter/cupertino.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart';
+import 'package:http/testing.dart';
+import 'package:openpagelex/ai/ai_keys.dart';
 import 'package:openpagelex/data/store.dart';
 import 'package:openpagelex/widgets/app_button.dart';
 
@@ -8,11 +14,18 @@ import '../helpers.dart';
 void main() {
   final learningTitle = find.text('What language are you learning?');
   final hintsTitle = find.text('Translate into');
+  final keyTitle = find.text('Your AI key');
 
-  Future<Store> start(WidgetTester t, {String system = 'qq'}) async {
+  setUp(() => FlutterSecureStorage.setMockInitialValues({}));
+
+  Future<Store> start(
+    WidgetTester t, {
+    String system = 'qq',
+    MockClientHandler? respond,
+  }) async {
     t.platformDispatcher.localeTestValue = Locale(system);
     final store = newStore();
-    await pumpApp(t, store: store);
+    await pumpApp(t, store: store, respond: respond);
     return store;
   }
 
@@ -37,6 +50,10 @@ void main() {
     expect(store.learningLanguage, isNull, reason: 'nothing is saved yet');
 
     await tapOn(t, find.text('Next'));
+    expect(keyTitle, findsWidgets);
+    expect(store.learningLanguage, isNull, reason: 'nothing is saved yet');
+
+    await tapOn(t, find.text('Skip for now'));
     expect(find.text('Today'), findsWidgets);
     expect(store.learningLanguage, 'xx');
     expect(store.hintLanguages, ['yy']);
@@ -62,6 +79,7 @@ void main() {
     await tapOn(t, find.bySemanticsLabel('Remove Yoyish'));
     expect(find.text('Cancel'), findsNothing, reason: 'nothing to lose yet');
     await tapOn(t, find.text('Next'));
+    await tapOn(t, find.text('Skip for now'));
     expect(store.hintLanguages, ['zz-Aaaa']);
   });
 
@@ -84,8 +102,77 @@ void main() {
     expect(findLanguage('yy'), findsNothing);
     expect(findLanguage('zz-Aaaa'), findsOneWidget);
     await tapOn(t, find.text('Next'));
+    await tapOn(t, find.text('Skip for now'));
     expect(store.learningLanguage, 'yy');
     expect(store.hintLanguages, ['zz-Aaaa']);
+  });
+
+  group('the key', () {
+    const key = 'made-up-key-4f7Q';
+    final input = find.byType(CupertinoTextField);
+
+    Future<Store> open(WidgetTester t, MockClientHandler respond) async {
+      final store = await start(t, system: 'yy', respond: respond);
+      await tapOn(t, findLanguage('xx'));
+      await tapOn(t, find.text('Next'));
+      await tapOn(t, find.text('Next'));
+      await scrollTo(t, input);
+      await t.enterText(input, key);
+      await t.pumpAndSettle();
+      return store;
+    }
+
+    Future<String?> saved() => const AiKeys().read(KeySlot.google);
+
+    testWidgets('leads on when it works', (t) async {
+      final store = await open(t, (_) async => Response('{}', 200));
+      await tapOn(t, find.text('Check and save'));
+      expect(find.text('Today'), findsWidgets);
+      expect(store.learningLanguage, 'xx');
+      expect(await saved(), key);
+    });
+
+    testWidgets('can be skipped after it was rejected', (t) async {
+      await open(t, (_) async => Response('{}', 401));
+      await tapOn(t, find.text('Check and save'));
+      expect(find.textContaining('rejected this key'), findsOneWidget);
+      expect(find.text('Next').hitTestable(), findsNothing);
+      await tapOn(t, find.text('Skip for now'));
+      expect(find.text('Today'), findsWidgets);
+      expect(await saved(), isNull);
+    });
+
+    testWidgets('that was not checked shows the reason, then Next', (t) async {
+      final store = await open(
+        t,
+        (_) async => throw ClientException('offline'),
+      );
+      await tapOn(t, find.text('Check and save'));
+      expect(find.textContaining('No internet'), findsOneWidget);
+      expect(store.learningLanguage, isNull);
+      expect(await saved(), key);
+
+      // A saved key is still there after going back.
+      await t.binding.handlePopRoute();
+      await t.pumpAndSettle();
+      await tapOn(t, find.text('Next'));
+      expect(find.text('•••• 4f7Q'), findsOneWidget);
+      await tapOn(t, find.text('Next'));
+      expect(find.text('Today'), findsWidgets);
+    });
+
+    testWidgets('is not saved when skipped during the check', (t) async {
+      final response = Completer<Response>();
+      await open(t, (_) => response.future);
+      await t.tap(find.text('Check and save'));
+      await t.pump();
+      await t.tap(find.text('Skip for now'));
+      await t.pumpAndSettle();
+      expect(find.text('Today'), findsWidgets);
+      response.complete(Response('{}', 200));
+      await t.pumpAndSettle();
+      expect(await saved(), isNull);
+    });
   });
 
   testWidgets('search', (t) async {
@@ -121,6 +208,14 @@ void main() {
         await add(t, 'phrase');
         await add(t, 'word');
         await check();
+        await tapOn(t, find.text('Next'));
+        await check();
+        await scrollTo(t, find.byType(CupertinoTextField));
+        await t.enterText(find.byType(CupertinoTextField), longWord * 10);
+        await t.pumpAndSettle();
+        await check();
+        await t.binding.handlePopRoute();
+        await t.pumpAndSettle();
         await tapOn(t, find.text('Add a language'));
         await t.enterText(find.byType(CupertinoTextField), longPhrase * 2);
         await t.pumpAndSettle();

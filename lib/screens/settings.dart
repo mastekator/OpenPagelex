@@ -1,5 +1,6 @@
 import 'package:flutter/cupertino.dart';
 
+import '../ai/providers.dart';
 import '../app_scope.dart';
 import '../data/models.dart';
 import '../data/store.dart';
@@ -9,6 +10,7 @@ import '../widgets/app_button.dart';
 import '../widgets/app_page.dart';
 import '../widgets/dialogs.dart';
 import '../widgets/row_group.dart';
+import 'ai_settings.dart';
 import 'language_settings.dart';
 
 class SettingsScreen extends StatelessWidget {
@@ -76,6 +78,16 @@ class SettingsScreen extends StatelessWidget {
                   l10n.newPerDay,
                   value: '${store.newPerDay}',
                   onTap: () => _pickNewPerDay(context, store),
+                ),
+              ],
+            ),
+            GroupTitle(l10n.aiAndVoice),
+            RowGroup(
+              children: [
+                AppRow(
+                  l10n.photosAndTexts,
+                  value: chosenAi(store).provider.title,
+                  onTap: () => open(const AiSettingsScreen()),
                 ),
               ],
             ),

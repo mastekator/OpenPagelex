@@ -1,3 +1,5 @@
+import '../data/models.dart';
+import '../data/store.dart';
 import 'ai_keys.dart';
 
 /// Services that take a Chat Completions request, in the order they are offered. The names are
@@ -44,4 +46,17 @@ enum AiProvider {
 
   /// Sent with every request besides the key.
   final Map<String, String> headers;
+}
+
+/// What the user has chosen. A name this version does not know, for example from a backup,
+/// gives the first provider or the first model.
+({AiProvider provider, String model}) chosenAi(Store store) {
+  final provider =
+      AiProvider.values.asNameMap()[store.setting(Setting.provider)] ??
+      AiProvider.initial;
+  final model = store.setting(Setting.model);
+  return (
+    provider: provider,
+    model: provider.models.contains(model) ? model! : provider.models.first,
+  );
 }

@@ -7,9 +7,10 @@ import '../widgets/app_button.dart';
 import '../widgets/app_page.dart';
 import '../widgets/language_list.dart';
 import '../widgets/nav_bar.dart';
+import 'ai_settings.dart';
 import 'language_settings.dart';
 
-/// Nothing is saved until the last step, so an interrupted first run starts again.
+/// The languages are saved on the last step, so an interrupted first run starts again.
 class FirstRun extends StatelessWidget {
   const FirstRun({super.key});
 
@@ -94,9 +95,13 @@ class _StartHintsState extends State<_StartHints> {
         work: true,
         onTap: hints.isEmpty
             ? null
-            : () =>
-                  AppScope.of(context).store
-                      .setUpLanguages(learning: widget.learning, hints: hints),
+            : () => Navigator.push(
+                context,
+                CupertinoPageRoute<void>(
+                  builder: (_) =>
+                      _StartKey(learning: widget.learning, hints: hints),
+                ),
+              ),
       ),
       children: [
         Text(
@@ -116,6 +121,57 @@ class _StartHintsState extends State<_StartHints> {
           onPick: (code) => setState(() => hints.add(code)),
         ),
       ],
+    );
+  }
+}
+
+/// Can be skipped. Saving the languages replaces the first run with the tabs.
+class _StartKey extends StatelessWidget {
+  const _StartKey({required this.learning, required this.hints});
+
+  final String learning;
+  final List<String> hints;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    void finish() =>
+        AppScope.of(context).store
+            .setUpLanguages(learning: learning, hints: hints);
+    return AiForm(
+      builder: (context, editor, form) {
+        final isReady = (editor.hasSaved ?? false) && !editor.hasNew;
+        return AppPage(
+          title: l10n.startKeyTitle,
+          work: true,
+          leading: NavButton.back(l10n.back),
+          footer: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (isReady)
+                AppButton(l10n.next, work: true, onTap: finish)
+              else ...[
+                editor.saveButton(onWorks: finish),
+                AppButton(
+                  l10n.skipForNow,
+                  kind: AppButtonKind.quiet,
+                  onTap: finish,
+                ),
+              ],
+            ],
+          ),
+          children: [
+            Text(l10n.startKeyIntro, style: AppText.body),
+            const SizedBox(height: Space.s16),
+            ...form,
+            const SizedBox(height: Space.s8),
+            Text(
+              '${keyStays(l10n)} ${l10n.startKeyByHand}',
+              style: AppText.foot.copyWith(color: AppTheme.of(context).ink2),
+            ),
+          ],
+        );
+      },
     );
   }
 }

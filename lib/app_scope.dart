@@ -4,6 +4,8 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 
+import 'ai/ai_client.dart';
+import 'ai/ai_keys.dart';
 import 'data/languages.dart';
 import 'data/store.dart';
 
@@ -14,6 +16,8 @@ class AppScope extends StatefulWidget {
     this.now = DateTime.now,
     required this.store,
     required this.languages,
+    required this.keys,
+    required this.ai,
     required this.child,
   });
 
@@ -21,6 +25,8 @@ class AppScope extends StatefulWidget {
   final DateTime Function() now;
   final Store store;
   final Languages languages;
+  final AiKeys keys;
+  final AiClient ai;
   final Widget child;
 
   static AppScopeData of(BuildContext context) =>
@@ -65,6 +71,8 @@ class _AppScopeState extends State<AppScope> with WidgetsBindingObserver {
       now: widget.now,
       store: widget.store,
       languages: widget.languages,
+      keys: widget.keys,
+      ai: widget.ai,
       // iPhone sets the first flag, Android the second.
       reduceMotion: system.reduceMotion || system.disableAnimations,
       reduceTransparency: _reduceTransparency,
@@ -79,6 +87,8 @@ class AppScopeData extends InheritedWidget {
     required this.now,
     required this.store,
     required this.languages,
+    required this.keys,
+    required this.ai,
     required this.reduceMotion,
     required this.reduceTransparency,
     required super.child,
@@ -89,6 +99,8 @@ class AppScopeData extends InheritedWidget {
   /// A screen that shows data from here listens to it with a `ListenableBuilder`.
   final Store store;
   final Languages languages;
+  final AiKeys keys;
+  final AiClient ai;
   final bool reduceMotion;
   final bool reduceTransparency;
 
@@ -97,6 +109,8 @@ class AppScopeData extends InheritedWidget {
       now != oldWidget.now ||
       store != oldWidget.store ||
       languages != oldWidget.languages ||
+      keys != oldWidget.keys ||
+      ai != oldWidget.ai ||
       reduceMotion != oldWidget.reduceMotion ||
       reduceTransparency != oldWidget.reduceTransparency;
 }

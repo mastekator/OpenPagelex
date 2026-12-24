@@ -68,5 +68,87 @@
         "type": "String"
       }
     }
-  }
+  },
+  "wait": "Please wait",
+  "@wait": {
+    "description": "Read aloud while a button shows that its action is going on"
+  },
+  "aiAndVoice": "AI and voice",
+  "photosAndTexts": "Photos and texts",
+  "aiTitle": "AI for photos and texts",
+  "provider": "Provider",
+  "model": "Model",
+  "freeKeyEnough": "A free key is enough",
+  "needsKey": "Needs an {provider} key",
+  "@needsKey": {
+    "placeholders": {
+      "provider": {
+        "type": "String"
+      }
+    }
+  },
+  "googleKey": "Google API key",
+  "apiKey": "API key",
+  "pasteKey": "Paste the key",
+  "checkAndSave": "Check and save",
+  "checkKey": "Check key",
+  "keyWorks": "The key works",
+  "keyRejected": "{provider} rejected this key. Paste it again.",
+  "@keyRejected": {
+    "placeholders": {
+      "provider": {
+        "type": "String"
+      }
+    }
+  },
+  "keyOffline": "No internet, the key is not checked. Try again later.",
+  "keyLimit": "The {provider} limit is used up, the key is not checked. Try again later.",
+  "@keyLimit": {
+    "placeholders": {
+      "provider": {
+        "type": "String"
+      }
+    }
+  },
+  "keyNoAnswer": "{provider} did not answer, the key is not checked. Try again later.",
+  "@keyNoAnswer": {
+    "placeholders": {
+      "provider": {
+        "type": "String"
+      }
+    }
+  },
+  "keyNotSaved": "The phone could not save the key. Try again.",
+  "keyNotDeleted": "The phone could not delete the key. Try again.",
+  "deleteKey": "Delete key",
+  "deleteKeyQuestion": "Delete this key?",
+  "deleteAiKeyText": "Photos and texts will stop working until you add a new one. The voice key will stay.",
+  "delete": "Delete",
+  "keyStaysIphone": "The key stays in this iPhone’s Keychain and is sent only to its provider.",
+  "keyStaysAndroid": "The key stays in this phone’s secure storage and is sent only to its provider.",
+  "googleFreeNotice": "On the free plan, Google may use the photos and words you send for its own products.",
+  "whereFreeKey": "Where to get a free key",
+  "freeKeyTitle": "A free Google key",
+  "freeKeyIntro": "It takes a couple of minutes, no bank card needed.",
+  "freeKeyStep1": "Open Google AI Studio and sign in with a Google account.",
+  "freeKeyStep2": "Go to *API keys* and press *Create API key*.",
+  "@freeKeyStep2": {
+    "description": "Text between asterisks is bold: it is what the user sees on the page"
+  },
+  "freeKeyStep3": "Copy the key, come back here and paste it.",
+  "freeKeyLimit": "Free use has a limit. If it runs out, wait and try again later.",
+  "openAiStudio": "Open Google AI Studio",
+  "pageNotOpened": "The page did not open",
+  "openYourself": "Open {address} in your browser.",
+  "@openYourself": {
+    "placeholders": {
+      "address": {
+        "type": "String"
+      }
+    }
+  },
+  "startKeyTitle": "Your AI key",
+  "startKeyIntro": "AI reads words from textbook photos and writes short texts. It needs your own key, and a free one is enough.",
+  "startKeyByHand": "You can add words by hand without it.",
+  "skipForNow": "Skip for now"
 }
