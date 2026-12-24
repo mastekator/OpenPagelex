@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -128,14 +130,21 @@ void main() {
     });
   });
 
-  testWidgets('nothing to press without a voice or before it is known', (
-    t,
-  ) async {
+  testWidgets('nothing to press without a voice', (t) async {
     final phone = FakePhoneVoice(voices: []);
     await openLesson(t, phone);
     expect(find.byType(SpeakButton), findsNothing);
     await tapOn(t, find.text('aba'));
     expect(find.byType(SpeakButton), findsNothing);
+  });
+
+  testWidgets('nothing to press until the voice is known', (t) async {
+    final gate = Completer<void>();
+    await openLesson(t, FakePhoneVoice()..answer = gate.future);
+    expect(find.byType(SpeakButton), findsNothing);
+    gate.complete();
+    await t.pumpAndSettle();
+    expect(find.byType(SpeakButton), findsOneWidget);
   });
 
   group('how to turn on audio', () {

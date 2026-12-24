@@ -3,6 +3,7 @@ package io.github.mastekator.openpagelex
 import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
+import android.icu.util.ULocale
 import android.media.AudioAttributes
 import android.media.AudioManager
 import android.os.Handler
@@ -15,6 +16,13 @@ import io.flutter.plugin.common.BinaryMessenger
 import io.flutter.plugin.common.MethodCall
 import io.flutter.plugin.common.MethodChannel
 import java.util.Locale
+
+/**
+ * BCP 47 with the short codes of `languages.json`. Some engines use three letters and a variant of
+ * their own, `eng_USA_f00`: ULocale knows the short codes, Locale does not and drops the country.
+ */
+internal fun voiceTag(locale: Locale): String =
+    ULocale.forLocale(locale).toLanguageTag().substringBefore("-x-")
 
 /**
  * Reads words aloud with the voices of the phone. Every phrase has a number, and the app gets
@@ -91,8 +99,7 @@ class SystemVoice(private val context: Context, messenger: BinaryMessenger) {
                         "voices" to voices.values.map {
                             mapOf(
                                 "id" to it.name,
-                                // Locale.getLanguage() may return an old code: "in" for "id".
-                                "language" to it.locale.toLanguageTag(),
+                                "language" to voiceTag(it.locale),
                                 "quality" to it.quality,
                                 "offline" to (!it.isNetworkConnectionRequired &&
                                     it.features.orEmpty().none(notOffline::contains)),
