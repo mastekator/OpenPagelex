@@ -30,7 +30,8 @@ class TabShell extends StatefulWidget {
   final String label;
   final List<AppTab> tabs;
 
-  /// A new number closes everything that is open in the tabs.
+  /// A new number closes everything that is open in the other tabs. The current one stays: it is
+  /// where the number has changed, and it tells the user about that.
   final int epoch;
 
   @override
@@ -40,17 +41,21 @@ class TabShell extends StatefulWidget {
 class _TabShellState extends State<TabShell> {
   int _current = 0;
   late final _speech = AppScope.of(context).speech;
-  late var _observers = _newObservers();
+  late final _observers = [for (final _ in widget.tabs) _newObservers()];
+  late final _epochs = [for (final _ in widget.tabs) widget.epoch];
 
-  List<List<NavigatorObserver>> _newObservers() => [
-    for (final _ in widget.tabs) [SpeechObserver(_speech)],
-  ];
+  List<NavigatorObserver> _newObservers() => [SpeechObserver(_speech)];
 
   @override
   void didUpdateWidget(TabShell old) {
     super.didUpdateWidget(old);
-    // An observer cannot move from one navigator to another.
-    if (widget.epoch != old.epoch) _observers = _newObservers();
+    if (widget.epoch == old.epoch) return;
+    for (var i = 0; i < widget.tabs.length; i++) {
+      if (i == _current) continue;
+      _epochs[i] = widget.epoch;
+      // An observer cannot move from one navigator to another.
+      _observers[i] = _newObservers();
+    }
   }
 
   void _show(int tab) {
@@ -83,7 +88,7 @@ class _TabShellState extends State<TabShell> {
                     child: ExcludeFocus(
                       excluding: i != _current,
                       child: CupertinoTabView(
-                        key: ValueKey(widget.epoch),
+                        key: ValueKey(_epochs[i]),
                         navigatorObservers: _observers[i],
                         builder: (_) => tab.screen,
                       ),

@@ -552,6 +552,7 @@
   "saveCopy": "Save a copy",
   "restoreFromFile": "Restore from a file",
   "copySaved": "Copy saved",
+  "dataRestored": "Data restored",
   "lastCopy": "Last copy: {date}.",
   "@lastCopy": {
     "placeholders": {
@@ -597,6 +598,7 @@
   "replace": "Replace",
   "cannotOpenFile": "Can’t open this file",
   "cannotOpenFileText": "It is damaged or is not an OpenPagelex copy. Your data has not changed.",
+  "cannotReadFileText": "The file could not be read. If it is in the cloud, download it to the phone first. Your data has not changed.",
   "chooseAnotherFile": "Choose another file",
   "newerCopy": "This copy needs a newer app",
   "newerCopyText": "The copy was made in a newer version of OpenPagelex. Update the app and try again. Your data has not changed."

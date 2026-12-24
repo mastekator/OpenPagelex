@@ -5,6 +5,7 @@ import 'package:intl/intl.dart';
 
 import '../app_scope.dart';
 import '../data/backup.dart';
+import '../data/disk_full.dart';
 import '../data/models.dart';
 import '../data/schema.dart';
 import '../l10n/app_localizations.dart';
@@ -25,24 +26,44 @@ class BackupSettings extends StatefulWidget {
 }
 
 class _BackupSettingsState extends State<BackupSettings> {
-  bool _saved = false;
+  _Done? _done;
 
-  /// Until a copy is saved or the user leaves the panel.
-  Future<void> _save() async {
-    setState(() => _saved = false);
+  /// Shows what is [done] and the date under it, which the bottom menu would cover otherwise.
+  void _show(_Done done) {
+    setState(() => _done = done);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      // This group is the last one on the page.
+      final position = Scrollable.of(context).position;
+      if (AppScope.of(context).reduceMotion) {
+        position.jumpTo(position.maxScrollExtent);
+      } else {
+        position.animateTo(
+          position.maxScrollExtent,
+          duration: const Duration(milliseconds: 300),
+          curve: Curves.easeOutCubic,
+        );
+      }
+    });
+  }
+
+  /// Until a copy is saved, which is true, or the user leaves the panel.
+  Future<bool> _save() async {
+    setState(() => _done = null);
     final backup = AppScope.of(context).backup;
     final screen = Offset.zero & MediaQuery.sizeOf(context);
     final share = await _showExport(context);
-    if (share == null || !mounted) return;
+    if (share == null || !mounted) return false;
     try {
       final saved = await _wait(
         context,
         share ? backup.share(screen) : backup.save(),
       );
-      if (mounted) setState(() => _saved = saved);
+      if (saved && mounted) _show(_Done.saved);
+      return saved;
     } catch (error, stack) {
       _report(error, stack, 'while saving a backup');
-      if (!mounted) return;
+      if (!mounted) return false;
       final l10n = AppLocalizations.of(context);
       final again = await _showError(
         context,
@@ -50,19 +71,20 @@ class _BackupSettingsState extends State<BackupSettings> {
         text: l10n.freeUpSpace,
         retry: l10n.tryAgain,
       );
-      if (again && mounted) await _save();
+      return again && mounted && await _save();
     }
   }
 
   /// Until everything is replaced or the user gives up.
   Future<void> _restore() async {
-    setState(() => _saved = false);
+    setState(() => _done = null);
     final backup = AppScope.of(context).backup;
     try {
       final chosen = await _wait(context, backup.choose());
       if (chosen == null) return;
       if (await _confirm(chosen)) {
         backup.restore(chosen);
+        if (mounted) _show(_Done.restored);
       } else {
         backup.discard();
       }
@@ -78,20 +100,21 @@ class _BackupSettingsState extends State<BackupSettings> {
             ? l10n.newerCopyText
             : error is UnsupportedDatabaseException
             ? l10n.cannotOpenFileText
-            : l10n.freeUpSpace,
+            : isDiskFull(error)
+            ? l10n.freeUpSpace
+            : l10n.cannotReadFileText,
         retry: isNewer ? null : l10n.chooseAnotherFile,
       );
       if (again && mounted) await _restore();
     }
   }
 
-  /// Saving a copy first leads back to the question.
-  Future<bool> _confirm(CheckedBackup chosen) async {
+  /// Saving a copy first leads back to the question, which tells if the copy is [saved].
+  Future<bool> _confirm(CheckedBackup chosen, {bool saved = false}) async {
     if (!mounted) return false;
-    final replace = await _showReplace(context, chosen);
+    final replace = await _showReplace(context, chosen, saved: saved);
     if (replace == null || replace || !mounted) return replace ?? false;
-    await _save();
-    return _confirm(chosen);
+    return _confirm(chosen, saved: await _save());
   }
 
   @override
@@ -111,8 +134,11 @@ class _BackupSettingsState extends State<BackupSettings> {
           ],
         ),
         const SizedBox(height: Space.s8),
-        if (_saved) ...[
-          Note.good(l10n.copySaved),
+        if (_done case final done?) ...[
+          Note.good(switch (done) {
+            _Done.saved => l10n.copySaved,
+            _Done.restored => l10n.dataRestored,
+          }),
           const SizedBox(height: Space.s8),
         ],
         Semantics(
@@ -133,6 +159,8 @@ class _BackupSettingsState extends State<BackupSettings> {
   }
 }
 
+enum _Done { saved, restored }
+
 /// Lets the user tap nothing until [work] is done: a review that they start meanwhile would go on
 /// with words that are not there any more.
 Future<T> _wait<T>(BuildContext context, Future<T> work) async {
@@ -146,7 +174,8 @@ Future<T> _wait<T>(BuildContext context, Future<T> work) async {
         child: Semantics(
           label: AppLocalizations.of(context).wait,
           liveRegion: true,
-          child: CupertinoActivityIndicator(color: AppTheme.of(context).surf),
+          // White in both themes, because the scrim is dark in both.
+          child: CupertinoActivityIndicator(color: AppTheme.of(context).onBlot),
         ),
       ),
     ),
@@ -260,7 +289,11 @@ class _Contents extends StatelessWidget {
 }
 
 /// True is to replace, false is to save a copy first, null is neither.
-Future<bool?> _showReplace(BuildContext context, CheckedBackup chosen) {
+Future<bool?> _showReplace(
+  BuildContext context,
+  CheckedBackup chosen, {
+  required bool saved,
+}) {
   final l10n = AppLocalizations.of(context);
   final AppScopeData(:store, :photos) = AppScope.of(context);
   final drafts = store.drafts();
@@ -276,6 +309,7 @@ Future<bool?> _showReplace(BuildContext context, CheckedBackup chosen) {
       title: l10n.replaceQuestion,
       children: [
         Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             AppRow(
               l10n.copyMade,
@@ -291,13 +325,16 @@ Future<bool?> _showReplace(BuildContext context, CheckedBackup chosen) {
           padding: const EdgeInsets.symmetric(vertical: Space.s8),
           child: Text(lost, style: AppText.body),
         ),
-        AppButton(
-          l10n.saveCopyFirst,
-          kind: AppButtonKind.secondary,
-          icon: 'up',
-          work: true,
-          onTap: () => Navigator.pop(context, false),
-        ),
+        if (saved)
+          Note.good(l10n.copySaved)
+        else
+          AppButton(
+            l10n.saveCopyFirst,
+            kind: AppButtonKind.secondary,
+            icon: 'up',
+            work: true,
+            onTap: () => Navigator.pop(context, false),
+          ),
         AppButton(
           l10n.replace,
           kind: AppButtonKind.danger,

@@ -8,7 +8,9 @@ import 'package:openpagelex/data/models.dart';
 import 'package:openpagelex/data/schema.dart';
 import 'package:openpagelex/data/store.dart';
 import 'package:openpagelex/screens/lesson.dart';
+import 'package:openpagelex/theme/theme.dart';
 import 'package:openpagelex/widgets/app_button.dart';
+import 'package:openpagelex/widgets/dialogs.dart';
 import 'package:openpagelex/widgets/row_group.dart';
 import 'package:sqlite3/sqlite3.dart';
 
@@ -96,6 +98,17 @@ void main() {
     await t.pumpAndSettle();
   }
 
+  /// Nothing has to be scrolled to see it.
+  void expectAboveMenu(WidgetTester t, Finder finder) {
+    expect(finder.hitTestable(), findsOneWidget);
+    final screen = t.view.physicalSize.height / t.view.devicePixelRatio;
+    expect(t.getRect(finder).top, greaterThanOrEqualTo(0));
+    expect(
+      t.getRect(finder).bottom,
+      lessThanOrEqualTo(screen - Sizes.menu - t.view.viewPadding.bottom),
+    );
+  }
+
   group('saving', () {
     for (final button in ['Save to files', 'Share']) {
       testWidgets('"$button" shows the new date', (t) async {
@@ -142,6 +155,25 @@ void main() {
     });
   });
 
+  for (final scale in [1.0, 3.0]) {
+    testWidgets('the result is above the menu, text x$scale', (t) async {
+      files
+        ..toOpen = made()
+        ..result = true;
+      await open(t, textScale: scale);
+      await tap(t, 'Save a copy');
+      await tap(t, 'Save to files');
+      expectAboveMenu(t, find.text('Copy saved'));
+      expectAboveMenu(t, find.textContaining('Last copy: today'));
+
+      await tap(t, 'Restore from a file');
+      await tap(t, 'Replace');
+      expectAboveMenu(t, find.text('Data restored'));
+      expectAboveMenu(t, find.text('Last copy: December 20, 2029.'));
+      expect(find.text('Copy saved'), findsNothing);
+    });
+  }
+
   group('restoring', () {
     testWidgets('replaces everything after a question and closes the screens '
         'of old data', (t) async {
@@ -180,10 +212,28 @@ void main() {
         ..result = true;
       await open(t);
       await tap(t, 'Restore from a file');
+      final question = find.byType(AppSheet);
+      final saved = find.descendant(
+        of: question,
+        matching: find.text('Copy saved'),
+      );
+
+      files.result = false;
+      await tap(t, 'Save a copy first');
+      await tap(t, 'Save to files');
+      expect(find.text('Replace everything with this copy?'), findsOneWidget);
+      expect(saved, findsNothing);
+
+      files.result = true;
       await tap(t, 'Save a copy first');
       await tap(t, 'Save to files');
       expect(files.sent, isNotNull);
       expect(find.text('Replace everything with this copy?'), findsOneWidget);
+      expect(saved, findsOneWidget);
+      expect(find.text('Save a copy first'), findsNothing);
+      for (final line in find.byType(Hairline).hitTestable().evaluate()) {
+        expect(line.size!.width, greaterThan(200));
+      }
       await tap(t, 'Cancel');
       expect(store.lessons(), isEmpty);
       expect(Directory('${folder.path}/backup/import').existsSync(), isFalse);
@@ -218,6 +268,19 @@ void main() {
       await tap(t, 'Choose another file');
       expect(find.text('Replace everything with this copy?'), findsOneWidget);
     });
+
+    for (final (error, text) in const [
+      (FileSystemException('made up'), 'If it is in the cloud'),
+      (FileSystemException('', '', OSError('', 28)), 'Free up some space'),
+    ]) {
+      testWidgets('a file that cannot be read: "$text"', (t) async {
+        files.readError = error;
+        await open(t);
+        await tap(t, 'Restore from a file');
+        expect(t.takeException(), error);
+        expect(find.textContaining(text), findsOneWidget);
+      });
+    }
 
     testWidgets('a newer copy asks for an update', (t) async {
       files.toOpen = made(

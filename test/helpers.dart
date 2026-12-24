@@ -162,6 +162,9 @@ class FakeSystemFiles extends Fake implements SystemFiles {
   List<int>? toOpen;
   int parts = 1;
 
+  /// Interrupts the reading of the chosen file.
+  Exception? readError;
+
   /// Whether the copy of the chosen file is deleted.
   bool isClear = true;
 
@@ -179,6 +182,7 @@ class FakeSystemFiles extends Fake implements SystemFiles {
   @override
   Future<Stream<List<int>>?> open() async {
     isClear = false;
+    if (readError case final error?) return Stream.error(error);
     if (toOpen case final bytes?) {
       return Stream.fromIterable(List.filled(parts, bytes));
     }
