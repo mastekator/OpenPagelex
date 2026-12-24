@@ -1,5 +1,6 @@
-import 'package:flutter/widgets.dart';
+import 'package:flutter/cupertino.dart';
 
+import '../l10n/app_localizations.dart';
 import '../theme/theme.dart';
 import 'app_icon.dart';
 import 'pressable.dart';
@@ -14,6 +15,7 @@ class AppButton extends StatelessWidget {
     this.kind = AppButtonKind.primary,
     this.icon,
     this.work = false,
+    this.busy = false,
     required this.onTap,
   });
 
@@ -23,10 +25,14 @@ class AppButton extends StatelessWidget {
 
   /// Calmer look for work screens and sheets: no shadow or rim, an outline on white.
   final bool work;
+
+  /// Shows that the action is going on; until it ends the button is disabled.
+  final bool busy;
   final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
+    final onTap = busy ? null : this.onTap;
     final c = AppTheme.of(context);
     final raised =
         kind == AppButtonKind.primary || kind == AppButtonKind.secondary;
@@ -50,7 +56,14 @@ class AppButton extends StatelessWidget {
         mainAxisAlignment: MainAxisAlignment.center,
         spacing: Space.s8,
         children: [
-          if (icon case final icon?) AppIcon(icon, color: color),
+          if (busy)
+            Semantics(
+              label: AppLocalizations.of(context).wait,
+              liveRegion: true,
+              child: CupertinoActivityIndicator(color: color),
+            )
+          else if (icon case final icon?)
+            AppIcon(icon, color: color),
           Flexible(
             child: Text(
               label,

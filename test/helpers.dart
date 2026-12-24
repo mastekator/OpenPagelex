@@ -1,5 +1,8 @@
 import 'package:flutter/cupertino.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/testing.dart';
+import 'package:openpagelex/ai/ai_client.dart' hide Language;
+import 'package:openpagelex/ai/ai_keys.dart';
 import 'package:openpagelex/app.dart';
 import 'package:openpagelex/app_scope.dart';
 import 'package:openpagelex/data/languages.dart';
@@ -46,11 +49,19 @@ Store readyStore({List<String> hints = const ['yy']}) =>
 /// Finds the self-name of a language, which is shown with direction marks.
 Finder findLanguage(String code) => find.text(testLanguages[code].label);
 
+/// Answers with [respond] instead of a provider; without it no request is expected.
+AiClient testAi([MockClientHandler? respond]) => AiClient(
+  MockClient(respond ?? (request) => throw StateError('${request.url}')),
+  const AiKeys(),
+);
+
 /// Shows [home] (or the real app) on a narrow phone with system bars.
 Future<void> pumpApp(
   WidgetTester tester, {
   Widget? home,
   Store? store,
+  AiKeys keys = const AiKeys(),
+  MockClientHandler? respond,
   double width = 320,
   double textScale = 1,
   Brightness brightness = Brightness.light,
@@ -69,14 +80,16 @@ Future<void> pumpApp(
     AppScope(
       store: store ?? readyStore(),
       languages: testLanguages,
+      keys: keys,
+      ai: testAi(respond),
       child: home == null ? const OpenPagelexApp() : OpenPagelexApp(home: home),
     ),
   );
   await tester.pumpAndSettle();
 }
 
-/// Taps [finder] after scrolling the open page to it, clear of the floating panels.
-Future<void> tapOn(WidgetTester t, Finder finder) async {
+/// Scrolls the open page to [finder], clear of the floating panels.
+Future<void> scrollTo(WidgetTester t, Finder finder) async {
   final list = find.byType(ListView).hitTestable();
   if (finder.hitTestable().evaluate().isEmpty && list.evaluate().isNotEmpty) {
     final position = t
@@ -94,6 +107,11 @@ Future<void> tapOn(WidgetTester t, Finder finder) async {
       await t.pumpAndSettle();
     }
   }
+}
+
+/// Taps [finder] after scrolling the open page to it.
+Future<void> tapOn(WidgetTester t, Finder finder) async {
+  await scrollTo(t, finder);
   await t.tap(finder.hitTestable());
   await t.pumpAndSettle();
 }

@@ -16,6 +16,15 @@ import UIKit
       name: "openpagelex/reduce_transparency",
       binaryMessenger: engineBridge.applicationRegistrar.messenger()
     ).setStreamHandler(ReduceTransparencyHandler())
+    FlutterMethodChannel(
+      name: "openpagelex/open_url",
+      binaryMessenger: engineBridge.applicationRegistrar.messenger()
+    ).setMethodCallHandler { call, result in
+      guard call.method == "open", let url = (call.arguments as? String).flatMap(URL.init(string:)) else {
+        return result(FlutterMethodNotImplemented)
+      }
+      UIApplication.shared.open(url) { result($0) }
+    }
   }
 }
 

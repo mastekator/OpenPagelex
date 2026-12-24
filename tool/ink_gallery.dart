@@ -8,6 +8,9 @@ import 'dart:math';
 
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/scheduler.dart';
+import 'package:http/http.dart';
+import 'package:openpagelex/ai/ai_client.dart';
+import 'package:openpagelex/ai/ai_keys.dart';
 import 'package:openpagelex/app.dart';
 import 'package:openpagelex/app_scope.dart';
 import 'package:openpagelex/data/languages.dart';
@@ -34,6 +37,8 @@ void main() => runApp(
   AppScope(
     store: Store(sqlite3.openInMemory(), now: DateTime.now),
     languages: const Languages([]),
+    keys: const AiKeys(),
+    ai: AiClient(Client(), const AiKeys()),
     child: const OpenPagelexApp(home: _auto ? _Live() : _Gallery()),
   ),
 );
@@ -60,6 +65,8 @@ class _Gallery extends StatelessWidget {
           now: scope.now,
           store: scope.store,
           languages: scope.languages,
+          keys: scope.keys,
+          ai: scope.ai,
           reduceMotion: true,
           reduceTransparency: scope.reduceTransparency,
           child: Column(

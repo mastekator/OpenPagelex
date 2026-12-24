@@ -2,7 +2,7 @@ import 'package:flutter/cupertino.dart';
 
 import '../theme/theme.dart';
 
-/// Text field with a label above and an error below.
+/// Text field with a label above and an error or a warning below.
 class AppField extends StatelessWidget {
   const AppField({
     super.key,
@@ -11,7 +11,9 @@ class AppField extends StatelessWidget {
     this.controller,
     this.placeholder,
     this.error,
+    this.warning,
     this.autocorrect = true,
+    this.focusNode,
   });
 
   final String label;
@@ -22,8 +24,12 @@ class AppField extends StatelessWidget {
   final String? placeholder;
   final String? error;
 
-  /// Also turns suggestions on or off.
+  /// Shown instead of an error when nothing has to be corrected.
+  final String? warning;
+
+  /// Also turns suggestions, automatic quotes and dashes, and learning from the text on or off.
   final bool autocorrect;
+  final FocusNode? focusNode;
 
   @override
   Widget build(BuildContext context) {
@@ -40,6 +46,10 @@ class AppField extends StatelessWidget {
             placeholder: placeholder,
             autocorrect: autocorrect,
             enableSuggestions: autocorrect,
+            smartQuotesType: autocorrect ? null : SmartQuotesType.disabled,
+            smartDashesType: autocorrect ? null : SmartDashesType.disabled,
+            enableIMEPersonalizedLearning: autocorrect,
+            focusNode: focusNode,
             placeholderStyle: AppText.body.copyWith(color: c.ink2),
             style: AppText.body.copyWith(color: c.ink),
             cursorColor: c.link,
@@ -59,8 +69,16 @@ class AppField extends StatelessWidget {
             ),
           ),
         ),
-        if (error case final error?)
-          Text(error, style: AppText.foot.copyWith(color: c.danger)),
+        if (error ?? warning case final text?)
+          Semantics(
+            liveRegion: true,
+            child: Text(
+              text,
+              style: AppText.foot.copyWith(
+                color: error == null ? c.warn : c.danger,
+              ),
+            ),
+          ),
       ],
     );
     return MergeSemantics(

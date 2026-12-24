@@ -2,6 +2,7 @@ import 'package:flutter/cupertino.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:openpagelex/ai/ai_keys.dart';
 import 'package:openpagelex/app_scope.dart';
 import 'package:openpagelex/theme/theme.dart';
 import 'package:openpagelex/widgets/app_button.dart';
@@ -10,6 +11,7 @@ import 'package:openpagelex/widgets/app_field.dart';
 import 'package:openpagelex/widgets/app_page.dart';
 import 'package:openpagelex/widgets/glass.dart';
 import 'package:openpagelex/widgets/nav_bar.dart';
+import 'package:openpagelex/widgets/note.dart';
 import 'package:openpagelex/widgets/row_group.dart';
 import 'package:openpagelex/widgets/tab_shell.dart';
 
@@ -39,6 +41,8 @@ Widget everything(String text) => TabShell(
                   onTap: () {},
                 ),
             AppButton(text, onTap: null),
+            Note.good(text),
+            Note.warning(text),
             AppCard(onTap: () {}, child: Text(text)),
             RowGroup(
               children: [
@@ -360,6 +364,8 @@ void main() {
             now: DateTime.now,
             store: store,
             languages: testLanguages,
+            keys: const AiKeys(),
+            ai: testAi(),
             reduceMotion: false,
             reduceTransparency: reduce,
             child: Glass(
