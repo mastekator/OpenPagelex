@@ -368,5 +368,105 @@
   "moveLeft": "Move left",
   "moveRight": "Move right",
   "moveUp": "Move up",
-  "moveDown": "Move down"
+  "moveDown": "Move down",
+  "startReview": "Review",
+  "reviewCount": "Review {count}",
+  "@reviewCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "cardsUnderNumber": "{count, plural, =1{card} other{cards}}",
+  "@cardsUnderNumber": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "newCards": "{count, plural, =1{1 of them is new} other{{count} of them are new}}",
+  "@newCards": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "reviewOneLesson": "Review one lesson",
+  "onlyListenLeft": "Only Listen cards are left: they could not be played last time.",
+  "allDone": "All done for today",
+  "reviewedToday": "{count, plural, =1{1 card reviewed.} other{{count} cards reviewed.}}",
+  "@reviewedToday": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "tomorrow": "{count, plural, =0{Nothing to review tomorrow.} other{Tomorrow: {count}.}}",
+  "@tomorrow": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "startWithPage": "Start with a page from your textbook",
+  "startWithPageText": "Take a photo of a lesson. Its words will be ready to review in a couple of minutes.",
+  "photograph": "Take a photo",
+  "oneMoreWord": "Add at least one more word",
+  "oneMoreWordText": "Answer options need at least two words with different translations.",
+  "endSession": "End session",
+  "sessionProgress": "{number} of {total}",
+  "@sessionProgress": {
+    "placeholders": {
+      "number": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "whatDoesItMean": "What does this mean?",
+  "howDoYouSay": "How do you say this?",
+  "whatDoesWordMean": "What does this word mean?",
+  "playAgain": "Play again",
+  "dontKnow": "I don’t know",
+  "yourAnswer": "Your answer",
+  "correctAnswer": "Correct answer",
+  "correct": "Correct!",
+  "incorrect": "Incorrect",
+  "hereItIs": "Here it is",
+  "comesBack": "This word will come back in this session.",
+  "noteText": "Note: {note}",
+  "@noteText": {
+    "placeholders": {
+      "note": {
+        "type": "String"
+      }
+    }
+  },
+  "postponed": "Let’s keep it for later",
+  "postponedMany": "{count, plural, =1{1 card for later} other{{count} cards for later}}",
+  "@postponedMany": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "postponedText": "{count, plural, =1{This word can’t be played right now. You’ll hear it in your next review.} other{These words can’t be played right now. You’ll hear them in your next review.}}",
+  "@postponedText": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "notMistake": "This is not a mistake.",
+  "voiceFailed": "The voice did not answer",
+  "voiceGone": "No voice on the phone"
 }

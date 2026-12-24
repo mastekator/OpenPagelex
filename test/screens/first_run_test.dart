@@ -149,7 +149,7 @@ void main() {
       // A tall phone: the page ends with the field still in view.
       t.view.physicalSize = const Size(402, 874);
       await t.pumpAndSettle();
-      await t.drag(find.byType(ListView).last, const Offset(0, -2000));
+      await t.drag(findPage.last, const Offset(0, -2000));
       await t.pumpAndSettle();
       expect(find.textContaining('rejected this key'), findsOneWidget);
 

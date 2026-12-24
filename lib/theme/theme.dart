@@ -39,6 +39,9 @@ class AppColors {
     required this.pinkLo,
     required this.amber,
     required this.amberLo,
+    required this.onBlot,
+    required this.onPink,
+    required this.onAmber,
     required this.badge,
     required this.onBadge,
     required this.glass,
@@ -79,6 +82,7 @@ class AppColors {
   /// Highlighted word in a text.
   final Color mark, onMark;
   final Color blot, blotLo, pink, pinkLo, amber, amberLo;
+  final Color onBlot, onPink, onAmber;
   final Color badge, onBadge;
 
   /// Bottom menu material; dimming under sheets; light upper rim of the main button.
@@ -121,6 +125,9 @@ const lightColors = AppColors(
   pinkLo: Color(0xFFD9508A),
   amber: Color(0xFFFFB52E),
   amberLo: Color(0xFFDE8B00),
+  onBlot: Color(0xFFFFFFFF),
+  onPink: Color(0xFF2A0718),
+  onAmber: Color(0xFF2A1000),
   badge: Color(0xFF2452D6),
   onBadge: Color(0xFFFFFFFF),
   glass: Color.from(alpha: .48, red: 1, green: 1, blue: 1),
@@ -174,6 +181,9 @@ const darkColors = AppColors(
   pinkLo: Color(0xFFD9508A),
   amber: Color(0xFFFFB52E),
   amberLo: Color(0xFFDE8B00),
+  onBlot: Color(0xFFFFFFFF),
+  onPink: Color(0xFF2A0718),
+  onAmber: Color(0xFF2A1000),
   badge: Color(0xFFC9D8FF),
   onBadge: Color(0xFF121A4A),
   glass: Color.fromRGBO(34, 46, 120, .68),
@@ -248,6 +258,22 @@ abstract final class Sizes {
   /// The Today blot at the start of the day: points and share of the screen width.
   static const double blot = 286, blotShare = .73;
 
+  /// Room for the Today blot at any size, so that the button below stays in place. The small
+  /// blots around it: points and share of the screen width.
+  static const double pool = 318, pink = 92, pinkShare = .22;
+  static const double amber = 76, amberShare = .18;
+
+  /// The blots of an empty screen; the one that asks; the one that answers.
+  static const double emptyBlot = 170, emptyPink = 64;
+  static const double askBlot = 92, askBlotSmall = 64, answerBlot = 112;
+
+  /// An answer option: in two columns, in one, and with a long text.
+  static const double option = 128, optionLow = 84, optionLong = 64;
+
+  /// The narrowest option in two columns at the usual text size.
+  static const double optionWidth = 137;
+  static const double bubble = 106, playButton = 74, progress = 12, wave = 26;
+
   /// Soft edge and blur of the translucent panels.
   static const double softEdge = 12, blur = 10;
 }
@@ -268,6 +294,42 @@ abstract final class Radii {
     bottomRight: Radius.elliptical(30, 22),
     bottomLeft: Radius.elliptical(22, 28),
   );
+
+  /// Answer options take turns.
+  static const options = [
+    BorderRadius.only(
+      topLeft: Radius.elliptical(34, 30),
+      topRight: Radius.elliptical(28, 36),
+      bottomRight: Radius.elliptical(36, 28),
+      bottomLeft: Radius.elliptical(26, 34),
+    ),
+    BorderRadius.only(
+      topLeft: Radius.elliptical(28, 36),
+      topRight: Radius.elliptical(36, 28),
+      bottomRight: Radius.elliptical(26, 34),
+      bottomLeft: Radius.elliptical(34, 30),
+    ),
+  ];
+
+  /// The bubble of a question. The sharp corner points at the blot that asks.
+  static const bubble = BorderRadius.only(
+    topLeft: Radius.elliptical(34, 32),
+    topRight: Radius.elliptical(30, 36),
+    bottomRight: Radius.elliptical(36, 30),
+    bottomLeft: Radius.elliptical(12, 12),
+  );
+  static const bubbleBelow = BorderRadius.only(
+    topLeft: Radius.elliptical(12, 12),
+    topRight: Radius.elliptical(34, 34),
+    bottomRight: Radius.elliptical(30, 30),
+    bottomLeft: Radius.elliptical(36, 36),
+  );
+  static const badge = BorderRadius.only(
+    topLeft: Radius.elliptical(23, 19),
+    topRight: Radius.elliptical(19, 23),
+    bottomRight: Radius.elliptical(24, 17),
+    bottomLeft: Radius.elliptical(18, 21),
+  );
 }
 
 /// Text styles without a color: text takes [AppColors.ink] unless told otherwise.
@@ -283,6 +345,15 @@ abstract final class AppText {
     fontVariations: _w800,
     fontWeight: FontWeight.w800,
     fontSize: 92,
+    height: .95,
+  );
+
+  /// The number under the Today blot.
+  static const numOutside = TextStyle(
+    fontFamily: _shantell,
+    fontVariations: _w800,
+    fontWeight: FontWeight.w800,
+    fontSize: 61,
     height: .95,
   );
   static const largeTitle = TextStyle(
@@ -315,6 +386,11 @@ abstract final class AppText {
   );
   static const wordXl = TextStyle(
     fontSize: 29,
+    fontWeight: FontWeight.w700,
+    height: 1.2,
+  );
+  static const wordL = TextStyle(
+    fontSize: 24,
     fontWeight: FontWeight.w700,
     height: 1.2,
   );
@@ -365,6 +441,13 @@ abstract final class AppText {
     fontWeight: FontWeight.w400,
     height: 1.62,
   );
+
+  /// Style of a word that a question or an answer is about: a long one is smaller.
+  static TextStyle word(String text) => switch (text.characters.length) {
+    > 45 => wordM,
+    > 14 => wordL,
+    _ => wordXl,
+  };
 }
 
 /// Limits the growth of screen titles and button labels, so that long words are

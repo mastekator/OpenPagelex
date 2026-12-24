@@ -9,6 +9,7 @@ import '../widgets/app_card.dart';
 import '../widgets/app_icon.dart';
 import '../widgets/app_page.dart';
 import '../widgets/dialogs.dart';
+import '../widgets/empty_state.dart';
 import '../widgets/nav_bar.dart';
 import '../widgets/row_group.dart';
 import 'lesson.dart';
@@ -31,13 +32,7 @@ class LessonsScreen extends StatelessWidget {
   );
 
   Future<void> _createByHand(BuildContext context) async {
-    // Over the tabs.
-    final id = await Navigator.of(context, rootNavigator: true).push(
-      CupertinoPageRoute<int>(
-        fullscreenDialog: true,
-        builder: (_) => const ManualLessonScreen(),
-      ),
-    );
+    final id = await createLessonByHand(context);
     if (id != null && context.mounted) _open(context, id);
   }
 
@@ -64,19 +59,7 @@ class LessonsScreen extends StatelessWidget {
           ),
           children: [
             if (lessons.isEmpty && drafts.isEmpty) ...[
-              const SizedBox(height: Space.s32),
-              Text(
-                l10n.noLessons,
-                textAlign: TextAlign.center,
-                style: AppText.title,
-              ),
-              const SizedBox(height: Space.s8),
-              Text(
-                l10n.noLessonsText,
-                textAlign: TextAlign.center,
-                style: AppText.sub.copyWith(color: AppTheme.of(context).ink2),
-              ),
-              const SizedBox(height: Space.s24),
+              EmptyState(l10n.noLessons, l10n.noLessonsText),
               AppButton(l10n.newLesson, onTap: () => _create(context)),
             ],
             for (final (:draft, :photoCount) in drafts)

@@ -15,6 +15,7 @@ import '../widgets/nav_bar.dart';
 import '../widgets/row_group.dart';
 import '../widgets/speak_button.dart';
 import 'photos.dart';
+import 'review.dart';
 import 'word_editor.dart';
 
 Future<bool> confirmDeleteLesson(BuildContext context, Lesson lesson) {
@@ -156,6 +157,9 @@ class _LessonScreenState extends State<LessonScreen> {
       builder: (context, _) {
         _load(store);
         final lesson = _lesson!;
+        final count = hasVoice == null
+            ? 0
+            : store.today(canSpeak: hasVoice, lessonId: widget.id).cards.length;
         return AppPage(
           title: lesson.title,
           leading: NavButton.back(l10n.lessons),
@@ -176,6 +180,14 @@ class _LessonScreenState extends State<LessonScreen> {
                 icon: 'plus',
                 onTap: _addWord,
               ),
+            ] else ...[
+              AppButton(
+                count == 0 ? l10n.startReview : l10n.reviewCount(count),
+                onTap: count == 0
+                    ? null
+                    : () => startReview(context, lessonId: widget.id),
+              ),
+              const SizedBox(height: Space.s20),
             ],
             for (final item in _items)
               Padding(

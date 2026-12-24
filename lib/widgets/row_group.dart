@@ -4,6 +4,7 @@ import 'package:flutter/widgets.dart';
 
 import '../theme/theme.dart';
 import 'app_icon.dart';
+import 'measure_text.dart';
 import 'pressable.dart';
 
 /// Rows of the work screens on one surface, with hairlines between them.
@@ -91,14 +92,15 @@ class Hairline extends StatelessWidget {
 
 /// Title of the [RowGroup] below it.
 class GroupTitle extends StatelessWidget {
-  const GroupTitle(this.text, {super.key});
+  const GroupTitle(this.text, {super.key, this.style = AppText.headline});
 
   final String text;
+  final TextStyle style;
 
   @override
   Widget build(BuildContext context) => Padding(
     padding: const EdgeInsets.only(top: Space.s24, bottom: Space.s8),
-    child: Semantics(header: true, child: Text(text, style: AppText.headline)),
+    child: Semantics(header: true, child: Text(text, style: style)),
   );
 }
 
@@ -171,9 +173,9 @@ class AppRow extends StatelessWidget {
     final valueBelow =
         value != null &&
         (MediaQuery.textScalerOf(context).scale(1) > 1.6 ||
-            _measure(context, title, titleStyle).word +
+            measureText(context, title, titleStyle).word +
                     Space.s12 +
-                    min(_measure(context, value, sub).line, width / 2) >
+                    min(measureText(context, value, sub).line, width / 2) >
                 width);
     return Row(
       spacing: Space.s12,
@@ -195,27 +197,5 @@ class AppRow extends StatelessWidget {
           ),
       ],
     );
-  }
-
-  /// Width of the longest word and of the whole text in one line.
-  static ({double word, double line}) _measure(
-    BuildContext context,
-    String text,
-    TextStyle style,
-  ) {
-    final painter = TextPainter(
-      text: TextSpan(
-        text: text,
-        style: DefaultTextStyle.of(context).style.merge(style),
-      ),
-      textDirection: Directionality.of(context),
-      textScaler: MediaQuery.textScalerOf(context),
-    )..layout();
-    final result = (
-      word: painter.minIntrinsicWidth,
-      line: painter.maxIntrinsicWidth,
-    );
-    painter.dispose();
-    return result;
   }
 }

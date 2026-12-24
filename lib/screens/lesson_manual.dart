@@ -1,4 +1,4 @@
-import 'package:flutter/widgets.dart';
+import 'package:flutter/cupertino.dart';
 
 import '../app_scope.dart';
 import '../data/models.dart';
@@ -14,6 +14,15 @@ import '../widgets/pressable.dart';
 import '../widgets/row_group.dart';
 import '../widgets/speak_button.dart';
 import 'word_editor.dart';
+
+/// Opens [ManualLessonScreen] over the tabs and returns what it closes with.
+Future<int?> createLessonByHand(BuildContext context) =>
+    Navigator.of(context, rootNavigator: true).push(
+      CupertinoPageRoute<int>(
+        fullscreenDialog: true,
+        builder: (_) => const ManualLessonScreen(),
+      ),
+    );
 
 /// A new lesson without photos and AI. Everything stays in memory until it is saved; then the
 /// screen closes with the id of the lesson, but only if the user saved it to go on with it.

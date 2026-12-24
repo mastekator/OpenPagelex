@@ -1,0 +1,46 @@
+import 'package:flutter/widgets.dart';
+
+import '../ink/ink_body.dart';
+import '../ink/ink_stage.dart';
+import '../theme/theme.dart';
+
+/// Two calm blots and a text, above the buttons that say what to do.
+class EmptyState extends StatelessWidget {
+  const EmptyState(this.title, this.text, {super.key});
+
+  final String title;
+  final String text;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.symmetric(
+      horizontal: Space.s8,
+      vertical: Space.s24,
+    ),
+    child: Column(
+      children: [
+        const Stack(
+          clipBehavior: Clip.none,
+          children: [
+            Blot(Ink.blot, pose: InkPose.calm, width: Sizes.emptyBlot),
+            Positioned(
+              right: -44,
+              bottom: -6,
+              child: Blot(Ink.pink, pose: InkPose.calm, width: Sizes.emptyPink),
+            ),
+          ],
+        ),
+        const SizedBox(height: Space.s20),
+        DisplayTextScale(
+          child: Text(title, textAlign: TextAlign.center, style: AppText.title),
+        ),
+        const SizedBox(height: Space.s8),
+        Text(
+          text,
+          textAlign: TextAlign.center,
+          style: AppText.sub.copyWith(color: AppTheme.of(context).ink2),
+        ),
+      ],
+    ),
+  );
+}

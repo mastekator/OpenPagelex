@@ -8,7 +8,7 @@ import 'package:openpagelex/widgets/tab_shell.dart';
 import 'helpers.dart';
 
 Finder heading(String text) =>
-    find.descendant(of: find.byType(ListView), matching: find.text(text));
+    find.descendant(of: findPage, matching: find.text(text));
 
 void main() {
   for (final brightness in Brightness.values) {
@@ -66,7 +66,7 @@ void main() {
 
   group('system back', () {
     Future<void> open(WidgetTester t, String title) async {
-      final context = t.element(find.byType(ListView));
+      final context = t.element(findPage);
       Navigator.of(context).push(
         CupertinoPageRoute<void>(
           builder: (_) => AppPage(title: title, children: const []),
@@ -198,7 +198,7 @@ void main() {
     testWidgets('leaves the screen below where it was', (t) async {
       await pumpApp(t, home: tabs());
       await scroll(t, 'First');
-      final navigator = Navigator.of(t.element(find.byType(ListView)));
+      final navigator = Navigator.of(t.element(findPage));
       navigator.push(CupertinoPageRoute<void>(builder: (_) => page('Opened')));
       await t.pumpAndSettle();
       await scroll(t, 'Opened');

@@ -10,6 +10,7 @@ import 'data/draft_photos.dart';
 import 'data/languages.dart';
 import 'data/store.dart';
 import 'speech/speech.dart';
+import 'study/schedule.dart';
 
 /// What the whole app depends on. Tests pass fakes here.
 class AppScope extends StatefulWidget {
@@ -74,11 +75,18 @@ class _AppScopeState extends State<AppScope> with WidgetsBindingObserver {
   @override
   void didChangeAccessibilityFeatures() => _rebuild();
 
+  /// The day may have changed in the background.
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) _rebuild();
+  }
+
   @override
   Widget build(BuildContext context) {
     final system = View.of(context).platformDispatcher.accessibilityFeatures;
     return AppScopeData(
       now: widget.now,
+      day: dayNumber(widget.now()),
       store: widget.store,
       photos: widget.photos,
       languages: widget.languages,
@@ -86,6 +94,7 @@ class _AppScopeState extends State<AppScope> with WidgetsBindingObserver {
       ai: widget.ai,
       speech: widget.speech,
       hasVoice: widget.speech.hasVoice,
+      speechFailed: widget.speech.hasFailed,
       hasSystemVoice: widget.speech.hasSystemVoice,
       // iPhone sets the first flag, Android the second.
       reduceMotion: system.reduceMotion || system.disableAnimations,
@@ -99,6 +108,7 @@ class AppScopeData extends InheritedWidget {
   const AppScopeData({
     super.key,
     required this.now,
+    required this.day,
     required this.store,
     required this.photos,
     required this.languages,
@@ -106,6 +116,7 @@ class AppScopeData extends InheritedWidget {
     required this.ai,
     required this.speech,
     required this.hasVoice,
+    required this.speechFailed,
     required this.hasSystemVoice,
     required this.reduceMotion,
     required this.reduceTransparency,
@@ -113,6 +124,9 @@ class AppScopeData extends InheritedWidget {
   });
 
   final DateTime Function() now;
+
+  /// See [dayNumber]. Screens that depend on it are built again on a new day.
+  final int day;
 
   /// A screen that shows data from here listens to it with a `ListenableBuilder`.
   final Store store;
@@ -127,6 +141,9 @@ class AppScopeData extends InheritedWidget {
   /// See [Speech.hasVoice].
   final bool? hasVoice;
 
+  /// See [Speech.hasFailed].
+  final bool speechFailed;
+
   /// See [Speech.hasSystemVoice].
   final bool? hasSystemVoice;
   final bool reduceMotion;
@@ -135,6 +152,7 @@ class AppScopeData extends InheritedWidget {
   @override
   bool updateShouldNotify(AppScopeData oldWidget) =>
       now != oldWidget.now ||
+      day != oldWidget.day ||
       store != oldWidget.store ||
       photos != oldWidget.photos ||
       languages != oldWidget.languages ||
@@ -142,6 +160,7 @@ class AppScopeData extends InheritedWidget {
       ai != oldWidget.ai ||
       speech != oldWidget.speech ||
       hasVoice != oldWidget.hasVoice ||
+      speechFailed != oldWidget.speechFailed ||
       hasSystemVoice != oldWidget.hasSystemVoice ||
       reduceMotion != oldWidget.reduceMotion ||
       reduceTransparency != oldWidget.reduceTransparency;

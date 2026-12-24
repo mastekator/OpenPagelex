@@ -44,16 +44,20 @@ final testLanguages = Languages([
   Language(code: 'word', name: longWord, names: {'en': longWord}),
 ]);
 
+DateTime testNow() => DateTime(2030);
+
 /// An empty store, before the first run.
-Store newStore() {
-  final store = Store(sqlite3.openInMemory(), now: () => DateTime(2030));
+Store newStore({DateTime Function() now = testNow}) {
+  final store = Store(sqlite3.openInMemory(), now: now);
   addTearDown(store.dispose);
   return store;
 }
 
 /// A store after the first run.
-Store readyStore({List<String> hints = const ['yy']}) =>
-    newStore()..setUpLanguages(learning: 'xx', hints: hints);
+Store readyStore({
+  List<String> hints = const ['yy'],
+  DateTime Function() now = testNow,
+}) => newStore(now: now)..setUpLanguages(learning: 'xx', hints: hints);
 
 /// An empty folder that is deleted after the test.
 Directory newFolder() {
@@ -272,17 +276,24 @@ Future<void> pumpApp(
   FakePhoneVoice? voice,
   Speech? speech,
   double width = 320,
+  double height = 640,
   double textScale = 1,
   Brightness brightness = Brightness.light,
+  DateTime Function() now = testNow,
 }) async {
   tester.view
     ..devicePixelRatio = 1
-    ..physicalSize = Size(width, 640)
+    ..physicalSize = Size(width, height)
     ..padding = const FakeViewPadding(top: 40, bottom: 30)
     ..viewPadding = const FakeViewPadding(top: 40, bottom: 30);
   tester.platformDispatcher
     ..textScaleFactorTestValue = textScale
     ..platformBrightnessTestValue = brightness;
+  if (app == null && home == null) {
+    // The blots of the tabs never rest otherwise, and this function would wait forever.
+    tester.platformDispatcher.accessibilityFeaturesTestValue =
+        const FakeAccessibilityFeatures(reduceMotion: true);
+  }
   addTearDown(tester.view.reset);
   addTearDown(tester.platformDispatcher.clearAllTestValues);
   if (app == null) {
@@ -292,6 +303,7 @@ Future<void> pumpApp(
   await tester.pumpWidget(
     app ??
         AppScope(
+          now: now,
           store: store!,
           photos: photos ?? testPhotos(store),
           languages: testLanguages,
@@ -306,9 +318,14 @@ Future<void> pumpApp(
   await tester.pumpAndSettle();
 }
 
+/// The scrolling content of a page or a panel, not a list inside it.
+final findPage = find.byWidgetPredicate(
+  (widget) => widget is ScrollView && !widget.shrinkWrap,
+);
+
 /// Scrolls the open page to [finder], clear of the floating panels.
 Future<void> scrollTo(WidgetTester t, Finder finder) async {
-  final list = find.byType(ListView).hitTestable();
+  final list = findPage.hitTestable();
   if (finder.hitTestable().evaluate().isEmpty && list.evaluate().isNotEmpty) {
     final position = t
         .state<ScrollableState>(
