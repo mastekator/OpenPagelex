@@ -60,9 +60,26 @@ void main() {
     final app = await startApp(
       testLanguages,
       () async => sqlite3.openInMemory(),
+      () async => newFolder(),
     );
     await pumpApp(t, app: app);
     expect(find.text('What language are you learning?'), findsOneWidget);
+  });
+
+  testWidgets('photos stay when the data cannot be opened', (t) async {
+    final folder = newFolder();
+    final photo = File('${folder.path}/5/1')..createSync(recursive: true);
+    await startApp(testLanguages, _damagedDatabase, () async => folder);
+    expect(t.takeException(), isNotNull);
+    expect(photo.existsSync(), isTrue);
+
+    // They have no draft in a good database.
+    await startApp(
+      testLanguages,
+      () async => sqlite3.openInMemory(),
+      () async => folder,
+    );
+    expect(photo.existsSync(), isFalse);
   });
 
   for (final (name, openDatabase, texts) in [
@@ -73,7 +90,11 @@ void main() {
     ('no space for the folder', _noFolder, _error),
   ]) {
     testWidgets('$name is explained and logged', (t) async {
-      final app = await startApp(testLanguages, openDatabase);
+      final app = await startApp(
+        testLanguages,
+        openDatabase,
+        () async => newFolder(),
+      );
       expect(t.takeException(), isNotNull);
       await pumpApp(t, app: app);
       expect(find.text(texts['en']!.$1), findsOneWidget);
@@ -92,7 +113,11 @@ void main() {
             (_newerDatabase, _newer),
             (_foreignDatabase, _error),
           ]) {
-            final app = await startApp(testLanguages, openDatabase);
+            final app = await startApp(
+              testLanguages,
+              openDatabase,
+              () async => newFolder(),
+            );
             t.takeException();
             await t.pumpWidget(const SizedBox());
             await pumpApp(

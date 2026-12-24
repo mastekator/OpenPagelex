@@ -6,6 +6,7 @@ import 'package:flutter/widgets.dart';
 
 import 'ai/ai_client.dart';
 import 'ai/ai_keys.dart';
+import 'data/draft_photos.dart';
 import 'data/languages.dart';
 import 'data/store.dart';
 import 'speech/speech.dart';
@@ -16,6 +17,7 @@ class AppScope extends StatefulWidget {
     super.key,
     this.now = DateTime.now,
     required this.store,
+    required this.photos,
     required this.languages,
     required this.keys,
     required this.ai,
@@ -26,6 +28,7 @@ class AppScope extends StatefulWidget {
   /// The only source of the current time: "today" is never read from anywhere else.
   final DateTime Function() now;
   final Store store;
+  final DraftPhotos photos;
   final Languages languages;
   final AiKeys keys;
   final AiClient ai;
@@ -77,6 +80,7 @@ class _AppScopeState extends State<AppScope> with WidgetsBindingObserver {
     return AppScopeData(
       now: widget.now,
       store: widget.store,
+      photos: widget.photos,
       languages: widget.languages,
       keys: widget.keys,
       ai: widget.ai,
@@ -95,6 +99,7 @@ class AppScopeData extends InheritedWidget {
     super.key,
     required this.now,
     required this.store,
+    required this.photos,
     required this.languages,
     required this.keys,
     required this.ai,
@@ -109,6 +114,9 @@ class AppScopeData extends InheritedWidget {
 
   /// A screen that shows data from here listens to it with a `ListenableBuilder`.
   final Store store;
+
+  /// Also to be listened to.
+  final DraftPhotos photos;
   final Languages languages;
   final AiKeys keys;
   final AiClient ai;
@@ -123,6 +131,7 @@ class AppScopeData extends InheritedWidget {
   bool updateShouldNotify(AppScopeData oldWidget) =>
       now != oldWidget.now ||
       store != oldWidget.store ||
+      photos != oldWidget.photos ||
       languages != oldWidget.languages ||
       keys != oldWidget.keys ||
       ai != oldWidget.ai ||

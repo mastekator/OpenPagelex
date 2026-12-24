@@ -14,15 +14,22 @@ import '../widgets/language_text.dart';
 import '../widgets/nav_bar.dart';
 import '../widgets/row_group.dart';
 import '../widgets/speak_button.dart';
+import 'photos.dart';
 import 'word_editor.dart';
 
 Future<bool> confirmDeleteLesson(BuildContext context, Lesson lesson) {
   final l10n = AppLocalizations.of(context);
+  final hasDraft = AppScope.of(context).store
+      .drafts()
+      .any((draft) => draft.lesson?.id == lesson.id);
   return confirmDelete(
     context,
     // The title may be in any language, so its first letter sets the direction.
     title: l10n.deleteLessonQuestion('\u2068${lesson.title}\u2069'),
-    text: l10n.deleteLessonText(lesson.itemCount),
+    text: [
+      l10n.deleteLessonText(lesson.itemCount),
+      if (hasDraft) l10n.deleteLessonDraft,
+    ].join(' '),
     action: l10n.delete,
   );
 }
@@ -60,6 +67,12 @@ class _LessonScreenState extends State<LessonScreen> {
           Column(
             children: [
               AppRow(
+                l10n.addByPhoto,
+                icon: 'cam',
+                onTap: () => Navigator.pop(context, _addByPhoto),
+              ),
+              const Hairline(),
+              AppRow(
                 l10n.addWord,
                 icon: 'plus',
                 onTap: () => Navigator.pop(context, _addWord),
@@ -81,6 +94,20 @@ class _LessonScreenState extends State<LessonScreen> {
       ),
     );
     if (mounted) action?.call();
+  }
+
+  /// A lesson has one draft at most: the one that is already started opens.
+  void _addByPhoto() {
+    final draft = AppScope.of(context).store
+        .drafts()
+        .where((draft) => draft.lesson?.id == widget.id)
+        .firstOrNull;
+    if (draft != null) return openDraft(context, draft.id);
+    choosePhotoSource(
+      context,
+      title: AppLocalizations.of(context).addByPhoto,
+      onSource: (source) => startDraft(context, source, lessonId: widget.id),
+    );
   }
 
   void _addWord() {

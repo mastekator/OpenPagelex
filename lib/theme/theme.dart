@@ -211,6 +211,9 @@ abstract final class FaceColors {
   static const tongue = Color(0xFFFF8FA8);
 }
 
+/// Under the transparent parts of a photo.
+const photoPaper = Color(0xFFFFFFFF);
+
 /// Springs of the blots: k is stiffness, c is damping, mass is 1.
 /// The unit of length is 1/120 of the width of the blot.
 abstract final class Springs {
@@ -238,6 +241,9 @@ abstract final class Space {
 abstract final class Sizes {
   static const double touch = 44, button = 58, quietButton = 48, input = 50;
   static const double row = 56, card = 62, navBar = 44, menu = 56, alert = 310;
+
+  /// Frame of a crop and the dot on its corner; a photo tile is 3 by 4.
+  static const double cropFrame = 3, cropDot = 20, photoTile = 3 / 4;
 
   /// The Today blot at the start of the day: points and share of the screen width.
   static const double blot = 286, blotShare = .73;

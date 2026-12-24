@@ -11,6 +11,7 @@ void main() {
   late AppScopeData scope;
   AppScope probe([Store? s]) => AppScope(
     store: s ??= newStore(),
+    photos: testPhotos(s),
     languages: testLanguages,
     keys: const AiKeys(),
     ai: testAi(),

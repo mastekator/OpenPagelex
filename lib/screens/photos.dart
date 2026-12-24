@@ -1,0 +1,398 @@
+import 'dart:async';
+
+import 'package:flutter/cupertino.dart';
+import 'package:flutter/services.dart';
+import 'package:image_picker/image_picker.dart';
+
+import '../app_scope.dart';
+import '../data/draft_photos.dart';
+import '../l10n/app_localizations.dart';
+import '../open_url.dart';
+import '../theme/theme.dart';
+import '../widgets/app_button.dart';
+import '../widgets/app_icon.dart';
+import '../widgets/app_page.dart';
+import '../widgets/dialogs.dart';
+import '../widgets/nav_bar.dart';
+import '../widgets/pressable.dart';
+import '../widgets/row_group.dart';
+import 'crop.dart';
+
+/// Asks where to take photos from. [byHand] adds the way without them.
+Future<void> choosePhotoSource(
+  BuildContext context, {
+  required String title,
+  required ValueChanged<ImageSource> onSource,
+  VoidCallback? byHand,
+}) async {
+  // The panel closes with what to do next.
+  final action = await showAppSheet<VoidCallback>(
+    context,
+    title: title,
+    builder: (context) {
+      final l10n = AppLocalizations.of(context);
+      Widget row(String title, String icon, VoidCallback action) => AppRow(
+        title,
+        icon: icon,
+        onTap: () => Navigator.pop(context, action),
+      );
+      return AppSheet(
+        title: title,
+        children: [
+          Column(
+            children: [
+              row(l10n.takePhoto, 'cam', () => onSource(ImageSource.camera)),
+              const Hairline(),
+              row(
+                l10n.chooseFromLibrary,
+                'pic',
+                () => onSource(ImageSource.gallery),
+              ),
+              if (byHand != null) ...[
+                const Hairline(),
+                row(l10n.enterByHand, 'pen', byHand),
+              ],
+            ],
+          ),
+        ],
+      );
+    },
+  );
+  if (context.mounted) action?.call();
+}
+
+/// Adds photos to a new draft, which may belong to a lesson, and opens it.
+Future<void> startDraft(
+  BuildContext context,
+  ImageSource source, {
+  int? lessonId,
+}) async {
+  final id = await _pick(context, source, lessonId: lessonId);
+  if (id != null && context.mounted) openDraft(context, id);
+}
+
+/// Over the tabs.
+void openDraft(BuildContext context, int id) =>
+    Navigator.of(context, rootNavigator: true).push(
+      CupertinoPageRoute<void>(
+        fullscreenDialog: true,
+        builder: (_) => PhotosScreen(id),
+      ),
+    );
+
+/// [DraftPhotos.pick] that explains to the user what went wrong.
+Future<int?> _pick(
+  BuildContext context,
+  ImageSource source, {
+  int? draftId,
+  int? lessonId,
+}) async {
+  try {
+    return await AppScope.of(context).photos
+        .pick(source, draftId: draftId, lessonId: lessonId);
+  } on Exception catch (error) {
+    if (!context.mounted) return null;
+    if (source == ImageSource.gallery) {
+      await _showBadPhoto(context);
+      return null;
+    }
+    // Any other error means that there is no camera at all.
+    final isDenied =
+        error is PlatformException && error.code.startsWith('camera_access');
+    final useGallery = await _showNoCamera(context, canAllow: isDenied);
+    if (!useGallery || !context.mounted) return null;
+    return _pick(
+      context,
+      ImageSource.gallery,
+      draftId: draftId,
+      lessonId: lessonId,
+    );
+  }
+}
+
+/// True if the user wants to choose from the gallery instead.
+Future<bool> _showNoCamera(
+  BuildContext context, {
+  required bool canAllow,
+}) async {
+  final l10n = AppLocalizations.of(context);
+  final useGallery = await showAppAlert<bool>(
+    context,
+    title: l10n.noCamera,
+    text: canAllow ? l10n.noCameraText : null,
+    buttons: (context) => [
+      if (canAllow)
+        AppButton(
+          l10n.openSettings,
+          work: true,
+          onTap: () {
+            Navigator.pop(context);
+            unawaited(openUrl('app-settings:'));
+          },
+        ),
+      AppButton(
+        l10n.chooseFromLibrary,
+        kind: AppButtonKind.quiet,
+        onTap: () => Navigator.pop(context, true),
+      ),
+      AppButton(
+        l10n.cancel,
+        kind: AppButtonKind.quiet,
+        onTap: () => Navigator.pop(context),
+      ),
+    ],
+  );
+  return useGallery ?? false;
+}
+
+Future<void> _showBadPhoto(BuildContext context) {
+  final l10n = AppLocalizations.of(context);
+  return showAppAlert<void>(
+    context,
+    title: l10n.badPhoto,
+    buttons: (context) => [
+      AppButton(
+        l10n.ok,
+        kind: AppButtonKind.quiet,
+        onTap: () => Navigator.pop(context),
+      ),
+    ],
+  );
+}
+
+/// The photos of a draft. Everything is saved right away, so closing asks nothing.
+class PhotosScreen extends StatefulWidget {
+  const PhotosScreen(this.draftId, {super.key});
+
+  final int draftId;
+
+  @override
+  State<PhotosScreen> createState() => _PhotosScreenState();
+}
+
+class _PhotosScreenState extends State<PhotosScreen> {
+  late final DraftPhotos _photos = AppScope.of(context).photos;
+  bool _isStarted = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_isStarted) return;
+    _isStarted = true;
+    // After the frame: it notifies the listeners.
+    WidgetsBinding.instance.addPostFrameCallback((_) => _prepare());
+  }
+
+  Future<void> _prepare() async =>
+      _check(await _photos.prepare(widget.draftId));
+
+  Future<void> _check(bool isGood) async {
+    if (!isGood && mounted) await _showBadPhoto(context);
+  }
+
+  void _add() => choosePhotoSource(
+    context,
+    title: AppLocalizations.of(context).addPhoto,
+    onSource: (source) async {
+      await _pick(context, source, draftId: widget.draftId);
+      await _prepare();
+    },
+  );
+
+  Future<void> _crop(DraftPhoto photo) async {
+    final crop = await Navigator.push(
+      context,
+      // Without the swipe from the edge: it is where the left corners are.
+      CupertinoPageRoute<Rect>(
+        fullscreenDialog: true,
+        builder: (_) => CropScreen(photo),
+      ),
+    );
+    if (crop != null) await _check(await _photos.crop(photo, crop));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    return PopScope(
+      onPopInvokedWithResult: (didPop, _) {
+        if (didPop) _photos.deleteIfEmpty(widget.draftId);
+      },
+      child: ListenableBuilder(
+        listenable: _photos,
+        builder: (context, _) {
+          final photos = _photos.of(widget.draftId);
+          return AppPage(
+            title: l10n.photos,
+            work: true,
+            leading: NavButton(
+              l10n.close,
+              onTap: () => Navigator.maybePop(context),
+            ),
+            children: [
+              Text(
+                l10n.photosIntro,
+                style: AppText.sub.copyWith(color: AppTheme.of(context).ink2),
+              ),
+              const SizedBox(height: Space.s16),
+              LayoutBuilder(
+                builder: (context, box) => Wrap(
+                  spacing: Space.s16,
+                  runSpacing: Space.s16,
+                  children: [
+                    for (final (i, photo) in photos.indexed)
+                      SizedBox(
+                        key: ValueKey(photo),
+                        width: (box.maxWidth - Space.s16) / 2,
+                        child: _PhotoTile(
+                          photo,
+                          number: i + 1,
+                          isBusy: _photos.isBusy(photo),
+                          onCrop: () => _crop(photo),
+                          onDelete: () => _photos.delete(photo),
+                        ),
+                      ),
+                    if (photos.length < maxPhotos)
+                      SizedBox(
+                        width: (box.maxWidth - Space.s16) / 2,
+                        child: _AddTile(onTap: _add),
+                      ),
+                  ],
+                ),
+              ),
+            ],
+          );
+        },
+      ),
+    );
+  }
+}
+
+class _PhotoTile extends StatelessWidget {
+  const _PhotoTile(
+    this.photo, {
+    required this.number,
+    required this.isBusy,
+    required this.onCrop,
+    required this.onDelete,
+  });
+
+  final DraftPhoto photo;
+  final int number;
+  final bool isBusy;
+  final VoidCallback onCrop, onDelete;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = AppTheme.of(context);
+    final l10n = AppLocalizations.of(context);
+    final isReady = photo.isReady;
+    return Column(
+      children: [
+        AspectRatio(
+          aspectRatio: Sizes.photoTile,
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              color: c.surf,
+              borderRadius: BorderRadius.circular(Radii.mark),
+              border: Border.all(color: c.hair),
+            ),
+            child: isBusy
+                ? Semantics(
+                    label: l10n.wait,
+                    liveRegion: true,
+                    child: CupertinoActivityIndicator(color: c.ink2),
+                  )
+                : isReady
+                ? Image(
+                    // A new crop is in the same file.
+                    key: ValueKey(photo.file.lastModifiedSync()),
+                    image: photo.thumbnail,
+                    excludeFromSemantics: true,
+                  )
+                : Center(child: AppIcon('warn', color: c.warn)),
+          ),
+        ),
+        Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            NavButton.icon(
+              'crop',
+              l10n.cropPhoto(number),
+              onTap: isReady && !isBusy ? onCrop : null,
+            ),
+            NavButton.icon('bin', l10n.deletePhoto(number), onTap: onDelete),
+          ],
+        ),
+      ],
+    );
+  }
+}
+
+class _AddTile extends StatelessWidget {
+  const _AddTile({required this.onTap});
+
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = AppTheme.of(context);
+    return Pressable(
+      onTap: onTap,
+      child: AspectRatio(
+        aspectRatio: Sizes.photoTile,
+        child: CustomPaint(
+          painter: _DashedBorder(c.line),
+          child: Padding(
+            padding: const EdgeInsets.all(Space.s8),
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              spacing: Space.s8,
+              children: [
+                AppIcon('plus', color: c.link),
+                Flexible(
+                  child: DisplayTextScale(
+                    child: Text(
+                      AppLocalizations.of(context).addPhoto,
+                      textAlign: TextAlign.center,
+                      style: AppText.headline.copyWith(color: c.link),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _DashedBorder extends CustomPainter {
+  _DashedBorder(this.color);
+
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final border = Path()
+      ..addRRect(
+        RRect.fromRectAndRadius(
+          (Offset.zero & size).deflate(1),
+          const Radius.circular(Radii.work),
+        ),
+      );
+    final paint = Paint()
+      ..color = color
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 2;
+    for (final line in border.computeMetrics()) {
+      for (var at = 0.0; at < line.length; at += Space.s12) {
+        canvas.drawPath(line.extractPath(at, at + Space.s8), paint);
+      }
+    }
+  }
+
+  @override
+  bool shouldRepaint(_DashedBorder old) => color != old.color;
+}

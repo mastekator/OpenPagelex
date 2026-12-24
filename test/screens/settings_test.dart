@@ -52,6 +52,16 @@ void main() {
       expect(row('Learning').hitTestable(), findsOneWidget);
     });
 
+    testWidgets('is locked by a draft too, with its own explanation', (
+      t,
+    ) async {
+      final store = await open(t);
+      store.createDraft();
+      await tapOn(t, row('Learning'));
+      expect(find.textContaining('You have a draft.'), findsOneWidget);
+      expect(find.textContaining('You already have lessons'), findsNothing);
+    });
+
     testWidgets('is locked after that, with an explanation', (t) async {
       final store = await open(t);
       store.createLesson('Lesson 1', const []);

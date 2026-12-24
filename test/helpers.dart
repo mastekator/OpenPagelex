@@ -1,11 +1,16 @@
+import 'dart:io';
+
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/testing.dart';
+import 'package:image/image.dart' as img;
+import 'package:image_picker/image_picker.dart';
 import 'package:openpagelex/ai/ai_client.dart' hide Language;
 import 'package:openpagelex/ai/ai_keys.dart';
 import 'package:openpagelex/app.dart';
 import 'package:openpagelex/app_scope.dart';
+import 'package:openpagelex/data/draft_photos.dart';
 import 'package:openpagelex/data/languages.dart';
 import 'package:openpagelex/data/store.dart';
 import 'package:openpagelex/speech/speech.dart';
@@ -47,6 +52,94 @@ Store newStore() {
 /// A store after the first run.
 Store readyStore({List<String> hints = const ['yy']}) =>
     newStore()..setUpLanguages(learning: 'xx', hints: hints);
+
+/// An empty folder that is deleted after the test.
+Directory newFolder() {
+  final folder = Directory.systemTemp.createTempSync('openpagelex');
+  addTearDown(() => folder.deleteSync(recursive: true));
+  return folder;
+}
+
+DraftPhotos testPhotos(Store store, {Directory? folder, ImagePicker? picker}) {
+  final photos = DraftPhotos(
+    folder ?? newFolder(),
+    store,
+    picker: picker ?? FakePicker(),
+  );
+  addTearDown(photos.dispose);
+  return photos;
+}
+
+/// A drawn picture: the top half is red, the bottom half is blue.
+Uint8List testPicture({int width = 60, int height = 80}) {
+  final picture = img.Image(width: width, height: height)
+    ..clear(img.ColorRgb8(0, 0, 255));
+  img.fillRect(
+    picture,
+    x1: 0,
+    y1: 0,
+    x2: width - 1,
+    y2: height ~/ 2 - 1,
+    color: img.ColorRgb8(255, 0, 0),
+  );
+  return img.encodeJpg(picture);
+}
+
+/// Gives [pictures] as the camera and the gallery do: in temporary files.
+class FakePicker extends Fake implements ImagePicker {
+  /// Taken from the start; the camera takes one at a time.
+  final pictures = <Uint8List>[];
+  Exception? cameraError;
+
+  /// Called while the camera or the gallery is open.
+  void Function()? onOpen;
+
+  /// The limit that the gallery was opened with.
+  int? limit;
+  List<XFile>? lost;
+
+  XFile file(Uint8List picture) {
+    final folder = Directory.systemTemp.createTempSync('picked');
+    addTearDown(() => folder.deleteSync(recursive: true));
+    return XFile((File('${folder.path}/a')..writeAsBytesSync(picture)).path);
+  }
+
+  @override
+  Future<XFile?> pickImage({
+    required ImageSource source,
+    double? maxWidth,
+    double? maxHeight,
+    int? imageQuality,
+    CameraDevice preferredCameraDevice = CameraDevice.rear,
+    bool requestFullMetadata = true,
+  }) async {
+    expect(source, ImageSource.camera);
+    expect(requestFullMetadata, isFalse);
+    onOpen?.call();
+    if (cameraError case final error?) throw error;
+    return pictures.isEmpty ? null : file(pictures.removeAt(0));
+  }
+
+  @override
+  Future<List<XFile>> pickMultiImage({
+    double? maxWidth,
+    double? maxHeight,
+    int? imageQuality,
+    int? limit,
+    bool requestFullMetadata = true,
+  }) async {
+    expect(requestFullMetadata, isFalse);
+    this.limit = limit;
+    onOpen?.call();
+    final picked = pictures.map(file).toList();
+    pictures.clear();
+    return picked;
+  }
+
+  @override
+  Future<LostDataResponse> retrieveLostData() async =>
+      LostDataResponse(file: lost?.last, files: lost, type: RetrieveType.image);
+}
 
 /// Finds the self-name of a language, which is shown with direction marks.
 Finder findLanguage(String code) => find.text(testLanguages[code].label);
@@ -123,6 +216,7 @@ Future<void> pumpApp(
   Widget? app,
   Widget? home,
   Store? store,
+  DraftPhotos? photos,
   AiKeys keys = const AiKeys(),
   MockClientHandler? respond,
   FakePhoneVoice? voice,
@@ -148,6 +242,7 @@ Future<void> pumpApp(
     app ??
         AppScope(
           store: store!,
+          photos: photos ?? testPhotos(store),
           languages: testLanguages,
           keys: keys,
           ai: testAi(respond),

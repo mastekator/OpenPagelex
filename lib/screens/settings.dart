@@ -45,7 +45,9 @@ class SettingsScreen extends StatelessWidget {
                       : showAppAlert<void>(
                           context,
                           title: l10n.lockedTitle,
-                          text: l10n.lockedText(learning),
+                          text: store.lessons().isEmpty
+                              ? l10n.lockedDraftText
+                              : l10n.lockedText(learning),
                           buttons: (context) => [
                             AppButton(
                               l10n.ok,

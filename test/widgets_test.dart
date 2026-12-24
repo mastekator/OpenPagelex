@@ -432,6 +432,7 @@ void main() {
           child: AppScopeData(
             now: DateTime.now,
             store: store,
+            photos: testPhotos(store),
             languages: testLanguages,
             keys: const AiKeys(),
             ai: testAi(),

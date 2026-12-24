@@ -82,6 +82,7 @@ void main() {
       await open(t, store);
       expect(find.text('No lessons yet'), findsOneWidget);
       await tapOn(t, find.widgetWithText(AppButton, 'New lesson'));
+      await tapOn(t, find.text('Enter words by hand'));
       expect(enabled(t, 'Save'), isFalse);
 
       await type(t, 'Lesson name', 'Lesson 1');
@@ -109,6 +110,7 @@ void main() {
       final store = readyStore();
       await open(t, store);
       await tapOn(t, find.bySemanticsLabel('New lesson').first);
+      await tapOn(t, find.text('Enter words by hand'));
       await addWord(t, 'aba');
       await tapOn(t, find.text('aba'));
       // There is no progress to talk about yet.
@@ -127,8 +129,10 @@ void main() {
     testWidgets('leaving asks only when there is something to lose', (t) async {
       final store = readyStore();
       await open(t, store);
-      Future<void> start() =>
-          tapOn(t, find.widgetWithText(AppButton, 'New lesson'));
+      Future<void> start() async {
+        await tapOn(t, find.widgetWithText(AppButton, 'New lesson'));
+        await tapOn(t, find.text('Enter words by hand'));
+      }
 
       await start();
       await tapOn(t, find.text('Cancel'));
@@ -443,6 +447,7 @@ void main() {
   testWidgets('"Cancel" of a screen is in line with the fields', (t) async {
     await open(t, readyStore());
     await tapOn(t, find.widgetWithText(AppButton, 'New lesson'));
+    await tapOn(t, find.text('Enter words by hand'));
     expect(
       t.getTopLeft(find.text('Cancel')).dx,
       t.getTopLeft(find.byType(AppField)).dx,
@@ -484,6 +489,9 @@ void main() {
           await open(t, store, textScale: scale, brightness: brightness);
           await check();
           await tapOn(t, find.widgetWithText(AppButton, 'New lesson'));
+          await t.ensureVisible(find.text('Enter words by hand'));
+          await t.pumpAndSettle();
+          await tapOn(t, find.text('Enter words by hand'));
           await check();
           await back(t);
 
