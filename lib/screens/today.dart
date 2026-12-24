@@ -66,7 +66,13 @@ class TodayScreen extends StatelessWidget {
     if (isFinished) {
       return [
         _Pool(left: minLeft, count: 0),
-        Text(l10n.allDone, textAlign: TextAlign.center, style: AppText.title),
+        DisplayTextScale(
+          child: Text(
+            l10n.allDone,
+            textAlign: TextAlign.center,
+            style: AppText.title,
+          ),
+        ),
         const SizedBox(height: Space.s8),
         Text(
           [
@@ -115,7 +121,7 @@ class TodayScreen extends StatelessWidget {
           padding: const EdgeInsets.only(top: Space.s8),
           child: Text(text, textAlign: TextAlign.center, style: sub),
         ),
-      GroupTitle(l10n.reviewOneLesson),
+      GroupTitle(l10n.reviewOneLesson, style: AppText.card),
       for (final (i, (:lesson, :count)) in toReview.indexed)
         Padding(
           key: ValueKey(lesson.id),

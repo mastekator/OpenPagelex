@@ -205,6 +205,18 @@ void main() {
     });
   }
 
+  testWidgets('titles stop growing with a very large text', (t) async {
+    final store = readyStore()..createLesson('Lesson 1', words(1));
+    await pumpApp(t, store: store, width: 393, height: 852, textScale: 3);
+    double scaleOf(String text) =>
+        MediaQuery.textScalerOf(t.element(find.text(text))).scale(1);
+    expect(scaleOf('Add at least one more word'), closeTo(1.7, .01));
+    store.addItems(store.lessons().single.id, words(1, 'x'));
+    answer(store, 6);
+    await t.pumpAndSettle();
+    expect(scaleOf('All done for today'), closeTo(1.7, .01));
+  });
+
   testWidgets('the blots stand in the empty list of lessons', (t) async {
     await pumpApp(t);
     await tapOn(t, find.text('Lessons').last);

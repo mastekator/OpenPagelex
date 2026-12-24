@@ -1,11 +1,13 @@
 import 'package:flutter/semantics.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:openpagelex/data/models.dart';
 import 'package:openpagelex/data/store.dart';
 import 'package:openpagelex/ink/ink_body.dart';
 import 'package:openpagelex/ink/ink_stage.dart';
 import 'package:openpagelex/screens/review.dart';
+import 'package:openpagelex/theme/theme.dart';
 import 'package:openpagelex/widgets/app_button.dart';
 import 'package:openpagelex/widgets/speak_button.dart';
 
@@ -229,8 +231,13 @@ void main() {
       expect(spokenTexts(t), isNot(contains(word)));
 
       await tapOn(t, text('I don’t know'));
-      expect(text(word), findsOneWidget);
+      // In the question and, with the only button, in the answer.
+      expect(text(word), findsNWidgets(2));
       expect(find.bySemanticsLabel('Play: $word'), findsOneWidget);
+      expect(
+        t.getCenter(inSession(find.byType(SpeakButton))).dy,
+        greaterThan(t.getCenter(text('Here it is')).dy),
+      );
       semantics.dispose();
     });
 
@@ -435,6 +442,56 @@ void main() {
         }
       }
     }
+  });
+
+  group('a word too long for a place beside the blot goes under it:', () {
+    Rect pink(WidgetTester t) => t.getRect(
+      inSession(
+        find.byWidgetPredicate(
+          (widget) => widget is Blot && widget.who == Ink.pink,
+        ),
+      ),
+    );
+
+    for (final direction in [Direction.recognize, Direction.recall]) {
+      for (final (word, isBelow) in [('abcd', false), ('abcdefgh', true)]) {
+        testWidgets('${direction.name}, $word', (t) async {
+          store = readyStore()
+            ..createLesson('Lesson 1', [
+              ItemInput(word, translations: {'yy': word.toUpperCase()}),
+            ])
+            ..createLesson('Lesson 2', words);
+          keep(direction);
+          for (final card in left()) {
+            if (card.item.term == word) continue;
+            store.answer(card, correct: true, canSpeak: true);
+          }
+          await open(t);
+          final question = text(
+            direction == Direction.recall ? word.toUpperCase() : word,
+          );
+          final place = t.getRect(question);
+          expect(place.height, lessThan(2 * AppText.wordXl.fontSize!));
+          expect(place.top >= pink(t).bottom, isBelow);
+          expect(place.left >= pink(t).right, !isBelow);
+        });
+      }
+    }
+  });
+
+  testWidgets('the blot of the answer stays clear of the options', (t) async {
+    keep(Direction.recognize);
+    await open(t, height: 568);
+    await tapOn(t, text('I don’t know'));
+    final options = t
+        .widgetList(inSession(find.byType(IntrinsicHeight)))
+        .map((widget) => t.getRect(find.byWidget(widget)).bottom);
+    final blot = inSession(
+      find.byWidgetPredicate(
+        (widget) => widget is Blot && widget.who == Ink.blot,
+      ),
+    );
+    expect(t.getRect(blot).top, greaterThan(options.last));
   });
 
   testWidgets('long options go in one column, short ones in two', (t) async {

@@ -31,7 +31,9 @@ class EmptyState extends StatelessWidget {
           ],
         ),
         const SizedBox(height: Space.s20),
-        Text(title, textAlign: TextAlign.center, style: AppText.title),
+        DisplayTextScale(
+          child: Text(title, textAlign: TextAlign.center, style: AppText.title),
+        ),
         const SizedBox(height: Space.s8),
         Text(
           text,

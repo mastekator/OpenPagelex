@@ -15,6 +15,7 @@ import '../widgets/app_button.dart';
 import '../widgets/app_icon.dart';
 import '../widgets/app_page.dart';
 import '../widgets/language_text.dart';
+import '../widgets/measure_text.dart';
 import '../widgets/nav_bar.dart';
 import '../widgets/pressable.dart';
 import '../widgets/speak_button.dart';
@@ -326,6 +327,13 @@ class _Question extends StatelessWidget {
   final bool isNarrow;
   final VoidCallback onPlay;
 
+  static const _padding = EdgeInsets.fromLTRB(
+    Space.s16,
+    Space.s16,
+    Space.s12,
+    Space.s16,
+  );
+
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
@@ -337,10 +345,34 @@ class _Question extends StatelessWidget {
     final isSecret =
         card.direction == Direction.listen &&
         (result == null || result == _Result.postponed);
+    final hasSpeakButton =
+        card.direction == Direction.recognize && (hasVoice ?? false);
+    final room =
+        MediaQuery.widthOf(context) -
+        2 * Space.s16 -
+        Sizes.askBlot -
+        Space.s16 -
+        _padding.horizontal -
+        (hasSpeakButton ? Sizes.touch : 0);
+    // A word is not split while it fits under the blot. A heard one takes its place from the
+    // beginning, so that nothing jumps after the answer.
+    final isBelow =
+        isNarrow ||
+        [
+          if (card.direction == Direction.recall) ...[
+            (
+              item.translations[card.language]!,
+              AppText.word(item.translations[card.language]!),
+            ),
+            for (final code in store.hintLanguages)
+              if (item.translations[code] case final other?) (other, sub),
+          ] else
+            (item.term, AppText.word(item.term)),
+        ].any((text) => measureText(context, text.$1, text.$2).word > room);
     final blot = Blot(
       Ink.pink,
       pose: result == _Result.correct ? InkPose.good : InkPose.calm,
-      width: isNarrow ? Sizes.askBlotSmall : Sizes.askBlot,
+      width: isBelow ? Sizes.askBlotSmall : Sizes.askBlot,
     );
     final text = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -383,15 +415,10 @@ class _Question extends StatelessWidget {
     );
     final bubble = Container(
       constraints: const BoxConstraints(minHeight: Sizes.bubble),
-      padding: const EdgeInsets.fromLTRB(
-        Space.s16,
-        Space.s16,
-        Space.s12,
-        Space.s16,
-      ),
+      padding: _padding,
       decoration: BoxDecoration(
         color: c.surf,
-        borderRadius: isNarrow ? Radii.bubbleBelow : Radii.bubble,
+        borderRadius: isBelow ? Radii.bubbleBelow : Radii.bubble,
       ),
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
@@ -403,17 +430,14 @@ class _Question extends StatelessWidget {
               Expanded(
                 child: Semantics(key: textKey, container: true, child: text),
               ),
-              if (card.direction != Direction.recall &&
-                  !isSecret &&
-                  (hasVoice ?? false))
-                SpeakButton(item.term),
+              if (hasSpeakButton) SpeakButton(item.term),
             ],
           ),
           if (isSecret && result == null) _PlayButton(onTap: onPlay),
         ],
       ),
     );
-    return isNarrow
+    return isBelow
         ? Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             spacing: Space.s4,
@@ -670,7 +694,8 @@ class _AnswerPanel extends StatelessWidget {
     final item = card.item;
     final blotWidth = Sizes.answerBlot * (isNarrow ? .72 : 1);
     return Padding(
-      padding: const EdgeInsets.only(top: Space.s24 + Sizes.wave),
+      // The blot stands out of the panel and stays clear of the options.
+      padding: const EdgeInsets.only(top: Space.s24 + Space.s20 + Sizes.wave),
       child: CustomPaint(
         painter: _WavePainter(colors.face),
         child: Stack(
@@ -728,7 +753,7 @@ class _AnswerPanel extends StatelessWidget {
                       Text(l10n.notMistake, style: AppText.sub),
                     ] else ...[
                       if (comesBack) Text(l10n.comesBack),
-                      if (card.direction == Direction.recall)
+                      if (card.direction != Direction.recognize)
                         Row(
                           children: [
                             Flexible(
