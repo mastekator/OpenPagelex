@@ -1,0 +1,9 @@
+# Copy to android/key.properties (git-ignored) and fill in every line.
+# See docs/install-android.md. Never commit the copy or the key file.
+
+# Full path to the key file: "~" does not work here.
+storeFile=/Users/you/openpagelex.jks
+storePassword=
+keyAlias=openpagelex
+# The same as storePassword, unless you chose a separate one.
+keyPassword=
