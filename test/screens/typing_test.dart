@@ -381,8 +381,8 @@ void main() {
         }),
     );
     // The letter and the space are on the plate, only the letter is underlined.
-    expect(plate.width, closeTo(2 * line.width, 0.1));
-    expect(line.left, plate.left);
+    expect(line.left, greaterThan(plate.left));
+    expect(line.right, lessThan(plate.center.dx));
     expect(line.top, greaterThanOrEqualTo(size.height));
     expect(plate.bottom - line.bottom, greaterThanOrEqualTo(3));
   });

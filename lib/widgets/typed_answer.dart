@@ -287,9 +287,14 @@ class _PlatePainter extends CustomPainter {
       onPlate.paint(canvas, Offset.zero);
       canvas.restore();
     }
-    for (final Rect(:left, :right, :bottom) in _rects(text, underline)) {
+    for (final Rect(:left, :right, :width, :bottom) in _rects(
+      text,
+      underline,
+    )) {
+      // From edge to edge it would cut the plate in two.
+      final inset = width / 5;
       canvas.drawRect(
-        Rect.fromLTRB(left, bottom, right, bottom + _line),
+        Rect.fromLTRB(left + inset, bottom, right - inset, bottom + _line),
         Paint()..color = colors.face,
       );
     }
