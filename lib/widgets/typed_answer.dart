@@ -178,74 +178,127 @@ class _HighlightedTextState extends State<HighlightedText> {
     final chars = text.characters;
     final before = chars.getRange(0, spot.start).string;
     final hit = chars.getRange(spot.start, spot.start + spot.length);
-    final sign = TextStyle(color: colors.face);
-    final letter = sign.copyWith(
-      decoration: TextDecoration.underline,
-      decorationColor: colors.face,
-      decorationThickness: 2,
-    );
-    return CustomPaint(
-      painter: _PlatePainter(
-        _paragraph,
-        TextSelection(
-          baseOffset: before.length,
-          extentOffset: before.length + hit.string.length,
+    final letters = hit.string.trim();
+    final start = before.length + hit.string.indexOf(letters);
+    return Padding(
+      padding: const EdgeInsets.only(bottom: _PlatePainter.below),
+      child: CustomPaint(
+        foregroundPainter: _PlatePainter(
+          _paragraph,
+          plate: TextRange(
+            start: before.length,
+            end: before.length + hit.string.length,
+          ),
+          underline: TextRange(start: start, end: start + letters.length),
+          colors: colors,
         ),
-        colors.text,
-      ),
-      child: Text.rich(
-        key: _paragraph,
-        TextSpan(
+        child: Text.rich(
+          key: _paragraph,
+          TextSpan(
+            locale: language.locale,
+            children: [
+              TextSpan(text: before),
+              for (final char in hit)
+                _isSpace(char)
+                    ? TextSpan(text: '⎵', semanticsLabel: char)
+                    : TextSpan(text: char),
+              TextSpan(text: chars.getRange(spot.start + spot.length).string),
+            ],
+          ),
           locale: language.locale,
-          children: [
-            TextSpan(text: before),
-            for (final char in hit)
-              _isSpace(char)
-                  ? TextSpan(text: '⎵', semanticsLabel: char, style: sign)
-                  : TextSpan(text: char, style: letter),
-            TextSpan(text: chars.getRange(spot.start + spot.length).string),
-          ],
+          textDirection: language.direction,
+          style: style,
         ),
-        locale: language.locale,
-        textDirection: language.direction,
-        style: style,
       ),
     );
   }
 }
 
-/// One plate under [range]. The background of a text style would be uneven: ⎵ comes from another
-/// font.
+/// Covers [plate] of the paragraph with one plate and draws the text again on it, in the color of
+/// the panel. A tail of a letter that sticks out of the plate keeps the usual color.
+///
+/// Text styles cannot do it: ⎵ comes from another font, so the background would be uneven, and
+/// the place and the thickness of an underline depend on the font too.
 class _PlatePainter extends CustomPainter {
-  _PlatePainter(this.paragraph, this.range, this.color);
+  _PlatePainter(
+    this.paragraph, {
+    required this.plate,
+    required this.underline,
+    required this.colors,
+  });
+
+  static const _line = 2.0;
+
+  /// How far the plate goes below the text: the underline and the edge under it.
+  static const below = _line + Space.s4;
 
   final GlobalKey paragraph;
-  final TextSelection range;
-  final Color color;
+  final TextRange plate;
+  final TextRange underline;
+  final ({Color face, Color text}) colors;
 
-  @override
-  void paint(Canvas canvas, Size size) {
-    final text =
-        paragraph.currentContext!.findRenderObject()! as RenderParagraph;
+  /// One for each line of text.
+  static Iterable<Rect> _rects(RenderParagraph text, TextRange range) {
     final lines = <double, Rect>{};
     for (final box in text.getBoxesForSelection(
-      range,
+      TextSelection(baseOffset: range.start, extentOffset: range.end),
       boxHeightStyle: BoxHeightStyle.max,
     )) {
       final rect = box.toRect();
       lines[rect.top] = lines[rect.top]?.expandToInclude(rect) ?? rect;
     }
-    for (final line in lines.values) {
-      canvas.drawRRect(
-        RRect.fromRectAndRadius(line, const Radius.circular(Radii.mark)),
-        Paint()..color = color,
+    return lines.values;
+  }
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final text =
+        paragraph.currentContext!.findRenderObject()! as RenderParagraph;
+    final span = text.text as TextSpan;
+    final onPlate =
+        TextPainter(
+          text: TextSpan(
+            style: span.style!.copyWith(color: colors.face),
+            children: span.children,
+          ),
+          textAlign: text.textAlign,
+          textDirection: text.textDirection,
+          textScaler: text.textScaler,
+          locale: text.locale,
+          strutStyle: text.strutStyle,
+          textWidthBasis: text.textWidthBasis,
+          textHeightBehavior: text.textHeightBehavior,
+        )..layout(
+          minWidth: text.constraints.minWidth,
+          maxWidth: text.constraints.maxWidth,
+        );
+    for (final Rect(:left, :top, :right, :bottom) in _rects(text, plate)) {
+      final shape = RRect.fromLTRBR(
+        left,
+        top,
+        right,
+        bottom + below,
+        const Radius.circular(Radii.mark),
+      );
+      canvas
+        ..drawRRect(shape, Paint()..color = colors.text)
+        ..save()
+        ..clipRRect(shape);
+      onPlate.paint(canvas, Offset.zero);
+      canvas.restore();
+    }
+    for (final Rect(:left, :right, :bottom) in _rects(text, underline)) {
+      canvas.drawRect(
+        Rect.fromLTRB(left, bottom, right, bottom + _line),
+        Paint()..color = colors.face,
       );
     }
+    onPlate.dispose();
   }
 
   @override
   bool shouldRepaint(_PlatePainter old) =>
-      range != old.range || color != old.color;
+      plate != old.plate || underline != old.underline || colors != old.colors;
 }
 
 /// What is wrong, in words. [typed] is the text that was checked against [right].

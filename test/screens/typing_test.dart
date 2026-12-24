@@ -108,27 +108,21 @@ void main() {
       .singleWhere((blot) => blot.who == who)
       .pose;
 
-  /// The highlighted characters in [where].
-  String highlighted(WidgetTester t, Finder where) {
-    final all = StringBuffer();
-    for (final paragraph in t.widgetList<RichText>(
+  /// The highlighted characters in [where], a space as ⎵.
+  String highlighted(WidgetTester t, Finder where) => [
+    for (final HighlightedText(:text, :spot) in t.widgetList<HighlightedText>(
       find.descendant(
         of: where,
-        matching: find.byType(RichText),
+        matching: find.byType(HighlightedText),
         matchRoot: true,
       ),
-    )) {
-      paragraph.text.visitChildren((span) {
-        if (span is TextSpan &&
-            (span.text == '⎵' ||
-                span.style?.decoration == TextDecoration.underline)) {
-          all.write(span.text);
-        }
-        return true;
-      });
-    }
-    return all.toString();
-  }
+    ))
+      if (spot != null)
+        text.characters
+            .getRange(spot.start, spot.start + spot.length)
+            .string
+            .replaceAll(' ', '⎵'),
+  ].join();
 
   final typedText = find.byType(TypedText);
   final rightWord = find.byType(HighlightedText).last;
@@ -351,6 +345,47 @@ void main() {
       semantics.dispose();
     });
   }
+
+  testWidgets('the plate of a typo has an edge under the line', (t) async {
+    learn(const [
+      ItemInput('oras lum', translations: {'yy': 'one'}),
+    ]);
+    await open(t);
+    await answer(t, 'ora slum');
+    final word = find.descendant(
+      of: rightWord,
+      matching: find.byType(RichText),
+    );
+    expect(
+      t.widget<RichText>(word).text.toPlainText(includeSemanticsLabels: false),
+      'oras⎵lum',
+    );
+    final size = t.getSize(word);
+    late RRect plate;
+    late Rect line;
+    expect(
+      find.ancestor(of: word, matching: find.byType(CustomPaint)).first,
+      paints
+        ..paragraph()
+        ..something((method, arguments) {
+          if (method != #drawRRect) return false;
+          plate = arguments.first as RRect;
+          return true;
+        })
+        ..clipRRect()
+        ..paragraph()
+        ..something((method, arguments) {
+          if (method != #drawRect) return false;
+          line = arguments.first as Rect;
+          return true;
+        }),
+    );
+    // The letter and the space are on the plate, only the letter is underlined.
+    expect(plate.width, closeTo(2 * line.width, 0.1));
+    expect(line.left, plate.left);
+    expect(line.top, greaterThanOrEqualTo(size.height));
+    expect(plate.bottom - line.bottom, greaterThanOrEqualTo(3));
+  });
 
   testWidgets('the field is ready at once and helps with nothing', (t) async {
     await open(t);
