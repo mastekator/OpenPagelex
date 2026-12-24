@@ -100,6 +100,59 @@ void main() {
       expect(store.hintLanguages, ['zz-Aaaa', 'yy']);
     });
 
+    for (final brightness in Brightness.values) {
+      for (final scale in [1.0, 3.0]) {
+        testWidgets('a dragged one is a card, ${brightness.name}, x$scale', (
+          t,
+        ) async {
+          await open(
+            t,
+            hints: ['phrase', 'word'],
+            screen: 'Translations',
+            brightness: brightness,
+            textScale: scale,
+          );
+          final lifted = find.byType(LiftedRow);
+          final row = find.byKey(const ValueKey('word'));
+          final handle = find.descendant(
+            of: row,
+            matching: find.byWidgetPredicate(
+              (w) => w is AppIcon && w.name == 'drag',
+            ),
+          );
+          await scrollTo(t, handle);
+          final group = t.getRect(
+            find.ancestor(of: row, matching: find.byType(RowSurface)),
+          );
+          final height = t.getSize(row).height;
+
+          final drag = await t.startGesture(t.getCenter(handle));
+          await drag.moveBy(const Offset(0, -20));
+          await t.pump(const Duration(milliseconds: 50));
+          final card = find.descendant(
+            of: lifted,
+            matching: find.byWidgetPredicate(
+              (w) =>
+                  w is DecoratedBox &&
+                  w.decoration is BoxDecoration &&
+                  (w.decoration as BoxDecoration).boxShadow != null,
+            ),
+          );
+          final decoration =
+              t.widget<DecoratedBox>(card).decoration as BoxDecoration;
+          expect(decoration.borderRadius, BorderRadius.circular(16));
+          final rect = t.getRect(card);
+          expect((rect.left, rect.right), (group.left, group.right));
+          expect(rect.height, height);
+
+          await drag.up();
+          await t.pumpAndSettle();
+          expect(lifted, findsNothing);
+          expect(t.getSize(row).height, height);
+        });
+      }
+    }
+
     testWidgets('are reordered by a screen reader', (t) async {
       final semantics = t.ensureSemantics();
       final store = await open(t, screen: 'Translations');

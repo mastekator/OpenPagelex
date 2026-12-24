@@ -31,17 +31,52 @@ class RowSurface extends StatelessWidget {
 
   final Widget child;
 
+  static const _border = 1.5;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    padding: const EdgeInsets.symmetric(horizontal: Space.s16),
+    decoration: _decoration(AppTheme.of(context)),
+    child: child,
+  );
+
+  static BoxDecoration _decoration(AppColors c) => BoxDecoration(
+    color: c.surf,
+    borderRadius: BorderRadius.circular(Radii.work),
+    border: Border.all(color: c.edge, width: _border),
+  );
+}
+
+/// A row lifted out of its [RowSurface] by dragging: a card as wide as the whole surface.
+class LiftedRow extends StatelessWidget {
+  const LiftedRow({super.key, required this.child});
+
+  final Widget child;
+
   @override
   Widget build(BuildContext context) {
     final c = AppTheme.of(context);
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: Space.s16),
-      decoration: BoxDecoration(
-        color: c.surf,
-        borderRadius: BorderRadius.circular(Radii.work),
-        border: Border.all(color: c.edge, width: 1.5),
-      ),
-      child: child,
+    return Stack(
+      clipBehavior: Clip.none,
+      children: [
+        Positioned.fill(
+          left: -Space.s16 - RowSurface._border,
+          right: -Space.s16 - RowSurface._border,
+          child: DecoratedBox(
+            decoration: RowSurface._decoration(c)
+                .copyWith(boxShadow: [c.shadow]),
+          ),
+        ),
+        child,
+        // Hides the hairline above the row and keeps its height; the border runs here.
+        Positioned(
+          top: 0,
+          left: 0,
+          right: 0,
+          height: 1,
+          child: ColoredBox(color: Color.alphaBlend(c.edge, c.surf)),
+        ),
+      ],
     );
   }
 }

@@ -26,6 +26,37 @@ void main() {
       expect(codes, containsAll(interface));
     });
 
+    test('are found by self-names typed without diacritics', () {
+      for (final (query, name) in [
+        ('espanol', 'Español'),
+        ('español', 'Español'),
+        ('ESPAÑOL', 'Español'),
+        ('francais', 'Français'),
+        ('turkce', 'Türkçe'),
+      ]) {
+        expect(
+          languages.search(query).map((l) => l.name),
+          contains(name),
+          reason: query,
+        );
+      }
+    });
+
+    test('no letter keeps a diacritic in search', () {
+      final marked = RegExp(
+        '[à-öø-ɏḁ-ỿ' // Latin
+        'ΐά-ΰϊ-ώἀ-ῼ' // Greek
+        'йѐёѓїќ-ўѷӂӑӓӗӛ-ӟӣӥӧӫ-ӵӹ]', // Cyrillic
+      );
+      for (final l in languages.all) {
+        for (final name in [l.name, ...l.names.values]) {
+          final plain = Languages.plain(name);
+          expect(plain, isNot(contains(marked)), reason: name);
+          expect(languages.search(plain), contains(l), reason: name);
+        }
+      }
+    });
+
     test('self-names in right-to-left scripts are marked so', () {
       final rtl = RegExp('[\u0590-\u08FF]');
       for (final l in languages.all) {
@@ -71,6 +102,24 @@ void main() {
       expect(codes('YY'), ['yy', 'yy-Bbbb']);
       expect(codes(''), hasLength(4));
       expect(codes('nothing'), isEmpty);
+    });
+
+    test('search ignores diacritics in the query and in the names', () {
+      const languages = Languages([
+        Language(code: 'aa', name: 'Çüñi'),
+        // The same letters with separate marks.
+        Language(code: 'bb', name: 'C\u0327u\u0308n\u0303i'),
+      ]);
+      for (final query in [
+        'cuni',
+        'çüñi',
+        'ÇÜÑİ',
+        'CUNI\u0307',
+        'c\u0327u\u0308n\u0303i',
+      ]) {
+        expect(languages.search(query), hasLength(2), reason: query);
+      }
+      expect(languages.search('cumi'), isEmpty);
     });
 
     test('an unknown code is shown as it is', () {
