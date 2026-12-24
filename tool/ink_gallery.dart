@@ -1,0 +1,198 @@
+// All poses of the blots and their movements, for screenshots and frame times.
+// Not a part of the app:
+//   flutter run -t tool/ink_gallery.dart
+//   flutter run --profile -t tool/ink_gallery.dart --dart-define=AUTO=true
+// With AUTO it plays the movements for 20 seconds and prints the frame times.
+import 'dart:async';
+import 'dart:math';
+
+import 'package:flutter/cupertino.dart';
+import 'package:flutter/scheduler.dart';
+import 'package:openpagelex/app.dart';
+import 'package:openpagelex/app_scope.dart';
+import 'package:openpagelex/ink/ink_body.dart';
+import 'package:openpagelex/ink/ink_stage.dart';
+import 'package:openpagelex/theme/theme.dart';
+import 'package:openpagelex/widgets/app_page.dart';
+
+const _auto = bool.fromEnvironment('AUTO');
+
+const _poses = {
+  'Calm': InkPose.calm,
+  'Good': InkPose.good,
+  'Bad': InkPose.bad,
+  'Puddle': InkPose.puddle,
+  'Shut': InkPose.shut,
+};
+
+InkPose _day(double left) => InkPose.day(left, numberOutside: left < .75);
+
+void main() => runApp(
+  const AppScope(child: OpenPagelexApp(home: _auto ? _Live() : _Gallery())),
+);
+
+class _Gallery extends StatelessWidget {
+  const _Gallery();
+
+  @override
+  Widget build(BuildContext context) {
+    final scope = AppScope.of(context);
+    final screen = MediaQuery.widthOf(context);
+    return AppPage(
+      title: 'Poses',
+      navBar: false,
+      children: [
+        CupertinoButton(
+          onPressed: () => Navigator.of(context)
+              .push(CupertinoPageRoute<void>(builder: (_) => const _Live())),
+          child: const Text('Movements'),
+        ),
+        // One character has one body; with reduced motion each place shows its
+        // own still pose.
+        AppScopeData(
+          now: scope.now,
+          reduceMotion: true,
+          reduceTransparency: scope.reduceTransparency,
+          child: Column(
+            children: [
+              for (final MapEntry(:key, value: pose) in _poses.entries) ...[
+                Text(key, style: AppText.sub),
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: Space.s16),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                    children: [
+                      for (final who in Ink.values)
+                        Blot(who, pose: pose, width: 72),
+                    ],
+                  ),
+                ),
+              ],
+              for (final left in [1.0, .5, .125, 0.0]) ...[
+                Text('Left: $left', style: AppText.sub),
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: Space.s24),
+                  child: Blot(
+                    Ink.blot,
+                    pose: _day(left),
+                    width: InkPose.dayWidth(left, screen),
+                  ),
+                ),
+              ],
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _Live extends StatefulWidget {
+  const _Live();
+
+  @override
+  State<_Live> createState() => _LiveState();
+}
+
+class _LiveState extends State<_Live> {
+  InkPose _pose = InkPose.calm;
+  double _left = 1;
+  final _timings = <FrameTiming>[];
+  String _stats = '';
+
+  late final _actions = <String, VoidCallback>{
+    for (final MapEntry(:key, :value) in _poses.entries)
+      key: () => setState(() => _pose = value),
+    'Splash': () => _play((b) {
+      b
+        ..hop(330)
+        ..burst(4, 460, from: -1.2, to: 1.2);
+    }),
+    'Hop': () => _play((b) => b.hop(210)),
+    'Kick': () => _play((b) => b.kick(1.6, 260)),
+    'Size': () => setState(() {
+      _left = _left == 0 ? 1 : max(0, _left - .5);
+      _pose = _day(_left);
+    }),
+  };
+
+  void _play(void Function(InkBody) scene) {
+    for (final who in Ink.values) {
+      InkStage.of(context).play(who, scene);
+    }
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    SchedulerBinding.instance.addTimingsCallback(_timings.addAll);
+    if (_auto) unawaited(_playAll());
+  }
+
+  @override
+  void dispose() {
+    SchedulerBinding.instance.removeTimingsCallback(_timings.addAll);
+    super.dispose();
+  }
+
+  Future<void> _playAll() async {
+    await Future<void>.delayed(const Duration(seconds: 2));
+    _timings.clear();
+    for (var i = 0; i < 40; i++) {
+      if (!mounted) return;
+      _actions.values.elementAt(i % _actions.length)();
+      await Future<void>.delayed(const Duration(milliseconds: 500));
+    }
+    _showStats();
+    debugPrint('INK $_stats');
+  }
+
+  void _showStats() {
+    if (_timings.isEmpty) return;
+    String line(String name, Duration Function(FrameTiming) of) {
+      final ms = [for (final t in _timings) of(t).inMicroseconds / 1000]
+        ..sort();
+      String at(double share) =>
+          ms[((ms.length - 1) * share).round()].toStringAsFixed(2);
+      return '$name ms: median ${at(.5)}, 95% ${at(.95)}, max ${at(1)}';
+    }
+
+    setState(
+      () => _stats =
+          '${_timings.length} frames; ${line('UI', (t) => t.buildDuration)}; '
+          '${line('raster', (t) => t.rasterDuration)}',
+    );
+    _timings.clear();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final width = InkPose.dayWidth(_left, MediaQuery.widthOf(context));
+    return AppPage(
+      title: 'Movements',
+      children: [
+        SizedBox(
+          height: 318,
+          child: Center(
+            child: Blot(Ink.blot, pose: _pose, width: width),
+          ),
+        ),
+        Row(
+          mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+          children: [
+            Blot(Ink.pink, pose: _pose, width: 92),
+            Blot(Ink.amber, pose: _pose, width: 76),
+          ],
+        ),
+        Wrap(
+          children: [
+            for (final MapEntry(:key, value: action) in _actions.entries)
+              CupertinoButton(onPressed: action, child: Text(key)),
+            CupertinoButton(onPressed: _showStats, child: const Text('Times')),
+          ],
+        ),
+        Text(_stats, style: AppText.sub),
+      ],
+    );
+  }
+}
