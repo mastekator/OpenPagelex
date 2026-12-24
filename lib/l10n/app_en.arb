@@ -101,8 +101,8 @@
       }
     }
   },
-  "keyOffline": "No internet, the key is not checked. Try again later.",
-  "keyLimit": "The {provider} limit is used up, the key is not checked. Try again later.",
+  "keyOffline": "Key saved but not checked: no internet. Check it later.",
+  "keyLimit": "Key saved but not checked: the {provider} limit is used up. Check it later.",
   "@keyLimit": {
     "placeholders": {
       "provider": {
@@ -110,7 +110,7 @@
       }
     }
   },
-  "keyNoAnswer": "{provider} did not answer, the key is not checked. Try again later.",
+  "keyNoAnswer": "Key saved but not checked: {provider} did not answer. Check it later.",
   "@keyNoAnswer": {
     "placeholders": {
       "provider": {

@@ -142,13 +142,35 @@ void main() {
       expect(await saved(), isNull);
     });
 
+    // iPhone pages spring back when their content gets shorter.
+    testWidgets('stays above the buttons for another try', (t) async {
+      await open(t, (_) async => Response('{}', 401));
+      await tapOn(t, find.text('Check and save'));
+      // A tall phone: the page ends with the field still in view.
+      t.view.physicalSize = const Size(402, 874);
+      await t.pumpAndSettle();
+      await t.drag(find.byType(ListView).last, const Offset(0, -2000));
+      await t.pumpAndSettle();
+      expect(find.textContaining('rejected this key'), findsOneWidget);
+
+      await t.tap(input);
+      for (var height = 0.0; height <= 315; height += 45) {
+        await t.pump(const Duration(milliseconds: 16));
+        t.view.viewInsets = FakeViewPadding(bottom: height);
+      }
+      await t.pumpAndSettle();
+      expect(find.textContaining('rejected this key'), findsNothing);
+      final button = find.widgetWithText(AppButton, 'Check and save');
+      expect(t.getRect(input).bottom, lessThan(t.getRect(button).top));
+    }, variant: TargetPlatformVariant.only(TargetPlatform.iOS));
+
     testWidgets('that was not checked shows the reason, then Next', (t) async {
       final store = await open(
         t,
         (_) async => throw ClientException('offline'),
       );
       await tapOn(t, find.text('Check and save'));
-      expect(find.textContaining('No internet'), findsOneWidget);
+      expect(find.textContaining('no internet'), findsOneWidget);
       expect(store.learningLanguage, isNull);
       expect(await saved(), key);
 

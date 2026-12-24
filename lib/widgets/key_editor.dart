@@ -54,6 +54,9 @@ class KeyEditorState extends State<KeyEditor> {
   bool _works = false;
   String? _error;
 
+  /// Why the key is saved but not checked.
+  String? _warning;
+
   /// Null until the storage has answered.
   bool? get hasSaved => _loaded ? _saved != null : null;
 
@@ -103,9 +106,22 @@ class KeyEditorState extends State<KeyEditor> {
       if (_masked == null) return;
       _works = false;
       _error = null;
+      _warning = null;
       _mask(null);
+      WidgetsBinding.instance.addPostFrameCallback((_) => _stopSpring());
     } else if (_masked == null && _text.text.trim().isEmpty) {
       _mask(_saved);
+    }
+  }
+
+  /// Without the text below the field the page may be scrolled past its end. On iPhone it would
+  /// spring back and carry the field under the buttons while the keyboard opens.
+  void _stopSpring() {
+    final field = _focus.context;
+    if (field == null) return;
+    final position = Scrollable.of(field).position;
+    if (position.pixels > position.maxScrollExtent) {
+      position.jumpTo(position.maxScrollExtent);
     }
   }
 
@@ -121,6 +137,7 @@ class KeyEditorState extends State<KeyEditor> {
     _busy = true;
     _works = false;
     _error = null;
+    _warning = null;
     _mask(key);
     _focus.unfocus();
 
@@ -133,9 +150,11 @@ class KeyEditorState extends State<KeyEditor> {
     // The answer may still come after the screen has closed.
     if (!mounted) return false;
 
-    var error = switch (failure) {
-      null => null,
-      AiFailure.wrongKey => l10n.keyRejected(provider),
+    var error = failure == AiFailure.wrongKey
+        ? l10n.keyRejected(provider)
+        : null;
+    var warning = switch (failure) {
+      null || AiFailure.wrongKey => null,
       AiFailure.noNetwork => l10n.keyOffline,
       AiFailure.limit => l10n.keyLimit(provider),
       _ => l10n.keyNoAnswer(provider),
@@ -146,13 +165,15 @@ class KeyEditorState extends State<KeyEditor> {
         _saved = key;
       } on Exception {
         error = l10n.keyNotSaved;
+        warning = null;
       }
       if (!mounted) return false;
     }
     setState(() {
       _busy = false;
-      _works = error == null;
+      _works = error == null && warning == null;
       _error = error;
+      _warning = warning;
     });
     return _works;
   }
@@ -189,6 +210,7 @@ class KeyEditorState extends State<KeyEditor> {
     if (!mounted) return;
     _works = false;
     _error = error;
+    _warning = null;
     _mask(_saved);
   }
 
@@ -205,6 +227,7 @@ class KeyEditorState extends State<KeyEditor> {
           focusNode: _focus,
           placeholder: AppLocalizations.of(context).pasteKey,
           error: _error,
+          warning: _warning,
           autocorrect: false,
         ),
       ),

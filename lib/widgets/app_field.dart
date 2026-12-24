@@ -2,7 +2,7 @@ import 'package:flutter/cupertino.dart';
 
 import '../theme/theme.dart';
 
-/// Text field with a label above and an error below.
+/// Text field with a label above and an error or a warning below.
 class AppField extends StatelessWidget {
   const AppField({
     super.key,
@@ -11,6 +11,7 @@ class AppField extends StatelessWidget {
     this.controller,
     this.placeholder,
     this.error,
+    this.warning,
     this.autocorrect = true,
     this.focusNode,
   });
@@ -22,6 +23,9 @@ class AppField extends StatelessWidget {
   final TextEditingController? controller;
   final String? placeholder;
   final String? error;
+
+  /// Shown instead of an error when nothing has to be corrected.
+  final String? warning;
 
   /// Also turns suggestions, automatic quotes and dashes, and learning from the text on or off.
   final bool autocorrect;
@@ -65,10 +69,15 @@ class AppField extends StatelessWidget {
             ),
           ),
         ),
-        if (error case final error?)
+        if (error ?? warning case final text?)
           Semantics(
             liveRegion: true,
-            child: Text(error, style: AppText.foot.copyWith(color: c.danger)),
+            child: Text(
+              text,
+              style: AppText.foot.copyWith(
+                color: error == null ? c.warn : c.danger,
+              ),
+            ),
           ),
       ],
     );

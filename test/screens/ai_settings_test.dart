@@ -42,6 +42,8 @@ void main() {
       t.widget<CupertinoTextField>(input).controller!.text;
   String? error(WidgetTester t) =>
       t.widget<AppField>(find.byType(AppField)).error;
+  String? warning(WidgetTester t) =>
+      t.widget<AppField>(find.byType(AppField)).warning;
   Future<String?> saved(KeySlot slot) => const AiKeys().read(slot);
 
   MockClientHandler answer(int status, [String body = '{}']) =>
@@ -277,30 +279,42 @@ void main() {
       (
         'no internet',
         (_) async => throw ClientException('offline'),
-        'No internet, the key is not checked. Try again later.',
+        'Key saved but not checked: no internet. Check it later.',
       ),
       (
         'the limit',
         answer(429),
-        'The Google Gemini limit is used up, the key is not checked. '
-            'Try again later.',
+        'Key saved but not checked: the Google Gemini limit is used up. '
+            'Check it later.',
       ),
       (
         'no answer',
         answer(500),
-        'Google Gemini did not answer, the key is not checked. '
-            'Try again later.',
+        'Key saved but not checked: Google Gemini did not answer. '
+            'Check it later.',
       ),
     ]) {
       testWidgets('$name: the key is saved but not checked', (t) async {
+        final semantics = t.ensureSemantics();
         await open(t, respond: respond);
         await enter(t, _key);
         await tapOn(t, button('Check and save'));
-        expect(error(t), text);
+        expect(warning(t), text);
+        expect(error(t), isNull);
+        expect(
+          t.getSemantics(find.byType(AppField)),
+          isSemantics(isLiveRegion: true),
+        );
         expect(find.text('The key works'), findsNothing);
         expect(await saved(KeySlot.google), _key);
         await scrollTo(t, button('Check key'));
         expect(button('Check key'), findsOneWidget);
+
+        await scrollTo(t, input);
+        await t.showKeyboard(input);
+        await t.pumpAndSettle();
+        expect(warning(t), isNull);
+        semantics.dispose();
       });
     }
 
@@ -450,8 +464,8 @@ void main() {
         await enter(t, longWord * 10);
         await check();
         await tapOn(t, button('Check and save'));
-        await scrollTo(t, find.textContaining('is not checked'));
-        expect(error(t), isNotNull);
+        await scrollTo(t, find.textContaining('but not checked'));
+        expect(warning(t), isNotNull);
         await check();
         status = 200;
         await tapOn(t, button('Check key'));
