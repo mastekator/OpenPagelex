@@ -43,6 +43,7 @@ Widget everything(String text) => TabShell(
             RowGroup(
               children: [
                 AppRow(text, value: text, icon: 'book', onTap: () {}),
+                AppRow(text, value: text, selected: true, onTap: () {}),
                 AppRow(
                   text,
                   subtitle: text,
@@ -55,7 +56,7 @@ Widget everything(String text) => TabShell(
               controller: TextEditingController(text: text),
               error: text,
             ),
-            AppField(label: text, placeholder: text),
+            AppField(label: text, showLabel: false, placeholder: text),
           ],
         ),
       ),
@@ -315,11 +316,14 @@ void main() {
     });
 
     testWidgets('are solid with reduced transparency', (t) async {
+      final store = newStore();
       Future<void> pump({required bool reduce}) => t.pumpWidget(
         AppTheme(
           colors: darkColors,
           child: AppScopeData(
             now: DateTime.now,
+            store: store,
+            languages: testLanguages,
             reduceMotion: false,
             reduceTransparency: reduce,
             child: Glass(

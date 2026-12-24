@@ -11,6 +11,25 @@ class RowGroup extends StatelessWidget {
   final List<Widget> children;
 
   @override
+  Widget build(BuildContext context) => RowSurface(
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        for (final (i, row) in children.indexed) ...[
+          if (i > 0) const Hairline(),
+          row,
+        ],
+      ],
+    ),
+  );
+}
+
+class RowSurface extends StatelessWidget {
+  const RowSurface({super.key, required this.child});
+
+  final Widget child;
+
+  @override
   Widget build(BuildContext context) {
     final c = AppTheme.of(context);
     return Container(
@@ -20,17 +39,30 @@ class RowGroup extends StatelessWidget {
         borderRadius: BorderRadius.circular(Radii.work),
         border: Border.all(color: c.edge, width: 1.5),
       ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          for (final (i, row) in children.indexed) ...[
-            if (i > 0) SizedBox(height: 1, child: ColoredBox(color: c.hair)),
-            row,
-          ],
-        ],
-      ),
+      child: child,
     );
   }
+}
+
+class Hairline extends StatelessWidget {
+  const Hairline({super.key});
+
+  @override
+  Widget build(BuildContext context) =>
+      SizedBox(height: 1, child: ColoredBox(color: AppTheme.of(context).hair));
+}
+
+/// Title of the [RowGroup] below it.
+class GroupTitle extends StatelessWidget {
+  const GroupTitle(this.text, {super.key});
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.only(top: Space.s24, bottom: Space.s8),
+    child: Semantics(header: true, child: Text(text, style: AppText.headline)),
+  );
 }
 
 class AppRow extends StatelessWidget {
@@ -41,6 +73,8 @@ class AppRow extends StatelessWidget {
     this.value,
     this.icon,
     this.trailing,
+    this.selected,
+    this.strong = false,
     this.onTap,
   });
 
@@ -54,6 +88,12 @@ class AppRow extends StatelessWidget {
 
   /// Replaces the arrow that a tappable row has by default.
   final Widget? trailing;
+
+  /// For a list of choices: the current one has a check mark, the others have nothing.
+  final bool? selected;
+
+  /// Bold title, the same as in a row with a [subtitle].
+  final bool strong;
   final VoidCallback? onTap;
 
   @override
@@ -75,7 +115,7 @@ class AppRow extends StatelessWidget {
                 children: [
                   Text(
                     title,
-                    style: subtitle == null ? null : AppText.headline,
+                    style: strong || subtitle != null ? AppText.headline : null,
                   ),
                   if (subtitle case final subtitle?) Text(subtitle, style: sub),
                   if (value case final value? when valueBelow)
@@ -90,7 +130,9 @@ class AppRow extends StatelessWidget {
               ),
             if (trailing case final trailing?)
               trailing
-            else if (onTap != null)
+            else if (selected ?? false)
+              AppIcon('ok', color: c.link)
+            else if (selected == null && onTap != null)
               AppIcon('chevron_right', color: c.ink2),
           ],
         ),
@@ -98,6 +140,6 @@ class AppRow extends StatelessWidget {
     );
     return onTap == null
         ? Semantics(container: true, child: row)
-        : Pressable(onTap: onTap, child: row);
+        : Pressable(onTap: onTap, selected: selected, child: row);
   }
 }

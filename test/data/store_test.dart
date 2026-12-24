@@ -33,6 +33,31 @@ void main() {
 
   setUp(() => now = DateTime.utc(2027, 1, 10, 12));
 
+  test('the first run saves both choices or nothing', () {
+    db = sqlite3.openInMemory();
+    final store = Store(db, now: () => now);
+    addTearDown(store.dispose);
+    for (final (learning, hints) in [
+      ('xx', <String>[]),
+      ('xx', ['yy', 'xx']),
+    ]) {
+      expect(
+        () => store.setUpLanguages(learning: learning, hints: hints),
+        throwsArgumentError,
+      );
+    }
+    expect(
+      () => store.setUpLanguages(learning: 'xx', hints: ['yy', 'yy']),
+      throwsA(isA<SqliteException>()),
+    );
+    expect(store.learningLanguage, isNull);
+    expect(store.hintLanguages, isEmpty);
+
+    store.setUpLanguages(learning: 'xx', hints: ['yy', 'zz']);
+    expect(store.learningLanguage, 'xx');
+    expect(store.hintLanguages, ['yy', 'zz']);
+  });
+
   test('closes a database it cannot use', () {
     final foreign = sqlite3.openInMemory()
       ..execute('CREATE TABLE fruit (name)');

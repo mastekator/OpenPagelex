@@ -1,10 +1,72 @@
 {
   "@@locale": "en",
   "tabs": "Sections",
-  "@tabs": { "description": "Screen reader name of the bottom menu" },
+  "@tabs": {
+    "description": "Screen reader name of the bottom menu"
+  },
   "back": "Back",
-  "@back": { "description": "Screen reader hint of the button that closes a screen" },
+  "@back": {
+    "description": "Screen reader hint of the button that closes a screen"
+  },
   "today": "Today",
   "lessons": "Lessons",
-  "settings": "Settings"
+  "settings": "Settings",
+  "next": "Next",
+  "cancel": "Cancel",
+  "done": "Done",
+  "ok": "OK",
+  "remove": "Remove",
+  "close": "Close",
+  "@close": {
+    "description": "Screen reader name of the area around a panel, a tap on it closes the panel"
+  },
+  "learningQuestion": "What language are you learning?",
+  "hintsQuestion": "Translate into",
+  "hintsOrder": "Drag to change the order. The first language is the main one.",
+  "mainHint": "Main: shown first in review",
+  "addLanguage": "Add a language",
+  "searchLanguages": "Search languages",
+  "nameOrCode": "Name or code",
+  "nothingFound": "Nothing found",
+  "learning": "Learning",
+  "translations": "Translations",
+  "appLanguage": "App language",
+  "asInSystem": "System",
+  "review": "Review",
+  "newPerDay": "New cards per day",
+  "hintsNote": "The first language is the main one. In a new language, translations start empty and are filled in by hand.",
+  "lockedTitle": "This language can’t be changed yet",
+  "removeLanguage": "Remove {language}",
+  "@removeLanguage": {
+    "description": "Screen reader name of a button",
+    "placeholders": {
+      "language": {
+        "type": "String"
+      }
+    }
+  },
+  "removeQuestion": "Remove {language}?",
+  "@removeQuestion": {
+    "placeholders": {
+      "language": {
+        "type": "String"
+      }
+    }
+  },
+  "removeText": "All translations into {language} will be deleted.",
+  "@removeText": {
+    "placeholders": {
+      "language": {
+        "type": "String"
+      }
+    }
+  },
+  "lockedText": "You already have lessons in {language}. The language can only be changed while there are no lessons.",
+  "@lockedText": {
+    "placeholders": {
+      "language": {
+        "type": "String"
+      }
+    }
+  }
 }

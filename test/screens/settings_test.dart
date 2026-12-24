@@ -1,0 +1,231 @@
+import 'package:flutter/cupertino.dart';
+import 'package:flutter/semantics.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:openpagelex/data/models.dart';
+import 'package:openpagelex/data/store.dart';
+import 'package:openpagelex/widgets/app_icon.dart';
+import 'package:openpagelex/widgets/row_group.dart';
+
+import '../helpers.dart';
+
+void main() {
+  Finder row(String title) => find.widgetWithText(AppRow, title);
+
+  String? value(WidgetTester t, String title) =>
+      t.widget<AppRow>(row(title)).value;
+
+  Future<Store> open(
+    WidgetTester t, {
+    List<String> hints = const ['yy', 'zz-Aaaa'],
+    String? screen,
+    double textScale = 1,
+    Brightness brightness = Brightness.light,
+  }) async {
+    final store = readyStore(hints: hints);
+    await pumpApp(
+      t,
+      store: store,
+      textScale: textScale,
+      brightness: brightness,
+    );
+    await tapOn(t, find.text('Settings').last);
+    if (screen != null) await tapOn(t, row(screen));
+    return store;
+  }
+
+  group('learning language', () {
+    testWidgets('changes while there are no lessons', (t) async {
+      final store = await open(t, screen: 'Learning');
+      expect(findLanguage('yy').hitTestable(), findsNothing);
+      await tapOn(t, findLanguage('word').last);
+      expect(store.learningLanguage, 'word');
+    });
+
+    testWidgets('is locked after that, with an explanation', (t) async {
+      final store = await open(t);
+      store.createLesson('Lesson 1', const []);
+      await tapOn(t, row('Learning'));
+      expect(find.text('This language can’t be changed yet'), findsOneWidget);
+      expect(find.textContaining('lessons in \u2066Xaxa\u2069'), findsOne);
+      expect(find.byType(CupertinoTextField), findsNothing);
+      await tapOn(t, find.text('OK'));
+      expect(find.text('This language can’t be changed yet'), findsNothing);
+    });
+  });
+
+  group('hint languages', () {
+    testWidgets('are removed only after a question', (t) async {
+      final store = await open(t, screen: 'Translations');
+      await tapOn(t, find.bySemanticsLabel('Remove Yoyish'));
+      expect(find.text('Remove Yoyish?'), findsOneWidget);
+      await tapOn(t, find.text('Cancel'));
+      expect(store.hintLanguages, ['yy', 'zz-Aaaa']);
+
+      // The system "back" closes only the question.
+      await tapOn(t, find.bySemanticsLabel('Remove Yoyish'));
+      await t.binding.handlePopRoute();
+      await t.pumpAndSettle();
+      expect(find.text('Remove Yoyish?'), findsNothing);
+      expect(store.hintLanguages, ['yy', 'zz-Aaaa']);
+
+      await tapOn(t, find.bySemanticsLabel('Remove Yoyish'));
+      await tapOn(t, find.text('Remove'));
+      expect(store.hintLanguages, ['zz-Aaaa']);
+      expect(find.bySemanticsLabel(RegExp('^Remove')), findsNothing);
+    });
+
+    testWidgets('are reordered by dragging', (t) async {
+      final store = await open(t, screen: 'Translations');
+      final handle = find.byWidgetPredicate(
+        (w) => w is AppIcon && w.name == 'drag',
+      );
+      final drag = await t.startGesture(t.getCenter(handle.first));
+      for (var i = 0; i < 10; i++) {
+        await drag.moveBy(const Offset(0, 12));
+        await t.pump(const Duration(milliseconds: 50));
+      }
+      await drag.up();
+      await t.pumpAndSettle();
+      expect(store.hintLanguages, ['zz-Aaaa', 'yy']);
+    });
+
+    testWidgets('are reordered by a screen reader', (t) async {
+      final semantics = t.ensureSemantics();
+      final store = await open(t, screen: 'Translations');
+      final node = t.getSemantics(
+        find
+            .ancestor(
+              of: findLanguage('zz-Aaaa').hitTestable(),
+              matching: find.byWidgetPredicate(
+                (w) =>
+                    w is Semantics &&
+                    w.properties.customSemanticsActions != null,
+              ),
+            )
+            .first,
+      );
+      final action = node.getSemanticsData().customSemanticsActionIds!.first;
+      t.binding.performSemanticsAction(
+        SemanticsActionEvent(
+          type: SemanticsAction.customAction,
+          nodeId: node.id,
+          viewId: t.view.viewId,
+          arguments: action,
+        ),
+      );
+      await t.pumpAndSettle();
+      expect(store.hintLanguages, ['zz-Aaaa', 'yy']);
+      semantics.dispose();
+    });
+
+    testWidgets('a new one is added to the end', (t) async {
+      final store = await open(t, screen: 'Translations');
+      await tapOn(t, find.text('Add a language'));
+      for (final taken in ['xx', 'yy', 'zz-Aaaa']) {
+        expect(findLanguage(taken).hitTestable(), findsNothing);
+      }
+      await tapOn(t, findLanguage('word'));
+      expect(store.hintLanguages, ['yy', 'zz-Aaaa', 'word']);
+      expect(find.text('Add a language'), findsOneWidget);
+    });
+  });
+
+  testWidgets('the app language changes at once', (t) async {
+    final store = await open(t, screen: 'App language');
+    await tapOn(t, find.text('\u2066ru\u2069'));
+    expect(find.text('Язык приложения'), findsWidgets);
+    expect(find.text('Сегодня'), findsOneWidget, reason: 'the menu too');
+    expect(store.setting(Setting.interfaceLanguage), 'ru');
+
+    await tapOn(t, find.text('Как в системе'));
+    expect(find.text('App language'), findsWidgets);
+    expect(store.setting(Setting.interfaceLanguage), isNull);
+  });
+
+  testWidgets('an unknown app language falls back to the system one', (
+    t,
+  ) async {
+    final store = readyStore()..setSetting(Setting.interfaceLanguage, 'qq');
+    await pumpApp(t, store: store);
+    expect(find.text('Today'), findsWidgets);
+  });
+
+  group('new cards per day', () {
+    testWidgets('are saved only with Done', (t) async {
+      final store = await open(t);
+      expect(value(t, 'New cards per day'), '20');
+
+      await tapOn(t, row('New cards per day'));
+      await t.drag(find.byType(CupertinoPicker), const Offset(0, -36));
+      await t.pumpAndSettle();
+      await t.tapAt(const Offset(160, 50));
+      await t.pumpAndSettle();
+      expect(find.byType(CupertinoPicker), findsNothing);
+      expect(store.newPerDay, 20);
+
+      await tapOn(t, row('New cards per day'));
+      await t.drag(find.byType(CupertinoPicker), const Offset(0, -5000));
+      await t.pumpAndSettle();
+      await tapOn(t, find.text('Done'));
+      expect(store.newPerDay, 100);
+      expect(value(t, 'New cards per day'), '100');
+    });
+
+    testWidgets('a value between the steps starts at the closest one', (
+      t,
+    ) async {
+      final store = await open(t);
+      store.setSetting(Setting.newPerDay, '23');
+      await t.pumpAndSettle();
+      expect(value(t, 'New cards per day'), '23');
+      await tapOn(t, row('New cards per day'));
+      await t.binding.handlePopRoute();
+      await t.pumpAndSettle();
+      expect(store.newPerDay, 23);
+      await tapOn(t, row('New cards per day'));
+      await tapOn(t, find.text('Done'));
+      expect(store.newPerDay, 25);
+    });
+  });
+
+  for (final brightness in Brightness.values) {
+    for (final scale in [1.0, 1.5, 3.0]) {
+      testWidgets('no overflow, x$scale, ${brightness.name}', (t) async {
+        final semantics = t.ensureSemantics();
+        Future<void> check() async {
+          await expectLater(t, meetsGuideline(iOSTapTargetGuideline));
+          await expectLater(t, meetsGuideline(labeledTapTargetGuideline));
+        }
+
+        Future<void> back() async {
+          await t.binding.handlePopRoute();
+          await t.pumpAndSettle();
+        }
+
+        final store = await open(
+          t,
+          hints: ['phrase', 'word'],
+          textScale: scale,
+          brightness: brightness,
+        );
+        await check();
+        for (final screen in ['Learning', 'App language', 'Translations']) {
+          await tapOn(t, row(screen));
+          await check();
+          if (screen != 'Translations') await back();
+        }
+        await tapOn(t, find.bySemanticsLabel('Remove $longPhrase'));
+        await check();
+        await back();
+        await back();
+        await tapOn(t, row('New cards per day'));
+        await check();
+        await back();
+        store.createLesson(longPhrase, const []);
+        await tapOn(t, row('Learning'));
+        await check();
+        semantics.dispose();
+      });
+    }
+  }
+}

@@ -4,12 +4,23 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 
+import 'data/languages.dart';
+import 'data/store.dart';
+
 /// What the whole app depends on. Tests pass fakes here.
 class AppScope extends StatefulWidget {
-  const AppScope({super.key, this.now = DateTime.now, required this.child});
+  const AppScope({
+    super.key,
+    this.now = DateTime.now,
+    required this.store,
+    required this.languages,
+    required this.child,
+  });
 
   /// The only source of the current time: "today" is never read from anywhere else.
   final DateTime Function() now;
+  final Store store;
+  final Languages languages;
   final Widget child;
 
   static AppScopeData of(BuildContext context) =>
@@ -52,6 +63,8 @@ class _AppScopeState extends State<AppScope> with WidgetsBindingObserver {
     final system = View.of(context).platformDispatcher.accessibilityFeatures;
     return AppScopeData(
       now: widget.now,
+      store: widget.store,
+      languages: widget.languages,
       // iPhone sets the first flag, Android the second.
       reduceMotion: system.reduceMotion || system.disableAnimations,
       reduceTransparency: _reduceTransparency,
@@ -64,18 +77,26 @@ class AppScopeData extends InheritedWidget {
   const AppScopeData({
     super.key,
     required this.now,
+    required this.store,
+    required this.languages,
     required this.reduceMotion,
     required this.reduceTransparency,
     required super.child,
   });
 
   final DateTime Function() now;
+
+  /// A screen that shows data from here listens to it with a `ListenableBuilder`.
+  final Store store;
+  final Languages languages;
   final bool reduceMotion;
   final bool reduceTransparency;
 
   @override
   bool updateShouldNotify(AppScopeData oldWidget) =>
       now != oldWidget.now ||
+      store != oldWidget.store ||
+      languages != oldWidget.languages ||
       reduceMotion != oldWidget.reduceMotion ||
       reduceTransparency != oldWidget.reduceTransparency;
 }
