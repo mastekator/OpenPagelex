@@ -9,16 +9,20 @@ import '../ink/ink_body.dart';
 import '../ink/ink_stage.dart';
 import '../l10n/app_localizations.dart';
 import '../speech/speech.dart';
+import '../study/answer_check.dart';
 import '../study/review_queue.dart';
 import '../theme/theme.dart';
 import '../widgets/app_button.dart';
+import '../widgets/app_field.dart';
 import '../widgets/app_icon.dart';
 import '../widgets/app_page.dart';
 import '../widgets/language_text.dart';
 import '../widgets/measure_text.dart';
 import '../widgets/nav_bar.dart';
 import '../widgets/pressable.dart';
+import '../widgets/note.dart';
 import '../widgets/speak_button.dart';
+import '../widgets/typed_answer.dart';
 
 /// Reviews the cards of today, all or of one lesson, over the tabs.
 void startReview(BuildContext context, {int? lessonId}) =>
@@ -29,7 +33,7 @@ void startReview(BuildContext context, {int? lessonId}) =>
       ),
     );
 
-enum _Result { correct, wrong, unknown, postponed }
+enum _Result { correct, typo, wrong, unknown, postponed }
 
 /// One session. An answer is saved as soon as it is given, so closing loses nothing.
 class ReviewScreen extends StatefulWidget {
@@ -56,6 +60,18 @@ class _ReviewScreenState extends State<ReviewScreen> {
   _Result? _result;
   Item? _picked;
 
+  /// What the user typed and what is wrong in it.
+  String? _typed;
+  AnswerWithTypo? _typo;
+
+  /// The last answer that was also right, but not the word asked for.
+  String? _another;
+  late final _field = LanguageEditingController(
+    AppScope.of(context).languages[AppScope.of(context)
+        .store
+        .learningLanguage!],
+  );
+
   /// What `Store.answer` returned.
   StudyCard? _again;
 
@@ -76,12 +92,24 @@ class _ReviewScreenState extends State<ReviewScreen> {
     _show();
   }
 
+  @override
+  void dispose() {
+    _field.dispose();
+    super.dispose();
+  }
+
   void _show() {
     _card = _queue!.current!;
-    _options = AppScope.of(context).store.options(_card, _random);
+    _options = _card.isTyped
+        ? const []
+        : AppScope.of(context).store.options(_card, _random);
     _number = _total - _queue!.length + 1;
     _result = null;
     _picked = null;
+    _typed = null;
+    _typo = null;
+    _another = null;
+    _field.clear();
     _again = null;
     _postponed = const [];
     if (_card.direction == Direction.listen) _play();
@@ -111,20 +139,48 @@ class _ReviewScreenState extends State<ReviewScreen> {
     _onAnswerShown();
   }
 
-  /// Without [option] the user does not know.
-  void _answer([Item? option]) {
+  void _pick(Item option) {
     if (_result != null) return;
-    final correct = option?.id == _card.item.id;
-    final again = AppScope.of(context).store
-        .answer(_card, correct: correct, canSpeak: _canSpeak);
+    _picked = option;
+    _answer(option.id == _card.item.id ? _Result.correct : _Result.wrong);
+  }
+
+  void _check() {
+    // Checked, shown and saved the same, so that the place of a typo is right everywhere.
+    final typed = _field.text.trim();
+    if (_result != null || normalizeAnswer(typed).isEmpty) return;
+    final check = AppScope.of(context).store.check(_card, typed);
+    if (check is AnotherCorrectWord) {
+      setState(() => _another = typed);
+      _field.clear();
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        // The message moves the field, which is the last on the page.
+        final position = PrimaryScrollController.of(context).position;
+        position.jumpTo(position.maxScrollExtent);
+      });
+      return;
+    }
+    _typed = typed;
+    if (check is AnswerWithTypo) _typo = check;
+    _answer(switch (check) {
+      CorrectAnswer() => _Result.correct,
+      AnswerWithTypo() => _Result.typo,
+      _ => _Result.wrong,
+    });
+  }
+
+  void _answer(_Result result) {
+    if (_result != null) return;
+    final again = AppScope.of(context).store.answer(
+      _card,
+      correct: result == _Result.correct || result == _Result.typo,
+      canSpeak: _canSpeak,
+      typed: _typed,
+    );
     setState(() {
       _again = again;
-      _picked = option;
-      _result = correct
-          ? _Result.correct
-          : option == null
-          ? _Result.unknown
-          : _Result.wrong;
+      _result = result;
     });
     _onAnswerShown();
   }
@@ -178,7 +234,7 @@ class _ReviewScreenState extends State<ReviewScreen> {
     final c = AppTheme.of(context);
     final result = _result;
     final colors = switch (result) {
-      _Result.correct => (face: c.good, text: c.onGood),
+      _Result.correct || _Result.typo => (face: c.good, text: c.onGood),
       _Result.wrong => (face: c.bad, text: c.onBad),
       _ => (face: c.surf, text: c.ink),
     };
@@ -186,13 +242,17 @@ class _ReviewScreenState extends State<ReviewScreen> {
     final scale = MediaQuery.textScalerOf(context).scale(1);
     // One option in a row takes the place of two.
     final isNarrow = width < 2 * Sizes.optionWidth * scale + Space.s12;
+    final isTyping = _card.isTyped && result == null;
+    void dontKnow() => _answer(_Result.unknown);
     return AppPage(
       bar: _Bar(number: _number, total: _total),
-      footer: result == null
+      footer: isTyping
+          ? TypingButtons(_field, onDontKnow: dontKnow, onCheck: _check)
+          : result == null
           ? AppButton(
               l10n.dontKnow,
               kind: AppButtonKind.secondary,
-              onTap: _answer,
+              onTap: dontKnow,
             )
           : AppButton(
               l10n.next,
@@ -207,30 +267,59 @@ class _ReviewScreenState extends State<ReviewScreen> {
               card: _card,
               result: result,
               postponedCount: _postponed.length,
-              comesBack: _again != null,
+              again: _again,
+              typed: _typed,
+              typo: _typo,
               colors: colors,
               isNarrow: isNarrow,
             )
+          : isTyping
+          ? null
           : isNarrow
           ? const SizedBox()
           : const _Peek(),
       children: [
-        _Question(
-          textKey: _question,
-          card: _card,
-          result: result,
-          isVoiceGone: _isVoiceGone,
-          isNarrow: isNarrow,
-          onPlay: _play,
-        ),
-        const SizedBox(height: Space.s24),
-        _Options(
-          _options,
-          card: _card,
-          result: result,
-          picked: _picked,
-          isNarrow: isNarrow,
-          onTap: _answer,
+        // One child: the list builds only what is near the screen, and the field has to open the
+        // keyboard also from below a long question.
+        Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            _Question(
+              textKey: _question,
+              card: _card,
+              result: result,
+              isVoiceGone: _isVoiceGone,
+              isNarrow: isNarrow,
+              onPlay: _play,
+            ),
+            const SizedBox(height: Space.s24),
+            if (isTyping) ...[
+              if (_another case final word?) ...[
+                Note.good(l10n.alsoCorrect(word)),
+                const SizedBox(height: Space.s16),
+              ],
+              AppField(
+                label: l10n.yourAnswer,
+                placeholder: l10n.wordOrPhrase,
+                controller: _field,
+                language: _field.language,
+                strong: true,
+                autocorrect: false,
+                autofocus: true,
+                onSubmit: _check,
+              ),
+            ] else if (!_card.isTyped)
+              _Options(
+                _options,
+                card: _card,
+                result: result,
+                picked: _picked,
+                isNarrow: isNarrow,
+                onTap: _pick,
+              )
+            else if (_typed case final typed?)
+              TypedText(typed, _field.language, colors: colors, typo: _typo),
+          ],
         ),
       ],
     );
@@ -384,6 +473,9 @@ class _Question extends StatelessWidget {
       children: [
         Text(switch (card.direction) {
           Direction.recognize => l10n.whatDoesItMean,
+          Direction.recall when card.isTyped => l10n.typeIn(
+            languages[store.learningLanguage!].label,
+          ),
           Direction.recall => l10n.howDoYouSay,
           Direction.listen => l10n.whatDoesWordMean,
         }, style: sub),
@@ -636,18 +728,11 @@ class _Option extends StatelessWidget {
         horizontal: Space.s16,
         vertical: Space.s12,
       ),
-      decoration: BoxDecoration(
+      decoration: answerDecoration(
         color: back,
-        borderRadius: radius,
-        border: Border(
-          top: BorderSide(color: border, width: 2),
-          left: BorderSide(color: border, width: 2),
-          right: BorderSide(color: border, width: 2),
-          bottom: BorderSide(
-            color: border,
-            width: look == _OptionLook.dim ? 2 : 6,
-          ),
-        ),
+        border: border,
+        radius: radius,
+        isRaised: look != _OptionLook.dim,
       ),
       child: DefaultTextStyle.merge(
         textAlign: TextAlign.center,
@@ -679,7 +764,9 @@ class _AnswerPanel extends StatelessWidget {
     required this.card,
     required this.result,
     required this.postponedCount,
-    required this.comesBack,
+    required this.again,
+    required this.typed,
+    required this.typo,
     required this.colors,
     required this.isNarrow,
   });
@@ -688,7 +775,13 @@ class _AnswerPanel extends StatelessWidget {
   final StudyCard card;
   final _Result result;
   final int postponedCount;
-  final bool comesBack;
+
+  /// The same card if it comes back in this session.
+  final StudyCard? again;
+
+  /// What the user typed and what is wrong in it.
+  final String? typed;
+  final AnswerWithTypo? typo;
   final ({Color face, Color text}) colors;
   final bool isNarrow;
 
@@ -698,6 +791,7 @@ class _AnswerPanel extends StatelessWidget {
     final AppScopeData(:store, :languages, :hasVoice) = AppScope.of(context);
     final item = card.item;
     final blotWidth = Sizes.answerBlot * (isNarrow ? .72 : 1);
+    final language = languages[store.learningLanguage!];
     return Padding(
       // The blot stands out of the panel and stays clear of the options.
       padding: const EdgeInsets.only(top: Space.s24 + Space.s20 + Sizes.wave),
@@ -742,6 +836,7 @@ class _AnswerPanel extends StatelessWidget {
                         child: DisplayTextScale(
                           child: Text(switch (result) {
                             _Result.correct => l10n.correct,
+                            _Result.typo => l10n.correctWithTypo,
                             _Result.wrong => l10n.incorrect,
                             _Result.unknown => l10n.hereItIs,
                             _Result.postponed when postponedCount == 1 =>
@@ -757,14 +852,32 @@ class _AnswerPanel extends StatelessWidget {
                       Text(l10n.postponedText(postponedCount)),
                       Text(l10n.notMistake, style: AppText.sub),
                     ] else ...[
-                      if (comesBack) Text(l10n.comesBack),
+                      if (typo case final typo?)
+                        Text(
+                          typoReason(
+                            l10n,
+                            typo,
+                            right: item.term,
+                            typed: typed!,
+                          ),
+                        )
+                      else if (card.isTyped && result == _Result.wrong)
+                        Text(l10n.correctSpelling)
+                      else if (again != null && !card.isTyped)
+                        Text(l10n.comesBack),
                       if (card.direction != Direction.recognize)
                         Row(
                           children: [
                             Flexible(
-                              child: LanguageText(
+                              child: HighlightedText(
                                 item.term,
-                                languages[store.learningLanguage!],
+                                language,
+                                spot: switch (typo) {
+                                  final typo? when !typo.highlightTyped =>
+                                    typo.inRight,
+                                  _ => null,
+                                },
+                                colors: colors,
                                 style: AppText.word(item.term),
                               ),
                             ),
@@ -779,6 +892,13 @@ class _AnswerPanel extends StatelessWidget {
                       Translations(item, color: colors.text),
                       if (item.note.isNotEmpty)
                         Text(l10n.noteText(item.note), style: AppText.sub),
+                      if (again case final again? when card.isTyped)
+                        Text(
+                          again.isTyped
+                              ? l10n.comesBack
+                              : l10n.comesBackWithOptions,
+                          style: AppText.sub,
+                        ),
                     ],
                   ],
                 ),

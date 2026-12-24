@@ -19,6 +19,7 @@ class AppField extends StatelessWidget {
     this.strong = false,
     this.autofocus = false,
     this.next = false,
+    this.onSubmit,
   });
 
   final String label;
@@ -46,6 +47,9 @@ class AppField extends StatelessWidget {
   /// The return key goes to the next field instead of closing the keyboard.
   final bool next;
 
+  /// Called by the return key, which then leaves the keyboard open.
+  final VoidCallback? onSubmit;
+
   @override
   Widget build(BuildContext context) {
     final c = AppTheme.of(context);
@@ -61,6 +65,7 @@ class AppField extends StatelessWidget {
             placeholder: placeholder,
             autofocus: autofocus,
             textInputAction: next ? TextInputAction.next : null,
+            onEditingComplete: onSubmit,
             autocorrect: autocorrect,
             enableSuggestions: autocorrect,
             smartQuotesType: autocorrect ? null : SmartQuotesType.disabled,
