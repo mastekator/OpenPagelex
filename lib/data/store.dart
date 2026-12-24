@@ -5,6 +5,7 @@ import 'dart:math';
 import 'package:flutter/foundation.dart';
 import 'package:sqlite3/sqlite3.dart';
 
+import '../study/answer_check.dart';
 import '../study/options.dart';
 import '../study/schedule.dart';
 import 'models.dart';
@@ -444,6 +445,17 @@ class Store extends ChangeNotifier {
       random: random,
     );
   }
+
+  /// Checks [typed] against [card] and all other words; saves nothing.
+  AnswerCheck check(StudyCard card, String typed) => checkAnswer(
+    right: card.item.term,
+    typed: typed,
+    translation: card.item.translations[card.language],
+    vocabulary: [
+      for (final Word(:item) in _words())
+        (term: item.term, translation: item.translations[card.language]),
+    ],
+  );
 
   /// Saves an answer. [typed] is what the user entered, if the card was typed.
   ///

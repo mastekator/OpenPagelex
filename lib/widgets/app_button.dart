@@ -20,6 +20,9 @@ class AppButton extends StatelessWidget {
     required this.onTap,
   });
 
+  /// On the left and on the right.
+  static const padding = Space.s16;
+
   final String label;
   final AppButtonKind kind;
   final String? icon;
@@ -54,7 +57,7 @@ class AppButton extends StatelessWidget {
         minHeight: raised ? Sizes.button : Sizes.quietButton,
       ),
       padding: const EdgeInsets.symmetric(
-        horizontal: Space.s16,
+        horizontal: padding,
         vertical: Space.s12,
       ),
       child: Row(
