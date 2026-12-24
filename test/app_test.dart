@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:openpagelex/theme/theme.dart';
 import 'package:openpagelex/widgets/app_page.dart';
+import 'package:openpagelex/widgets/tab_shell.dart';
 
 import 'helpers.dart';
 
@@ -124,5 +125,91 @@ void main() {
   test('dark and light tables differ where the design says so', () {
     expect(lightColors.edge.a, 0);
     expect(darkColors.edge.a, 1);
+  });
+
+  group('status bar tap', () {
+    Widget page(String title, {int rows = 60}) => AppPage(
+      title: title,
+      children: [for (var i = 0; i < rows; i++) Text('$title $i')],
+    );
+    Widget tabs() => TabShell(
+      label: 'Menu',
+      tabs: [
+        AppTab('sun', 'One', page('First')),
+        AppTab('book', 'Two', page('Second')),
+      ],
+    );
+    ScrollPosition position(WidgetTester t, String title) => t
+        .state<ScrollableState>(
+          find.descendant(
+            of: find.byWidgetPredicate(
+              (w) => w is AppPage && w.title == title,
+              skipOffstage: false,
+            ),
+            matching: find.byType(Scrollable, skipOffstage: false),
+            skipOffstage: false,
+          ),
+        )
+        .position;
+    Future<void> scroll(WidgetTester t, String title) async {
+      position(t, title).jumpTo(300);
+      await t.pumpAndSettle();
+    }
+
+    testWidgets('smoothly scrolls the page to the top', (t) async {
+      await pumpApp(t, home: page('First'));
+      await scroll(t, 'First');
+
+      t.simulateStatusBarTap();
+      await t.pump();
+      await t.pump(const Duration(milliseconds: 50));
+      expect(position(t, 'First').pixels, allOf(greaterThan(0), lessThan(300)));
+      await t.pumpAndSettle();
+      expect(position(t, 'First').pixels, 0);
+    });
+
+    testWidgets('jumps to the top with reduced motion', (t) async {
+      t.platformDispatcher.accessibilityFeaturesTestValue =
+          const FakeAccessibilityFeatures(reduceMotion: true);
+      await pumpApp(t, home: page('First'));
+      await scroll(t, 'First');
+
+      t.simulateStatusBarTap();
+      await t.pump();
+      expect(position(t, 'First').pixels, 0);
+    });
+
+    testWidgets('leaves a hidden tab where it was', (t) async {
+      await pumpApp(t, home: tabs());
+      await scroll(t, 'First');
+      await t.tap(find.text('Two'));
+      await t.pumpAndSettle();
+      await scroll(t, 'Second');
+
+      t.simulateStatusBarTap();
+      await t.pumpAndSettle();
+      expect(position(t, 'Second').pixels, 0);
+
+      await t.tap(find.text('One'));
+      await t.pumpAndSettle();
+      expect(position(t, 'First').pixels, 300);
+    });
+
+    testWidgets('leaves the screen below where it was', (t) async {
+      await pumpApp(t, home: tabs());
+      await scroll(t, 'First');
+      final navigator = Navigator.of(t.element(find.byType(ListView)));
+      navigator.push(CupertinoPageRoute<void>(builder: (_) => page('Opened')));
+      await t.pumpAndSettle();
+      await scroll(t, 'Opened');
+
+      t.simulateStatusBarTap();
+      await t.pumpAndSettle();
+      expect(position(t, 'Opened').pixels, 0);
+
+      navigator.pop();
+      await t.pumpAndSettle();
+      expect(position(t, 'First').pixels, 300);
+    });
   });
 }
