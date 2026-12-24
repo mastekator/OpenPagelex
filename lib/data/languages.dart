@@ -71,17 +71,52 @@ class Languages {
     return all.where((l) => l.code.startsWith('${parts.first}-')).firstOrNull;
   }
 
-  /// Languages with [query] in any of their names or in the code, ignoring case.
+  /// Languages with [query] in any of their names or in the code, ignoring case and
+  /// diacritics.
   Iterable<Language> search(String query) {
-    final text = query.trim().toLowerCase();
+    final text = plain(query.trim());
     return all.where(
       (l) => [
         l.code,
         l.name,
         ...l.names.values,
-      ].any((name) => name.toLowerCase().contains(text)),
+      ].any((name) => plain(name).contains(text)),
     );
   }
+
+  /// [text] for search: lower case, without diacritics. Only for search: in answers they
+  /// matter.
+  static String plain(String text) => text
+      .toLowerCase()
+      // After the lower case: it can split a letter into a plain one and a mark.
+      .replaceAll(RegExp('[\u0300-\u036F]'), '')
+      .split('')
+      .map((letter) => _plainLetters[letter] ?? letter)
+      .join();
+
+  /// shortcut: only the letters used in `languages.json`, because Dart cannot decompose
+  /// them; a test fails when the file gets a new one.
+  static const _plainLetters = {
+    'à': 'a',
+    'â': 'a',
+    'å': 'a',
+    'ă': 'a',
+    'ç': 'c',
+    'č': 'c',
+    'ê': 'e',
+    'ế': 'e',
+    'ệ': 'e',
+    'í': 'i',
+    'ñ': 'n',
+    'š': 's',
+    'ü': 'u',
+    'ų': 'u',
+    'ά': 'α',
+    'ё': 'е',
+    'й': 'и',
+    'ӣ': 'и',
+    'ї': 'і',
+  };
 
   Language? _find(String code) => all.where((l) => l.code == code).firstOrNull;
 }

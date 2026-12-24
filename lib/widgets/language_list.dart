@@ -115,8 +115,7 @@ class HintLanguageRows extends StatelessWidget {
           next.insert(to, next.removeAt(from));
           onReorder(next);
         },
-        // The dragged row floats above the others.
-        proxyDecorator: (row, _, _) => ColoredBox(color: c.surf, child: row),
+        proxyDecorator: (row, _, _) => LiftedRow(child: row),
         itemBuilder: (context, i) {
           final language = languages[codes[i]];
           return Column(
