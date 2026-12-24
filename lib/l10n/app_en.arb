@@ -150,5 +150,92 @@
   "startKeyTitle": "Your AI key",
   "startKeyIntro": "AI reads words from textbook photos and writes short texts. It needs your own key, and a free one is enough.",
   "startKeyByHand": "You can add words by hand without it.",
-  "skipForNow": "Skip for now"
+  "skipForNow": "Skip for now",
+  "save": "Save",
+  "dontSave": "Don’t save",
+  "keepEditing": "Keep editing",
+  "newLesson": "New lesson",
+  "noLessons": "No lessons yet",
+  "noLessonsText": "A lesson holds the words from one part of your textbook.",
+  "lessonActions": "Lesson actions",
+  "addWord": "Add a word",
+  "rename": "Rename",
+  "deleteLesson": "Delete lesson",
+  "deleteLessonQuestion": "Delete this lesson?",
+  "deleteLessonText": "{count, plural, =0{It has no words.} =1{Its word and review progress will be deleted.} other{Its {count} words and review progress will be deleted.}}",
+  "@deleteLessonText": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "wordCount": "{count, plural, =0{No words} =1{1 word} other{{count} words}}",
+  "@wordCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "emptyLesson": "There are no words here. Add a word to review it.",
+  "lessonName": "Lesson name",
+  "lessonNameExample": "For example, Lesson 4",
+  "words": "Words",
+  "firstWord": "Add the first word to save the lesson.",
+  "saveWords": "{count, plural, =1{Save 1 word} other{Save {count} words}}",
+  "@saveWords": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "saveLessonQuestion": "Save the lesson?",
+  "saveLessonText": "{count, plural, =1{It has 1 word that is not saved yet.} other{It has {count} words that are not saved yet.}}",
+  "@saveLessonText": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "lessonNotSaved": "The lesson is not saved",
+  "lessonNeedsName": "To save it, add a name.",
+  "lessonNeedsWords": "To save it, add at least one word.",
+  "word": "Word",
+  "mainLanguage": "{language}, main",
+  "@mainLanguage": {
+    "placeholders": {
+      "language": {
+        "type": "String"
+      }
+    }
+  },
+  "noMainTranslation": "Without it, this word is skipped in Recall",
+  "note": "Note",
+  "optional": "Optional",
+  "progressStays": "Editing does not reset progress.",
+  "deleteWord": "Delete word",
+  "deleteWordQuestion": "Delete “{word}”?",
+  "@deleteWordQuestion": {
+    "placeholders": {
+      "word": {
+        "type": "String"
+      }
+    }
+  },
+  "deleteWordText": "Its cards and review progress will be deleted too.",
+  "saveWordQuestion": "Save the changes?",
+  "editedWord": "You edited “{word}”.",
+  "@editedWord": {
+    "placeholders": {
+      "word": {
+        "type": "String"
+      }
+    }
+  },
+  "newWordNotSaved": "The new word is not saved yet.",
+  "wordNotSaved": "The word is not saved",
+  "wordNeedsTerm": "To save it, enter the word itself."
 }

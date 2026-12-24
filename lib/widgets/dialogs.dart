@@ -5,13 +5,14 @@ import 'package:flutter/widgets.dart';
 import '../app_scope.dart';
 import '../l10n/app_localizations.dart';
 import '../theme/theme.dart';
+import 'app_button.dart';
 
 /// Question or notice in the middle of the screen. Closes only with its buttons or the
 /// system "back"; a button passes the answer to [Navigator.pop].
 Future<T?> showAppAlert<T>(
   BuildContext context, {
   required String title,
-  required String text,
+  String? text,
   required List<Widget> Function(BuildContext context) buttons,
 }) => showGeneralDialog<T>(
   context: context,
@@ -50,12 +51,14 @@ Future<T?> showAppAlert<T>(
                     textAlign: TextAlign.center,
                     style: AppText.headline,
                   ),
-                  const SizedBox(height: Space.s8),
-                  Text(
-                    text,
-                    textAlign: TextAlign.center,
-                    style: AppText.sub.copyWith(color: c.ink2),
-                  ),
+                  if (text != null) ...[
+                    const SizedBox(height: Space.s8),
+                    Text(
+                      text,
+                      textAlign: TextAlign.center,
+                      style: AppText.sub.copyWith(color: c.ink2),
+                    ),
+                  ],
                   const SizedBox(height: Space.s8),
                   ...buttons(context),
                 ],
@@ -68,10 +71,73 @@ Future<T?> showAppAlert<T>(
   },
 );
 
-/// Panel at the bottom. Also closes with a tap above it, a swipe down or the system "back".
+/// Asks before something is deleted. True only after a tap on [action].
+Future<bool> confirmDelete(
+  BuildContext context, {
+  required String title,
+  String? text,
+  required String action,
+}) async {
+  final confirmed = await showAppAlert<bool>(
+    context,
+    title: title,
+    text: text,
+    buttons: (context) => [
+      AppButton(
+        action,
+        kind: AppButtonKind.danger,
+        onTap: () => Navigator.pop(context, true),
+      ),
+      AppButton(
+        AppLocalizations.of(context).cancel,
+        kind: AppButtonKind.quiet,
+        onTap: () => Navigator.pop(context),
+      ),
+    ],
+  );
+  return confirmed ?? false;
+}
+
+/// Asks what to do with unsaved edits: true is to save, false is to drop them, null is to
+/// keep editing. Without [canSave] there is no button to save.
+Future<bool?> askToSave(
+  BuildContext context, {
+  required String title,
+  required String text,
+  required bool canSave,
+}) => showAppAlert<bool>(
+  context,
+  title: title,
+  text: text,
+  buttons: (context) {
+    final l10n = AppLocalizations.of(context);
+    return [
+      if (canSave)
+        AppButton(
+          l10n.save,
+          work: true,
+          onTap: () => Navigator.pop(context, true),
+        ),
+      AppButton(
+        l10n.dontSave,
+        kind: AppButtonKind.danger,
+        onTap: () => Navigator.pop(context, false),
+      ),
+      AppButton(
+        l10n.keepEditing,
+        kind: AppButtonKind.quiet,
+        onTap: () => Navigator.pop(context),
+      ),
+    ];
+  },
+);
+
+/// Panel at the bottom, above the keyboard. Also closes with a tap above it, a swipe down or
+/// the system "back". Without [showTitle] the title is only read aloud.
 Future<T?> showAppSheet<T>(
   BuildContext context, {
   required String title,
+  bool showTitle = true,
   required List<Widget> Function(BuildContext context) children,
 }) {
   final reduceMotion = AppScope.of(context).reduceMotion;
@@ -93,8 +159,9 @@ Future<T?> showAppSheet<T>(
     pageBuilder: (context, _, _) {
       final c = AppTheme.of(context);
       final insets = MediaQuery.paddingOf(context);
-      return Align(
+      return Container(
         alignment: Alignment.bottomCenter,
+        padding: MediaQuery.viewInsetsOf(context),
         child: Semantics(
           role: SemanticsRole.dialog,
           scopesRoute: true,
@@ -136,12 +203,13 @@ Future<T?> showAppSheet<T>(
                         ),
                       ),
                     ),
-                    Semantics(
-                      header: true,
-                      child: DisplayTextScale(
-                        child: Text(title, style: AppText.title),
+                    if (showTitle)
+                      Semantics(
+                        header: true,
+                        child: DisplayTextScale(
+                          child: Text(title, style: AppText.title),
+                        ),
                       ),
-                    ),
                     ...children(context),
                   ],
                 ),

@@ -1,5 +1,6 @@
 import 'package:flutter/cupertino.dart';
 
+import '../data/languages.dart';
 import '../theme/theme.dart';
 
 /// Text field with a label above and an error or a warning below.
@@ -14,6 +15,8 @@ class AppField extends StatelessWidget {
     this.warning,
     this.autocorrect = true,
     this.focusNode,
+    this.language,
+    this.strong = false,
   });
 
   final String label;
@@ -30,6 +33,12 @@ class AppField extends StatelessWidget {
   /// Also turns suggestions, automatic quotes and dashes, and learning from the text on or off.
   final bool autocorrect;
   final FocusNode? focusNode;
+
+  /// Sets the writing direction; without it the text follows the interface.
+  final Language? language;
+
+  /// For the word being learned.
+  final bool strong;
 
   @override
   Widget build(BuildContext context) {
@@ -50,8 +59,11 @@ class AppField extends StatelessWidget {
             smartDashesType: autocorrect ? null : SmartDashesType.disabled,
             enableIMEPersonalizedLearning: autocorrect,
             focusNode: focusNode,
+            textDirection: language?.direction,
             placeholderStyle: AppText.body.copyWith(color: c.ink2),
-            style: AppText.body.copyWith(color: c.ink),
+            style: (strong ? AppText.answer : AppText.body).copyWith(
+              color: c.ink,
+            ),
             cursorColor: c.link,
             padding: const EdgeInsets.symmetric(
               horizontal: Space.s16,

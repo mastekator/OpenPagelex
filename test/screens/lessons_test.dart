@@ -1,0 +1,467 @@
+import 'dart:ui' show LocaleStringAttribute;
+
+import 'package:flutter/cupertino.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:openpagelex/data/models.dart';
+import 'package:openpagelex/data/store.dart';
+import 'package:openpagelex/screens/lesson.dart';
+import 'package:openpagelex/screens/lesson_manual.dart';
+import 'package:openpagelex/widgets/app_button.dart';
+import 'package:openpagelex/widgets/app_card.dart';
+import 'package:openpagelex/widgets/app_field.dart';
+import 'package:openpagelex/widgets/nav_bar.dart';
+
+import '../helpers.dart';
+
+void main() {
+  Future<void> open(
+    WidgetTester t,
+    Store store, {
+    String? lesson,
+    double textScale = 1,
+    Brightness brightness = Brightness.light,
+  }) async {
+    await pumpApp(
+      t,
+      store: store,
+      textScale: textScale,
+      brightness: brightness,
+    );
+    await tapOn(t, find.text('Lessons').last);
+    if (lesson != null) await tapOn(t, find.text(lesson));
+  }
+
+  /// The text field under the label that starts with [label].
+  Finder field(String label) => find.descendant(
+    of: find.byWidgetPredicate((w) => w is AppField && w.label.contains(label)),
+    matching: find.byType(CupertinoTextField),
+  );
+
+  Future<void> type(WidgetTester t, String label, String text) async {
+    await t.enterText(field(label), text);
+    await t.pumpAndSettle();
+  }
+
+  Future<void> back(WidgetTester t) async {
+    await t.binding.handlePopRoute();
+    await t.pumpAndSettle();
+  }
+
+  Future<void> tapAbovePanel(WidgetTester t) async {
+    await t.tapAt(const Offset(160, 20));
+    await t.pumpAndSettle();
+  }
+
+  bool enabled(WidgetTester t, String button) =>
+      t.widget<AppButton>(find.widgetWithText(AppButton, button)).onTap != null;
+
+  bool doneEnabled(WidgetTester t) =>
+      t.widget<NavButton>(find.widgetWithText(NavButton, 'Done')).onTap != null;
+
+  Store storeWith(List<ItemInput> words, {List<String> hints = const ['yy']}) =>
+      readyStore(hints: hints)..createLesson('Lesson 1', words);
+
+  const word = ItemInput('aba', translations: {'yy': 'one'}, note: 'hm');
+
+  group('a lesson by hand', () {
+    Future<void> addWord(WidgetTester t, String term) async {
+      await tapOn(t, find.text('Add a word'));
+      await type(t, 'Xaxa', term);
+      await tapOn(t, find.text('Done'));
+    }
+
+    testWidgets('is saved with a name and a word, then opens', (t) async {
+      final store = readyStore();
+      await open(t, store);
+      expect(find.text('No lessons yet'), findsOneWidget);
+      await tapOn(t, find.widgetWithText(AppButton, 'New lesson'));
+      expect(enabled(t, 'Save'), isFalse);
+
+      await type(t, 'Lesson name', 'Lesson 1');
+      expect(enabled(t, 'Save'), isFalse);
+      await addWord(t, 'aba');
+      expect(enabled(t, 'Save 1 word'), isTrue);
+      // The keyboard does not come back for the name.
+      expect(t.testTextInput.isVisible, isFalse);
+      await type(t, 'Lesson name', '  ');
+      expect(enabled(t, 'Save 1 word'), isFalse);
+      await type(t, 'Lesson name', ' Lesson 1 ');
+      await addWord(t, 'ebe');
+      expect(store.lessons(), isEmpty);
+      await tapOn(t, find.text('Save 2 words'));
+
+      final lesson = store.lessons().single;
+      expect((lesson.title, lesson.itemCount), ('Lesson 1', 2));
+      expect(find.byType(LessonScreen), findsOneWidget);
+      expect(find.text('ebe'), findsOneWidget);
+      await back(t);
+      expect(find.text('2 words'), findsOneWidget);
+    });
+
+    testWidgets('its words can be changed and deleted', (t) async {
+      final store = readyStore();
+      await open(t, store);
+      await tapOn(t, find.bySemanticsLabel('New lesson').first);
+      await addWord(t, 'aba');
+      await tapOn(t, find.text('aba'));
+      // There is no progress to talk about yet.
+      expect(find.textContaining('progress'), findsNothing);
+      await type(t, 'Xaxa', 'ebe');
+      await tapOn(t, find.text('Done'));
+      await tapOn(t, find.text('ebe'));
+      await tapOn(t, find.text('Delete word'));
+      expect(find.text('Delete “\u2066ebe\u2069”?'), findsOneWidget);
+      expect(find.textContaining('progress'), findsNothing);
+      await tapOn(t, find.text('Delete'));
+      expect(find.text('ebe'), findsNothing);
+      expect(find.textContaining('Add the first word'), findsOneWidget);
+    });
+
+    testWidgets('leaving asks only when there is something to lose', (t) async {
+      final store = readyStore();
+      await open(t, store);
+      Future<void> start() =>
+          tapOn(t, find.widgetWithText(AppButton, 'New lesson'));
+
+      await start();
+      await tapOn(t, find.text('Cancel'));
+      expect(find.byType(ManualLessonScreen), findsNothing);
+
+      await start();
+      await type(t, 'Lesson name', 'Lesson 1');
+      await back(t);
+      expect(find.textContaining('at least one word'), findsOneWidget);
+      expect(find.widgetWithText(AppButton, 'Save'), findsOneWidget);
+      await tapOn(t, find.text('Keep editing'));
+      await type(t, 'Lesson name', '');
+      await addWord(t, 'aba');
+      await tapOn(t, find.text('Cancel'));
+      expect(find.textContaining('add a name'), findsOneWidget);
+      await tapOn(t, find.text('Don’t save'));
+      expect(find.byType(ManualLessonScreen), findsNothing);
+      expect(store.lessons(), isEmpty);
+
+      await start();
+      await type(t, 'Lesson name', 'Lesson 1');
+      await addWord(t, 'aba');
+      await back(t);
+      expect(find.textContaining('1 word that is not saved'), findsOneWidget);
+      await tapOn(t, find.widgetWithText(AppButton, 'Save'));
+      expect(store.lessons().single.itemCount, 1);
+      expect(find.byType(ManualLessonScreen), findsNothing);
+      expect(find.byType(LessonScreen), findsNothing);
+      expect(find.text('Lesson 1'), findsOneWidget);
+    });
+  });
+
+  group('lessons', () {
+    testWidgets('go in the order they were added', (t) async {
+      final store = storeWith(const [])..createLesson('Lesson 2', const []);
+      await open(t, store);
+      expect(
+        t.getTopLeft(find.text('Lesson 1')).dy,
+        lessThan(t.getTopLeft(find.text('Lesson 2')).dy),
+      );
+    });
+
+    testWidgets('are deleted by a swipe, after a question', (t) async {
+      final store = storeWith(const [word]);
+      await open(t, store);
+      Future<void> swipe() async {
+        await t.drag(find.text('Lesson 1'), const Offset(-300, 0));
+        await t.pumpAndSettle();
+      }
+
+      await swipe();
+      expect(find.textContaining('Its word and review'), findsOneWidget);
+      await tapOn(t, find.text('Cancel'));
+      expect(store.lessons(), hasLength(1));
+      expect(find.text('Lesson 1').hitTestable(), findsOneWidget);
+      await swipe();
+      await tapOn(t, find.text('Delete'));
+      expect(store.lessons(), isEmpty);
+      expect(find.text('No lessons yet'), findsOneWidget);
+    });
+
+    testWidgets('are renamed and deleted from the menu', (t) async {
+      final store = storeWith(const [word]);
+      await open(t, store, lesson: 'Lesson 1');
+      final menu = find.bySemanticsLabel('Lesson actions');
+
+      await tapOn(t, menu);
+      await tapOn(t, find.text('Rename'));
+      await type(t, 'Lesson name', ' ');
+      expect(doneEnabled(t), isFalse);
+      await type(t, 'Lesson name', 'Lesson 9');
+      await tapOn(t, find.text('Done'));
+      expect(store.lessons().single.title, 'Lesson 9');
+      expect(find.text('Lesson 9'), findsWidgets);
+
+      await tapOn(t, menu);
+      await tapOn(t, find.text('Delete lesson'));
+      await tapOn(t, find.text('Cancel'));
+      expect(store.lessons(), hasLength(1));
+
+      await tapOn(t, menu);
+      await tapOn(t, find.text('Delete lesson'));
+      await t.tap(find.text('Delete'));
+      // The screen outlives its lesson while it closes.
+      await t.pump();
+      await t.pump(const Duration(milliseconds: 100));
+      expect(store.lessons(), isEmpty);
+      expect(find.text('aba'), findsOneWidget);
+      await t.pumpAndSettle();
+      expect(find.byType(LessonScreen), findsNothing);
+      expect(find.text('No lessons yet'), findsOneWidget);
+    });
+  });
+
+  group('a word', () {
+    testWidgets('is added from the menu', (t) async {
+      final store = storeWith(const []);
+      await open(t, store, lesson: 'Lesson 1');
+      expect(find.textContaining('no words here'), findsOneWidget);
+      await tapOn(t, find.bySemanticsLabel('Lesson actions'));
+      await tapOn(t, find.text('Add a word').last);
+      expect(doneEnabled(t), isFalse);
+      expect(find.text('Delete word'), findsNothing);
+      expect(find.textContaining('progress'), findsNothing);
+      await type(t, 'Xaxa', '  ');
+      expect(doneEnabled(t), isFalse);
+      await type(t, 'Xaxa', ' aba ');
+      await type(t, 'Yoyo', 'one');
+      await type(t, 'Note', 'hm');
+      await tapOn(t, find.text('Done'));
+      final item = store.items(store.lessons().single.id).single;
+      expect(
+        (item.term, item.translations['yy'], item.note),
+        ('aba', 'one', 'hm'),
+      );
+      expect(find.text('aba'), findsOneWidget);
+    });
+
+    testWidgets('keeps its progress after an edit', (t) async {
+      final store = storeWith(const [
+        word,
+        ItemInput('ebe', translations: {'yy': 'two'}),
+      ]);
+      final id = store.lessons().single.id;
+      final card = store
+          .today(canSpeak: false)
+          .cards
+          .firstWhere((card) => card.item.term == 'aba');
+      store.answer(card, correct: true, canSpeak: false);
+      final left = store.today(canSpeak: false).cards.length;
+
+      await open(t, store, lesson: 'Lesson 1');
+      await tapOn(t, find.text('aba'));
+      expect(find.text('Editing does not reset progress.'), findsOneWidget);
+      await type(t, 'Xaxa', 'abaca');
+      await type(t, 'Yoyo', 'three');
+      await tapOn(t, find.text('Done'));
+      expect(store.items(id).first.term, 'abaca');
+      expect(store.items(id).first.translations, {'yy': 'three'});
+      expect(store.today(canSpeak: false).cards, hasLength(left));
+    });
+
+    testWidgets('is deleted after a question', (t) async {
+      final store = storeWith(const [word]);
+      final id = store.lessons().single.id;
+      await open(t, store, lesson: 'Lesson 1');
+      await tapOn(t, find.text('aba'));
+      await tapOn(t, find.text('Delete word'));
+      expect(find.textContaining('Its cards'), findsOneWidget);
+      await tapOn(t, find.text('Cancel').last);
+      expect(store.items(id), hasLength(1));
+      await tapOn(t, find.text('Delete word'));
+      await tapOn(t, find.text('Delete'));
+      expect(store.items(id), isEmpty);
+      expect(find.textContaining('no words here'), findsOneWidget);
+    });
+
+    testWidgets('without edits closes at once', (t) async {
+      await open(t, storeWith(const [word]), lesson: 'Lesson 1');
+      for (final leave in [back, tapAbovePanel]) {
+        await tapOn(t, find.text('aba'));
+        await leave(t);
+        expect(find.byType(AppField), findsNothing);
+      }
+    });
+
+    testWidgets('with edits asks on every way out', (t) async {
+      final store = storeWith(const [word]);
+      final id = store.lessons().single.id;
+      await open(t, store, lesson: 'Lesson 1');
+      for (final leave in [
+        back,
+        tapAbovePanel,
+        (WidgetTester t) => tapOn(t, find.text('Cancel')),
+      ]) {
+        await tapOn(t, find.text('aba'));
+        await type(t, 'Note', 'new');
+        await leave(t);
+        expect(find.text('You edited “\u2066aba\u2069”.'), findsOneWidget);
+        await tapOn(t, find.text('Keep editing'));
+        expect(find.text('new'), findsOneWidget);
+        await leave(t);
+        await tapOn(t, find.text('Don’t save'));
+        expect(find.byType(AppField), findsNothing);
+        expect(store.items(id).single.note, 'hm');
+      }
+
+      await tapOn(t, find.text('aba'));
+      await type(t, 'Xaxa', ' ');
+      await back(t);
+      expect(find.text('The word is not saved'), findsOneWidget);
+      expect(find.text('Save'), findsNothing);
+      await tapOn(t, find.text('Keep editing'));
+      await type(t, 'Xaxa', 'ebe');
+      await back(t);
+      await tapOn(t, find.text('Save'));
+      expect(find.byType(AppField), findsNothing);
+      expect(store.items(id).single.term, 'ebe');
+    });
+
+    testWidgets('explains a missing main translation', (t) async {
+      final store = storeWith(const [ItemInput('aba')], hints: ['yy', 'word']);
+      await open(t, store, lesson: 'Lesson 1');
+      final note = find.textContaining('skipped in Recall');
+      await tapOn(t, find.text('aba'));
+      expect(note, findsOneWidget);
+      expect(doneEnabled(t), isTrue);
+      await type(t, 'Yoyo', 'one');
+      expect(note, findsNothing);
+      await tapOn(t, find.text('Done'));
+
+      // In a new word only after the user has been in the field.
+      await tapOn(t, find.bySemanticsLabel('Lesson actions'));
+      await tapOn(t, find.text('Add a word'));
+      await type(t, 'Xaxa', 'ebe');
+      expect(note, findsNothing);
+      await t.showKeyboard(field('Yoyo'));
+      await t.pumpAndSettle();
+      expect(note, findsNothing);
+      await t.showKeyboard(field('Note'));
+      await t.pumpAndSettle();
+      expect(note, findsOneWidget);
+    });
+  });
+
+  testWidgets('direction and voice come from the language of the text', (
+    t,
+  ) async {
+    final semantics = t.ensureSemantics();
+    TextDirection? direction(String label) =>
+        t.widget<CupertinoTextField>(field(label)).textDirection;
+    final store = newStore()
+      ..setUpLanguages(learning: 'zz-Aaaa', hints: ['yy'])
+      ..createLesson('Lesson 1', const [word]);
+    await open(t, store, lesson: 'Lesson 1');
+
+    final text = t.widget<Text>(find.text('aba'));
+    expect(text.textDirection, TextDirection.rtl);
+    expect(t.widget<Text>(find.text('one')).textDirection, TextDirection.ltr);
+    List<String> voices(Finder finder, {bool value = false}) {
+      final data = t.getSemantics(finder).getSemanticsData();
+      return [
+        for (final attribute
+            in (value ? data.attributedValue : data.attributedLabel).attributes)
+          if (attribute is LocaleStringAttribute)
+            attribute.locale.toLanguageTag(),
+      ];
+    }
+
+    expect(voices(find.byType(AppCard)), ['zz-Aaaa', 'yy']);
+
+    await tapOn(t, find.text('aba'));
+    expect(direction('Zuzu'), TextDirection.rtl);
+    expect(direction('Yoyo'), TextDirection.ltr);
+    // The interface decides.
+    expect(direction('Note'), isNull);
+    expect(voices(field('Zuzu'), value: true), ['zz-Aaaa']);
+    expect(t.widget<CupertinoTextField>(field('Zuzu')).autocorrect, isFalse);
+    expect(t.widget<CupertinoTextField>(field('Note')).autocorrect, isTrue);
+    semantics.dispose();
+  });
+
+  testWidgets('the panel stays above the keyboard', (t) async {
+    await open(t, storeWith(const [word]), lesson: 'Lesson 1');
+    await tapOn(t, find.text('aba'));
+    t.view.viewInsets = const FakeViewPadding(bottom: 300);
+    await t.showKeyboard(field('Note'));
+    await t.pumpAndSettle();
+    expect(t.getBottomLeft(field('Note')).dy, lessThanOrEqualTo(340));
+  });
+
+  testWidgets('a lesson of 52 words is shown to the end', (t) async {
+    final store = storeWith([
+      for (var i = 1; i <= 52; i++)
+        ItemInput('aba$i', translations: const {'yy': 'one'}),
+    ]);
+    await open(t, store);
+    expect(find.text('52 words'), findsOneWidget);
+    await tapOn(t, find.text('Lesson 1'));
+    await tapOn(t, find.text('aba52'));
+    expect(field('Xaxa'), findsOneWidget);
+  });
+
+  for (final brightness in Brightness.values) {
+    for (final scale in [1.0, 1.5, 3.0]) {
+      for (final term in [longPhrase, longWord]) {
+        testWidgets('no overflow: ${term.length} characters, x$scale, '
+            '${brightness.name}', (t) async {
+          final semantics = t.ensureSemantics();
+          Future<void> check() async {
+            await expectLater(t, meetsGuideline(iOSTapTargetGuideline));
+            await expectLater(t, meetsGuideline(labeledTapTargetGuideline));
+          }
+
+          // Fields cut by the edge of a panel look too small to the guideline, so there
+          // are no checks in the middle of a panel.
+          Future<void> scrollTo(Finder finder) async {
+            await t.ensureVisible(finder);
+            await t.pumpAndSettle();
+          }
+
+          const hints = ['yy', 'zz-Aaaa', 'phrase', 'word'];
+          final store = readyStore(hints: hints);
+          await open(t, store, textScale: scale, brightness: brightness);
+          await check();
+          await tapOn(t, find.widgetWithText(AppButton, 'New lesson'));
+          await check();
+          await back(t);
+
+          store.createLesson(term, [
+            ItemInput(
+              term,
+              translations: {for (final code in hints) code: term},
+              note: term,
+            ),
+          ]);
+          await t.pumpAndSettle();
+          await check();
+          await tapOn(t, find.text(term));
+          await check();
+          await tapOn(t, find.bySemanticsLabel('Lesson actions'));
+          await check();
+          await scrollTo(find.text('Rename'));
+          await t.tap(find.text('Rename'));
+          await t.pumpAndSettle();
+          await check();
+          await back(t);
+          await tapOn(t, find.byType(AppCard));
+          await check();
+          await type(t, 'Note', 'new');
+          await back(t);
+          await check();
+          await back(t);
+          await scrollTo(find.text('Delete word'));
+          await t.tap(find.text('Delete word'));
+          await t.pumpAndSettle();
+          await check();
+          semantics.dispose();
+        });
+      }
+    }
+  }
+}
