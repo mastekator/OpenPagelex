@@ -10,7 +10,7 @@
   --good:#A9EFC0; --on-good:#14204F; --bad:#FFBFD2; --on-bad:#14204F;
   --danger:#B0103F; --warn:#7A4300; --warn-soft:#FFE6BD; --mark:#FFDF85; --on-mark:#2A1000;
   --blot:#2F66F6; --blot-lo:#1B45BE; --on-blot:#FFFFFF; --pink:#FF7FB2; --pink-lo:#D9508A; --amber:#FFB52E; --amber-lo:#DE8B00;
-  --spark:#2F66F6; --badge:#2452D6; --on-badge:#FFFFFF; --on-pink:#2A0718; --on-amber:#2A1000;
+  --spark:#2F66F6;
   --glass:rgb(255 255 255/.48); --scrim:rgb(12 20 60/.46); --shadow:0 8px 24px rgb(20 32 79/.22); --shadow-btn:0 8px 16px -6px rgb(20 32 79/.4);
 }
 /* Dark: the inside of an ink bottle. Cards are lighter than the page and outlined, never just "less black" */
@@ -21,7 +21,7 @@
   --good:#14695A; --on-good:#FFFFFF; --bad:#8F2B60; --on-bad:#FFFFFF;
   --danger:#FFB5C9; --warn:#FFD08A; --warn-soft:#5A3A3E; --mark:#57456E; --on-mark:#FFE3A8;
   --blot:#3F6DEE; --blot-lo:#2F55CC; --on-blot:#FFFFFF;
-  --spark:#8FB0FF; --badge:#C9D8FF; --on-badge:#121A4A;
+  --spark:#8FB0FF;
   --glass:rgb(34 46 120/.68); --scrim:rgb(5 8 32/.66); --shadow:0 8px 28px rgb(3 6 30/.6); --shadow-btn:0 8px 16px -6px rgb(3 6 30/.6);
 }
 :root{
@@ -30,7 +30,7 @@
   --touch:44px; --button:58px; --row:56px;
   --r:26px; --r-work:16px; --r-mark:6px;
   /* hand-cut corners: the same radius, never twice the same corner */
-  --blobby:30px 26px 32px 24px/28px 32px 26px 30px; --blobby2:28px 24px 30px 22px/24px 30px 22px 28px; --badge-r:54% 46% 58% 42%/48% 58% 42% 52%;
+  --blobby:30px 26px 32px 24px/28px 32px 26px 30px; --blobby2:28px 24px 30px 22px/24px 30px 22px 28px;
   /* Shantell: titles, numbers, buttons. Words, translations and answers: system font, its Cyrillic letters cannot be mistaken for Latin ones */
   --ui:-apple-system,"SF Pro Text",system-ui,sans-serif; --disp:Shantell,-apple-system,system-ui,sans-serif;
   /* 1rem = 17pt body at the default Dynamic Type size */

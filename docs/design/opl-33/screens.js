@@ -56,7 +56,7 @@ let L3 = T('Lesson 3. Weather','Урок 3. Погода'), TITLE = 'Payung di d
 const L2 = T('Lesson 2. At the market','Урок 2. На рынке'), L1 = T('Lesson 1. My home','Урок 1. Мой дом');
 let W = [['payung',{RU:'зонт',EN:'umbrella'}],['hujan',{RU:'дождь',EN:'rain'}],['berangkat',{RU:'отправляться',EN:'to depart'}],['terlambat',{RU:'опаздывать',EN:'late'}],['jendela',{RU:'окно',EN:'window'}],['langit',{RU:'небо',EN:'sky'}],['kehujanan',{RU:'попасть под дождь',EN:'to get caught in the rain'}]];
 const wrow = (w, o={}) => `<div class="li ${o.c||''}"><button class="g"${go(o.to||'word-edit')}><span class="w" dir="auto">${w[0]}</span>${TR(w[1])}${o.tag||''}</button>${o.end||SAY(w[0])}</div>`;
-const card = (main, o={}) => `<button class="les"${go(o.to)}><span class="g">${main}</span>${o.n!=null?`<b class="badge">${o.n}</b>`:I('r')}</button>`;
+const card = (main, o={}) => `<button class="les"${go(o.to)}><span class="g">${main}</span>${I('r')}</button>`;
 const wcard = (w, o={}) => `<div class="les"><span class="g"><button${go(o.to||'word-edit')}><span class="w" dir="auto">${w[0]}</span>${TR(w[1])}</button></span>${SAY(w[0])}</div>`;
 const PROV = 'Google Gemini', MODEL = 'gemini-helium';
 const cancel = to => nb(T('Cancel','Отмена'), to);
@@ -97,15 +97,15 @@ const pool = (left, n) => {
   return `<div class="pool" style="--kin:${lerp(.68,1,left)}"><div class="p1"${left?'':' style="bottom:auto;top:120px"'}>${blob('pink', m)}</div><div class="p2">${blob('amber', m)}</div><div class="main" style="--k:${blotScale(left)}">${dayBlot(left, !inside)}${inside?num:''}</div>${inside?'':num}${n?'':`<p class="t late1" style="margin-top:20px">${T('All done for today','На сегодня всё')}</p><p class="sub late1 gap2">${T('24 cards reviewed. Tomorrow: 17.','Повторили 24 карточки. Завтра — 17.')}</p>`}</div>`;
 };
 const H1 = `<h1 class="lt ctr">${T('Today','Сегодня')}</h1>`;
-const today = (id, rows, fresh, extra = '') => page({nav:false, tab:0, body:`${H1}${pool(share(id), DAY[id][0])}${DAY[id][0] ? B('p',T('Review','Повторять'),'review-q')+(fresh?`<p class="sub ctr gap2">${T(`${fresh} of them are new`,`Из них новых: ${fresh}`)}</p>`:'') + extra : ''}
-  <h2>${DAY[id][0] ? T('Review one lesson','Повторить один параграф') : T('Practice before class','Потренироваться перед уроком')}</h2>${[L3,L2,L1].slice(0, rows.length).map((l, i) => card(`<span class="hl" dir="auto">${l}</span>`, DAY[id][0] ? {n:rows[i], to:'review-q'} : {to:'exercises'})).join('')}`});
-add(TD,'today','Start of the day: everything ahead', () => today('today',[14,7,3],8));
-add(TD,'today-half','Half done', () => today('today-half',[7,3,2],4));
-add(TD,'today-few','Almost done', () => today('today-few',[3]));
-add(TD,'today-done','All done', () => today('today-done',[0,0,0]));
-add(TD,'today-added','A lesson was added at midday: more cards, the blot does not grow', () => today('today-added',[17,7,5],20));
-add(TD,'today-200','Start of the day after a break: 200 cards, the same blot', () => today('today-200',[126,58,16],20));
-add(TD,'today-deferred','Only postponed Listen cards are left', () => today('today-deferred',[3,2],0,`<p class="sub ctr gap2">${T('Only Listen cards are left: there was no internet last time.','Остались карточки «На слух»: в прошлый раз не было сети.')}</p>`));
+const today = (id, lessons, fresh, extra = '') => page({nav:false, tab:0, body:`${H1}${pool(share(id), DAY[id][0])}${DAY[id][0] ? B('p',T('Review','Повторять'),'review-q')+(fresh?`<p class="sub ctr gap2">${T(`${fresh} of them are new`,`Из них новых: ${fresh}`)}</p>`:'') + extra : ''}
+  <h2>${DAY[id][0] ? T('Review one lesson','Повторить один параграф') : T('Practice before class','Потренироваться перед уроком')}</h2>${[L3,L2,L1].slice(0, lessons).map(l => card(`<span class="hl" dir="auto">${l}</span>`, {to:DAY[id][0] ? 'review-q' : 'exercises'})).join('')}`});
+add(TD,'today','Start of the day: everything ahead', () => today('today',3,8));
+add(TD,'today-half','Half done', () => today('today-half',3,4));
+add(TD,'today-few','Almost done', () => today('today-few',1));
+add(TD,'today-done','All done', () => today('today-done',3));
+add(TD,'today-added','A lesson was added at midday: more cards, the blot does not grow', () => today('today-added',3,20));
+add(TD,'today-200','Start of the day after a break: 200 cards, the same blot', () => today('today-200',3,20));
+add(TD,'today-deferred','Only postponed Listen cards are left', () => today('today-deferred',2,0,`<p class="sub ctr gap2">${T('Only Listen cards are left: there was no internet last time.','Остались карточки «На слух»: в прошлый раз не было сети.')}</p>`));
 add(TD,'today-empty','No lessons yet', () => page({nav:false, tab:0, body:H1+empty(T('Start with a page from your textbook','Начните со страницы учебника'),T('Take a photo of a lesson. Its words will be ready to review in a couple of minutes.','Сфотографируйте параграф, и через пару минут его слова можно будет повторять.')), foot:B('p',T('Take a photo','Сфотографировать'),'photos','cam')+B('q',T('Enter words by hand','Ввести слова вручную'),'manual')}));
 add(TD,'today-one-word','Too few words to review', () => page({nav:false, tab:0, body:H1+empty(T('Add at least one more word','Добавьте ещё хотя бы одно слово'),T('Answer options need at least two words with different translations.','Чтобы получились варианты ответа, нужны хотя бы два слова с разным переводом.')), foot:B('p',T('Add a word','Добавить слово'),'word-edit','plus')}));
 
