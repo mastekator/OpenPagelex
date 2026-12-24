@@ -248,5 +248,5 @@
   "newerDataTitle": "A newer app version is needed",
   "newerDataText": "Update OpenPagelex and open it again. Your data has not changed.",
   "dataErrorTitle": "Can’t open your data",
-  "dataErrorText": "Close the app and open it again."
+  "dataErrorText": "Close the app and open it again. Don’t delete it: your data would be deleted with it."
 }

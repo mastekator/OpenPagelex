@@ -19,10 +19,15 @@ const _newer = {
   ),
 };
 const _error = {
-  'en': ('Can’t open your data', 'Close the app and open it again.'),
+  'en': (
+    'Can’t open your data',
+    'Close the app and open it again. '
+        'Don’t delete it: your data would be deleted with it.',
+  ),
   'ru': (
     'Не получилось открыть ваши данные',
-    'Закройте приложение и откройте его снова.',
+    'Закройте приложение и откройте его снова. '
+        'Не удаляйте его: вместе с ним удалятся ваши данные.',
   ),
 };
 
