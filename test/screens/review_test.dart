@@ -270,7 +270,14 @@ void main() {
       await tapOn(t, text('Next'));
       expect(text('3 cards for later'), findsOneWidget);
       expect(text('No voice on the phone'), findsOneWidget);
-      await tapOn(t, text('Next'));
+      await t.tap(text('Next'));
+      await t.pump();
+      // The screen is built again while it is closing, now without a single card.
+      t.platformDispatcher.platformBrightnessTestValue = Brightness.dark;
+      await t.pump(const Duration(milliseconds: 50));
+      expect(session, findsOneWidget);
+      expect(t.takeException(), isNull);
+      await t.pumpAndSettle();
       expect(session, findsNothing);
       expect(left(), hasLength(4));
     });

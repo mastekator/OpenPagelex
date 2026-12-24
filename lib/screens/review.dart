@@ -131,11 +131,12 @@ class _ReviewScreenState extends State<ReviewScreen> {
     final queue = _queue!;
     if (_result == _Result.postponed) {
       queue.postpone(_postponed);
-      _total -= _postponed.length;
     } else {
       queue.next(_again);
     }
+    // The bar of the closing screen still divides by the total.
     if (queue.current == null) return Navigator.pop(context);
+    _total -= _postponed.length;
     setState(_show);
     PrimaryScrollController.of(context).jumpTo(0);
     _focus(_question);
