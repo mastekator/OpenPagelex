@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:ui' show Locale, TextDirection;
 
 /// One line of `assets/languages.json`.
 class Language {
@@ -19,8 +20,23 @@ class Language {
   /// Interface language code to the name in that language.
   final Map<String, String> names;
 
-  /// [name] wrapped in invisible marks that keep its own writing direction inside any text.
-  String get label => '${isRtl ? '\u2067' : '\u2066'}$name\u2069';
+  /// The own name for use inside any text, see [isolate].
+  String get label => isolate(name);
+
+  /// For choosing the voice of a screen reader and the shapes of letters.
+  Locale get locale {
+    final parts = code.split('-');
+    return Locale.fromSubtags(
+      languageCode: parts.first,
+      scriptCode: parts.elementAtOrNull(1),
+    );
+  }
+
+  TextDirection get direction => isRtl ? TextDirection.rtl : TextDirection.ltr;
+
+  /// [text] in this language wrapped in invisible marks that keep its own writing direction
+  /// inside any other text.
+  String isolate(String text) => '${isRtl ? '\u2067' : '\u2066'}$text\u2069';
 
   String nameIn(String interfaceLanguage) => names[interfaceLanguage] ?? label;
 }

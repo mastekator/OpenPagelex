@@ -105,17 +105,20 @@ Future<void> _pickNewPerDay(BuildContext context, Store store) {
   return showAppSheet<void>(
     context,
     title: l10n.newPerDay,
-    children: (context) => [
-      _NewPerDayWheel(initial: picked, onChanged: (value) => picked = value),
-      AppButton(
-        l10n.done,
-        work: true,
-        onTap: () {
-          store.setSetting(Setting.newPerDay, '$picked');
-          Navigator.pop(context);
-        },
-      ),
-    ],
+    builder: (context) => AppSheet(
+      title: l10n.newPerDay,
+      children: [
+        _NewPerDayWheel(initial: picked, onChanged: (value) => picked = value),
+        AppButton(
+          l10n.done,
+          work: true,
+          onTap: () {
+            store.setSetting(Setting.newPerDay, '$picked');
+            Navigator.pop(context);
+          },
+        ),
+      ],
+    ),
   );
 }
 

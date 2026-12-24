@@ -342,6 +342,13 @@ abstract final class AppText {
     fontWeight: FontWeight.w400,
     height: 1.4,
   );
+
+  /// Language code before a translation.
+  static const code = TextStyle(
+    fontSize: 12.5,
+    fontWeight: FontWeight.w600,
+    height: 1.4,
+  );
   static const tab = TextStyle(
     fontSize: 11.5,
     fontWeight: FontWeight.w600,

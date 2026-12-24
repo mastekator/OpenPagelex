@@ -65,9 +65,14 @@ class NavBar extends StatelessWidget {
 
 /// Text or icon button of the navigation line.
 class NavButton extends StatelessWidget {
-  const NavButton(this.label, {super.key, required this.onTap})
-    : icon = null,
-      _back = false;
+  /// Without [onTap] it is disabled.
+  const NavButton(
+    this.label, {
+    super.key,
+    this.strong = false,
+    required this.onTap,
+  }) : icon = null,
+       _back = false;
 
   /// Shows only [icon]; [label] is read aloud.
   const NavButton.icon(
@@ -75,32 +80,42 @@ class NavButton extends StatelessWidget {
     this.label, {
     super.key,
     required this.onTap,
-  }) : _back = false;
+  }) : strong = false,
+       _back = false;
 
   /// Closes the screen. [label] is the title of the previous one.
   const NavButton.back(this.label, {super.key})
     : icon = 'chevron_left',
+      strong = false,
       onTap = null,
       _back = true;
 
   final String label;
   final String? icon;
+
+  /// Bold, for the button that saves.
+  final bool strong;
   final VoidCallback? onTap;
   final bool _back;
 
   @override
   Widget build(BuildContext context) {
-    final color = AppTheme.of(context).link;
+    final c = AppTheme.of(context);
+    final color = onTap == null && !_back ? c.line : c.link;
     final iconOnly = icon != null && !_back;
     return Pressable(
       onTap: _back ? () => Navigator.maybePop(context) : onTap,
       label: iconOnly ? label : null,
       hint: _back ? AppLocalizations.of(context).back : null,
-      child: ConstrainedBox(
+      child: Container(
         constraints: const BoxConstraints(
           minWidth: Sizes.touch,
           minHeight: Sizes.touch,
         ),
+        // On a page the text starts in line with the title; an icon has its own margin.
+        padding: icon == null
+            ? const EdgeInsets.symmetric(horizontal: Space.s8)
+            : null,
         child: Row(
           mainAxisSize: MainAxisSize.min,
           mainAxisAlignment: MainAxisAlignment.center,
@@ -114,7 +129,7 @@ class NavButton extends StatelessWidget {
                   overflow: TextOverflow.ellipsis,
                   style: AppText.body.copyWith(
                     color: color,
-                    fontWeight: FontWeight.w500,
+                    fontWeight: strong ? FontWeight.w700 : FontWeight.w500,
                   ),
                 ),
               ),
