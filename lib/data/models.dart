@@ -47,3 +47,65 @@ class Item extends ItemInput {
 
   final int id;
 }
+
+/// What is asked about a word. The names are stored in the database: do not rename them.
+enum Direction {
+  /// The word is shown, its translation is the answer.
+  recognize,
+
+  /// The translation is shown, the word is the answer.
+  recall,
+
+  /// The word is only heard, its translation is the answer.
+  listen,
+}
+
+/// When a card comes back. Days are local calendar day numbers, see `dayNumber`.
+class Progress {
+  const Progress({
+    this.step = 0,
+    this.streak = 0,
+    this.lapsed = false,
+    this.dueOn,
+    this.introducedOn,
+    this.lastOn,
+  });
+
+  /// Place on the ladder of intervals, 0 is before the first right answer.
+  final int step;
+
+  /// Right answers in a row, each on its own day.
+  final int streak;
+
+  /// Answered wrong and not yet right after that.
+  final bool lapsed;
+  final int? dueOn;
+
+  /// The day of the first answer, null for a new card.
+  final int? introducedOn;
+  final int? lastOn;
+}
+
+/// One question of a review session.
+class StudyCard {
+  const StudyCard({
+    required this.item,
+    required this.direction,
+    required this.language,
+    required this.progress,
+    required this.isTyped,
+  });
+
+  final Item item;
+  final Direction direction;
+
+  /// The hint language of the question and of its options.
+  final String language;
+  final Progress progress;
+
+  /// The answer is typed instead of being chosen from options.
+  final bool isTyped;
+}
+
+/// New cards a day until the user changes [Setting.newPerDay].
+const defaultNewPerDay = 20;
