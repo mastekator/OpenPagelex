@@ -103,6 +103,11 @@ class UnsupportedDatabaseException implements Exception {
   String toString() => 'UnsupportedDatabaseException: $message';
 }
 
+/// The file was made by a newer version of the app: an update opens it.
+class NewerDatabaseException extends UnsupportedDatabaseException {
+  const NewerDatabaseException(super.message);
+}
+
 /// Creates the schema in an empty database or brings an older one up to date.
 void migrate(Database db, {List<String> migrations = schemaMigrations}) {
   final appId = db.select('PRAGMA application_id').single.values.single;
@@ -115,10 +120,13 @@ void migrate(Database db, {List<String> migrations = schemaMigrations}) {
     throw const UnsupportedDatabaseException('not an OpenPagelex database');
   }
   if (version > migrations.length) {
-    throw UnsupportedDatabaseException(
+    throw NewerDatabaseException(
       'schema version $version is newer than the app',
     );
   }
+  // Before the first write: a damaged file opens fine and fails on a later read.
+  final check = db.select('PRAGMA quick_check(1)').single.values.single;
+  if (check != 'ok') throw UnsupportedDatabaseException('damaged: $check');
   for (var v = version; v < migrations.length; v++) {
     inTransaction(db, () {
       db.execute(migrations[v]);

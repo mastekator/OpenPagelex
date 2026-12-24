@@ -9,25 +9,51 @@ import 'ai/ai_keys.dart';
 import 'app.dart';
 import 'app_scope.dart';
 import 'data/languages.dart';
+import 'data/schema.dart';
 import 'data/store.dart';
+import 'screens/data_error.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   // Android 14 and older do not draw under the system bars by default.
   await SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
-  final folder = await getApplicationSupportDirectory();
   final languages = await rootBundle.loadString('assets/languages.json');
+  runApp(await startApp(Languages.parse(languages), _openDatabase));
+}
+
+Future<Database> _openDatabase() async {
+  final folder = await getApplicationSupportDirectory();
+  return sqlite3.open('${folder.path}/openpagelex.db');
+}
+
+/// The app, or an explanation if the user's data cannot be opened.
+Future<Widget> startApp(
+  Languages languages,
+  Future<Database> Function() openDatabase,
+) async {
   const keys = AiKeys();
-  runApp(
-    AppScope(
-      store: Store(
-        sqlite3.open('${folder.path}/openpagelex.db'),
-        now: DateTime.now,
+  Store store;
+  Widget home = const Home();
+  try {
+    store = Store(await openDatabase(), now: DateTime.now);
+  } catch (error, stack) {
+    FlutterError.reportError(
+      FlutterErrorDetails(
+        exception: error,
+        stack: stack,
+        library: 'openpagelex',
+        context: ErrorDescription('while opening the database'),
       ),
-      languages: Languages.parse(languages),
-      keys: keys,
-      ai: AiClient(http.Client(), keys),
-      child: const OpenPagelexApp(),
-    ),
+    );
+    // The app around the screen needs a store; nothing is written to this one.
+    store = Store(sqlite3.openInMemory(), now: DateTime.now);
+    home = DataError(isNewer: error is NewerDatabaseException);
+  }
+  return AppScope(
+    store: store,
+    languages: languages,
+    keys: keys,
+    ai: AiClient(http.Client(), keys),
+    child: OpenPagelexApp(home: home),
   );
 }

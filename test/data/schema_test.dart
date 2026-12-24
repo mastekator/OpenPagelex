@@ -121,30 +121,55 @@ void main() {
   });
 
   group('refuses and does not change', () {
-    void expectRefused() {
+    final newer = isA<NewerDatabaseException>();
+    // SQLite itself reports some kinds of damage.
+    final unusable = isNot(newer);
+
+    void expectRefused(
+      Matcher error, {
+      List<String> migrations = schemaMigrations,
+    }) {
       final before = File(path).readAsBytesSync();
       withFile(
-        (db) => expect(
-          () => migrate(db),
-          throwsA(isA<UnsupportedDatabaseException>()),
-        ),
+        (db) =>
+            expect(() => migrate(db, migrations: migrations), throwsA(error)),
       );
       expect(File(path).readAsBytesSync(), before);
+      expect(dir.listSync(), hasLength(1), reason: 'no files next to it');
     }
+
+    /// Many rows, so that the file has more pages than the ones read on opening.
+    void fill(List<String> migrations, String insert) => withFile((db) {
+      migrate(db, migrations: migrations);
+      db.execute(
+        'WITH RECURSIVE n (i) AS '
+        '(SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 5000) $insert',
+      );
+    });
+
+    /// Spoils the second half of the file, the beginning stays readable.
+    void spoil() {
+      final bytes = File(path).readAsBytesSync();
+      bytes.fillRange(bytes.length ~/ 2, bytes.length, 0xA5);
+      File(path).writeAsBytesSync(bytes);
+    }
+
+    const settings =
+        "INSERT INTO setting SELECT 'key' || i, 'made up value' FROM n";
 
     test('a file of another app', () {
       withFile((db) => db.execute('PRAGMA application_id = 42'));
-      expectRefused();
+      expectRefused(allOf(isA<UnsupportedDatabaseException>(), unusable));
     });
 
     test('a file with tables but without our mark', () {
       withFile((db) => db.execute(_first));
-      expectRefused();
+      expectRefused(allOf(isA<UnsupportedDatabaseException>(), unusable));
     });
 
     test('a file with a version but without our mark', () {
       withFile((db) => db.userVersion = 1);
-      expectRefused();
+      expectRefused(allOf(isA<UnsupportedDatabaseException>(), unusable));
     });
 
     test('a file of a newer version', () {
@@ -152,7 +177,38 @@ void main() {
         migrate(db);
         db.userVersion = schemaMigrations.length + 1;
       });
-      expectRefused();
+      expectRefused(newer);
+    });
+
+    test('a damaged file of a newer version, still as newer', () {
+      fill(schemaMigrations, settings);
+      withFile((db) => db.userVersion = schemaMigrations.length + 1);
+      spoil();
+      expectRefused(newer);
+    });
+
+    test('a file that is not a database', () {
+      File(path).writeAsStringSync('made up words ' * 1000);
+      expectRefused(unusable);
+    });
+
+    test('a file cut in half', () {
+      fill(schemaMigrations, settings);
+      final bytes = File(path).readAsBytesSync();
+      File(path).writeAsBytesSync(bytes.sublist(0, bytes.length ~/ 2));
+      expectRefused(unusable);
+    });
+
+    test('a file with damaged pages', () {
+      fill(schemaMigrations, settings);
+      spoil();
+      expectRefused(unusable);
+    });
+
+    test('a damaged file of an older version, before migrating it', () {
+      fill([_first], "INSERT INTO fruit SELECT 'blumo' || i FROM n");
+      spoil();
+      expectRefused(unusable, migrations: [_first, _second]);
     });
   });
 }
