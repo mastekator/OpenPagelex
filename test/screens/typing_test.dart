@@ -308,6 +308,17 @@ void main() {
       '⎵-',
       false,
     ),
+    // An apostrophe is not a letter.
+    ("lu'meta", 'lumeta', "Missing “'”", "Не хватает «'»", "'", false),
+    ('lumeta', "lu'meta", "Extra character “'”", "Лишний знак «'»", "'", true),
+    (
+      "lu'meta",
+      "l'umeta",
+      "You swapped “u” and “'”",
+      "Переставлены «u» и «'»",
+      "u'",
+      false,
+    ),
   ]) {
     testWidgets('typo: $typed for $right', (t) async {
       final semantics = t.ensureSemantics();

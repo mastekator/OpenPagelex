@@ -275,11 +275,16 @@ String typoReason(
 
 bool _isSpace(String text) => text.trim().isEmpty;
 
+final _letter = RegExp(r'\p{L}', unicode: true);
+
 /// The names are those of the messages in the arb files.
 String _kind(String text) => _isSpace(text)
     ? 'space'
     : normalizeAnswer(text) == '-'
     ? 'hyphen'
-    : 'letter';
+    : _letter.hasMatch(text)
+    ? 'letter'
+    : 'sign';
 
-int _order(String char) => ['letter', 'space', 'hyphen'].indexOf(_kind(char));
+int _order(String char) =>
+    ['letter', 'sign', 'space', 'hyphen'].indexOf(_kind(char));

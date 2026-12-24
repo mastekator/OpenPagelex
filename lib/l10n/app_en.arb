@@ -463,7 +463,7 @@
   "correctWithTypo": "Correct, with a typo",
   "correctSpelling": "Correct spelling:",
   "comesBackWithOptions": "It will come back in this session with answer options.",
-  "typoMissing": "{kind, select, space{Missing space} hyphen{Missing hyphen} other{Missing letter “{text}”}}",
+  "typoMissing": "{kind, select, space{Missing space} hyphen{Missing hyphen} letter{Missing letter “{text}”} other{Missing “{text}”}}",
   "@typoMissing": {
     "placeholders": {
       "kind": {
@@ -474,7 +474,7 @@
       }
     }
   },
-  "typoExtra": "{kind, select, space{Extra space} hyphen{Extra hyphen} other{Extra letter “{text}”}}",
+  "typoExtra": "{kind, select, space{Extra space} hyphen{Extra hyphen} letter{Extra letter “{text}”} other{Extra character “{text}”}}",
   "@typoExtra": {
     "placeholders": {
       "kind": {
