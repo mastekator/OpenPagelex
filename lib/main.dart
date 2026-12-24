@@ -1,18 +1,12 @@
-// Core widgets only: the UI library (Material, Cupertino) is chosen in the architecture ADR.
+import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 
+import 'app.dart';
+import 'app_scope.dart';
+
 void main() {
-  runApp(const OpenPagelexApp());
-}
-
-class OpenPagelexApp extends StatelessWidget {
-  const OpenPagelexApp({super.key});
-
-  @override
-  Widget build(BuildContext context) {
-    return const Directionality(
-      textDirection: TextDirection.ltr,
-      child: Center(child: Text('OpenPagelex')),
-    );
-  }
+  WidgetsFlutterBinding.ensureInitialized();
+  // Android 14 and older do not draw under the system bars by default.
+  SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
+  runApp(const AppScope(child: OpenPagelexApp()));
 }

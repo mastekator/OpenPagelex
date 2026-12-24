@@ -1,0 +1,357 @@
+import 'dart:math';
+
+import 'package:flutter/cupertino.dart';
+
+/// Every color in the app. Names match the design document, section 6.
+class AppColors {
+  const AppColors({
+    required this.brightness,
+    required this.bg,
+    required this.bgWork,
+    required this.surf,
+    required this.sheet,
+    required this.field,
+    required this.ink,
+    required this.ink2,
+    required this.line,
+    required this.hair,
+    required this.edge,
+    required this.track,
+    required this.off,
+    required this.pri,
+    required this.onPri,
+    required this.lip,
+    required this.link,
+    required this.onLink,
+    required this.linkSoft,
+    required this.good,
+    required this.onGood,
+    required this.bad,
+    required this.onBad,
+    required this.danger,
+    required this.warn,
+    required this.warnSoft,
+    required this.mark,
+    required this.onMark,
+    required this.blot,
+    required this.blotLo,
+    required this.pink,
+    required this.pinkLo,
+    required this.amber,
+    required this.amberLo,
+    required this.badge,
+    required this.onBadge,
+    required this.glass,
+    required this.scrim,
+    required this.rim,
+    required this.shadow,
+    required this.shadowButton,
+  });
+
+  final Brightness brightness;
+
+  /// Page of study screens and of work screens.
+  final Color bg, bgWork;
+
+  /// Cards and groups; sheets and dialogs; text fields.
+  final Color surf, sheet, field;
+
+  /// Main and secondary text.
+  final Color ink, ink2;
+
+  /// Field borders, group dividers, card outline (transparent in light).
+  final Color line, hair, edge;
+
+  /// Progress track; disabled button.
+  final Color track, off;
+
+  /// Main button, its text and its lower lip.
+  final Color pri, onPri, lip;
+  final Color link, onLink, linkSoft;
+  final Color good, onGood, bad, onBad;
+
+  /// Deletion and field errors.
+  final Color danger;
+
+  /// "The AI is not sure".
+  final Color warn, warnSoft;
+
+  /// Highlighted word in a text.
+  final Color mark, onMark;
+  final Color blot, blotLo, pink, pinkLo, amber, amberLo;
+  final Color badge, onBadge;
+
+  /// Bottom menu material; dimming under sheets; light upper rim of the main button.
+  final Color glass, scrim, rim;
+  final BoxShadow shadow, shadowButton;
+}
+
+const lightColors = AppColors(
+  brightness: Brightness.light,
+  bg: Color(0xFFC4EAFF),
+  bgWork: Color(0xFFEAF6FD),
+  surf: Color(0xFFFFFFFF),
+  sheet: Color(0xFFFFFFFF),
+  field: Color(0xFFFFFFFF),
+  ink: Color(0xFF14204F),
+  ink2: Color(0xFF3F4C82),
+  line: Color(0xFF5F76C0),
+  hair: Color(0xFFD3DEF2),
+  edge: Color(0x00000000),
+  track: Color(0xFF8CC6EA),
+  off: Color(0xFFD3DEF2),
+  pri: Color(0xFFFF7B2E),
+  onPri: Color(0xFF2A1000),
+  lip: Color(0xFFD95200),
+  link: Color(0xFF1E4AC9),
+  onLink: Color(0xFFFFFFFF),
+  linkSoft: Color(0xFFDFE9FF),
+  good: Color(0xFFA9EFC0),
+  onGood: Color(0xFF14204F),
+  bad: Color(0xFFFFBFD2),
+  onBad: Color(0xFF14204F),
+  danger: Color(0xFFB0103F),
+  warn: Color(0xFF7A4300),
+  warnSoft: Color(0xFFFFE6BD),
+  mark: Color(0xFFFFDF85),
+  onMark: Color(0xFF2A1000),
+  blot: Color(0xFF2F66F6),
+  blotLo: Color(0xFF1B45BE),
+  pink: Color(0xFFFF7FB2),
+  pinkLo: Color(0xFFD9508A),
+  amber: Color(0xFFFFB52E),
+  amberLo: Color(0xFFDE8B00),
+  badge: Color(0xFF2452D6),
+  onBadge: Color(0xFFFFFFFF),
+  glass: Color.from(alpha: .48, red: 1, green: 1, blue: 1),
+  scrim: Color.fromRGBO(12, 20, 60, .46),
+  rim: Color.fromRGBO(255, 255, 255, .38),
+  shadow: BoxShadow(
+    color: Color.fromRGBO(20, 32, 79, .22),
+    offset: Offset(0, 8),
+    blurRadius: 24,
+  ),
+  shadowButton: BoxShadow(
+    color: Color.fromRGBO(20, 32, 79, .4),
+    offset: Offset(0, 8),
+    blurRadius: 16,
+    spreadRadius: -6,
+  ),
+);
+
+const darkColors = AppColors(
+  brightness: Brightness.dark,
+  bg: Color(0xFF17215C),
+  bgWork: Color(0xFF121A4A),
+  surf: Color(0xFF304099),
+  sheet: Color(0xFF25327F),
+  field: Color(0xFF17215C),
+  ink: Color(0xFFF3F6FF),
+  ink2: Color(0xFFC9D3FC),
+  line: Color(0xFF8595EA),
+  hair: Color(0xFF5163BE),
+  edge: Color(0xFF8595EA),
+  track: Color(0xFF3A4AA8),
+  off: Color(0xFF3A4AA8),
+  pri: Color(0xFFFF9149),
+  onPri: Color(0xFF2A1000),
+  lip: Color(0xFFC9540F),
+  link: Color(0xFFB4C6FF),
+  onLink: Color(0xFF121A4A),
+  linkSoft: Color(0xFF3D4FB4),
+  good: Color(0xFF14695A),
+  onGood: Color(0xFFFFFFFF),
+  bad: Color(0xFF8F2B60),
+  onBad: Color(0xFFFFFFFF),
+  danger: Color(0xFFFFB5C9),
+  warn: Color(0xFFFFD08A),
+  warnSoft: Color(0xFF5A3A3E),
+  mark: Color(0xFF57456E),
+  onMark: Color(0xFFFFE3A8),
+  blot: Color(0xFF3F6DEE),
+  blotLo: Color(0xFF2F55CC),
+  pink: Color(0xFFFF7FB2),
+  pinkLo: Color(0xFFD9508A),
+  amber: Color(0xFFFFB52E),
+  amberLo: Color(0xFFDE8B00),
+  badge: Color(0xFFC9D8FF),
+  onBadge: Color(0xFF121A4A),
+  glass: Color.fromRGBO(34, 46, 120, .68),
+  scrim: Color.fromRGBO(5, 8, 32, .66),
+  rim: Color.fromRGBO(255, 255, 255, .38),
+  shadow: BoxShadow(
+    color: Color.fromRGBO(3, 6, 30, .6),
+    offset: Offset(0, 8),
+    blurRadius: 28,
+  ),
+  shadowButton: BoxShadow(
+    color: Color.fromRGBO(3, 6, 30, .6),
+    offset: Offset(0, 8),
+    blurRadius: 16,
+    spreadRadius: -6,
+  ),
+);
+
+/// Gives the current color table to everything below it.
+class AppTheme extends InheritedWidget {
+  const AppTheme({super.key, required this.colors, required super.child});
+
+  final AppColors colors;
+
+  static AppColors of(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<AppTheme>()!.colors;
+
+  @override
+  bool updateShouldNotify(AppTheme oldWidget) => colors != oldWidget.colors;
+}
+
+/// Spacing between things. Screen margins are [s16].
+abstract final class Space {
+  static const double s4 = 4, s8 = 8, s12 = 12, s16 = 16, s20 = 20, s24 = 24;
+  static const double s32 = 32;
+}
+
+abstract final class Sizes {
+  static const double touch = 44, button = 58, quietButton = 48, input = 50;
+  static const double row = 56, card = 62, navBar = 44, menu = 56;
+
+  /// Soft edge and blur of the translucent panels.
+  static const double softEdge = 12, blur = 10;
+}
+
+abstract final class Radii {
+  static const double study = 26, work = 16, mark = 6;
+
+  /// Hand-cut corners: about the same radius, never twice the same corner.
+  static const blobby = BorderRadius.only(
+    topLeft: Radius.elliptical(30, 28),
+    topRight: Radius.elliptical(26, 32),
+    bottomRight: Radius.elliptical(32, 26),
+    bottomLeft: Radius.elliptical(24, 30),
+  );
+  static const blobbyCard = BorderRadius.only(
+    topLeft: Radius.elliptical(28, 24),
+    topRight: Radius.elliptical(24, 30),
+    bottomRight: Radius.elliptical(30, 22),
+    bottomLeft: Radius.elliptical(22, 28),
+  );
+}
+
+/// Text styles without a color: text takes [AppColors.ink] unless told otherwise.
+/// Words, translations and answers never use Shantell Sans: its Cyrillic letters
+/// can be mistaken for Latin ones.
+abstract final class AppText {
+  static const _w800 = [FontVariation('wght', 800)];
+  static const _w700 = [FontVariation('wght', 700)];
+  static const _shantell = 'ShantellSans';
+
+  static const num = TextStyle(
+    fontFamily: _shantell,
+    fontVariations: _w800,
+    fontWeight: FontWeight.w800,
+    fontSize: 92,
+    height: .95,
+  );
+  static const largeTitle = TextStyle(
+    fontFamily: _shantell,
+    fontVariations: _w800,
+    fontWeight: FontWeight.w800,
+    fontSize: 30,
+    height: 1.15,
+  );
+  static const title = TextStyle(
+    fontFamily: _shantell,
+    fontVariations: _w800,
+    fontWeight: FontWeight.w800,
+    fontSize: 23,
+    height: 1.22,
+  );
+  static const button = TextStyle(
+    fontFamily: _shantell,
+    fontVariations: _w800,
+    fontWeight: FontWeight.w800,
+    fontSize: 20,
+    height: 1.2,
+  );
+  static const card = TextStyle(
+    fontFamily: _shantell,
+    fontVariations: _w700,
+    fontWeight: FontWeight.w700,
+    fontSize: 19,
+    height: 1.22,
+  );
+  static const wordXl = TextStyle(
+    fontSize: 29,
+    fontWeight: FontWeight.w700,
+    height: 1.2,
+  );
+  static const wordM = TextStyle(
+    fontSize: 20,
+    fontWeight: FontWeight.w700,
+    height: 1.28,
+  );
+  static const answer = TextStyle(
+    fontSize: 19,
+    fontWeight: FontWeight.w600,
+    height: 1.25,
+  );
+  static const headline = TextStyle(
+    fontSize: 17,
+    fontWeight: FontWeight.w600,
+    height: 1.3,
+  );
+  static const body = TextStyle(
+    fontSize: 17,
+    fontWeight: FontWeight.w400,
+    height: 1.38,
+  );
+  static const sub = TextStyle(
+    fontSize: 15,
+    fontWeight: FontWeight.w400,
+    height: 1.36,
+  );
+  static const foot = TextStyle(
+    fontSize: 13.5,
+    fontWeight: FontWeight.w400,
+    height: 1.4,
+  );
+  static const tab = TextStyle(
+    fontSize: 11.5,
+    fontWeight: FontWeight.w600,
+    height: 1.15,
+  );
+  static const reading = TextStyle(
+    fontSize: 20,
+    fontWeight: FontWeight.w400,
+    height: 1.62,
+  );
+}
+
+/// Limits the growth of screen titles and button labels, so that long words are
+/// not split in the middle: 1.7 times on a 393 pt wide screen, less on narrower.
+class DisplayTextScale extends StatelessWidget {
+  const DisplayTextScale({super.key, required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => MediaQuery.withClampedTextScaling(
+    maxScaleFactor: 1.7 * min(1, MediaQuery.widthOf(context) / 393),
+    child: child,
+  );
+}
+
+/// The same tokens for stock Cupertino parts: pickers, dialogs, text selection.
+CupertinoThemeData cupertinoTheme(AppColors c) => CupertinoThemeData(
+  brightness: c.brightness,
+  primaryColor: c.link,
+  primaryContrastingColor: c.onLink,
+  scaffoldBackgroundColor: c.bg,
+  barBackgroundColor: c.sheet,
+  textTheme: CupertinoTextThemeData(
+    primaryColor: c.link,
+    textStyle: const CupertinoThemeData().textTheme.textStyle
+        .merge(AppText.body)
+        .copyWith(color: c.ink, letterSpacing: 0),
+  ),
+);

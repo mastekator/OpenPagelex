@@ -12,5 +12,28 @@ import UIKit
 
   func didInitializeImplicitFlutterEngine(_ engineBridge: FlutterImplicitEngineBridge) {
     GeneratedPluginRegistrant.register(with: engineBridge.pluginRegistry)
+    FlutterEventChannel(
+      name: "openpagelex/reduce_transparency",
+      binaryMessenger: engineBridge.applicationRegistrar.messenger()
+    ).setStreamHandler(ReduceTransparencyHandler())
+  }
+}
+
+/// Flutter does not report "Reduce Transparency", so it is sent now and on every change.
+class ReduceTransparencyHandler: NSObject, FlutterStreamHandler {
+  private var observer: NSObjectProtocol?
+
+  func onListen(withArguments _: Any?, eventSink events: @escaping FlutterEventSink) -> FlutterError? {
+    events(UIAccessibility.isReduceTransparencyEnabled)
+    observer = NotificationCenter.default.addObserver(
+      forName: UIAccessibility.reduceTransparencyStatusDidChangeNotification, object: nil, queue: .main
+    ) { _ in events(UIAccessibility.isReduceTransparencyEnabled) }
+    return nil
+  }
+
+  func onCancel(withArguments _: Any?) -> FlutterError? {
+    if let observer { NotificationCenter.default.removeObserver(observer) }
+    observer = nil
+    return nil
   }
 }
