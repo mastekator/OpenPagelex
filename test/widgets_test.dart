@@ -221,6 +221,75 @@ void main() {
     });
   }
 
+  group('the title of the navigation line stays clear of the buttons', () {
+    /// The large title is not here, so [title] is found once.
+    Future<RenderParagraph> pumpBar(
+      WidgetTester t,
+      String title, {
+      Widget? leading,
+      Widget? trailing,
+      double width = 320,
+    }) async {
+      await pumpApp(
+        t,
+        width: width,
+        textScale: 3,
+        home: Align(
+          alignment: Alignment.topCenter,
+          child: NavBar(
+            title: title,
+            showTitle: true,
+            leading: leading,
+            trailing: trailing,
+          ),
+        ),
+      );
+      final text = t.getRect(find.text(title));
+      for (final button in find.byType(NavButton).evaluate()) {
+        final rect = t.getRect(find.byWidget(button.widget));
+        expect(
+          rect.center.dx < text.center.dx
+              ? text.left - rect.right
+              : rect.left - text.right,
+          greaterThanOrEqualTo(Space.s8 - .01),
+          reason: '$title, $width pt',
+        );
+      }
+      return t.renderObject(
+        find.descendant(of: find.text(title), matching: find.byType(RichText)),
+      );
+    }
+
+    for (final title in [longPhrase, longWord]) {
+      testWidgets('${title.length} characters', (t) async {
+        final back = NavButton.back('$title back');
+        final next = NavButton('$title next', onTap: () {});
+        for (final trailing in [next, null]) {
+          final text = await pumpBar(
+            t,
+            title,
+            leading: back,
+            trailing: trailing,
+          );
+          expect(text.didExceedMaxLines, isTrue);
+          expect(text.textScaler.scale(10), 15);
+        }
+      });
+    }
+
+    // On some of these widths a centered title ends right next to the button.
+    testWidgets('a short title', (t) async {
+      for (var width = 320.0; width <= 345; width++) {
+        await pumpBar(
+          t,
+          'Page',
+          width: width,
+          trailing: NavButton('Next', onTap: () {}),
+        );
+      }
+    });
+  });
+
   testWidgets('the back button says what it does', (t) async {
     final semantics = t.ensureSemantics();
     await pumpApp(

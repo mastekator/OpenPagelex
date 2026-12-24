@@ -34,18 +34,23 @@ class NavBar extends StatelessWidget {
           return Padding(
             padding: const EdgeInsets.symmetric(horizontal: Space.s8),
             child: NavigationToolbar(
-              middleSpacing: Space.s4,
+              // Counted only when the title overlaps a button, not when it
+              // stops right next to one. So the gap is the title's own padding.
+              middleSpacing: 0,
               leading: leading == null ? null : side(leading!),
               // The large title on the page is the one that is read aloud.
               middle: ExcludeSemantics(
                 child: AnimatedOpacity(
                   opacity: showTitle ? 1 : 0,
                   duration: const Duration(milliseconds: 200),
-                  child: Text(
-                    title,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: AppText.headline,
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: Space.s8),
+                    child: Text(
+                      title,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: AppText.headline,
+                    ),
                   ),
                 ),
               ),
