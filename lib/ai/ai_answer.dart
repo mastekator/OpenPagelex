@@ -3,38 +3,6 @@ import 'dart:convert';
 import '../data/models.dart';
 import '../study/answer_check.dart';
 
-/// A word read from the photos, to be checked by the user.
-class FoundWord extends ItemInput {
-  const FoundWord(
-    super.term, {
-    required super.translations,
-    required super.note,
-    required this.otherTranslations,
-    required this.doubt,
-  });
-
-  /// Hint language code to the different translations that came with repeats of the word.
-  final Map<String, List<String>> otherTranslations;
-
-  /// Why the AI is not sure about the word, in the main hint language.
-  final String? doubt;
-}
-
-class WordsAnswer {
-  const WordsAnswer({
-    required this.title,
-    required this.words,
-    required this.isComplete,
-  });
-
-  /// Empty if the AI did not suggest one.
-  final String title;
-  final List<FoundWord> words;
-
-  /// False if a part of the answer was cut off or could not be used.
-  final bool isComplete;
-}
-
 typedef TextAnswer = ({String text, String translation});
 
 /// What the model wrote. [isCut] means that it ran out of space.

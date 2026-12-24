@@ -26,6 +26,16 @@ import UIKit
       }
       UIApplication.shared.open(url) { result($0) }
     }
+    FlutterMethodChannel(
+      name: "openpagelex/screen",
+      binaryMessenger: engineBridge.applicationRegistrar.messenger()
+    ).setMethodCallHandler { call, result in
+      guard call.method == "keepOn", let isOn = call.arguments as? Bool else {
+        return result(FlutterMethodNotImplemented)
+      }
+      UIApplication.shared.isIdleTimerDisabled = isOn
+      result(nil)
+    }
   }
 }
 

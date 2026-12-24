@@ -4,6 +4,8 @@ import 'package:openpagelex/data/schema.dart';
 import 'package:openpagelex/data/store.dart';
 import 'package:sqlite3/sqlite3.dart';
 
+import '../helpers.dart';
+
 // All words are made up.
 void main() {
   late Database db;
@@ -371,5 +373,53 @@ void main() {
     // The store still works.
     store.createLesson('One', [const ItemInput('blumo')]);
     expect(count('item'), 1);
+  });
+
+  test('the words of a draft are read back after a restart', () {
+    final file = '${newFolder().path}/a.db';
+    const found = WordsAnswer(
+      title: 'Rain',
+      isComplete: false,
+      words: [
+        FoundWord(
+          'blumo',
+          translations: {'aa': 'a1'},
+          otherTranslations: {
+            'aa': ['a2', 'a3'],
+          },
+          note: 'rare',
+          doubt: 'blurred',
+        ),
+        FoundWord(
+          'dako',
+          translations: {},
+          otherTranslations: {},
+          note: '',
+          doubt: null,
+        ),
+      ],
+    );
+    final first = Store(sqlite3.open(file), now: () => DateTime(2030));
+    final draft = first.createDraft();
+    expect(first.draftWords(draft), isNull);
+    expect(first.drafts().single.wordCount, 0);
+    first
+      ..saveDraftWords(draft, found)
+      ..dispose();
+
+    final store = Store(sqlite3.open(file), now: () => DateTime(2030));
+    addTearDown(store.dispose);
+    expect(store.drafts().single.wordCount, 2);
+    final read = store.draftWords(draft)!;
+    expect((read.title, read.isComplete), ('Rain', false));
+    for (final (i, word) in read.words.indexed) {
+      final expected = found.words[i];
+      expect(
+        [word.term, word.note, word.doubt],
+        [expected.term, expected.note, expected.doubt],
+      );
+      expect(word.translations, expected.translations);
+      expect(word.otherTranslations, expected.otherTranslations);
+    }
   });
 }

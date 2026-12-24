@@ -17,7 +17,10 @@ import '../widgets/row_group.dart';
 import '../widgets/steps.dart';
 
 class AiSettingsScreen extends StatelessWidget {
-  const AiSettingsScreen({super.key});
+  const AiSettingsScreen({super.key, this.back});
+
+  /// Title of the previous screen, if it is not the settings.
+  final String? back;
 
   @override
   Widget build(BuildContext context) {
@@ -26,7 +29,7 @@ class AiSettingsScreen extends StatelessWidget {
       builder: (context, editor, form) => AppPage(
         title: l10n.aiTitle,
         work: true,
-        leading: NavButton.back(l10n.settings),
+        leading: NavButton.back(back ?? l10n.settings),
         footer: editor.hasSaved ?? true ? null : editor.saveButton(),
         children: [
           ...form,

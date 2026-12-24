@@ -1,4 +1,5 @@
 import 'package:flutter/cupertino.dart';
+import 'package:flutter/semantics.dart';
 
 import '../app_scope.dart';
 import '../data/models.dart';
@@ -47,7 +48,8 @@ class LessonsScreen extends StatelessWidget {
         // An empty one exists only while its first photo is being taken.
         final drafts = [
           for (final draft in store.drafts())
-            if (photos.of(draft.id).length case final count when count > 0)
+            if (photos.of(draft.id).length case final count
+                when count > 0 || draft.wordCount > 0)
               (draft: draft, photoCount: count),
         ];
         return AppPage(
@@ -72,7 +74,10 @@ class LessonsScreen extends StatelessWidget {
                   confirm: () => confirmDelete(
                     context,
                     title: l10n.deleteDraftQuestion,
-                    text: l10n.deleteDraftText,
+                    text: [
+                      if (photoCount > 0) l10n.deleteDraftText,
+                      if (draft.wordCount > 0) l10n.deleteDraftWords,
+                    ].join(' '),
                     action: l10n.delete,
                   ),
                   onDelete: () => store.deleteDraft(draft.id),
@@ -85,7 +90,9 @@ class LessonsScreen extends StatelessWidget {
                             '\u2068${lesson.title}\u2069',
                           ),
                         },
-                        subtitle: l10n.draftPhotos(photoCount),
+                        subtitle: draft.wordCount > 0
+                            ? l10n.draftWords(draft.wordCount)
+                            : l10n.draftPhotos(photoCount),
                         icon: 'pic',
                         onTap: () => openDraft(context, draft.id),
                       ),
@@ -115,8 +122,7 @@ class LessonsScreen extends StatelessWidget {
   }
 }
 
-/// A swipe to the left deletes, after a question. A screen reader user deletes a lesson from its
-/// menu, and a draft by deleting its photos.
+/// A swipe to the left deletes, after a question. A screen reader has an action for it.
 class _SwipeToDelete extends StatelessWidget {
   const _SwipeToDelete({
     required this.id,
@@ -148,7 +154,18 @@ class _SwipeToDelete extends StatelessWidget {
         decoration: BoxDecoration(color: c.bad, borderRadius: radius),
         child: AppIcon('bin', color: c.onBad),
       ),
-      child: child,
+      child: MergeSemantics(
+        child: Semantics(
+          customSemanticsActions: {
+            CustomSemanticsAction(
+              label: AppLocalizations.of(context).delete,
+            ): () async {
+              if (await confirm()) onDelete();
+            },
+          },
+          child: child,
+        ),
+      ),
     );
   }
 }
