@@ -165,8 +165,8 @@ class _AiRequestScreenState<T extends Object>
       };
     } finally {
       keepScreenOn(false);
-      // While a cancelled screen is closing it stays as it was.
-      if (mounted && !cancel.isCompleted) {
+      // While the screen is closing, cancelled or with an answer, it stays as it was.
+      if (mounted && !cancel.isCompleted && answer == null) {
         setState(() {
           _cancel = null;
           _failure = failure;
@@ -193,7 +193,10 @@ class _AiRequestScreenState<T extends Object>
           ),
         );
       }
-      setState(() => _failure = isFull ? _Problem.noSpace : _Problem.notSaved);
+      setState(() {
+        _cancel = null;
+        _failure = isFull ? _Problem.noSpace : _Problem.notSaved;
+      });
       return;
     }
     Navigator.pushAndRemoveUntil(

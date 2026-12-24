@@ -24,6 +24,11 @@ void main() {
       isTrue,
     );
     expect(isDiskFull(errorOf('INSERT INTO c VALUES (1)')), isFalse);
+    // An open database on a full disk: there is no space for its journal.
+    expect(
+      isDiskFull(SqliteException(extendedResultCode: 14, message: '')),
+      isTrue,
+    );
     expect(
       isDiskFull(const FileSystemException('', '', OSError('', 28))),
       isTrue,

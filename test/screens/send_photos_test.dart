@@ -260,6 +260,10 @@ void main() {
     await t.pump(const Duration(seconds: 1));
     expect(sent, hasLength(1));
     wait.complete(answer([word('aba')]));
+    await t.pump();
+    await t.pump(const Duration(milliseconds: 100));
+    // Not under the words that are opening either.
+    expect(find.text('Send'), findsNothing);
     await t.pumpAndSettle();
     expect(find.byType(CheckScreen), findsOneWidget);
   });
