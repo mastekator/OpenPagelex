@@ -83,7 +83,7 @@
   "rename": "Переименовать",
   "deleteLesson": "Удалить параграф",
   "deleteLessonQuestion": "Удалить «{title}»?",
-  "deleteLessonText": "{count, plural, =0{В нём нет слов.} one{Удалятся {count} слово и прогресс повторения.} few{Удалятся {count} слова и прогресс повторения.} many{Удалятся {count} слов и прогресс повторения.} other{Удалятся {count} слова и прогресс повторения.}}",
+  "deleteLessonText": "{count, plural, =0{В нём нет слов.} one{Удалится {count} слово и прогресс повторения.} few{Удалятся {count} слова и прогресс повторения.} many{Удалятся {count} слов и прогресс повторения.} other{Удалятся {count} слова и прогресс повторения.}}",
   "wordCount": "{count, plural, =0{Нет слов} one{{count} слово} few{{count} слова} many{{count} слов} other{{count} слова}}",
   "emptyLesson": "Здесь пока нет слов. Добавьте слово, чтобы его повторять.",
   "lessonName": "Название параграфа",
