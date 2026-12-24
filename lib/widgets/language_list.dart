@@ -1,3 +1,4 @@
+import 'package:flutter/gestures.dart';
 import 'package:flutter/widgets.dart';
 
 import '../app_scope.dart';
@@ -102,7 +103,6 @@ class HintLanguageRows extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final c = AppTheme.of(context);
     final l10n = AppLocalizations.of(context);
     final languages = AppScope.of(context).languages;
     return RowSurface(
@@ -139,26 +139,47 @@ class HintLanguageRows extends StatelessWidget {
                             ),
                             onTap: () => onRemove(language),
                           ),
-                          ReorderableDragStartListener(
-                            index: i,
-                            child: ConstrainedBox(
-                              constraints: const BoxConstraints(
-                                minWidth: Sizes.touch,
-                                minHeight: Sizes.touch,
-                              ),
-                              child: Center(
-                                widthFactor: 1,
-                                heightFactor: 1,
-                                child: AppIcon('drag', color: c.ink2),
-                              ),
-                            ),
-                          ),
+                          _DragHandle(i),
                         ],
                       ),
               ),
             ],
           );
         },
+      ),
+    );
+  }
+}
+
+/// Lifts the row [index] of the enclosing [ReorderableList].
+class _DragHandle extends StatelessWidget {
+  const _DragHandle(this.index);
+
+  final int index;
+
+  @override
+  Widget build(BuildContext context) {
+    final media = MediaQuery.of(context);
+    return MediaQuery(
+      // With an equal threshold the page sometimes scrolls before the row lifts.
+      data: media.copyWith(
+        gestureSettings: DeviceGestureSettings(
+          touchSlop: (media.gestureSettings.touchSlop ?? kTouchSlop) / 2,
+        ),
+      ),
+      child: ReorderableDragStartListener(
+        index: index,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(
+            minWidth: Sizes.touch,
+            minHeight: Sizes.touch,
+          ),
+          child: Center(
+            widthFactor: 1,
+            heightFactor: 1,
+            child: AppIcon('drag', color: AppTheme.of(context).ink2),
+          ),
+        ),
       ),
     );
   }
