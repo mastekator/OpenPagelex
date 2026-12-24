@@ -1,6 +1,7 @@
 import 'package:flutter/rendering.dart';
 import 'package:flutter/widgets.dart';
 
+import '../app_scope.dart';
 import '../theme/theme.dart';
 import 'glass.dart';
 import 'nav_bar.dart';
@@ -34,10 +35,52 @@ class AppPage extends StatefulWidget {
   State<AppPage> createState() => _AppPageState();
 }
 
-class _AppPageState extends State<AppPage> {
+class _AppPageState extends State<AppPage> with WidgetsBindingObserver {
   bool _above = false;
   bool _below = false;
   double _footerHeight = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  /// Only iPhone sends this, and to every live page at once.
+  @override
+  void handleStatusBarTap() {
+    final scroll = PrimaryScrollController.of(context);
+    if (!scroll.hasClients || !_isOnTop()) return;
+    if (AppScope.of(context).reduceMotion) {
+      scroll.jumpTo(0);
+    } else {
+      // The same motion as in CupertinoPageScaffold.
+      scroll.animateTo(
+        0,
+        duration: const Duration(milliseconds: 500),
+        curve: Curves.linearToEaseOut,
+      );
+    }
+  }
+
+  /// Whether a touch in the screen corner would reach this page: not on a
+  /// hidden tab and not under another screen.
+  bool _isOnTop() {
+    final page = context.findRenderObject();
+    final hits = HitTestResult();
+    WidgetsBinding.instance.hitTestInView(
+      hits,
+      Offset.zero,
+      View.of(context).viewId,
+    );
+    return hits.path.any((hit) => hit.target == page);
+  }
 
   bool _onMetrics(ScrollMetrics metrics) {
     if (metrics.axis != Axis.vertical) return false;
