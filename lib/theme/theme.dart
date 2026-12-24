@@ -327,8 +327,8 @@ abstract final class AppText {
   );
 }
 
-/// Limits the growth of screen titles and big buttons, so that long words are not
-/// split in the middle: 1.7 times on a 393 pt wide screen, less on narrower ones.
+/// Limits the growth of screen titles and button labels, so that long words are
+/// not split in the middle: 1.7 times on a 393 pt wide screen, less on narrower.
 class DisplayTextScale extends StatelessWidget {
   const DisplayTextScale({super.key, required this.child});
 

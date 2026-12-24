@@ -152,6 +152,34 @@ void main() {
     });
   }
 
+  for (final (width, limit) in [(320.0, 1.7 * 320 / 393), (393.0, 1.7)]) {
+    testWidgets('every kind of button limits its text growth, $width pt', (
+      t,
+    ) async {
+      await pumpApp(
+        t,
+        width: width,
+        textScale: 3,
+        home: Column(
+          children: [
+            for (final kind in AppButtonKind.values)
+              AppButton('Continue', kind: kind, onTap: () {}),
+          ],
+        ),
+      );
+      final texts = t.renderObjectList<RenderParagraph>(
+        find.descendant(
+          of: find.byType(AppButton),
+          matching: find.byType(RichText),
+        ),
+      );
+      expect(texts, hasLength(AppButtonKind.values.length));
+      for (final text in texts) {
+        expect(text.textScaler.scale(10), moreOrLessEquals(limit * 10));
+      }
+    });
+  }
+
   testWidgets('the back button says what it does', (t) async {
     final semantics = t.ensureSemantics();
     await pumpApp(

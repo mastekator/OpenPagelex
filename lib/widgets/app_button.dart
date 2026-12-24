@@ -99,7 +99,7 @@ class AppButton extends StatelessWidget {
               ),
             ),
     );
-    return raised ? DisplayTextScale(child: button) : button;
+    return DisplayTextScale(child: button);
   }
 }
 
