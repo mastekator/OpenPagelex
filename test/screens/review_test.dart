@@ -1,12 +1,16 @@
 import 'package:flutter/semantics.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
 import 'package:openpagelex/data/models.dart';
 import 'package:openpagelex/data/store.dart';
 import 'package:openpagelex/ink/ink_body.dart';
 import 'package:openpagelex/ink/ink_stage.dart';
 import 'package:openpagelex/screens/review.dart';
+import 'package:openpagelex/speech/speech.dart';
 import 'package:openpagelex/theme/theme.dart';
 import 'package:openpagelex/widgets/app_button.dart';
 import 'package:openpagelex/widgets/speak_button.dart';
@@ -51,6 +55,7 @@ void main() {
   Future<FakePhoneVoice> open(
     WidgetTester t, {
     FakePhoneVoice? voice,
+    Speech? speech,
     double textScale = 1,
     double width = 393,
     double height = 852,
@@ -61,6 +66,7 @@ void main() {
       t,
       store: store,
       voice: phone,
+      speech: speech,
       textScale: textScale,
       width: width,
       height: height,
@@ -309,6 +315,51 @@ void main() {
       await tapOn(t, find.bySemanticsLabel('Play again'));
       expect(phone.words, hasLength(2));
       await phone.started();
+    });
+
+    group('with the cloud voice only,', () {
+      Future<FakePhoneVoice> openWith(
+        WidgetTester t,
+        MockClientHandler respond,
+      ) async {
+        FlutterSecureStorage.setMockInitialValues({'voice': 'google key-1'});
+        keep(Direction.listen);
+        final phone = FakePhoneVoice(voices: []);
+        final speech = testSpeech(store, respond: respond);
+        await speech.setCloudOn(true);
+        return open(t, voice: phone, speech: speech);
+      }
+
+      testWidgets('a word is played', (t) async {
+        final phone = await openWith(t, (_) async => voiceAnswer());
+        expect(phone.played, hasLength(1));
+        await phone.finished('spoken');
+        await t.pumpAndSettle();
+        expect(text('Let’s keep it for later'), findsNothing);
+
+        await tapOn(t, text('I don’t know'));
+        await tapOn(t, inSession(find.byType(SpeakButton)));
+        expect(phone.played, hasLength(2));
+        await phone.finished('spoken');
+      });
+
+      for (final (name, respond) in <(String, MockClientHandler)>[
+        ('no network', (_) => throw http.ClientException('no network')),
+        ('429', (_) async => http.Response('', 429)),
+        ('a wrong key', (_) async => http.Response('', 403)),
+        ('no answer', (_) async => http.Response('', 500)),
+      ]) {
+        testWidgets('$name: the word is postponed', (t) async {
+          final phone = await openWith(t, respond);
+          expect(phone.played, isEmpty);
+          expect(text('Let’s keep it for later'), findsOneWidget);
+          expect(text('The voice did not answer'), findsOneWidget);
+          expect(left(), hasLength(4));
+          expect(left().every((card) => !card.progress.lapsed), isTrue);
+          await tapOn(t, text('Next'));
+          expect(progress(1, 3), findsOneWidget);
+        });
+      }
     });
   });
 

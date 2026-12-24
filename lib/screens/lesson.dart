@@ -195,7 +195,9 @@ class _LessonScreenState extends State<LessonScreen> {
                 padding: const EdgeInsets.only(bottom: Space.s8),
                 child: AppCard(
                   onTap: () => _editWord(item),
-                  trailing: hasVoice ?? false ? SpeakButton(item.term) : null,
+                  trailing: hasVoice ?? false
+                      ? SpeakButton(item.term, itemId: item.id)
+                      : null,
                   child: WordSummary(item, style: AppText.wordM),
                 ),
               ),

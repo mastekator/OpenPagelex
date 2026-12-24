@@ -40,14 +40,22 @@ void main() {
   WidgetsFlutterBinding.ensureInitialized();
   const languages = Languages([]);
   final store = Store(sqlite3.openInMemory(), now: DateTime.now);
+  final client = Client();
+  final folder = Directory.systemTemp.createTempSync();
   runApp(
     AppScope(
       store: store,
-      photos: DraftPhotos(Directory.systemTemp.createTempSync(), store),
+      photos: DraftPhotos(Directory('${folder.path}/drafts'), store),
       languages: languages,
       keys: const AiKeys(),
-      ai: AiClient(Client(), const AiKeys()),
-      speech: Speech(store, languages),
+      ai: AiClient(client, const AiKeys()),
+      speech: Speech(
+        store,
+        languages,
+        keys: const AiKeys(),
+        client: client,
+        folder: Directory('${folder.path}/voice'),
+      ),
       child: const OpenPagelexApp(home: _auto ? _Live() : _Gallery()),
     ),
   );
@@ -82,6 +90,7 @@ class _Gallery extends StatelessWidget {
           speech: scope.speech,
           hasVoice: scope.hasVoice,
           speechFailed: scope.speechFailed,
+          hasSystemVoice: scope.hasSystemVoice,
           reduceMotion: true,
           reduceTransparency: scope.reduceTransparency,
           child: Column(

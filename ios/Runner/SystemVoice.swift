@@ -1,12 +1,13 @@
 import AVFoundation
 import Flutter
 
-/// Reads words aloud with the voices of the iPhone. Every phrase has a number, and the app gets
-/// "started" and "finished" with it.
-class SystemVoice: NSObject, AVSpeechSynthesizerDelegate {
+/// Reads words aloud with the voices of the iPhone and plays recorded ones. Every phrase has a
+/// number, and the app gets "started" and "finished" with it.
+class SystemVoice: NSObject, AVSpeechSynthesizerDelegate, AVAudioPlayerDelegate {
   private let channel: FlutterMethodChannel
   private let synthesizer = AVSpeechSynthesizer()
-  private var current: (id: Int, utterance: AVSpeechUtterance)?
+  /// The source is an AVSpeechUtterance or an AVAudioPlayer, nil if there is nothing to play.
+  private var current: (id: Int, source: AnyObject?)?
 
   init(messenger: FlutterBinaryMessenger) {
     channel = FlutterMethodChannel(name: "openpagelex/speech", binaryMessenger: messenger)
@@ -38,6 +39,12 @@ class SystemVoice: NSObject, AVSpeechSynthesizerDelegate {
       else { return result(FlutterMethodNotImplemented) }
       result(nil)
       speak(id, text, voice)
+    case "play":
+      guard let phrase = call.arguments as? [String: Any], let id = phrase["id"] as? Int,
+        let path = phrase["path"] as? String
+      else { return result(FlutterMethodNotImplemented) }
+      result(nil)
+      play(id, path)
     case "stop":
       result(nil)
       end("interrupted")
@@ -49,25 +56,46 @@ class SystemVoice: NSObject, AVSpeechSynthesizerDelegate {
   private func speak(_ id: Int, _ text: String, _ voice: String) {
     let utterance = AVSpeechUtterance(string: text)
     utterance.voice = AVSpeechSynthesisVoice(identifier: voice)
-    current = (id, utterance)
-    synthesizer.stopSpeaking(at: .immediate)
-    let session = AVAudioSession.sharedInstance()
-    do {
-      // Heard with the ringer switched off; the music of other apps gets quieter meanwhile.
-      try session.setCategory(.playback, mode: .spokenAudio, options: .duckOthers)
-      try session.setActive(true)
-    } catch {
-      return end("failed")
-    }
+    guard begin(id, utterance) else { return }
     // Without this check the default voice would read the word.
     guard utterance.voice != nil else { return end("failed") }
     synthesizer.speak(utterance)
   }
 
-  private func end(_ result: String) {
-    guard let id = current?.id else { return }
+  private func play(_ id: Int, _ path: String) {
+    let player = try? AVAudioPlayer(contentsOf: URL(fileURLWithPath: path))
+    guard begin(id, player) else { return }
+    guard let player else { return end("damaged") }
+    player.delegate = self
+    guard player.play() else { return end("failed") }
+    channel.invokeMethod("started", arguments: [id])
+  }
+
+  /// Interrupts the previous phrase and takes the sound.
+  private func begin(_ id: Int, _ source: AnyObject?) -> Bool {
+    silence()
+    current = (id, source)
+    let session = AVAudioSession.sharedInstance()
+    do {
+      // Heard with the ringer switched off; the music of other apps gets quieter meanwhile.
+      try session.setCategory(.playback, mode: .spokenAudio, options: .duckOthers)
+      try session.setActive(true)
+      return true
+    } catch {
+      end("failed")
+      return false
+    }
+  }
+
+  private func silence() {
+    (current?.source as? AVAudioPlayer)?.stop()
     current = nil
     synthesizer.stopSpeaking(at: .immediate)
+  }
+
+  private func end(_ result: String) {
+    guard let id = current?.id else { return }
+    silence()
     // Gives the music its volume back.
     try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
     channel.invokeMethod("finished", arguments: [id, result])
@@ -82,7 +110,7 @@ class SystemVoice: NSObject, AVSpeechSynthesizerDelegate {
 
   func speechSynthesizer(_: AVSpeechSynthesizer, didStart utterance: AVSpeechUtterance) {
     DispatchQueue.main.async {
-      guard let current = self.current, current.utterance === utterance else { return }
+      guard let current = self.current, current.source === utterance else { return }
       self.channel.invokeMethod("started", arguments: [current.id])
     }
   }
@@ -95,9 +123,17 @@ class SystemVoice: NSObject, AVSpeechSynthesizerDelegate {
     onEnd(utterance, "interrupted")
   }
 
-  private func onEnd(_ utterance: AVSpeechUtterance, _ result: String) {
+  func audioPlayerDidFinishPlaying(_ player: AVAudioPlayer, successfully isWhole: Bool) {
+    onEnd(player, isWhole ? "spoken" : "damaged")
+  }
+
+  func audioPlayerDecodeErrorDidOccur(_ player: AVAudioPlayer, error: Error?) {
+    onEnd(player, "damaged")
+  }
+
+  private func onEnd(_ source: AnyObject, _ result: String) {
     DispatchQueue.main.async {
-      if self.current?.utterance === utterance { self.end(result) }
+      if self.current?.source === source { self.end(result) }
     }
   }
 }

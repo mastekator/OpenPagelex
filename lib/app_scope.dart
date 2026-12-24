@@ -95,6 +95,7 @@ class _AppScopeState extends State<AppScope> with WidgetsBindingObserver {
       speech: widget.speech,
       hasVoice: widget.speech.hasVoice,
       speechFailed: widget.speech.hasFailed,
+      hasSystemVoice: widget.speech.hasSystemVoice,
       // iPhone sets the first flag, Android the second.
       reduceMotion: system.reduceMotion || system.disableAnimations,
       reduceTransparency: _reduceTransparency,
@@ -116,6 +117,7 @@ class AppScopeData extends InheritedWidget {
     required this.speech,
     required this.hasVoice,
     required this.speechFailed,
+    required this.hasSystemVoice,
     required this.reduceMotion,
     required this.reduceTransparency,
     required super.child,
@@ -141,6 +143,9 @@ class AppScopeData extends InheritedWidget {
 
   /// See [Speech.hasFailed].
   final bool speechFailed;
+
+  /// See [Speech.hasSystemVoice].
+  final bool? hasSystemVoice;
   final bool reduceMotion;
   final bool reduceTransparency;
 
@@ -156,6 +161,7 @@ class AppScopeData extends InheritedWidget {
       speech != oldWidget.speech ||
       hasVoice != oldWidget.hasVoice ||
       speechFailed != oldWidget.speechFailed ||
+      hasSystemVoice != oldWidget.hasSystemVoice ||
       reduceMotion != oldWidget.reduceMotion ||
       reduceTransparency != oldWidget.reduceTransparency;
 }

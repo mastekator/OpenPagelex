@@ -131,92 +131,100 @@ class _WordEditorState extends State<_WordEditor> {
     final l10n = AppLocalizations.of(context);
     final word = widget.word;
     final main = _translations.keys.first;
-    final hasVoice = AppScope.of(context).hasVoice;
+    final AppScopeData(:hasVoice, :hasSystemVoice) = AppScope.of(context);
     return ListenableBuilder(
       listenable: Listenable.merge([_term, ..._translations.values, _note]),
-      builder: (context, _) => PopScope(
-        canPop: !_edited,
-        onPopInvokedWithResult: (didPop, _) {
-          if (!didPop) _leave();
-        },
-        child: AppSheet(
-          bar: NavBar(
-            leading: NavButton(
-              l10n.cancel,
-              onTap: () => Navigator.maybePop(context),
+      builder: (context, _) {
+        final term = _term.text.trim();
+        // An edited word is not saved yet.
+        final itemId = word is Item && word.term == term ? word.id : null;
+        final canSpeak = itemId == null ? hasSystemVoice : hasVoice;
+        return PopScope(
+          canPop: !_edited,
+          onPopInvokedWithResult: (didPop, _) {
+            if (!didPop) _leave();
+          },
+          child: AppSheet(
+            bar: NavBar(
+              leading: NavButton(
+                l10n.cancel,
+                onTap: () => Navigator.maybePop(context),
+              ),
+              title: l10n.word,
+              showTitle: true,
+              trailing: NavButton(
+                l10n.done,
+                strong: true,
+                onTap: _canSave ? _save : null,
+              ),
             ),
-            title: l10n.word,
-            showTitle: true,
-            trailing: NavButton(
-              l10n.done,
-              strong: true,
-              onTap: _canSave ? _save : null,
-            ),
-          ),
-          children: [
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.end,
-              children: [
-                Expanded(
+            children: [
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  Expanded(
+                    child: AppField(
+                      label: _learning.label,
+                      controller: _term,
+                      language: _learning,
+                      strong: true,
+                      autocorrect: false,
+                      autofocus: word == null,
+                      next: true,
+                    ),
+                  ),
+                  if ((canSpeak ?? false) && _canSave)
+                    SpeakButton(term, itemId: itemId),
+                ],
+              ),
+              for (final MapEntry(key: code, value: controller)
+                  in _translations.entries)
+                Focus(
+                  canRequestFocus: false,
+                  skipTraversal: true,
+                  onFocusChange: (focused) {
+                    if (code == main && !focused) {
+                      setState(() => _mainVisited = true);
+                    }
+                  },
                   child: AppField(
-                    label: _learning.label,
-                    controller: _term,
-                    language: _learning,
-                    strong: true,
+                    label: code == main
+                        ? l10n.mainLanguage(controller.language.label)
+                        : controller.language.label,
+                    controller: controller,
+                    language: controller.language,
                     autocorrect: false,
-                    autofocus: word == null,
                     next: true,
+                    error:
+                        code == main &&
+                            _mainVisited &&
+                            controller.text.trim().isEmpty
+                        ? l10n.noMainTranslation
+                        : null,
                   ),
                 ),
-                if ((hasVoice ?? false) && _canSave)
-                  SpeakButton(_term.text.trim()),
-              ],
-            ),
-            for (final MapEntry(key: code, value: controller)
-                in _translations.entries)
-              Focus(
-                canRequestFocus: false,
-                skipTraversal: true,
-                onFocusChange: (focused) {
-                  if (code == main && !focused) {
-                    setState(() => _mainVisited = true);
-                  }
-                },
-                child: AppField(
-                  label: code == main
-                      ? l10n.mainLanguage(controller.language.label)
-                      : controller.language.label,
-                  controller: controller,
-                  language: controller.language,
-                  autocorrect: false,
-                  next: true,
-                  error:
-                      code == main &&
-                          _mainVisited &&
-                          controller.text.trim().isEmpty
-                      ? l10n.noMainTranslation
-                      : null,
+              AppField(
+                label: l10n.note,
+                controller: _note,
+                placeholder: l10n.optional,
+              ),
+              if (word is Item)
+                Text(
+                  l10n.progressStays,
+                  style: AppText.foot.copyWith(
+                    color: AppTheme.of(context).ink2,
+                  ),
                 ),
-              ),
-            AppField(
-              label: l10n.note,
-              controller: _note,
-              placeholder: l10n.optional,
-            ),
-            if (word is Item)
-              Text(
-                l10n.progressStays,
-                style: AppText.foot.copyWith(color: AppTheme.of(context).ink2),
-              ),
-            if (word != null)
-              AppButton(
-                l10n.deleteWord,
-                kind: AppButtonKind.danger,
-                onTap: () => _delete(word),
-              ),
-          ],
-        ),
-      ),
+              if (word != null)
+                AppButton(
+                  l10n.deleteWord,
+                  kind: AppButtonKind.danger,
+                  onTap: () => _delete(word),
+                ),
+            ],
+          ),
+        );
+      },
     );
   }
 }

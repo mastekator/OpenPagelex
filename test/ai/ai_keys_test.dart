@@ -57,6 +57,18 @@ void main() {
     expect(await keys.read(KeySlot.voice), 'key-1');
   });
 
+  test('the key of the voice is of no use without the consent', () async {
+    await keys.write(KeySlot.voice, 'key-1');
+    expect(await keys.readVoice('one'), isNull);
+    await keys.writeVoice('one', ' key-1\n');
+    expect(await keys.readVoice('one'), 'key-1');
+    // Another provider needs another consent.
+    expect(await keys.readVoice('on'), isNull);
+    expect(await keys.readVoice('two'), isNull);
+    await keys.delete(KeySlot.voice);
+    expect(await keys.readVoice('one'), isNull);
+  });
+
   test('a key the phone cannot read counts as missing', () async {
     await keys.write(KeySlot.google, 'key-1');
     isBroken = true;

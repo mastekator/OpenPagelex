@@ -23,7 +23,11 @@ Future<void> main() async {
   await SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
   final languages = await rootBundle.loadString('assets/languages.json');
   runApp(
-    await startApp(Languages.parse(languages), _openDatabase, _openPhotos),
+    await startApp(
+      Languages.parse(languages),
+      _openDatabase,
+      getApplicationSupportDirectory,
+    ),
   );
 }
 
@@ -32,36 +36,29 @@ Future<Database> _openDatabase() async {
   return sqlite3.open('${folder.path}/openpagelex.db');
 }
 
-Future<Directory> _openPhotos() async {
-  final folder = await getApplicationSupportDirectory();
-  return Directory('${folder.path}/drafts');
-}
-
 /// The app, or an explanation if the user's data cannot be opened.
 Future<Widget> startApp(
   Languages languages,
   Future<Database> Function() openDatabase,
-  Future<Directory> Function() openPhotos,
+  Future<Directory> Function() openFolder,
 ) async {
   const keys = AiKeys();
+  final client = http.Client();
+  Directory folder;
   Store store;
-  DraftPhotos photos;
   Widget home = const Home();
   try {
-    final folder = await openPhotos();
+    folder = await openFolder();
     store = Store(await openDatabase(), now: DateTime.now);
-    photos = DraftPhotos(folder, store);
   } catch (error, stack) {
     _report(error, stack, 'while opening the database');
     // The app around the screen needs a store; nothing is written to this one.
     store = Store(sqlite3.openInMemory(), now: DateTime.now);
-    // Not the real folder: to an empty store every photo in it is an extra one.
-    photos = DraftPhotos(
-      Directory('${Directory.systemTemp.path}/no-drafts'),
-      store,
-    );
+    // Not the real folder: to an empty store every file in it is an extra one.
+    folder = Directory('${Directory.systemTemp.path}/no-data');
     home = DataError(isNewer: error is NewerDatabaseException);
   }
+  final photos = DraftPhotos(Directory('${folder.path}/drafts'), store);
   try {
     await photos.restore();
   } catch (error, stack) {
@@ -72,8 +69,14 @@ Future<Widget> startApp(
     photos: photos,
     languages: languages,
     keys: keys,
-    ai: AiClient(http.Client(), keys),
-    speech: Speech(store, languages),
+    ai: AiClient(client, keys),
+    speech: Speech(
+      store,
+      languages,
+      keys: keys,
+      client: client,
+      folder: Directory('${folder.path}/voice'),
+    ),
     child: OpenPagelexApp(home: home),
   );
 }

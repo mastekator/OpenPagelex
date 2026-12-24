@@ -437,6 +437,7 @@ void main() {
             speech: testSpeech(store),
             hasVoice: true,
             speechFailed: false,
+            hasSystemVoice: true,
             reduceMotion: false,
             reduceTransparency: reduce,
             child: Glass(

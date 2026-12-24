@@ -173,67 +173,83 @@ class AiClient {
     String key, {
     Map<String, Object>? body,
     required Future<void>? cancel,
-  }) async {
-    // Anything else cannot be a key, and Dart would repeat it in the text of an error.
-    if (!_keyPattern.hasMatch(key)) throw const AiException(AiFailure.wrongKey);
+  }) => sendRequest(
+    _http,
+    method,
+    Uri.parse('${provider.url}$path'),
+    key: key,
+    headers: {'authorization': 'Bearer $key', ...provider.headers},
+    body: body,
+    timeLimit: timeLimit,
+    cancel: cancel,
+  );
+}
 
-    final abort = Completer<void>();
-    AiFailure? stopped;
-    void stop(AiFailure reason) {
-      if (abort.isCompleted) return;
-      stopped = reason;
-      abort.complete();
-    }
+/// Sends one request and returns the body of a good answer. [headers] carry the [key], which is
+/// also given apart to be checked.
+///
+/// Throws an [AiException] and nothing else.
+Future<String> sendRequest(
+  http.Client client,
+  String method,
+  Uri url, {
+  required String key,
+  required Map<String, String> headers,
+  Map<String, Object>? body,
+  required Duration timeLimit,
+  Future<void>? cancel,
+}) async {
+  // Anything else cannot be a key, and Dart would repeat it in the text of an error.
+  if (!_keyPattern.hasMatch(key)) throw const AiException(AiFailure.wrongKey);
 
-    unawaited(cancel?.then((_) => stop(AiFailure.cancelled)));
-    // Lets a cancel that has already happened stop the request before anything is sent.
-    await Future<void>.value();
-    if (stopped case final reason?) throw AiException(reason);
-
-    final request =
-        http.AbortableRequest(
-            method,
-            Uri.parse('${provider.url}$path'),
-            abortTrigger: abort.future,
-          )
-          // A redirect could take the key to another address.
-          ..followRedirects = false
-          ..headers.addAll({
-            'authorization': 'Bearer $key',
-            ...provider.headers,
-          });
-    if (body != null) {
-      request
-        ..headers['content-type'] = 'application/json'
-        ..bodyBytes = utf8.encode(jsonEncode(body));
-    }
-
-    final timer = Timer(timeLimit, () => stop(AiFailure.noAnswer));
-    final http.Response response;
-    try {
-      response = await Future.any([
-        _http.send(request).then(http.Response.fromStream),
-        // The client does not notice an abort while it is still connecting.
-        abort.future.then((_) => throw http.RequestAbortedException()),
-      ]);
-    } on Exception {
-      throw AiException(stopped ?? AiFailure.noNetwork);
-    } finally {
-      timer.cancel();
-    }
-
-    final text = utf8.decode(response.bodyBytes, allowMalformed: true);
-    final failure = switch (response.statusCode) {
-      200 => null,
-      401 || 403 => AiFailure.wrongKey,
-      // Google answers this way to a wrong key.
-      400 when text.toLowerCase().contains('api key') => AiFailure.wrongKey,
-      402 || 429 => AiFailure.limit,
-      _ => AiFailure.noAnswer,
-    };
-    if (failure != null) throw AiException(failure);
-    return text;
+  final abort = Completer<void>();
+  AiFailure? stopped;
+  void stop(AiFailure reason) {
+    if (abort.isCompleted) return;
+    stopped = reason;
+    abort.complete();
   }
+
+  unawaited(cancel?.then((_) => stop(AiFailure.cancelled)));
+  // Lets a cancel that has already happened stop the request before anything is sent.
+  await Future<void>.value();
+  if (stopped case final reason?) throw AiException(reason);
+
+  final request = http.AbortableRequest(method, url, abortTrigger: abort.future)
+    // A redirect could take the key to another address.
+    ..followRedirects = false
+    ..headers.addAll(headers);
+  if (body != null) {
+    request
+      ..headers['content-type'] = 'application/json'
+      ..bodyBytes = utf8.encode(jsonEncode(body));
+  }
+
+  final timer = Timer(timeLimit, () => stop(AiFailure.noAnswer));
+  final http.Response response;
+  try {
+    response = await Future.any([
+      client.send(request).then(http.Response.fromStream),
+      // The client does not notice an abort while it is still connecting.
+      abort.future.then((_) => throw http.RequestAbortedException()),
+    ]);
+  } on Exception {
+    throw AiException(stopped ?? AiFailure.noNetwork);
+  } finally {
+    timer.cancel();
+  }
+
+  final text = utf8.decode(response.bodyBytes, allowMalformed: true);
+  final failure = switch (response.statusCode) {
+    200 => null,
+    401 || 403 => AiFailure.wrongKey,
+    // Google answers this way to a wrong key.
+    400 when text.toLowerCase().contains('api key') => AiFailure.wrongKey,
+    402 || 429 => AiFailure.limit,
+    _ => AiFailure.noAnswer,
+  };
+  if (failure != null) throw AiException(failure);
+  return text;
 }
 
 final _keyPattern = RegExp(r'^[\x21-\x7E]+$');

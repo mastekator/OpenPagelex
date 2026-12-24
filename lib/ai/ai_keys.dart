@@ -26,5 +26,18 @@ class AiKeys {
   Future<void> write(KeySlot slot, String key) =>
       _storage.write(key: slot.name, value: key.trim());
 
+  /// The key of the voice if the user has agreed to send words to [provider]. The key and the
+  /// consent are one record: they appear and disappear together.
+  Future<String?> readVoice(String provider) async {
+    final record = await read(KeySlot.voice);
+    return record != null && record.startsWith('$provider ')
+        ? record.substring(provider.length + 1)
+        : null;
+  }
+
+  /// To be called only after the user has agreed.
+  Future<void> writeVoice(String provider, String key) =>
+      write(KeySlot.voice, '$provider ${key.trim()}');
+
   Future<void> delete(KeySlot slot) => _storage.delete(key: slot.name);
 }

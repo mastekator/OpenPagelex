@@ -89,11 +89,16 @@ class _ReviewScreenState extends State<ReviewScreen> {
 
   Future<void> _play() async {
     final card = _card;
-    final result = await AppScope.of(context).speech
-        .speak(card.item.term, owner: ModalRoute.of(context));
+    final result = await AppScope.of(context).speech.speak(
+      card.item.term,
+      itemId: card.item.id,
+      owner: ModalRoute.of(context),
+    );
     if (!mounted || card != _card || _result != null) return;
+    if (result == SpeechResult.spoken || result == SpeechResult.interrupted) {
+      return;
+    }
     final isGone = result == SpeechResult.noVoice;
-    if (!isGone && result != SpeechResult.failed) return;
     setState(() {
       _result = _Result.postponed;
       _isVoiceGone = isGone;
@@ -430,7 +435,7 @@ class _Question extends StatelessWidget {
               Expanded(
                 child: Semantics(key: textKey, container: true, child: text),
               ),
-              if (hasSpeakButton) SpeakButton(item.term),
+              if (hasSpeakButton) SpeakButton(item.term, itemId: item.id),
             ],
           ),
           if (isSecret && result == null) _PlayButton(onTap: onPlay),
@@ -764,7 +769,11 @@ class _AnswerPanel extends StatelessWidget {
                               ),
                             ),
                             if (hasVoice ?? false)
-                              SpeakButton(item.term, color: colors.text),
+                              SpeakButton(
+                                item.term,
+                                itemId: item.id,
+                                color: colors.text,
+                              ),
                           ],
                         ),
                       Translations(item, color: colors.text),
