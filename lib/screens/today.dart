@@ -192,9 +192,11 @@ class _Pool extends StatelessWidget {
                     width: blotWidth,
                   ),
                   if (isInside)
+                    // Between the mouth and the bottom edge at any size of the blot.
                     Positioned(
                       left: blotWidth * .16,
                       right: blotWidth * .16,
+                      top: blotWidth * .46,
                       bottom: blotWidth * .15,
                       child: _Number(
                         count,
@@ -220,7 +222,7 @@ class _Pool extends StatelessWidget {
   }
 }
 
-/// Never wraps: with a very large text it gets as wide as its place.
+/// Never wraps: shrinks to fit its place.
 class _Number extends StatelessWidget {
   const _Number(this.count, {required this.style, this.color});
 
@@ -237,6 +239,7 @@ class _Number extends StatelessWidget {
       excludeSemantics: true,
       child: FittedBox(
         fit: BoxFit.scaleDown,
+        alignment: Alignment.bottomCenter,
         child: Column(
           children: [
             Text('$count', style: style.copyWith(color: color)),

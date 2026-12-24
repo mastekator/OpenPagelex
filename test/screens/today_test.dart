@@ -205,6 +205,37 @@ void main() {
     });
   }
 
+  for (final (perDay, width, scale) in [
+    (8, 393.0, 1.0),
+    (24, 393.0, 1.2),
+    (24, 320.0, 1.0),
+    (132, 430.0, 1.0),
+    (132, 320.0, 1.2),
+  ]) {
+    testWidgets('$perDay cards never cover the face, $width x$scale', (
+      t,
+    ) async {
+      final store = readyStore();
+      store.setSetting(Setting.newPerDay, '$perDay');
+      store.createLesson('Lesson 1', words(50));
+      await pumpApp(t, store: store, width: width, textScale: scale);
+      for (var left = perDay; left >= perDay * .75; left--) {
+        final Blot(:pose, width: size) = blot(t);
+        final place = t.getRect(find.byWidget(blot(t)));
+        final number = t.getRect(find.text('$left').first);
+        // The painter draws in 1/120 of the width, 3 below the center; the line of the closed
+        // mouth ends 6.2 below its corners.
+        double y(double y) => place.center.dy + (y + 3) * size / 120;
+        expect(pose.open, 0);
+        expect(number.top, greaterThan(y(pose.mouthY + 6.2)), reason: '$left');
+        expect(number.top, greaterThan(y(pose.eyeY + pose.eyeR)));
+        expect(t.getRect(find.text('cards')).bottom, lessThan(place.bottom));
+        answer(store, 1);
+        await t.pumpAndSettle();
+      }
+    });
+  }
+
   testWidgets('titles stop growing with a very large text', (t) async {
     final store = readyStore()..createLesson('Lesson 1', words(1));
     await pumpApp(t, store: store, width: 393, height: 852, textScale: 3);

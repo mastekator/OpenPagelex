@@ -52,7 +52,7 @@ class InkPose {
   /// number is inside the blot, the face is small and high.
   factory InkPose.day(double left, {required bool numberOutside}) {
     final done = 1 - left.clamp(0.0, 1.0);
-    final g = numberOutside ? 1.0 : (done / .3).clamp(0.0, 1.0);
+    final g = numberOutside ? 1.0 : 0.0;
     final y = _lerp(36, 53, g) - 63;
     return InkPose(
       egg: 1 - done,
