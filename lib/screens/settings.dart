@@ -147,14 +147,19 @@ class _NewPerDayWheelState extends State<_NewPerDayWheel> {
         final row = MediaQuery.textScalerOf(context).scale(36);
         return SizedBox(
           height: row * 5,
-          child: CupertinoPicker(
-            scrollController: _wheel,
-            itemExtent: row,
-            onSelectedItemChanged: (i) => widget.onChanged(i * _step),
-            children: [
-              for (var i = 0; i <= _last; i++)
-                Center(child: Text('${i * _step}', style: AppText.wordM)),
-            ],
+          child: MergeSemantics(
+            child: Semantics(
+              label: AppLocalizations.of(context).newPerDay,
+              child: CupertinoPicker(
+                scrollController: _wheel,
+                itemExtent: row,
+                onSelectedItemChanged: (i) => widget.onChanged(i * _step),
+                children: [
+                  for (var i = 0; i <= _last; i++)
+                    Center(child: Text('${i * _step}', style: AppText.wordM)),
+                ],
+              ),
+            ),
           ),
         );
       },

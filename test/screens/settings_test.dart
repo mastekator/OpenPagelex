@@ -171,6 +171,29 @@ void main() {
       expect(value(t, 'New cards per day'), '100');
     });
 
+    testWidgets('the wheel can be turned by a screen reader', (t) async {
+      final semantics = t.ensureSemantics();
+      final store = await open(t);
+      await tapOn(t, row('New cards per day'));
+      final wheel = find.semantics.byPredicate(
+        (node) =>
+            !node.isMergedIntoParent && node.getSemanticsData().value == '20',
+      );
+      expect(
+        wheel,
+        isSemantics(
+          label: 'New cards per day',
+          hasIncreaseAction: true,
+          hasDecreaseAction: true,
+        ),
+      );
+      t.semantics.increase(wheel);
+      await t.pumpAndSettle();
+      await tapOn(t, find.text('Done'));
+      expect(store.newPerDay, 25);
+      semantics.dispose();
+    });
+
     testWidgets('a value between the steps starts at the closest one', (
       t,
     ) async {

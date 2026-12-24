@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:flutter/widgets.dart';
 
 import '../theme/theme.dart';
@@ -81,8 +83,8 @@ class AppRow extends StatelessWidget {
   final String title;
   final String? subtitle;
 
-  /// Current value on the right, at most half of the row; with very large text it
-  /// moves under the title.
+  /// Current value on the right, at most half of the row; with very large text or when
+  /// it would split a word of the title it moves under the title.
   final String? value;
   final String? icon;
 
@@ -99,47 +101,86 @@ class AppRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = AppTheme.of(context);
-    final sub = AppText.sub.copyWith(color: c.ink2);
-    final valueBelow = MediaQuery.textScalerOf(context).scale(1) > 1.6;
     final row = Container(
       constraints: const BoxConstraints(minHeight: Sizes.row),
       padding: const EdgeInsets.symmetric(vertical: Space.s12),
-      child: LayoutBuilder(
-        builder: (context, box) => Row(
-          spacing: Space.s12,
-          children: [
-            if (icon case final icon?) AppIcon(icon, color: c.link),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    title,
-                    style: strong || subtitle != null ? AppText.headline : null,
-                  ),
-                  if (subtitle case final subtitle?) Text(subtitle, style: sub),
-                  if (value case final value? when valueBelow)
-                    Text(value, style: sub),
-                ],
-              ),
+      child: Row(
+        spacing: Space.s12,
+        children: [
+          if (icon case final icon?) AppIcon(icon, color: c.link),
+          Expanded(
+            child: LayoutBuilder(
+              builder: (context, box) => _texts(context, box.maxWidth),
             ),
-            if (value case final value? when !valueBelow)
-              ConstrainedBox(
-                constraints: BoxConstraints(maxWidth: box.maxWidth / 2),
-                child: Text(value, textAlign: TextAlign.end, style: sub),
-              ),
-            if (trailing case final trailing?)
-              trailing
-            else if (selected ?? false)
-              AppIcon('ok', color: c.link)
-            else if (selected == null && onTap != null)
-              AppIcon('chevron_right', color: c.ink2),
-          ],
-        ),
+          ),
+          if (trailing case final trailing?)
+            trailing
+          else if (selected ?? false)
+            AppIcon('ok', color: c.link)
+          else if (selected == null && onTap != null)
+            AppIcon('chevron_right', color: c.ink2),
+        ],
       ),
     );
     return onTap == null
         ? Semantics(container: true, child: row)
         : Pressable(onTap: onTap, selected: selected, child: row);
+  }
+
+  Widget _texts(BuildContext context, double width) {
+    final sub = AppText.sub.copyWith(color: AppTheme.of(context).ink2);
+    final titleStyle = strong || subtitle != null
+        ? AppText.headline
+        : AppText.body;
+    final value = this.value;
+    final valueBelow =
+        value != null &&
+        (MediaQuery.textScalerOf(context).scale(1) > 1.6 ||
+            _measure(context, title, titleStyle).word +
+                    Space.s12 +
+                    min(_measure(context, value, sub).line, width / 2) >
+                width);
+    return Row(
+      spacing: Space.s12,
+      children: [
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(title, style: titleStyle),
+              if (subtitle case final subtitle?) Text(subtitle, style: sub),
+              if (value != null && valueBelow) Text(value, style: sub),
+            ],
+          ),
+        ),
+        if (value != null && !valueBelow)
+          ConstrainedBox(
+            constraints: BoxConstraints(maxWidth: width / 2),
+            child: Text(value, textAlign: TextAlign.end, style: sub),
+          ),
+      ],
+    );
+  }
+
+  /// Width of the longest word and of the whole text in one line.
+  static ({double word, double line}) _measure(
+    BuildContext context,
+    String text,
+    TextStyle style,
+  ) {
+    final painter = TextPainter(
+      text: TextSpan(
+        text: text,
+        style: DefaultTextStyle.of(context).style.merge(style),
+      ),
+      textDirection: Directionality.of(context),
+      textScaler: MediaQuery.textScalerOf(context),
+    )..layout();
+    final result = (
+      word: painter.minIntrinsicWidth,
+      line: painter.maxIntrinsicWidth,
+    );
+    painter.dispose();
+    return result;
   }
 }
