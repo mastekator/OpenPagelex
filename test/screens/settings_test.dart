@@ -41,6 +41,17 @@ void main() {
       expect(store.learningLanguage, 'word');
     });
 
+    testWidgets('stays the same if a lesson appears while the list is open', (
+      t,
+    ) async {
+      final store = await open(t, screen: 'Learning');
+      store.createLesson('Lesson 1', const []);
+      await tapOn(t, findLanguage('word').last);
+      expect(store.learningLanguage, 'xx');
+      expect(find.byType(CupertinoTextField), findsNothing);
+      expect(row('Learning').hitTestable(), findsOneWidget);
+    });
+
     testWidgets('is locked after that, with an explanation', (t) async {
       final store = await open(t);
       store.createLesson('Lesson 1', const []);

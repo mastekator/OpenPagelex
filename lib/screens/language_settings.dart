@@ -12,7 +12,7 @@ import '../widgets/language_list.dart';
 import '../widgets/nav_bar.dart';
 import '../widgets/row_group.dart';
 
-/// Opened only while there are no lessons.
+/// Opened only while there are no lessons; closes if one has appeared since.
 class LearningLanguageScreen extends StatelessWidget {
   const LearningLanguageScreen({super.key});
 
@@ -30,7 +30,10 @@ class LearningLanguageScreen extends StatelessWidget {
           LanguageList(
             selected: store.learningLanguage,
             hidden: store.hintLanguages,
-            onPick: store.setLearningLanguage,
+            // A lesson may appear while this list stays open on its tab.
+            onPick: (code) => store.canChangeLearningLanguage
+                ? store.setLearningLanguage(code)
+                : Navigator.pop(context),
           ),
         ],
       ),

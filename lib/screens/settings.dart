@@ -156,7 +156,14 @@ class _NewPerDayWheelState extends State<_NewPerDayWheel> {
                 onSelectedItemChanged: (i) => widget.onChanged(i * _step),
                 children: [
                   for (var i = 0; i <= _last; i++)
-                    Center(child: Text('${i * _step}', style: AppText.wordM)),
+                    Center(
+                      child: Text(
+                        '${i * _step}',
+                        style: AppText.wordM.copyWith(
+                          color: AppTheme.of(context).ink,
+                        ),
+                      ),
+                    ),
                 ],
               ),
             ),
