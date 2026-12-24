@@ -205,6 +205,30 @@ class AppTheme extends InheritedWidget {
   bool updateShouldNotify(AppTheme oldWidget) => colors != oldWidget.colors;
 }
 
+/// Faces of the blots, the same in both themes.
+abstract final class FaceColors {
+  static const ink = Color(0xFF1B0A2A), shine = Color(0xFFFFFFFF);
+  static const tongue = Color(0xFFFF8FA8);
+}
+
+/// Springs of the blots: k is stiffness, c is damping, mass is 1.
+/// The unit of length is 1/120 of the width of the blot.
+abstract final class Springs {
+  static const move = (k: 140.0, c: 17.0), size = (k: 120.0, c: 14.0);
+  static const face = (k: 260.0, c: 27.0), jump = (k: 180.0, c: 10.0);
+
+  /// [near] ties each point of the outline to its neighbours.
+  static const ring = (k: 170.0, c: 9.0, near: 500.0);
+}
+
+abstract final class Motion {
+  /// How far the outline of a resting blot sways, and how often it is redrawn.
+  static const idleSway = .75, idleFrame = Duration(milliseconds: 33);
+
+  /// With reduced motion a new pose fades in over the old one.
+  static const poseFade = Duration(milliseconds: 200);
+}
+
 /// Spacing between things. Screen margins are [s16].
 abstract final class Space {
   static const double s4 = 4, s8 = 8, s12 = 12, s16 = 16, s20 = 20, s24 = 24;
@@ -214,6 +238,9 @@ abstract final class Space {
 abstract final class Sizes {
   static const double touch = 44, button = 58, quietButton = 48, input = 50;
   static const double row = 56, card = 62, navBar = 44, menu = 56, alert = 310;
+
+  /// The Today blot at the start of the day: points and share of the screen width.
+  static const double blot = 286, blotShare = .73;
 
   /// Soft edge and blur of the translucent panels.
   static const double softEdge = 12, blur = 10;

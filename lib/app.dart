@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 
 import 'app_scope.dart';
 import 'data/models.dart';
+import 'ink/ink_stage.dart';
 import 'l10n/app_localizations.dart';
 import 'screens/first_run.dart';
 import 'screens/lessons.dart';
@@ -45,7 +46,7 @@ class OpenPagelexApp extends StatelessWidget {
               systemNavigationBarIconBrightness: bars.statusBarIconBrightness,
               systemNavigationBarContrastEnforced: false,
             ),
-            child: child!,
+            child: InkStage(child: child!),
           ),
         ),
         home: home,
