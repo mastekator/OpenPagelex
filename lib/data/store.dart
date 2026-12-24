@@ -3,6 +3,8 @@ import 'dart:math';
 import 'package:flutter/foundation.dart';
 import 'package:sqlite3/sqlite3.dart';
 
+import '../study/options.dart';
+import '../study/schedule.dart';
 import 'models.dart';
 import 'schema.dart';
 
@@ -218,7 +220,211 @@ class Store extends ChangeNotifier {
   // normalize to NFC when typed answers get the same normalization.
   static String _fold(String term) => term.trim().toLowerCase();
 
+  // Review
+
+  /// What to review today: every due card, then new ones within the daily limit.
+  ///
+  /// [canSpeak] tells whether there is any voice, without one there are no listening cards.
+  /// [needsMoreWords] is set when there is nothing to review only because no wrong option exists.
+  ({List<StudyCard> cards, bool needsMoreWords}) today({
+    required bool canSpeak,
+    int? lessonId,
+  }) => _cardsOn(dayNumber(_now()), _words(), canSpeak, lessonId: lessonId);
+
+  /// The answer to [card] and wrong ones in random order, two to four in total.
+  List<Item> options(StudyCard card, Random random) {
+    final words = _words();
+    return pickOptions(
+      words.firstWhere((word) => word.item.id == card.item.id),
+      words,
+      direction: card.direction,
+      language: card.language,
+      random: random,
+    );
+  }
+
+  /// Saves an answer. [typed] is what the user entered, if the card was typed.
+  ///
+  /// Returns the card to show again in this session, or null if it is done for today.
+  StudyCard? answer(
+    StudyCard card, {
+    required bool correct,
+    required bool canSpeak,
+    String? typed,
+  }) => _write(() {
+    final now = _now();
+    final day = dayNumber(now);
+    final key = [card.item.id, card.direction.name];
+    // Not from [card]: it is as old as the queue.
+    final before = _progress(
+      _db
+          .select('SELECT * FROM card WHERE item_id = ? AND direction = ?', key)
+          .single,
+    );
+    final after = afterAnswer(before, correct: correct, today: day);
+    _db.execute(
+      'UPDATE card SET step = ?, streak = ?, lapsed = ?, due_on = ?, introduced_on = ?, last_on = ? '
+      'WHERE item_id = ? AND direction = ?',
+      [
+        after.step,
+        after.streak,
+        after.lapsed ? 1 : 0,
+        after.dueOn,
+        after.introducedOn,
+        after.lastOn,
+        ...key,
+      ],
+    );
+    _insertWithId(
+      'INSERT INTO answer (id, item_id, direction, day, at, correct, typed) '
+      'VALUES (?, ?, ?, ?, ?, ?, ?)',
+      [...key, day, now.millisecondsSinceEpoch, correct ? 1 : 0, typed],
+    );
+    final words = _words();
+    _updateMinLeft(day, words, canSpeak);
+    if (correct) return null;
+    final word = words.firstWhere((word) => word.item.id == card.item.id);
+    return _studyCard(word, card.direction, card.language, after, words);
+  });
+
+  /// The smallest share of cards left today, from 1 to 0. It never grows during a day.
+  ///
+  /// Saves a smaller share without a notification: screens read it while they are being built.
+  double minLeft({required bool canSpeak}) =>
+      _updateMinLeft(dayNumber(_now()), _words(), canSpeak);
+
   // Helpers
+
+  /// All words in the order of lessons.
+  List<Word> _words() {
+    final translations = <int, Map<String, String>>{};
+    for (final row in _db.select(
+      'SELECT item_id, lang, text FROM translation',
+    )) {
+      (translations[row['item_id'] as int] ??= {})[row['lang'] as String] =
+          row['text'] as String;
+    }
+    return [
+      for (final row in _db.select(
+        'SELECT item.id, lesson_id, term, note FROM item '
+        'JOIN lesson ON lesson.id = lesson_id ORDER BY created_at, position',
+      ))
+        Word(
+          Item(
+            row['term'] as String,
+            id: row['id'] as int,
+            translations: translations[row['id']] ?? const {},
+            note: row['note'] as String,
+          ),
+          lessonId: row['lesson_id'] as int,
+        ),
+    ];
+  }
+
+  ({List<StudyCard> cards, bool needsMoreWords}) _cardsOn(
+    int day,
+    List<Word> words,
+    bool canSpeak, {
+    int? lessonId,
+  }) {
+    final progress = <(int, String), Progress>{
+      for (final row in _db.select(
+        'SELECT * FROM card WHERE introduced_on IS NULL OR due_on <= ?',
+        [day],
+      ))
+        (row['item_id'] as int, row['direction'] as String): _progress(row),
+    };
+    var newLeft =
+        (int.tryParse(setting(Setting.newPerDay) ?? '') ?? defaultNewPerDay) -
+        _int('SELECT count(*) FROM card WHERE introduced_on = ?', [day]);
+    final languages = hintLanguages;
+    final cards = <StudyCard>[];
+    var isWaiting = false;
+    for (final word in words) {
+      if (lessonId != null && word.lessonId != lessonId) continue;
+      for (final direction in Direction.values) {
+        final before = progress[(word.item.id, direction.name)];
+        if (before == null) continue;
+        final isNew = before.introducedOn == null;
+        if (isNew && newLeft <= 0) continue;
+        if (direction == Direction.listen && !canSpeak) continue;
+        final language = questionLanguage(word.item, direction, languages);
+        if (language == null) continue;
+
+        final card = _studyCard(word, direction, language, before, words);
+        if (card == null) {
+          isWaiting = true;
+          continue;
+        }
+        cards.add(card);
+        if (isNew) newLeft--;
+      }
+    }
+    return (cards: cards, needsMoreWords: cards.isEmpty && isWaiting);
+  }
+
+  /// Returns null if the card has to wait for more words: there is no wrong option for it.
+  StudyCard? _studyCard(
+    Word word,
+    Direction direction,
+    String language,
+    Progress progress,
+    List<Word> words,
+  ) {
+    final isRecall = direction == Direction.recall;
+    var isTyped = isRecall && progress.streak >= typingStreak;
+    if (!isTyped &&
+        !words.any((other) => isWrongOption(word, other, language))) {
+      // Typed again after a mistake, otherwise it would never be corrected.
+      if (!isRecall || !progress.lapsed) return null;
+      isTyped = true;
+    }
+    return StudyCard(
+      item: word.item,
+      direction: direction,
+      language: language,
+      progress: progress,
+      isTyped: isTyped,
+    );
+  }
+
+  double _updateMinLeft(int day, List<Word> words, bool canSpeak) {
+    final saved =
+        _db.select('SELECT min_left FROM day WHERE day = ?', [
+              day,
+            ]).firstOrNull?['min_left']
+            as double? ??
+        1;
+    final (:cards, :needsMoreWords) = _cardsOn(day, words, canSpeak);
+    // Nothing to review is not a finished day while there are no words that could be reviewed.
+    final isFinished =
+        cards.isEmpty &&
+        !needsMoreWords &&
+        words.any((word) => word.item.translations.isNotEmpty);
+    if (cards.isEmpty && !isFinished) return saved;
+
+    final done = _int(
+      'SELECT count(*) FROM card WHERE last_on = ?1 AND due_on > ?1',
+      [day],
+    );
+    final left = isFinished ? 0.0 : cards.length / (cards.length + done);
+    if (left >= saved) return saved;
+    _db.execute(
+      'INSERT INTO day (day, min_left) VALUES (?, ?) '
+      'ON CONFLICT (day) DO UPDATE SET min_left = excluded.min_left',
+      [day, left],
+    );
+    return left;
+  }
+
+  Progress _progress(Row row) => Progress(
+    step: row['step'] as int,
+    streak: row['streak'] as int,
+    lapsed: row['lapsed'] == 1,
+    dueOn: row['due_on'] as int?,
+    introducedOn: row['introduced_on'] as int?,
+    lastOn: row['last_on'] as int?,
+  );
 
   void _insertItems(int lessonId, List<ItemInput> items) {
     var position = _int(

@@ -1,0 +1,395 @@
+import 'dart:io';
+import 'dart:math';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:openpagelex/data/models.dart';
+import 'package:openpagelex/data/store.dart';
+import 'package:openpagelex/study/schedule.dart';
+import 'package:sqlite3/sqlite3.dart';
+
+// All words are made up.
+void main() {
+  late Database db;
+  late DateTime now;
+  late int notifications;
+  late Store store;
+
+  Store open(Database database) {
+    db = database;
+    final store = Store(db, now: () => now);
+    addTearDown(store.dispose);
+    notifications = 0;
+    store.addListener(() => notifications++);
+    return store;
+  }
+
+  /// [count] words with different translations into the main language.
+  List<ItemInput> words(int count, {String prefix = 'w'}) => [
+    for (var n = 0; n < count; n++)
+      ItemInput('$prefix$n', translations: {'aa': '$prefix$n-a'}),
+  ];
+
+  List<StudyCard> today({bool canSpeak = true, int? lessonId}) =>
+      store.today(canSpeak: canSpeak, lessonId: lessonId).cards;
+
+  List<String> names(Iterable<StudyCard> cards) => [
+    for (final card in cards) '${card.item.term} ${card.direction.name}',
+  ];
+
+  StudyCard card(String term, Direction direction) => today().singleWhere(
+    (card) => card.item.term == term && card.direction == direction,
+  );
+
+  StudyCard? answer(StudyCard card, {bool correct = true}) =>
+      store.answer(card, correct: correct, canSpeak: true);
+
+  void answerAll() {
+    for (final card in today()) {
+      answer(card);
+    }
+  }
+
+  double minLeft() => store.minLeft(canSpeak: true);
+
+  void setLimit(int limit) => store.setSetting(Setting.newPerDay, '$limit');
+
+  void nextDay([int days = 1]) =>
+      now = DateTime(now.year, now.month, now.day + days, 12);
+
+  Map<String, Object?> row(StudyCard card) => db.select(
+    'SELECT * FROM card WHERE item_id = ? AND direction = ?',
+    [card.item.id, card.direction.name],
+  ).single;
+
+  int count(String table) =>
+      db.select('SELECT count(*) FROM $table').single.values.single! as int;
+
+  setUp(() {
+    now = DateTime(2027, 1, 10, 12);
+    store = open(sqlite3.openInMemory())
+      ..addHintLanguage('aa')
+      ..addHintLanguage('bb');
+  });
+
+  group('cards for today', () {
+    test('new ones follow the order of lessons, words and directions', () {
+      store
+        ..createLesson('One', words(1, prefix: 'x'))
+        ..createLesson('Two', words(2, prefix: 'y'));
+      setLimit(5);
+      expect(names(today()), [
+        'x0 recognize',
+        'x0 recall',
+        'x0 listen',
+        'y0 recognize',
+        'y0 recall',
+      ]);
+    });
+
+    test('the limit is 20 until it is set, and it can be 0', () {
+      store.createLesson('One', words(10));
+      expect(today(), hasLength(20));
+      setLimit(0);
+      expect(today(), isEmpty);
+    });
+
+    test('cards started today use up the limit, tomorrow it is new', () {
+      store.createLesson('One', words(10));
+      setLimit(4);
+      final [first, second, ...] = today();
+      answer(first);
+      expect(today(), hasLength(3));
+      // A mistake stays for today and is not new any more.
+      answer(second, correct: false);
+      expect(today(), hasLength(3));
+      answerAll();
+      expect(today(), isEmpty);
+      nextDay();
+      expect(today(), hasLength(8));
+    });
+
+    test('all due cards are there after missed days, above the limit', () {
+      store.createLesson('One', words(3));
+      answerAll();
+      setLimit(1);
+      store.createLesson('Two', words(3, prefix: 'x'));
+      nextDay(12);
+      expect(today(), hasLength(10));
+    });
+
+    test('a card is due from midnight of its day', () {
+      store.createLesson('One', words(2));
+      setLimit(1);
+      now = DateTime(2027, 1, 10, 23, 59);
+      answer(today().single);
+      setLimit(0);
+      expect(today(), isEmpty);
+      now = DateTime(2027, 1, 11);
+      expect(today(), hasLength(1));
+      // The clock went back: nothing is lost, the card waits for its date.
+      now = DateTime(2027, 1, 10, 22);
+      expect(today(), isEmpty);
+    });
+
+    test('one lesson can be reviewed, the limit is shared', () {
+      final one = store.createLesson('One', words(1));
+      final two = store.createLesson('Two', words(4, prefix: 'x'));
+      setLimit(5);
+      expect(today(lessonId: one), hasLength(3));
+      expect(today(lessonId: two), hasLength(5));
+      today(lessonId: one).forEach(answer);
+      expect(today(lessonId: two), hasLength(2));
+    });
+
+    test('without any voice there is no listening', () {
+      store.createLesson('One', words(2));
+      setLimit(3);
+      expect(names(today(canSpeak: false)), [
+        'w0 recognize',
+        'w0 recall',
+        'w1 recognize',
+      ]);
+    });
+
+    test('an empty main translation: the next language and no recall', () {
+      store.createLesson('One', [
+        const ItemInput('blumo', translations: {'bb': 'b1'}),
+        const ItemInput('veka', translations: {'aa': 'a2', 'bb': 'b2'}),
+        const ItemInput('dora'),
+      ]);
+      expect(names(today()).where((name) => !name.startsWith('veka')), [
+        'blumo recognize',
+        'blumo listen',
+      ]);
+      final question = card('blumo', Direction.recognize);
+      expect(question.language, 'bb');
+      expect([
+        for (final item in store.options(question, Random(1)))
+          item.translations['bb'],
+      ], unorderedEquals(['b1', 'b2']));
+      // No other word has a main translation to compare with.
+      expect(names(today()), isNot(contains('veka recall')));
+    });
+
+    test('cards without a wrong option wait and do not use the limit', () {
+      store.createLesson('One', [
+        const ItemInput('blumo', translations: {'aa': 'river'}),
+      ]);
+      setLimit(2);
+      expect(store.today(canSpeak: true).needsMoreWords, isTrue);
+      expect(today(), isEmpty);
+
+      final same = store.createLesson('Two', [
+        const ItemInput('veka', translations: {'aa': 'River'}),
+      ]);
+      expect(store.today(canSpeak: true).needsMoreWords, isTrue);
+
+      store.addItems(same, [
+        const ItemInput('dora', translations: {'aa': 'hill'}),
+      ]);
+      expect(today(), hasLength(2));
+      expect(store.today(canSpeak: true).needsMoreWords, isFalse);
+    });
+
+    test('more words are not asked for when they would not help', () {
+      expect(store.today(canSpeak: true).needsMoreWords, isFalse);
+      store.createLesson('One', [const ItemInput('blumo')]);
+      expect(store.today(canSpeak: true).needsMoreWords, isFalse);
+      store.createLesson('Two', words(1));
+      setLimit(0);
+      expect(store.today(canSpeak: true).needsMoreWords, isFalse);
+    });
+  });
+
+  test('options take wrong answers from other lessons too', () {
+    final one = store.createLesson('One', words(2));
+    store.createLesson('Two', words(5, prefix: 'x'));
+    final question = today(lessonId: one).first;
+    final options = store.options(question, Random(1));
+    expect(options, hasLength(4));
+    expect(options.map((item) => item.term), containsAll(['w0', 'w1']));
+  });
+
+  group('typing', () {
+    /// Answers recall of w0 right on three days.
+    void learn() {
+      for (final days in [1, 3, 7]) {
+        expect(card('w0', Direction.recall).isTyped, isFalse);
+        answer(card('w0', Direction.recall));
+        nextDay(days);
+      }
+    }
+
+    test('starts after three right days, a mistake brings options back', () {
+      store.createLesson('One', words(2));
+      learn();
+      final typed = card('w0', Direction.recall);
+      expect(typed.isTyped, isTrue);
+
+      final again = answer(typed, correct: false)!;
+      expect(again.isTyped, isFalse);
+      expect(again.progress.lapsed, isTrue);
+      expect(again.progress.streak, 0);
+      expect(store.options(again, Random(1)), hasLength(2));
+      expect(answer(again), isNull);
+      nextDay();
+      expect(card('w0', Direction.recall).isTyped, isFalse);
+    });
+
+    test('is only for recall', () {
+      store.createLesson('One', words(2));
+      for (final days in [1, 3, 7]) {
+        answer(card('w0', Direction.recognize));
+        answer(card('w0', Direction.listen));
+        nextDay(days);
+      }
+      expect(card('w0', Direction.recognize).progress.streak, 3);
+      expect(card('w0', Direction.recognize).isTyped, isFalse);
+      expect(card('w0', Direction.listen).isTyped, isFalse);
+    });
+
+    test('needs no options, also after a mistake', () {
+      final lesson = store.createLesson('One', words(2));
+      learn();
+      store.deleteItem(store.items(lesson).last.id);
+      expect(names(today()), ['w0 recall']);
+
+      final again = answer(today().single, correct: false)!;
+      expect(again.isTyped, isTrue);
+      expect(today().single.isTyped, isTrue);
+      expect(answer(again), isNull);
+      nextDay();
+      // Corrected, so it waits for more words like any other card.
+      expect(store.today(canSpeak: true).needsMoreWords, isTrue);
+    });
+  });
+
+  group('an answer', () {
+    test('saves the card, the history and the day with one notification', () {
+      store.createLesson('One', words(2));
+      notifications = 0;
+      final first = today().first;
+      final again = store.answer(
+        first,
+        correct: false,
+        canSpeak: true,
+        typed: 'wo',
+      );
+      expect(again!.progress.dueOn, dayNumber(now));
+      expect(answer(again), isNull);
+      expect(notifications, 2);
+
+      final day = dayNumber(now);
+      expect(row(first), containsPair('due_on', day + 1));
+      expect(row(first), containsPair('lapsed', 0));
+      expect(row(first), containsPair('introduced_on', day));
+      expect(row(first), containsPair('last_on', day));
+      final history = db.select('SELECT * FROM answer ORDER BY correct');
+      expect(history, hasLength(2));
+      expect(history.first, containsPair('typed', 'wo'));
+      expect(history.first, containsPair('day', day));
+      expect(history.first, containsPair('at', now.millisecondsSinceEpoch));
+      expect(history.last, containsPair('typed', null));
+      expect(
+        db.select('SELECT min_left FROM day WHERE day = ?', [day]),
+        hasLength(1),
+      );
+    });
+
+    test('is saved as a whole or not at all', () {
+      store.createLesson('One', words(2));
+      final first = today().first;
+      final before = row(first);
+      notifications = 0;
+      db.execute(
+        'CREATE TRIGGER broken BEFORE INSERT ON day '
+        "BEGIN SELECT RAISE(ABORT, 'broken'); END",
+      );
+      expect(() => answer(first), throwsA(isA<SqliteException>()));
+      expect(row(first), before);
+      expect(count('answer'), 0);
+      expect(notifications, 0);
+    });
+
+    test('survives a restart: a mistake is still there to review', () {
+      final folder = Directory.systemTemp.createTempSync('openpagelex');
+      addTearDown(() => folder.deleteSync(recursive: true));
+      final path = '${folder.path}/test.db';
+      final before = Store(sqlite3.open(path), now: () => now)
+        ..addHintLanguage('aa')
+        ..createLesson('One', words(2))
+        ..setSetting(Setting.newPerDay, '2');
+      final [wrong, right] = before.today(canSpeak: true).cards;
+      before
+        ..answer(wrong, correct: false, canSpeak: true)
+        ..answer(right, correct: true, canSpeak: true)
+        ..dispose();
+
+      store = open(sqlite3.open(path));
+      final left = today().single;
+      expect(names([left]), names([wrong]));
+      expect(left.progress.lapsed, isTrue);
+      expect(minLeft(), 0.5);
+    });
+  });
+
+  group('the smallest share left', () {
+    test('goes from 1 to 0 and starts again the next day', () {
+      store.createLesson('One', words(2));
+      setLimit(4);
+      expect(minLeft(), 1);
+      for (final left in [0.75, 0.5, 0.25, 0]) {
+        answer(today().first);
+        expect(minLeft(), left);
+      }
+      nextDay();
+      expect(minLeft(), 1);
+    });
+
+    test('does not grow after a mistake, a new lesson or a higher limit', () {
+      store.createLesson('One', words(2));
+      setLimit(4);
+      answer(today().first);
+      answer(today().first);
+      expect(minLeft(), 0.5);
+      answer(today().first, correct: false);
+      expect(minLeft(), 0.5);
+      setLimit(20);
+      expect(minLeft(), 0.5);
+      store.createLesson('Two', words(9, prefix: 'x'));
+      expect(minLeft(), 0.5);
+      answer(today().first);
+      expect(minLeft(), 0.5);
+    });
+
+    test('is remembered when it is shown, without a notification', () {
+      store.createLesson('One', words(2));
+      answerAll();
+      setLimit(0);
+      nextDay();
+      answerAll();
+      nextDay();
+      notifications = 0;
+      expect(today(), isEmpty);
+      expect(minLeft(), 0);
+      expect(notifications, 0);
+      setLimit(20);
+      store.createLesson('Two', words(5, prefix: 'x'));
+      expect(today(), isNotEmpty);
+      expect(minLeft(), 0);
+    });
+
+    test('stays while there is nothing that could be reviewed', () {
+      expect(minLeft(), 1);
+      final lesson = store.createLesson('One', [const ItemInput('blumo')]);
+      expect(minLeft(), 1);
+      store.addItems(lesson, words(1));
+      expect(store.today(canSpeak: true).needsMoreWords, isTrue);
+      expect(minLeft(), 1);
+      expect(count('day'), 0);
+      store.addItems(lesson, words(1, prefix: 'x'));
+      expect(today(), hasLength(6));
+      expect(minLeft(), 1);
+    });
+  });
+}
