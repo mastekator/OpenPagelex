@@ -88,6 +88,18 @@ void main() {
     expect(single.current, again);
   });
 
+  test('a mistake with only another card of the same word left', () {
+    final queue = ReviewQueue([
+      _card(1),
+      _card(1, Direction.recall),
+    ], Random(1));
+    final wrong = queue.current!;
+    queue.next(wrong);
+    expect(queue.length, 2);
+    expect(queue.current, isNot(wrong));
+    expect(_drain(queue).last, wrong);
+  });
+
   test('a returned card does not touch other cards of its word', () {
     for (var seed = 0; seed < 300; seed++) {
       for (final words in [3, 4, 6]) {

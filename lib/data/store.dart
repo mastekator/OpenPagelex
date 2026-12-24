@@ -225,7 +225,8 @@ class Store extends ChangeNotifier {
   /// What to review today: every due card, then new ones within the daily limit.
   ///
   /// [canSpeak] tells whether there is any voice, without one there are no listening cards.
-  /// [needsMoreWords] is set when there is nothing to review only because no wrong option exists.
+  /// [needsMoreWords] is set when there was nothing to review today only because no wrong option
+  /// exists. After at least one finished card the day is simply done.
   ({List<StudyCard> cards, bool needsMoreWords}) today({
     required bool canSpeak,
     int? lessonId,
@@ -360,7 +361,10 @@ class Store extends ChangeNotifier {
         if (isNew) newLeft--;
       }
     }
-    return (cards: cards, needsMoreWords: cards.isEmpty && isWaiting);
+    return (
+      cards: cards,
+      needsMoreWords: cards.isEmpty && isWaiting && _doneOn(day) == 0,
+    );
   }
 
   /// Returns null if the card has to wait for more words: there is no wrong option for it.
@@ -403,11 +407,9 @@ class Store extends ChangeNotifier {
         words.any((word) => word.item.translations.isNotEmpty);
     if (cards.isEmpty && !isFinished) return saved;
 
-    final done = _int(
-      'SELECT count(*) FROM card WHERE last_on = ?1 AND due_on > ?1',
-      [day],
-    );
-    final left = isFinished ? 0.0 : cards.length / (cards.length + done);
+    final left = isFinished
+        ? 0.0
+        : cards.length / (cards.length + _doneOn(day));
     if (left >= saved) return saved;
     _db.execute(
       'INSERT INTO day (day, min_left) VALUES (?, ?) '
@@ -416,6 +418,12 @@ class Store extends ChangeNotifier {
     );
     return left;
   }
+
+  /// Cards answered on [day] that do not come back on it.
+  int _doneOn(int day) => _int(
+    'SELECT count(*) FROM card WHERE last_on = ?1 AND due_on > ?1',
+    [day],
+  );
 
   Progress _progress(Row row) => Progress(
     step: row['step'] as int,

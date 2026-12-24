@@ -379,6 +379,18 @@ void main() {
       expect(minLeft(), 0);
     });
 
+    test('reaches 0 while another card waits for more words', () {
+      // Recall of veka has no wrong option: other words lack the main translation.
+      store.createLesson('One', const [
+        ItemInput('blumo', translations: {'bb': 'b1'}),
+        ItemInput('veka', translations: {'aa': 'a2', 'bb': 'b2'}),
+      ]);
+      answerAll();
+      expect(today(), isEmpty);
+      expect(store.today(canSpeak: true).needsMoreWords, isFalse);
+      expect(minLeft(), 0);
+    });
+
     test('stays while there is nothing that could be reviewed', () {
       expect(minLeft(), 1);
       final lesson = store.createLesson('One', [const ItemInput('blumo')]);

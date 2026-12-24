@@ -31,7 +31,7 @@ class ReviewQueue {
     if (!_fits(index, id)) {
       // Another card of this word is the last one: it goes earlier, this one takes its place.
       final last = _cards.removeLast();
-      var earlier = 1;
+      var earlier = min(1, _cards.length);
       while (earlier < _cards.length && !_fits(earlier, id)) {
         earlier++;
       }
