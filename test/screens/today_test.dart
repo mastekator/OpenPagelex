@@ -192,6 +192,13 @@ void main() {
         expect(place.contains(rect.bottomRight), isTrue);
       } else {
         expect(rect.top, greaterThanOrEqualTo(place.bottom));
+        final pink = find.byWidgetPredicate(
+          (widget) => widget is Blot && widget.who == Ink.pink,
+        );
+        expect(
+          t.getRect(find.text('cards')).overlaps(t.getRect(pink)),
+          isFalse,
+        );
       }
       await scrollTo(t, find.text(longWord));
       expect(find.text(longWord).hitTestable(), findsOneWidget);

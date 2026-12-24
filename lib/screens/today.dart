@@ -153,6 +153,7 @@ class _Pool extends StatelessWidget {
     final isInside = count > 0 && left >= .75 && count < 1000 && scale <= 1.2;
     final blotWidth = InkPose.dayWidth(left, width);
     final small = .68 + .32 * left;
+    final pinkWidth = min(Sizes.pink, Sizes.pinkShare * width) * small;
     final pose = count == 0 ? InkPose.good : InkPose.calm;
     return ConstrainedBox(
       constraints: const BoxConstraints(minHeight: Sizes.pool),
@@ -163,11 +164,7 @@ class _Pool extends StatelessWidget {
             left: 0,
             top: count == 0 ? 120 : null,
             bottom: count == 0 ? null : 0,
-            child: Blot(
-              Ink.pink,
-              pose: pose,
-              width: min(Sizes.pink, Sizes.pinkShare * width) * small,
-            ),
+            child: Blot(Ink.pink, pose: pose, width: pinkWidth),
           ),
           Positioned(
             right: 0,
@@ -203,7 +200,11 @@ class _Pool extends StatelessWidget {
               ),
               if (count > 0 && !isInside) ...[
                 const SizedBox(height: Space.s12),
-                _Number(count, style: AppText.numOutside),
+                // Clear of the pink blot with any text size.
+                Padding(
+                  padding: EdgeInsets.symmetric(horizontal: pinkWidth),
+                  child: _Number(count, style: AppText.numOutside),
+                ),
               ],
             ],
           ),
