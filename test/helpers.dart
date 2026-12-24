@@ -55,9 +55,10 @@ AiClient testAi([MockClientHandler? respond]) => AiClient(
   const AiKeys(),
 );
 
-/// Shows [home] (or the real app) on a narrow phone with system bars.
+/// Shows [app], or [home] in the real app, or the real app itself on a narrow phone with system bars.
 Future<void> pumpApp(
   WidgetTester tester, {
+  Widget? app,
   Widget? home,
   Store? store,
   AiKeys keys = const AiKeys(),
@@ -77,13 +78,16 @@ Future<void> pumpApp(
   addTearDown(tester.view.reset);
   addTearDown(tester.platformDispatcher.clearAllTestValues);
   await tester.pumpWidget(
-    AppScope(
-      store: store ?? readyStore(),
-      languages: testLanguages,
-      keys: keys,
-      ai: testAi(respond),
-      child: home == null ? const OpenPagelexApp() : OpenPagelexApp(home: home),
-    ),
+    app ??
+        AppScope(
+          store: store ?? readyStore(),
+          languages: testLanguages,
+          keys: keys,
+          ai: testAi(respond),
+          child: home == null
+              ? const OpenPagelexApp()
+              : OpenPagelexApp(home: home),
+        ),
   );
   await tester.pumpAndSettle();
 }
