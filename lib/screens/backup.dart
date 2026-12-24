@@ -102,7 +102,8 @@ class _BackupSettingsState extends State<BackupSettings> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        GroupTitle(l10n.backup),
+        // Both texts on their own: a screen reader would join them and read them first.
+        Semantics(container: true, child: GroupTitle(l10n.backup)),
         RowGroup(
           children: [
             AppRow(l10n.saveCopy, icon: 'up', onTap: _save),
@@ -114,15 +115,18 @@ class _BackupSettingsState extends State<BackupSettings> {
           Note.good(l10n.copySaved),
           const SizedBox(height: Space.s8),
         ],
-        Text(
-          exportedAt == null
-              ? l10n.noCopyYet
-              : _lastCopy(
-                  context,
-                  DateTime.fromMillisecondsSinceEpoch(exportedAt),
-                  day,
-                ),
-          style: AppText.foot.copyWith(color: AppTheme.of(context).ink2),
+        Semantics(
+          container: true,
+          child: Text(
+            exportedAt == null
+                ? l10n.noCopyYet
+                : _lastCopy(
+                    context,
+                    DateTime.fromMillisecondsSinceEpoch(exportedAt),
+                    day,
+                  ),
+            style: AppText.foot.copyWith(color: AppTheme.of(context).ink2),
+          ),
         ),
       ],
     );

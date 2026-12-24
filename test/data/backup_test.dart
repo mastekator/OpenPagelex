@@ -386,12 +386,19 @@ void main() {
       // A journal that would undo a change of the new database.
       final db = sqlite3.open(next.path)
         ..execute('PRAGMA cache_size = 1')
+        ..execute('PRAGMA cache_spill = 1')
         ..execute('BEGIN')
-        ..execute("UPDATE item SET note = printf('%.*c', 100000, 'x')");
+        ..execute("UPDATE item SET note = printf('%.*c', 100000, 'x')")
+        // Makes SQLite finish with the pages of the first change.
+        ..execute("UPDATE answer SET typed = printf('%.*c', 100000, 'x')");
       File('${next.path}-journal').copySync('$path-journal');
       File(next.path).copySync(path);
       db.close();
-      expect(File('$path-journal').lengthSync(), isPositive);
+      // SQLite writes the number of pages here once the journal can be used.
+      expect(
+        File('$path-journal').readAsBytesSync().sublist(8, 12),
+        isNot(everyElement(0)),
+      );
       expect(reopened(), before);
       store = fill('${folder.path}/other.db');
     });
