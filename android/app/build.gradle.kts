@@ -55,6 +55,10 @@ android {
             // A separate app: `flutter run` uninstalls an app signed with another key, along with its data.
             applicationIdSuffix = ".debug"
         }
+        // Flutter copies `debug` into `profile` before the suffix above is set.
+        getByName("profile") {
+            applicationIdSuffix = ".debug"
+        }
         release {
             signingConfig = signingConfigs.findByName("release")
         }
