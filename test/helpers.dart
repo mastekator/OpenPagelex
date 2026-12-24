@@ -1,8 +1,10 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:image/image.dart' as img;
 import 'package:image_picker/image_picker.dart';
@@ -145,9 +147,36 @@ class FakePicker extends Fake implements ImagePicker {
 Finder findLanguage(String code) => find.text(testLanguages[code].label);
 
 /// Answers with [respond] instead of a provider; without it no request is expected.
-AiClient testAi([MockClientHandler? respond]) => AiClient(
-  MockClient(respond ?? (request) => throw StateError('${request.url}')),
-  const AiKeys(),
+MockClient testClient([MockClientHandler? respond]) =>
+    MockClient(respond ?? (request) => throw StateError('${request.url}'));
+
+AiClient testAi([MockClientHandler? respond]) =>
+    AiClient(testClient(respond), const AiKeys());
+
+/// The start of a WAV file and [length] bytes in total.
+Uint8List testWav([int length = 60]) => Uint8List(length)
+  ..setAll(0, ascii.encode('RIFF'))
+  ..setAll(8, ascii.encode('WAVE'));
+
+/// An answer of the cloud voice with [sound].
+http.Response voiceAnswer([List<int>? sound]) => http.Response(
+  jsonEncode({
+    'status': 'completed',
+    'steps': [
+      {'type': 'thought'},
+      {
+        'type': 'model_output',
+        'content': [
+          {
+            'type': 'audio',
+            'data': base64Encode(sound ?? testWav()),
+            'mime_type': 'audio/wav',
+          },
+        ],
+      },
+    ],
+  }),
+  200,
 );
 
 /// The voices of the phone. Install it before creating a [Speech].
@@ -182,8 +211,16 @@ class FakePhoneVoice {
   int count(String method) => calls.where((c) => c.method == method).length;
 
   Map<Object?, Object?> get _last =>
-      calls.lastWhere((c) => c.method == 'speak').arguments as Map;
+      calls.lastWhere((c) => ['speak', 'play'].contains(c.method)).arguments
+          as Map;
   int get id => _last['id']! as int;
+
+  /// The files the app asked to play, in order.
+  List<File> get played => [
+    for (final call in calls)
+      if (call.method == 'play')
+        File((call.arguments as Map)['path'] as String),
+  ];
 
   /// The words the app asked to read, in order.
   List<Object?> get words => [
@@ -203,9 +240,22 @@ class FakePhoneVoice {
       );
 }
 
-/// Needs a [FakePhoneVoice] if a language is chosen in [store].
-Speech testSpeech(Store store, [Languages? languages]) {
-  final speech = Speech(store, languages ?? testLanguages);
+/// Needs a [FakePhoneVoice] if a language is chosen in [store]. [respond] is the provider of the
+/// cloud voice, [folder] keeps its recordings.
+Speech testSpeech(
+  Store store, {
+  MockClientHandler? respond,
+  Directory? folder,
+  DateTime Function() now = DateTime.now,
+}) {
+  final speech = Speech(
+    store,
+    testLanguages,
+    keys: const AiKeys(),
+    client: testClient(respond),
+    folder: folder ?? newFolder(),
+    now: now,
+  );
   addTearDown(speech.dispose);
   return speech;
 }
@@ -220,6 +270,7 @@ Future<void> pumpApp(
   AiKeys keys = const AiKeys(),
   MockClientHandler? respond,
   FakePhoneVoice? voice,
+  Speech? speech,
   double width = 320,
   double textScale = 1,
   Brightness brightness = Brightness.light,
@@ -246,7 +297,7 @@ Future<void> pumpApp(
           languages: testLanguages,
           keys: keys,
           ai: testAi(respond),
-          speech: testSpeech(store),
+          speech: speech ?? testSpeech(store),
           child: home == null
               ? const OpenPagelexApp()
               : OpenPagelexApp(home: home),

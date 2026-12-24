@@ -222,6 +222,12 @@ class Store extends ChangeNotifier {
     ];
   }
 
+  /// Every word of all lessons by its id.
+  Map<int, String> terms() => {
+    for (final row in _db.select('SELECT id, term FROM item'))
+      row['id'] as int: row['term'] as String,
+  };
+
   void addItems(int lessonId, List<ItemInput> items) =>
       _write(() => _insertItems(lessonId, items));
 

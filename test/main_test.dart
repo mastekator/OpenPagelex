@@ -66,20 +66,25 @@ void main() {
     expect(find.text('What language are you learning?'), findsOneWidget);
   });
 
-  testWidgets('photos stay when the data cannot be opened', (t) async {
+  testWidgets('photos and recordings stay when the data cannot be opened', (
+    t,
+  ) async {
     final folder = newFolder();
-    final photo = File('${folder.path}/5/1')..createSync(recursive: true);
+    final photo = File('${folder.path}/drafts/5/1')
+      ..createSync(recursive: true);
+    final recording = File('${folder.path}/voice/5-260ab711.wav')
+      ..createSync(recursive: true);
     await startApp(testLanguages, _damagedDatabase, () async => folder);
     expect(t.takeException(), isNotNull);
-    expect(photo.existsSync(), isTrue);
+    expect((photo.existsSync(), recording.existsSync()), (true, true));
 
-    // They have no draft in a good database.
+    // They have no draft and no word in a good database.
     await startApp(
       testLanguages,
       () async => sqlite3.openInMemory(),
       () async => folder,
     );
-    expect(photo.existsSync(), isFalse);
+    expect((photo.existsSync(), recording.existsSync()), (false, false));
   });
 
   for (final (name, openDatabase, texts) in [

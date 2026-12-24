@@ -6,6 +6,7 @@ import android.content.Intent
 import android.icu.util.ULocale
 import android.media.AudioAttributes
 import android.media.AudioManager
+import android.media.MediaPlayer
 import android.os.Handler
 import android.os.Looper
 import android.provider.Settings
@@ -15,6 +16,7 @@ import android.speech.tts.Voice
 import io.flutter.plugin.common.BinaryMessenger
 import io.flutter.plugin.common.MethodCall
 import io.flutter.plugin.common.MethodChannel
+import java.io.IOException
 import java.util.Locale
 
 /**
@@ -25,8 +27,8 @@ internal fun voiceTag(locale: Locale): String =
     ULocale.forLocale(locale).toLanguageTag().substringBefore("-x-")
 
 /**
- * Reads words aloud with the voices of the phone. Every phrase has a number, and the app gets
- * "started" and "finished" with it.
+ * Reads words aloud with the voices of the phone and plays recorded ones, also without a speech
+ * engine. Every phrase has a number, and the app gets "started" and "finished" with it.
  */
 class SystemVoice(private val context: Context, messenger: BinaryMessenger) {
     private val channel = MethodChannel(messenger, "openpagelex/speech")
@@ -35,6 +37,11 @@ class SystemVoice(private val context: Context, messenger: BinaryMessenger) {
     private var engine: TextToSpeech? = null
     private var voices = emptyMap<String, Voice>()
     private var current: Int? = null
+    private var player: MediaPlayer? = null
+    private val sound = AudioAttributes.Builder()
+        .setUsage(AudioAttributes.USAGE_MEDIA)
+        .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
+        .build()
 
     // The second one marks an alias of the Google engine, such as "en-US-language". It says it
     // needs no network, but the voice behind it may be the one on a server.
@@ -57,6 +64,10 @@ class SystemVoice(private val context: Context, messenger: BinaryMessenger) {
             "speak" -> {
                 result.success(null)
                 speak(call.argument("id")!!, call.argument("text")!!, call.argument("voice")!!)
+            }
+            "play" -> {
+                result.success(null)
+                play(call.argument("id")!!, call.argument("path")!!)
             }
             "stop" -> {
                 result.success(null)
@@ -81,15 +92,11 @@ class SystemVoice(private val context: Context, messenger: BinaryMessenger) {
                     new.shutdown()
                     return@post result.error("no_engine", null, null)
                 }
-                end("interrupted")
+                // A recording does not depend on the engine.
+                if (player == null) end("interrupted")
                 engine?.shutdown()
                 engine = new
-                new.setAudioAttributes(
-                    AudioAttributes.Builder()
-                        .setUsage(AudioAttributes.USAGE_MEDIA)
-                        .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
-                        .build()
-                )
+                new.setAudioAttributes(sound)
                 new.setOnUtteranceProgressListener(Progress())
                 voices = new.voices.orEmpty().filterNotNull().associateBy { it.name }
                 // Only asks which voice the engine would take: speak() always sets its own.
@@ -112,30 +119,67 @@ class SystemVoice(private val context: Context, messenger: BinaryMessenger) {
         }
     }
 
-    // The new way to ask for audio focus needs Android 8.
-    @Suppress("DEPRECATION")
     private fun speak(id: Int, text: String, voice: String) {
-        current = id
-        val focus = audio.requestAudioFocus(
-            onFocus, AudioManager.STREAM_MUSIC, AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK
-        )
+        if (!begin(id)) return
         val engine = engine
         val found = voices[voice]
         // The voice is set before every word: after a lost connection the engine forgets it, and
         // its default one may send the word to a server.
-        if (focus != AudioManager.AUDIOFOCUS_REQUEST_GRANTED ||
-            engine == null ||
+        if (engine == null ||
             found == null ||
             engine.setVoice(found) != TextToSpeech.SUCCESS ||
             engine.speak(text, TextToSpeech.QUEUE_FLUSH, null, "$id") != TextToSpeech.SUCCESS
         ) end("failed")
     }
 
+    private fun play(id: Int, path: String) {
+        if (!begin(id)) return
+        val new = MediaPlayer()
+        player = new
+        new.setAudioAttributes(sound)
+        new.setOnCompletionListener { if (it == player) end("spoken") }
+        new.setOnErrorListener { failed, what, _ ->
+            // The first one says nothing about the file.
+            if (failed == player) end(if (what == MediaPlayer.MEDIA_ERROR_SERVER_DIED) "failed" else "damaged")
+            true
+        }
+        try {
+            new.setDataSource(path)
+            new.prepare()
+            new.start()
+            channel.invokeMethod("started", listOf(id))
+        } catch (_: IOException) {
+            end("damaged")
+        } catch (_: IllegalStateException) {
+            end("failed")
+        }
+    }
+
+    /** Interrupts the previous phrase and takes the sound. */
+    // The new way to ask for audio focus needs Android 8.
+    @Suppress("DEPRECATION")
+    private fun begin(id: Int): Boolean {
+        silence()
+        current = id
+        val focus = audio.requestAudioFocus(
+            onFocus, AudioManager.STREAM_MUSIC, AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK
+        )
+        if (focus == AudioManager.AUDIOFOCUS_REQUEST_GRANTED) return true
+        end("failed")
+        return false
+    }
+
+    private fun silence() {
+        engine?.stop()
+        player?.release()
+        player = null
+    }
+
     @Suppress("DEPRECATION")
     private fun end(result: String) {
         val id = current ?: return
         current = null
-        engine?.stop()
+        silence()
         // Gives the music its volume back.
         audio.abandonAudioFocus(onFocus)
         channel.invokeMethod("finished", listOf(id, result))

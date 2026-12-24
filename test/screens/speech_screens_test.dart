@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:openpagelex/app_scope.dart';
 import 'package:openpagelex/data/models.dart';
@@ -75,6 +76,38 @@ void main() {
     expect(play(''), findsNothing);
     // Only the one of the lesson below is left.
     expect(find.byType(SpeakButton), findsOneWidget);
+  });
+
+  testWidgets('the cloud voice gets only saved words', (t) async {
+    FlutterSecureStorage.setMockInitialValues({'voice': 'google key-1'});
+    final sent = <Object?>[];
+    // There is no voice for the learning language on the phone.
+    final phone = FakePhoneVoice(voices: []);
+    final store = storeWith([aba]);
+    final speech = testSpeech(
+      store,
+      respond: (request) async {
+        sent.add(request.body);
+        return voiceAnswer();
+      },
+    );
+    await speech.setCloudOn(true);
+    await pumpApp(t, store: store, voice: phone, speech: speech);
+    await tapOn(t, find.text('Lessons').last);
+    await tapOn(t, find.text('Lesson 1'));
+    await tapOn(t, play('aba'));
+    expect((sent.length, phone.played.length), (1, 1));
+    await phone.finished('spoken');
+
+    await tapOn(t, find.text('aba'));
+    expect(play('aba').hitTestable(), findsOneWidget);
+    await t.enterText(term, 'ebe');
+    await t.pumpAndSettle();
+    expect(play('ebe'), findsNothing);
+    await tapOn(t, find.text('Done'));
+    await tapOn(t, play('ebe'));
+    expect((sent.length, phone.played.length), (2, 2));
+    await phone.finished('spoken');
   });
 
   testWidgets('words of a new lesson can be heard', (t) async {
