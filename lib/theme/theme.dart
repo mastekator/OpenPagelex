@@ -211,14 +211,18 @@ abstract final class FaceColors {
 /// Under the transparent parts of a photo.
 const photoPaper = Color(0xFFFFFFFF);
 
-/// Springs of the blots: k is stiffness, c is damping, mass is 1.
-/// The unit of length is 1/120 of the width of the blot.
+/// Springs: k is stiffness, c is damping, mass is 1.
+/// For the blots the unit of length is 1/120 of the width of the blot.
 abstract final class Springs {
   static const move = (k: 140.0, c: 17.0), size = (k: 120.0, c: 14.0);
   static const face = (k: 260.0, c: 27.0), jump = (k: 180.0, c: 10.0);
 
   /// [near] ties each point of the outline to its neighbours.
   static const ring = (k: 170.0, c: 9.0, near: 500.0);
+
+  /// The big button, in points: how deep it is pressed and its soft edge.
+  static const press = (k: 900.0, c: 42.0);
+  static const skin = (k: 420.0, c: 15.0, near: 900.0);
 }
 
 abstract final class Motion {

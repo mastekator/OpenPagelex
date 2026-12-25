@@ -9,6 +9,7 @@ class Pressable extends StatefulWidget {
     this.hint,
     this.selected,
     this.toggled,
+    this.sinks = true,
     required this.child,
   });
 
@@ -24,6 +25,9 @@ class Pressable extends StatefulWidget {
 
   /// Not null for a switch.
   final bool? toggled;
+
+  /// False when [child] moves under the finger by itself.
+  final bool sinks;
   final Widget child;
 
   @override
@@ -33,7 +37,11 @@ class Pressable extends StatefulWidget {
 class _PressableState extends State<Pressable> {
   bool _down = false;
 
-  void _set(bool down) => setState(() => _down = down);
+  void _set(bool down) {
+    _down = down;
+    // Disabled under the finger: the tap is canceled in the middle of a build.
+    if (widget.onTap != null) setState(() {});
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -53,7 +61,7 @@ class _PressableState extends State<Pressable> {
         onTapUp: enabled ? (_) => _set(false) : null,
         onTapCancel: enabled ? () => _set(false) : null,
         child: Transform.translate(
-          offset: Offset(0, _down && enabled ? 2 : 0),
+          offset: Offset(0, _down && enabled && widget.sinks ? 2 : 0),
           child: widget.child,
         ),
       ),
