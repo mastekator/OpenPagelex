@@ -30,11 +30,12 @@ class LessonsScreen extends StatelessWidget {
     context,
     title: AppLocalizations.of(context).newLesson,
     onSource: (source) => startDraft(context, source),
-    byHand: () => _createByHand(context),
+    byHand: () => _openSaved(context, createLessonByHand(context)),
   );
 
-  Future<void> _createByHand(BuildContext context) async {
-    final id = await createLessonByHand(context);
+  /// Goes on to the lesson if [screen] closes with one.
+  Future<void> _openSaved(BuildContext context, Future<int?> screen) async {
+    final id = await screen;
     if (id != null && context.mounted) _open(context, id);
   }
 
@@ -50,7 +51,7 @@ class LessonsScreen extends StatelessWidget {
         final drafts = [
           for (final draft in store.drafts())
             if (photos.of(draft.id).length case final count
-                when count > 0 || draft.wordCount > 0)
+                when draft.isManual || count > 0 || draft.wordCount > 0)
               (draft: draft, photoCount: count),
         ];
         return AppPage(
@@ -77,7 +78,10 @@ class LessonsScreen extends StatelessWidget {
                     title: l10n.deleteDraftQuestion,
                     text: [
                       if (photoCount > 0) l10n.deleteDraftText,
-                      if (draft.wordCount > 0) l10n.deleteDraftWords,
+                      if (draft.wordCount > 0)
+                        draft.isManual
+                            ? l10n.deleteManualWords
+                            : l10n.deleteDraftWords,
                     ].join(' '),
                     action: l10n.delete,
                   ),
@@ -86,16 +90,26 @@ class LessonsScreen extends StatelessWidget {
                     children: [
                       AppRow(
                         switch (draft.lesson) {
+                          null
+                              when draft.isManual &&
+                                  draft.title.trim().isNotEmpty =>
+                            draft.title.trim(),
                           null => l10n.draft,
                           final lesson => l10n.draftFor(
                             '\u2068${lesson.title}\u2069',
                           ),
                         },
-                        subtitle: draft.wordCount > 0
-                            ? l10n.draftWords(draft.wordCount)
-                            : l10n.draftPhotos(photoCount),
-                        icon: 'pic',
-                        onTap: () => openDraft(context, draft.id),
+                        subtitle: switch (draft) {
+                          Draft(isManual: true, wordCount: 0) =>
+                            l10n.manualDraftEmpty,
+                          Draft(isManual: true, :final wordCount) =>
+                            l10n.manualDraftWords(wordCount),
+                          Draft(wordCount: 0) => l10n.draftPhotos(photoCount),
+                          Draft(:final wordCount) => l10n.draftWords(wordCount),
+                        },
+                        icon: draft.isManual ? 'pen' : 'pic',
+                        onTap: () =>
+                            _openSaved(context, openDraft(context, draft.id)),
                       ),
                     ],
                   ),

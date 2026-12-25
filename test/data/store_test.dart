@@ -422,4 +422,112 @@ void main() {
       expect(word.otherTranslations, expected.otherTranslations);
     }
   });
+
+  group('a lesson entered by hand', () {
+    const words = [
+      ItemInput('blumo', translations: {'bb': 'b1', 'aa': 'a1'}, note: 'rare'),
+      ItemInput('arfa'),
+      ItemInput('dako', translations: {'aa': 'a3'}),
+    ];
+
+    void expectWords(List<ItemInput> actual, List<ItemInput> expected) {
+      expect(
+        [for (final word in actual) (word.term, word.note)],
+        [for (final word in expected) (word.term, word.note)],
+      );
+      expect(
+        [for (final word in actual) word.translations],
+        [for (final word in expected) word.translations],
+      );
+    }
+
+    test('is read back after a restart as it was typed', () {
+      final file = '${newFolder().path}/a.db';
+      final first = Store(sqlite3.open(file), now: () => now);
+      final id = first.saveManualDraft(null, 'Ra', const [])!;
+      expect(first.saveManualDraft(id, ' Rain ', words), id);
+      first.dispose();
+
+      final store = Store(sqlite3.open(file), now: () => now);
+      addTearDown(store.dispose);
+      final draft = store.drafts().single;
+      expect(
+        (draft.id, draft.title, draft.wordCount, draft.isManual),
+        (id, ' Rain ', 3, true),
+      );
+      final read = store.manualDraft(id)!;
+      expect(read.title, ' Rain ');
+      expectWords(read.words, words);
+      // It must not open as words of the AI, nor the other way round.
+      expect(store.draftWords(id), isNull);
+      store.deleteDraft(id);
+      final other = store.createDraft();
+      expect(store.manualDraft(other), isNull);
+      expect(store.drafts().single.isManual, isFalse);
+    });
+
+    test('is not kept when it is empty', () {
+      final store = open();
+      expect(store.saveManualDraft(null, ' ', const []), isNull);
+      expect(notifications, 0);
+      final id = store.saveManualDraft(null, 'R', const []);
+      expect(store.canChangeLearningLanguage, isFalse);
+      notifications = 0;
+      expect(store.saveManualDraft(id, ' ', const [], notify: false), isNull);
+      expect(store.drafts(), isEmpty);
+      expect(store.canChangeLearningLanguage, isTrue);
+      expect(notifications, 1);
+    });
+
+    test('is saved quietly only when asked to', () {
+      final store = open();
+      final id = store.saveManualDraft(null, 'R', words, notify: false);
+      store.saveManualDraft(id, 'Ra', words, notify: false);
+      expect(notifications, 0);
+      store.saveManualDraft(id, 'Rai', words);
+      expect(notifications, 1);
+      expect(store.drafts().single.title, 'Rai');
+    });
+
+    test('becomes one lesson, only its own draft goes away', () {
+      final store = open();
+      final id = store.saveManualDraft(null, 'Rain', words)!;
+      final other = store.saveManualDraft(null, 'Snow', words);
+      expect(store.today(canSpeak: true).cards, isEmpty);
+      notifications = 0;
+      final lesson = store.createLesson('Rain', words, draftId: id);
+      expect(notifications, 1);
+      expect(store.lessons().single.id, lesson);
+      expect(terms(store, lesson), ['blumo', 'arfa', 'dako']);
+      expect(store.drafts().single.id, other);
+    });
+
+    test('stays a draft if the lesson was not saved to the end', () {
+      final store = open();
+      final id = store.saveManualDraft(null, 'Rain', words)!;
+      expect(
+        () => store.createLesson('Rain', [
+          ...words,
+          const ItemInput(' '),
+        ], draftId: id),
+        throwsA(isA<SqliteException>()),
+      );
+      expect(store.lessons(), isEmpty);
+      expectWords(store.manualDraft(id)!.words, words);
+    });
+
+    test('outlives a change of the hint languages', () {
+      final store = open();
+      final id = store.saveManualDraft(null, 'Rain', words)!;
+      store
+        ..removeHintLanguage('bb')
+        ..addHintLanguage('cc');
+      final lesson = store.createLesson(
+        'Rain',
+        store.manualDraft(id)!.words,
+        draftId: id,
+      );
+      expect(store.items(lesson).first.translations, {'aa': 'a1'});
+    });
+  });
 }

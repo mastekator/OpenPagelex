@@ -104,7 +104,10 @@ class _LessonScreenState extends State<LessonScreen> {
         .drafts()
         .where((draft) => draft.lesson?.id == widget.id)
         .firstOrNull;
-    if (draft != null) return openDraft(context, draft.id);
+    if (draft != null) {
+      openDraft(context, draft.id);
+      return;
+    }
     choosePhotoSource(
       context,
       title: AppLocalizations.of(context).addByPhoto,

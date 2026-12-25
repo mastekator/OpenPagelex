@@ -423,6 +423,15 @@ void main() {
       expect(find.text('No words found'), findsOneWidget);
 
       await tapOn(t, find.text('Enter by hand'));
+      await t.enterText(find.byType(EditableText), 'Lesson 6');
+      await t.pump();
+      await tapOn(t, find.text('Cancel'));
+      expect(store.drafts(), hasLength(2));
+      await tapOn(t, find.text('Delete draft'));
+      expect(store.drafts().single.id, draft);
+      expectPhotosKept();
+
+      await tapOn(t, find.text('Enter by hand'));
       await t.enterText(find.byType(EditableText), 'Lesson 7');
       await tapOn(t, find.text('Add a word'));
       await t.enterText(find.byType(EditableText).at(1), 'aba');

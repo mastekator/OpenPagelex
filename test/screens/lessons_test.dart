@@ -1,6 +1,5 @@
-import 'dart:ui' show LocaleStringAttribute;
-
 import 'package:flutter/cupertino.dart';
+import 'package:flutter/semantics.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:openpagelex/data/models.dart';
 import 'package:openpagelex/data/store.dart';
@@ -126,42 +125,207 @@ void main() {
       expect(find.textContaining('Add the first word'), findsOneWidget);
     });
 
+    Future<void> start(WidgetTester t) async {
+      await tapOn(t, find.bySemanticsLabel('New lesson').first);
+      await tapOn(t, find.text('Enter words by hand'));
+    }
+
     testWidgets('leaving asks only when there is something to lose', (t) async {
       final store = readyStore();
       await open(t, store);
-      Future<void> start() async {
-        await tapOn(t, find.widgetWithText(AppButton, 'New lesson'));
-        await tapOn(t, find.text('Enter words by hand'));
+      for (final leave in [
+        back,
+        (WidgetTester t) => tapOn(t, find.text('Cancel')),
+      ]) {
+        await start(t);
+        await type(t, 'Lesson name', ' ');
+        await leave(t);
+        expect(find.byType(ManualLessonScreen), findsNothing);
+        expect(store.drafts(), isEmpty);
+
+        await start(t);
+        await type(t, 'Lesson name', 'Lesson 1');
+        await leave(t);
+        expect(find.text('Keep the lesson for later?'), findsOneWidget);
+        await tapOn(t, find.text('Keep editing'));
+        expect(find.text('Lesson 1'), findsOneWidget);
+        await leave(t);
+        await tapOn(t, find.text('Delete draft'));
+        expect(find.byType(ManualLessonScreen), findsNothing);
+        expect(store.drafts(), isEmpty);
+        expect(find.text('No lessons yet'), findsOneWidget);
+
+        await start(t);
+        await type(t, 'Lesson name', 'Lesson 1');
+        await addWord(t, 'aba');
+        await leave(t);
+        await tapOn(t, find.text('Keep as a draft'));
+        expect(find.byType(ManualLessonScreen), findsNothing);
+        expect(store.lessons(), isEmpty);
+        expect(find.text('Lesson 1'), findsOneWidget);
+        store.deleteDraft(store.drafts().single.id);
+        await t.pumpAndSettle();
+      }
+    });
+
+    testWidgets('is in the draft after every change', (t) async {
+      final store = readyStore();
+      List<String> saved() => [
+        for (final word in store.manualDraft(store.drafts().single.id)!.words)
+          word.term,
+      ];
+      await open(t, store);
+      await start(t);
+      var notifications = 0;
+      store.addListener(() => notifications++);
+      await type(t, 'Lesson name', 'L');
+      await type(t, 'Lesson name', 'Lesson 1');
+      expect(store.drafts().single.title, 'Lesson 1');
+      // "Today" under this screen must not be counted again on every letter.
+      expect(notifications, 0);
+
+      await addWord(t, 'aba');
+      await addWord(t, 'ebe');
+      expect(saved(), ['aba', 'ebe']);
+      expect(notifications, 2);
+      await tapOn(t, find.text('aba'));
+      await type(t, 'Xaxa', 'abaca');
+      await type(t, 'Yoyo', 'one');
+      await tapOn(t, find.text('Done'));
+      expect(saved(), ['abaca', 'ebe']);
+      await tapOn(t, find.text('ebe'));
+      await tapOn(t, find.text('Delete word'));
+      await tapOn(t, find.text('Delete'));
+      expect(saved(), ['abaca']);
+
+      await type(t, 'Lesson name', 'Lesson 2');
+      await back(t);
+      await tapOn(t, find.text('Keep as a draft'));
+      expect(find.text('Lesson 2'), findsOneWidget);
+      expect(find.text('1 word, not saved yet'), findsOneWidget);
+    });
+
+    testWidgets('goes on from the draft after a restart', (t) async {
+      final store = readyStore(hints: ['yy', 'zz-Aaaa']);
+      store.saveManualDraft(null, 'Lesson 1', const [
+        ItemInput('ebe', translations: {'yy': 'two'}, note: 'hm'),
+        word,
+      ]);
+      store
+        ..removeHintLanguage('zz-Aaaa')
+        ..addHintLanguage('word');
+      final photos = testPhotos(store);
+      await photos.restore();
+      await pumpApp(t, store: store, photos: photos);
+      await tapOn(t, find.text('Lessons').last);
+      await tapOn(t, find.text('2 words, not saved yet'));
+      expect(find.byType(ManualLessonScreen), findsOneWidget);
+      expect(find.text('Lesson 1'), findsOneWidget);
+      expect(
+        t.getTopLeft(find.text('ebe')).dy,
+        lessThan(t.getTopLeft(find.text('aba')).dy),
+      );
+      await tapOn(t, find.text('ebe'));
+      expect(find.text('two'), findsWidgets);
+      expect(find.text('hm'), findsOneWidget);
+      await back(t);
+
+      await tapOn(t, find.text('Save 2 words'));
+      expect(find.byType(LessonScreen), findsOneWidget);
+      expect(store.lessons().single.itemCount, 2);
+      expect(store.drafts(), isEmpty);
+    });
+
+    testWidgets('a late correction of the title brings no draft back', (
+      t,
+    ) async {
+      final store = readyStore();
+      for (final button in ['Save 1 word', 'Delete draft']) {
+        await open(t, store);
+        await start(t);
+        await type(t, 'Lesson name', 'Lesson 1');
+        await addWord(t, 'aba');
+        final title = t.widget<CupertinoTextField>(field('Lesson name'));
+        if (button == 'Delete draft') await back(t);
+        reduceMotion(t, false);
+        await t.pump();
+        await t.tap(find.text(button));
+        await t.pump();
+        title.controller!.text = 'Lesson one';
+        reduceMotion(t, true);
+        await t.pumpAndSettle();
+        expect(store.drafts(), isEmpty, reason: button);
+        expect(store.lessons(), hasLength(1));
+        await t.pumpWidget(const SizedBox());
+      }
+    });
+
+    testWidgets('an emptied draft goes away without a question', (t) async {
+      final store = readyStore()
+        ..saveManualDraft(null, 'Lesson 1', const [word]);
+      await open(t, store);
+      Future<void> empty() async {
+        await tapOn(t, find.text('Lesson 1'));
+        await type(t, 'Lesson name', '');
+        await tapOn(t, find.text('aba'));
+        await tapOn(t, find.text('Delete word'));
+        await tapOn(t, find.text('Delete'));
       }
 
-      await start();
+      await empty();
       await tapOn(t, find.text('Cancel'));
       expect(find.byType(ManualLessonScreen), findsNothing);
+      expect(find.text('Lesson 1'), findsNothing);
+      expect(find.text('No lessons yet'), findsOneWidget);
 
-      await start();
-      await type(t, 'Lesson name', 'Lesson 1');
+      store.saveManualDraft(null, 'Lesson 1', const [word]);
+      await t.pumpAndSettle();
+      await empty();
+      await type(t, 'Lesson name', 'Lesson 2');
+      await type(t, 'Lesson name', 'Lesson 22');
+      expect(store.drafts().single.title, 'Lesson 22');
+    });
+
+    testWidgets('a new one starts empty, the draft stays', (t) async {
+      final store = readyStore()
+        ..saveManualDraft(null, 'Lesson 1', const [word]);
+      await open(t, store);
+      await start(t);
+      expect(find.text('Lesson 1'), findsNothing);
+      expect(find.text('aba'), findsNothing);
+      await type(t, 'Lesson name', 'Lesson 2');
       await back(t);
-      expect(find.textContaining('at least one word'), findsOneWidget);
-      expect(find.widgetWithText(AppButton, 'Save'), findsOneWidget);
-      await tapOn(t, find.text('Keep editing'));
-      await type(t, 'Lesson name', '');
-      await addWord(t, 'aba');
+      await tapOn(t, find.text('Keep as a draft'));
+      expect([
+        for (final draft in store.drafts()) draft.title,
+      ], unorderedEquals(['Lesson 1', 'Lesson 2']));
+      expect(find.text('Draft, no words yet'), findsOneWidget);
+    });
+
+    testWidgets('its draft is deleted from the list', (t) async {
+      final semantics = t.ensureSemantics();
+      final store = readyStore()..saveManualDraft(null, ' ', const [word]);
+      await open(t, store);
+      await t.drag(find.text('Draft'), const Offset(-300, 0));
+      await t.pumpAndSettle();
+      expect(find.text('Delete the draft?'), findsOneWidget);
+      expect(find.textContaining('words you entered'), findsOneWidget);
+      expect(find.textContaining('photo'), findsNothing);
       await tapOn(t, find.text('Cancel'));
-      expect(find.textContaining('add a name'), findsOneWidget);
-      await tapOn(t, find.text('Don’t save'));
-      expect(find.byType(ManualLessonScreen), findsNothing);
-      expect(store.lessons(), isEmpty);
+      expect(store.drafts(), hasLength(1));
 
-      await start();
-      await type(t, 'Lesson name', 'Lesson 1');
-      await addWord(t, 'aba');
-      await back(t);
-      expect(find.textContaining('1 word that is not saved'), findsOneWidget);
-      await tapOn(t, find.widgetWithText(AppButton, 'Save'));
-      expect(store.lessons().single.itemCount, 1);
-      expect(find.byType(ManualLessonScreen), findsNothing);
-      expect(find.byType(LessonScreen), findsNothing);
-      expect(find.text('Lesson 1'), findsOneWidget);
+      t.semantics.customAction(
+        find.semantics.byPredicate(
+          (node) =>
+              node.mergeAllDescendantsIntoThisNode &&
+              node.getSemanticsData().label.contains('1 word, not saved yet'),
+        ),
+        const CustomSemanticsAction(label: 'Delete'),
+      );
+      await t.pumpAndSettle();
+      await tapOn(t, find.text('Delete'));
+      expect(store.drafts(), isEmpty);
+      semantics.dispose();
     });
   });
 
@@ -603,7 +767,14 @@ void main() {
           await t.pumpAndSettle();
           await tapOn(t, find.text('Enter words by hand'));
           await check();
+          await type(t, 'Lesson name', term);
           await back(t);
+          await check();
+          await scrollTo(find.text('Keep as a draft'));
+          await t.tap(find.text('Keep as a draft'));
+          await t.pumpAndSettle();
+          await check();
+          store.deleteDraft(store.drafts().single.id);
 
           store.createLesson(term, [
             ItemInput(

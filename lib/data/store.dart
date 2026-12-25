@@ -20,7 +20,8 @@ int _randomId() => _random.nextInt(1 << 31) << 32 | _random.nextInt(1 << 32);
 
 typedef _Day = ({List<StudyCard> cards, bool needsMoreWords});
 
-/// All user data. Every change is one transaction followed by one notification.
+/// All user data. Every change is one transaction followed by one notification; the only
+/// exception is [saveManualDraft].
 class Store extends ChangeNotifier {
   /// Takes over [db] and closes it in [dispose], or right away if the file cannot be used.
   Store(Database db, {required this._now, this._newId = _randomId})
@@ -208,17 +209,19 @@ class Store extends ChangeNotifier {
       ),
   ];
 
-  /// Returns the id of the new lesson.
-  int createLesson(String title, List<ItemInput> items) => _write(() {
-    // Later than any other lesson even if the phone clock went back: this is the display order.
-    final last = _int('SELECT coalesce(max(created_at), 0) FROM lesson');
-    final id = _insertWithId(
-      'INSERT INTO lesson (id, title, created_at) VALUES (?, ?, ?)',
-      [title.trim(), max(_now().millisecondsSinceEpoch, last + 1)],
-    );
-    _insertItems(id, items);
-    return id;
-  });
+  /// Returns the id of the new lesson. It takes the place of the draft with [draftId].
+  int createLesson(String title, List<ItemInput> items, {int? draftId}) =>
+      _write(() {
+        // Later than any other lesson even if the phone clock went back: this is the display order.
+        final last = _int('SELECT coalesce(max(created_at), 0) FROM lesson');
+        final id = _insertWithId(
+          'INSERT INTO lesson (id, title, created_at) VALUES (?, ?, ?)',
+          [title.trim(), max(_now().millisecondsSinceEpoch, last + 1)],
+        );
+        _insertItems(id, items);
+        if (draftId != null) _deleteDraft(draftId);
+        return id;
+      });
 
   void renameLesson(int id, String title) => _write(() {
     _db.execute('UPDATE lesson SET title = ? WHERE id = ?', [title.trim(), id]);
@@ -234,12 +237,14 @@ class Store extends ChangeNotifier {
   /// In the order they were added.
   List<Draft> drafts() => [
     for (final row in _db.select(
-      'SELECT draft.id, lesson_id, lesson.title AS lesson_title, '
+      'SELECT draft.id, draft.title, lesson_id, lesson.title AS lesson_title, '
+      "json_extract(items, '\$.manual') IS NOT NULL AS is_manual, "
       "coalesce(json_array_length(items, '\$.words'), 0) AS word_count FROM draft "
       'LEFT JOIN lesson ON lesson.id = lesson_id ORDER BY draft.created_at',
     ))
       Draft(
         id: row['id'] as int,
+        title: row['title'] as String,
         lesson: row['lesson_id'] == null
             ? null
             : (
@@ -247,6 +252,7 @@ class Store extends ChangeNotifier {
                 title: row['lesson_title'] as String,
               ),
         wordCount: row['word_count'] as int,
+        isManual: row['is_manual'] == 1,
       ),
   ];
 
@@ -267,10 +273,8 @@ class Store extends ChangeNotifier {
         'words': [
           for (final word in answer.words)
             {
-              'term': word.term,
-              'translations': word.translations,
+              ..._wordJson(word),
               'otherTranslations': word.otherTranslations,
-              'note': word.note,
               'doubt': word.doubt,
             },
         ],
@@ -279,7 +283,13 @@ class Store extends ChangeNotifier {
     ]);
   });
 
-  /// Null if the draft has no words.
+  Map<String, Object?> _wordJson(ItemInput word) => {
+    'term': word.term,
+    'translations': word.translations,
+    'note': word.note,
+  };
+
+  /// Null if the draft has no words of the AI.
   WordsAnswer? draftWords(int id) {
     final row = _db.select('SELECT title, items FROM draft WHERE id = ?', [
       id,
@@ -311,9 +321,70 @@ class Store extends ChangeNotifier {
     return null;
   }
 
-  void deleteDraft(int id) => _write(() {
-    _db.execute('DELETE FROM draft WHERE id = ?', [id]);
-  });
+  /// Keeps what the user has entered for a new lesson until it is saved. Returns the id of the
+  /// draft: a null [id] makes a new one. Nothing entered means no draft, then it is null.
+  ///
+  /// Without [notify] listeners do not hear of the new text: it is saved on every letter, and
+  /// they count the whole day again each time. They always hear that a draft is deleted.
+  int? saveManualDraft(
+    int? id,
+    String title,
+    List<ItemInput> words, {
+    bool notify = true,
+  }) {
+    if (title.trim().isEmpty && words.isEmpty) {
+      if (id != null) deleteDraft(id);
+      return null;
+    }
+    final items = jsonEncode({
+      'manual': true,
+      'words': [for (final word in words) _wordJson(word)],
+    });
+    return _write(notify: notify, () {
+      if (id == null) {
+        return _insertWithId(
+          'INSERT INTO draft (id, title, items, created_at) VALUES (?, ?, ?, ?)',
+          [title, items, _now().millisecondsSinceEpoch],
+        );
+      }
+      _db.execute('UPDATE draft SET title = ?, items = ? WHERE id = ?', [
+        title,
+        items,
+        id,
+      ]);
+      return id;
+    });
+  }
+
+  /// Null if the draft was not entered by hand.
+  ({String title, List<ItemInput> words})? manualDraft(int id) {
+    final row = _db.select('SELECT title, items FROM draft WHERE id = ?', [
+      id,
+    ]).firstOrNull;
+    if (row == null) return null;
+    if (jsonDecode(row['items'] as String) case {
+      'manual': true,
+      'words': final List<Object?> words,
+    }) {
+      return (
+        title: row['title'] as String,
+        words: [
+          for (final word in words.cast<Map<String, Object?>>())
+            ItemInput(
+              word['term']! as String,
+              translations: (word['translations']! as Map).cast(),
+              note: word['note']! as String,
+            ),
+        ],
+      );
+    }
+    return null;
+  }
+
+  void deleteDraft(int id) => _write(() => _deleteDraft(id));
+
+  void _deleteDraft(int id) =>
+      _db.execute('DELETE FROM draft WHERE id = ?', [id]);
 
   // Items
 
@@ -728,9 +799,9 @@ class Store extends ChangeNotifier {
   int _int(String sql, [List<Object?> parameters = const []]) =>
       _db.select(sql, parameters).single.values.single! as int;
 
-  T _write<T>(T Function() body) {
+  T _write<T>(T Function() body, {bool notify = true}) {
     final result = inTransaction(_db, body);
-    notifyListeners();
+    if (notify) notifyListeners();
     return result;
   }
 }
