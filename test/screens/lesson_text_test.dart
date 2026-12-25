@@ -14,6 +14,7 @@ import 'package:openpagelex/screens/lesson.dart';
 import 'package:openpagelex/screens/lesson_text.dart';
 import 'package:openpagelex/screens/new_text.dart';
 import 'package:openpagelex/widgets/app_button.dart';
+import 'package:openpagelex/widgets/dialogs.dart';
 import 'package:sqlite3/sqlite3.dart';
 
 import '../helpers.dart';
@@ -296,6 +297,105 @@ void main() {
       await t.tapAt(t.getTopLeft(body) + const Offset(10, 15));
       await t.pumpAndSettle();
       expect(find.text('one'), findsOneWidget);
+    });
+
+    group('of 200 words', () {
+      final long = LessonText(
+        title: 'Long',
+        body: '${'nor ' * 199}aba',
+        translation: 'it rains ' * 100,
+        translationLanguage: 'yy',
+        length: TextLength.medium,
+        used: 1,
+        total: 1,
+      );
+      final body = find.textContaining('nor nor', findRichText: true);
+      final translation = find.textContaining('it rains');
+      ScrollPosition position(WidgetTester t) =>
+          Scrollable.of(t.element(body.last)).position;
+      double footerTop(WidgetTester t) =>
+          t.getTopLeft(find.byType(ButtonPair)).dy - 8;
+
+      for (final reduced in [true, false]) {
+        testWidgets(
+          'the page moves to the translation, reduced motion: $reduced',
+          (t) async {
+            await open(t, items: const [ItemInput('aba')], text: long);
+            await tapOn(t, find.text('Long'));
+            reduceMotion(t, reduced);
+            await t.pumpAndSettle();
+            await t.tap(find.text('Translation'));
+            for (var i = 0; i < 3; i++) {
+              await t.pump();
+            }
+            await t.pump(const Duration(milliseconds: 100));
+            final offset = position(t).pixels;
+            await t.pumpAndSettle();
+            expect(position(t).pixels, reduced ? offset : greaterThan(offset));
+            expect(
+              t.getTopLeft(translation).dy,
+              closeTo((40 + 44 + footerTop(t)) / 2, 1),
+            );
+
+            final before = position(t).pixels;
+            await t.tap(find.text('Hide translation'));
+            await t.pumpAndSettle();
+            position(t).jumpTo(position(t).maxScrollExtent);
+            await t.pumpAndSettle();
+            final end = position(t).pixels;
+            await t.tap(find.text('Translation'));
+            await t.pumpAndSettle();
+            final top = t.getTopLeft(translation).dy;
+            expect(top, lessThan(footerTop(t) - 2 * 17 * 1.38 + 1));
+            expect(before, isPositive);
+            expect(end, isPositive);
+          },
+        );
+      }
+
+      testWidgets('a word in the last line stands above its panel', (t) async {
+        final into = newStore()
+          ..setUpLanguages(
+            learning: 'xx',
+            hints: ['yy', 'zz-Aaaa', 'phrase', 'word'],
+          );
+        await open(
+          t,
+          into: into,
+          items: [
+            ItemInput(
+              'aba',
+              translations: {for (final code in into.hintLanguages) code: code},
+            ),
+          ],
+          text: long,
+        );
+        await tapOn(t, find.text('Long'));
+        position(t).jumpTo(position(t).maxScrollExtent);
+        await t.pumpAndSettle();
+        final end = position(t).pixels;
+        final textBottom = t.getBottomLeft(body.last).dy;
+        await tapWord(t, 'aba');
+        final panel = t.getTopLeft(find.byType(AppSheet)).dy;
+        expect(panel, lessThan(textBottom));
+        // The line is higher than its mark.
+        expect(t.getBottomLeft(body.last).dy, closeTo(panel - 12, 8));
+        await back(t);
+        expect(position(t).pixels, closeTo(end, .01));
+        expect(position(t).maxScrollExtent, closeTo(end, .01));
+      });
+    });
+
+    testWidgets('a word above its panel does not move', (t) async {
+      await open(t, text: saved);
+      await tapOn(t, find.text('Old title'));
+      final body = find.textContaining('Aba nor', findRichText: true).last;
+      final before = t.getTopLeft(body);
+      await tapWord(t, 'Aba');
+      expect(t.getTopLeft(body), before);
+      await back(t);
+      await tapOn(t, find.text('Translation'));
+      expect(t.getTopLeft(body), before);
     });
 
     testWidgets('words with the same spelling are shown together', (t) async {

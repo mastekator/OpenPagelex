@@ -1,4 +1,6 @@
-import 'package:flutter/foundation.dart' show listEquals;
+import 'dart:math';
+
+import 'package:flutter/foundation.dart' show clampDouble, listEquals;
 import 'package:flutter/gestures.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/widgets.dart';
@@ -38,6 +40,53 @@ class _LessonTextScreenState extends State<LessonTextScreen> {
   /// The place whose panel is open.
   FoundWords? _open;
 
+  /// Empty space under the text, so its last lines can move above the panel.
+  double _room = 0;
+
+  final _body = GlobalKey<_BodyState>();
+  final _translation = GlobalKey();
+  final _panel = GlobalKey();
+
+  /// Where the bottom buttons start on the screen.
+  double get _footerTop =>
+      MediaQuery.sizeOf(context).height -
+      MediaQuery.paddingOf(_body.currentContext!).bottom;
+
+  Future<void> _scrollTo(double offset) async {
+    final position = PrimaryScrollController.of(context).position;
+    final target = clampDouble(offset, 0, position.maxScrollExtent);
+    if (target == position.pixels) return;
+    if (AppScope.of(context).reduceMotion) {
+      position.jumpTo(target);
+    } else {
+      await position.animateTo(
+        target,
+        duration: Motion.scroll,
+        curve: Curves.easeOutCubic,
+      );
+    }
+  }
+
+  Future<void> _toggleTranslation() async {
+    setState(() => _isTranslated = !_isTranslated);
+    if (!_isTranslated) return;
+    await WidgetsBinding.instance.endOfFrame;
+    // The new label may change the height of the buttons, which the page learns a frame later.
+    await WidgetsBinding.instance.endOfFrame;
+    final box = _translation.currentContext?.findRenderObject() as RenderBox?;
+    if (!mounted || box == null) return;
+    final top = box.localToGlobal(Offset.zero).dy;
+    final line =
+        MediaQuery.textScalerOf(context).scale(AppText.body.fontSize!) *
+        AppText.body.height!;
+    // The start of the translation is high enough here to show two lines.
+    final lowest = _footerTop - min(box.size.height, line * 2);
+    if (top <= lowest) return;
+    final barBottom = MediaQuery.paddingOf(_body.currentContext!).top;
+    final goal = max(barBottom, min(lowest, (barBottom + _footerTop) / 2));
+    await _scrollTo(PrimaryScrollController.of(context).offset + top - goal);
+  }
+
   Future<void> _read() async {
     setState(() => _isReading = true);
     // Without the id of a word the text never goes to the cloud voice.
@@ -52,13 +101,47 @@ class _LessonTextScreenState extends State<LessonTextScreen> {
   Future<void> _openWords(FoundWords place, List<Item> items) async {
     if (_open != null) return;
     setState(() => _open = place);
-    await showAppSheet<void>(
+    final closed = showAppSheet<void>(
       context,
       title: items[place.words.first].term,
       dims: false,
-      builder: (_) => _WordPanel([for (final i in place.words) items[i]]),
+      builder: (_) =>
+          _WordPanel(key: _panel, [for (final i in place.words) items[i]]),
     );
-    if (mounted) setState(() => _open = null);
+    await WidgetsBinding.instance.endOfFrame;
+    if (mounted) await _showAbovePanel(place);
+    await closed;
+    if (!mounted) return;
+    if (_room > 0) {
+      final position = PrimaryScrollController.of(context).position;
+      await _scrollTo(min(position.pixels, position.maxScrollExtent - _room));
+      if (!mounted) return;
+    }
+    setState(() {
+      _open = null;
+      _room = 0;
+    });
+  }
+
+  /// Moves the text only if the panel hides the end of [place].
+  Future<void> _showAbovePanel(FoundWords place) async {
+    final panel = _panel.currentContext?.size;
+    if (panel == null) return;
+    // A low panel leaves a part of the bottom buttons above it.
+    final top = min(
+      MediaQuery.sizeOf(context).height - panel.height,
+      _footerTop,
+    );
+    final bottom = _body.currentState!.bottomOf(place);
+    if (bottom <= top) return;
+    final position = PrimaryScrollController.of(context).position;
+    final offset = position.pixels + bottom - (top - Space.s12);
+    if (offset > position.maxScrollExtent) {
+      setState(() => _room = offset - position.maxScrollExtent);
+      await WidgetsBinding.instance.endOfFrame;
+      if (!mounted) return;
+    }
+    await _scrollTo(offset);
   }
 
   /// Returns false if the text could not be saved and the user went on reading.
@@ -159,7 +242,7 @@ class _LessonTextScreenState extends State<LessonTextScreen> {
           translate,
           kind: AppButtonKind.secondary,
           work: true,
-          onTap: () => setState(() => _isTranslated = !_isTranslated),
+          onTap: _toggleTranslation,
         ),
         AppButton(
           last,
@@ -199,23 +282,32 @@ class _LessonTextScreenState extends State<LessonTextScreen> {
             style: AppText.sub.copyWith(color: AppTheme.of(context).ink2),
           ),
           const SizedBox(height: Space.s16),
-          _Body(
-            _text.body,
-            learning,
-            places: findWords(_text.body, [
-              for (final item in items) item.term,
-            ]),
-            open: _open,
-            onTap: (place) => _openWords(place, items),
+          // One child of the list: the end of a long text is laid out together with its start.
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              _Body(
+                key: _body,
+                _text.body,
+                learning,
+                places: findWords(_text.body, [
+                  for (final item in items) item.term,
+                ]),
+                open: _open,
+                onTap: (place) => _openWords(place, items),
+              ),
+              if (_isTranslated) ...[
+                const SizedBox(height: Space.s24),
+                LanguageText(
+                  key: _translation,
+                  _text.translation,
+                  languages[_text.translationLanguage],
+                  style: AppText.body,
+                ),
+              ],
+              SizedBox(height: _room),
+            ],
           ),
-          if (_isTranslated) ...[
-            const SizedBox(height: Space.s24),
-            LanguageText(
-              _text.translation,
-              languages[_text.translationLanguage],
-              style: AppText.body,
-            ),
-          ],
         ],
       ),
     );
@@ -227,6 +319,7 @@ class _Body extends StatefulWidget {
   const _Body(
     this.text,
     this.language, {
+    super.key,
     required this.places,
     required this.open,
     required this.onTap,
@@ -254,6 +347,20 @@ class _BodyState extends State<_Body> {
       tap.dispose();
     }
     super.dispose();
+  }
+
+  /// Where the mark of [place] ends on the screen.
+  double bottomOf(FoundWords place) {
+    final (:start, :length) = place.spot;
+    final chars = widget.text.characters;
+    final from = chars.take(start).string.length;
+    final text =
+        _paragraph.currentContext!.findRenderObject()! as RenderParagraph;
+    final range = TextRange(
+      start: from,
+      end: from + chars.getRange(start, start + length).string.length,
+    );
+    return text.localToGlobal(_markLines(text, range).last.bottomLeft).dy;
   }
 
   TapGestureRecognizer _tap(int index) {
@@ -315,6 +422,23 @@ class _BodyState extends State<_Body> {
   }
 }
 
+/// The mark under [range], a rectangle for each line.
+List<Rect> _markLines(RenderParagraph text, TextRange range) {
+  // A space may come from another font and be a box of its own: one mark for each line.
+  final lines = <Rect>[];
+  for (final box in text.getBoxesForSelection(
+    TextSelection(baseOffset: range.start, extentOffset: range.end),
+  )) {
+    final rect = box.toRect();
+    if (lines.isNotEmpty && rect.top < lines.last.bottom) {
+      lines.last = lines.last.expandToInclude(rect);
+    } else {
+      lines.add(rect);
+    }
+  }
+  return [for (final line in lines) line.inflate(Space.s4 / 2)];
+}
+
 /// Paints under the text and not with a text style, which has no round corners.
 class _MarkPainter extends CustomPainter {
   _MarkPainter(this.paragraph, this.marks);
@@ -327,24 +451,9 @@ class _MarkPainter extends CustomPainter {
     final text =
         paragraph.currentContext!.findRenderObject()! as RenderParagraph;
     for (final (:range, :color) in marks) {
-      // A space may come from another font and be a box of its own: one mark for each line.
-      final lines = <Rect>[];
-      for (final box in text.getBoxesForSelection(
-        TextSelection(baseOffset: range.start, extentOffset: range.end),
-      )) {
-        final rect = box.toRect();
-        if (lines.isNotEmpty && rect.top < lines.last.bottom) {
-          lines.last = lines.last.expandToInclude(rect);
-        } else {
-          lines.add(rect);
-        }
-      }
-      for (final line in lines) {
+      for (final line in _markLines(text, range)) {
         canvas.drawRRect(
-          RRect.fromRectAndRadius(
-            line.inflate(Space.s4 / 2),
-            const Radius.circular(Radii.mark),
-          ),
+          RRect.fromRectAndRadius(line, const Radius.circular(Radii.mark)),
           Paint()..color = color,
         );
       }
@@ -357,7 +466,7 @@ class _MarkPainter extends CustomPainter {
 
 /// The words behind one mark: usually one, more if they are spelled the same.
 class _WordPanel extends StatelessWidget {
-  const _WordPanel(this.items);
+  const _WordPanel(this.items, {super.key});
 
   final List<Item> items;
 
