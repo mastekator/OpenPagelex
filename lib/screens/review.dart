@@ -794,7 +794,7 @@ class _Question extends StatelessWidget {
                   // The answer ends the waiting that is seen, but the voice still comes.
                   key: ValueKey((item.id, result == null)),
                   itemId: item.id,
-                  isReasonBelow: true,
+                  reasonUnder: context,
                 ),
             ],
           ),
@@ -873,27 +873,50 @@ class _PlayButton extends StatelessWidget {
                 alignment: Alignment.center,
                 children: [
                   icon,
-                  Row(
-                    mainAxisSize: MainAxisSize.min,
-                    spacing: Space.s8,
-                    children: [
-                      SizedBox.square(
-                        dimension: Sizes.ringLarge,
-                        child: isWaiting
-                            ? WaitRing(
-                                size: Sizes.ringLarge,
-                                color: c.onLink,
-                                child: icon,
-                              )
-                            : null,
-                      ),
-                      Flexible(
-                        child: Text(
-                          l10n.loadingVoice,
-                          style: AppText.card.copyWith(color: c.onLink),
-                        ),
-                      ),
-                    ],
+                  LayoutBuilder(
+                    builder: (context, constraints) {
+                      final style = AppText.card.copyWith(color: c.onLink);
+                      final word =
+                          measureText(context, l10n.loadingVoice, style).word +
+                          1;
+                      final room = constraints.maxWidth;
+                      final isStacked =
+                          word > room - Sizes.ringLarge - Space.s8;
+                      final size = style.fontSize!;
+                      final scaler = MediaQuery.textScalerOf(context);
+                      return Flex(
+                        direction: isStacked ? Axis.vertical : Axis.horizontal,
+                        mainAxisSize: MainAxisSize.min,
+                        spacing: Space.s8,
+                        children: [
+                          SizedBox.square(
+                            dimension: Sizes.ringLarge,
+                            child: isWaiting
+                                ? WaitRing(
+                                    size: Sizes.ringLarge,
+                                    color: c.onLink,
+                                    child: icon,
+                                  )
+                                : null,
+                          ),
+                          Flexible(
+                            flex: isStacked ? 0 : 1,
+                            child: Text(
+                              l10n.loadingVoice,
+                              textAlign: isStacked ? TextAlign.center : null,
+                              style: style,
+                              // Smaller only when a word does not fit even in the whole width.
+                              textScaler: scaler.clamp(
+                                maxScaleFactor:
+                                    scaler.scale(size) /
+                                    size *
+                                    min(1, room / word),
+                              ),
+                            ),
+                          ),
+                        ],
+                      );
+                    },
                   ),
                 ],
               ),

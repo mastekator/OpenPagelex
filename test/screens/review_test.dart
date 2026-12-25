@@ -1,6 +1,6 @@
 import 'dart:async';
 
-import 'package:flutter/semantics.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
@@ -497,6 +497,21 @@ void main() {
       semantics.dispose();
     });
 
+    for (final width in [320.0, 393.0]) {
+      testWidgets('the reason leaves the word open at $width', (t) async {
+        await openWaiting(t, Direction.recognize, width: width);
+        await t.tap(inSession(find.byType(SpeakButton)));
+        await t.pump();
+        await come(t, http.Response('', 429));
+        final item = asked(t);
+        final reason = t.getRect(text('Gemini limit reached'));
+        final word = t.getRect(text(item.term));
+        expect(reason.overlaps(word), isFalse);
+        expect(reason.top, greaterThan(word.bottom));
+        await t.pump(const Duration(seconds: 30));
+      });
+    }
+
     testWidgets('a second tap does not start the 4 seconds again', (t) async {
       await openWaiting(t, Direction.listen);
       await t.pump(const Duration(seconds: 2));
@@ -552,7 +567,12 @@ void main() {
       expect(find.text('Gemini did not answer'), findsNothing);
     });
 
-    for (final (locale, scale) in [('en', 1.0), ('ru', 1.5), ('ru', 3.0)]) {
+    for (final (locale, scale) in [
+      ('en', 1.0),
+      ('ru', 1.0),
+      ('ru', 1.5),
+      ('ru', 3.1),
+    ]) {
       testWidgets('fits, $locale, x$scale', (t) async {
         await openWaiting(t, Direction.listen, width: 320);
         t.platformDispatcher
@@ -563,6 +583,17 @@ void main() {
         await t.pump(const Duration(milliseconds: 300));
         expect(ring, findsOneWidget);
         expect(t.getSize(find.byType(IndexedStack).last), before);
+        // No word is split.
+        final words = t.renderObject<RenderParagraph>(
+          find.descendant(
+            of: text(locale == 'ru' ? 'Загружаем голос' : 'Loading the voice'),
+            matching: find.byType(RichText),
+          ),
+        );
+        expect(
+          words.getMinIntrinsicWidth(double.infinity),
+          lessThanOrEqualTo(words.constraints.maxWidth),
+        );
         expect(t.takeException(), isNull);
         await come(t, voiceAnswer());
         await t.pump(const Duration(seconds: 4));

@@ -14,6 +14,7 @@ class VoiceReason extends StatefulWidget {
     this.result, {
     super.key,
     this.isBelow = false,
+    this.card,
     required this.onDone,
   });
 
@@ -21,6 +22,9 @@ class VoiceReason extends StatefulWidget {
 
   /// Where it is better, if there is room.
   final bool isBelow;
+
+  /// Around the button. A reason below goes to its lower edge, off the word, if there is room.
+  final BuildContext? card;
   final VoidCallback onDone;
 
   @override
@@ -48,6 +52,7 @@ class _VoiceReasonState extends State<VoiceReason> {
     controller: _overlay,
     overlayChildBuilder: (context, info) {
       final c = AppTheme.of(context);
+      final card = widget.card?.findRenderObject() as RenderBox?;
       final view = MediaQueryData.fromView(View.of(context));
       return TapRegion(
         onTapOutside: (_) => widget.onDone(),
@@ -59,6 +64,12 @@ class _VoiceReasonState extends State<VoiceReason> {
                 Offset.zero & info.childSize,
               ),
               isBelow: widget.isBelow,
+              cardBottom: card
+                  ?.localToGlobal(
+                    card.size.bottomLeft(Offset.zero),
+                    ancestor: Overlay.of(context).context.findRenderObject(),
+                  )
+                  .dy,
               top: view.viewPadding.top,
               bottom: max(view.viewPadding.bottom, view.viewInsets.bottom),
               // Large words need more room to stay whole.
@@ -116,6 +127,7 @@ class _Layout extends MultiChildLayoutDelegate {
   _Layout(
     this.button, {
     required this.isBelow,
+    required this.cardBottom,
     required this.top,
     required this.bottom,
     required this.share,
@@ -123,6 +135,7 @@ class _Layout extends MultiChildLayoutDelegate {
 
   final Rect button;
   final bool isBelow;
+  final double? cardBottom;
 
   /// Taken by the bars of the system and by the keyboard.
   final double top, bottom;
@@ -140,10 +153,14 @@ class _Layout extends MultiChildLayoutDelegate {
       ),
     );
     final above = button.top + Sizes.reasonOver - bubble.height;
-    final below = button.bottom - Sizes.reasonOver;
+    final lowest = size.height - bottom - bubble.height;
+    var below = button.bottom - Sizes.reasonOver;
     final fitsAbove = above >= top;
-    final fitsBelow = below + bubble.height <= size.height - bottom;
-    final isBelow = this.isBelow ? fitsBelow || !fitsAbove : !fitsAbove;
+    final isBelow = this.isBelow ? below <= lowest || !fitsAbove : !fitsAbove;
+    if (cardBottom case final bottom?) {
+      final underCard = bottom - Sizes.reasonOverCard;
+      if (underCard <= lowest) below = max(below, underCard);
+    }
     final x = button.center.dx;
     final right = min(button.right, x + bubble.width / 2);
     positionChild(
@@ -161,6 +178,7 @@ class _Layout extends MultiChildLayoutDelegate {
   bool shouldRelayout(_Layout old) =>
       button != old.button ||
       isBelow != old.isBelow ||
+      cardBottom != old.cardBottom ||
       top != old.top ||
       bottom != old.bottom ||
       share != old.share;

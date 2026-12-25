@@ -55,10 +55,12 @@ void main() {
           SafeArea(
             child: Align(
               alignment: place,
-              child: SpeakButton(
-                word,
-                itemId: store.terms().keys.single,
-                isReasonBelow: isReasonBelow,
+              child: Builder(
+                builder: (context) => SpeakButton(
+                  word,
+                  itemId: store.terms().keys.single,
+                  reasonUnder: isReasonBelow ? context : null,
+                ),
               ),
             ),
           ),

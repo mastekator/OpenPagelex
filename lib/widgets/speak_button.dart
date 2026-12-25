@@ -14,7 +14,7 @@ class SpeakButton extends StatefulWidget {
     super.key,
     this.itemId,
     this.color,
-    this.isReasonBelow = false,
+    this.reasonUnder,
   });
 
   final String text;
@@ -25,8 +25,8 @@ class SpeakButton extends StatefulWidget {
   /// Of the icon on a colored panel.
   final Color? color;
 
-  /// See [VoiceReason.isBelow].
-  final bool isReasonBelow;
+  /// See [VoiceReason.card].
+  final BuildContext? reasonUnder;
 
   @override
   State<SpeakButton> createState() => _SpeakButtonState();
@@ -58,7 +58,8 @@ class _SpeakButtonState extends State<SpeakButton> {
         _ => VoiceReason(
           result,
           key: UniqueKey(),
-          isBelow: widget.isReasonBelow,
+          isBelow: widget.reasonUnder != null,
+          card: widget.reasonUnder,
           onDone: () => setState(() => _reason = null),
         ),
       };

@@ -305,9 +305,12 @@ abstract final class Sizes {
   /// The ring around a speaker while the voice is loading, in a small and in the large button.
   static const double ring = 36, ringLarge = 44, ringLine = 3;
 
-  /// Why a word is not heard: how far the bubble goes over its button and how much of the screen
-  /// it takes; its square tail, half of which is seen.
-  static const double reasonOver = 4, reasonShare = .52, reasonTail = 10;
+  /// Why a word is not heard: how far the bubble goes over its button or over the card of a
+  /// question and how much of the screen it takes; its square tail, half of which is seen.
+  static const double reasonOver = 4,
+      reasonOverCard = 18,
+      reasonShare = .52,
+      reasonTail = 10;
 
   /// A switch and its knob in both states.
   static const toggle = Size(51, 31);
