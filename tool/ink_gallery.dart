@@ -36,7 +36,7 @@ const _poses = {
   'Shut': InkPose.shut,
 };
 
-/// The scenes of a review with the poses they end in.
+/// The scenes of a question with the poses they end in.
 final _scenes = <String, (InkScene Function(), InkPose)>{
   'Right answer': (InkScene.good, InkPose.good),
   'Right answer, asker': (InkScene.goodAsker, InkPose.good),
@@ -153,6 +153,9 @@ class _LiveState extends State<_Live> {
   InkPose _pose = InkPose.calm;
   InkScene? _scene;
   double _left = 1;
+
+  /// Of Today: the big blot and the two small ones.
+  List<InkScene>? _today;
   final _timings = <FrameTiming>[];
   String _stats = '';
 
@@ -162,8 +165,18 @@ class _LiveState extends State<_Live> {
     for (final MapEntry(:key, value: (create, pose)) in _scenes.entries)
       key: () => setState(() {
         _scene = create();
+        _today = null;
         _pose = pose;
       }),
+    'App start': () => setState(() {
+      _pose = _day(_left);
+      _today = [
+        InkScene.launch(_pose, InkPose.dayWidth(_left, 393)),
+        for (final i in [0, 1]) InkScene.launchSmall(_small, i),
+      ];
+    }),
+    'After a review': () => _review(1, .5),
+    'All done': () => _review(.125, 0),
     'Splash': () => _play((b) {
       b
         ..hop(330)
@@ -176,6 +189,24 @@ class _LiveState extends State<_Live> {
       _pose = _day(_left);
     }),
   };
+
+  InkPose get _small => _left == 0 ? InkPose.good : InkPose.calm;
+
+  Future<void> _review(double from, double to) async {
+    void show(double left) => setState(() {
+      _left = left;
+      _pose = _day(left);
+      _today = null;
+    });
+    show(from);
+    await Future<void>.delayed(const Duration(milliseconds: 200));
+    if (!mounted) return;
+    show(to);
+    _today = [
+      InkScene.drain(_pose, from - to),
+      for (final i in [0, 1]) InkScene.drainSmall(_small, i),
+    ];
+  }
 
   void _play(void Function(InkBody) scene) {
     for (final who in Ink.values) {
@@ -235,14 +266,29 @@ class _LiveState extends State<_Live> {
         SizedBox(
           height: 318,
           child: Center(
-            child: Blot(Ink.blot, pose: _pose, width: width, scene: _scene),
+            child: Blot(
+              Ink.blot,
+              pose: _pose,
+              width: width,
+              scene: _today?[0] ?? _scene,
+            ),
           ),
         ),
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceEvenly,
           children: [
-            Blot(Ink.pink, pose: _pose, width: 92, scene: _scene),
-            Blot(Ink.amber, pose: _pose, width: 76, scene: _scene),
+            Blot(
+              Ink.pink,
+              pose: _today == null ? _pose : _small,
+              width: 92,
+              scene: _today?[1] ?? _scene,
+            ),
+            Blot(
+              Ink.amber,
+              pose: _today == null ? _pose : _small,
+              width: 76,
+              scene: _today?[2] ?? _scene,
+            ),
           ],
         ),
         Wrap(

@@ -1,0 +1,507 @@
+import 'dart:async';
+import 'dart:math';
+
+import 'package:flutter/cupertino.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:openpagelex/app.dart';
+import 'package:openpagelex/data/models.dart';
+import 'package:openpagelex/data/store.dart';
+import 'package:openpagelex/ink/ink_body.dart';
+import 'package:openpagelex/ink/ink_painter.dart';
+import 'package:openpagelex/ink/ink_stage.dart';
+import 'package:openpagelex/screens/review.dart';
+import 'package:openpagelex/widgets/app_button.dart';
+
+import '../helpers.dart';
+
+// Today with the motion on. All words are made up.
+void main() {
+  const frame = Duration(microseconds: 16667);
+  final review = find.widgetWithText(AppButton, 'Review');
+  final session = find.byType(ReviewScreen);
+  final texts = find.byType(BlotText, skipOffstage: false);
+  Finder blot([Ink who = Ink.blot]) => find.descendant(
+    of: find.byType(HomeTabs, skipOffstage: false),
+    matching: find.byWidgetPredicate(
+      (w) => w is Blot && w.who == who,
+      skipOffstage: false,
+    ),
+    skipOffstage: false,
+  );
+  final sub = find.textContaining('Tomorrow');
+  late Store store;
+  late ValueNotifier<Widget> content;
+
+  List<ItemInput> words(int count, [String prefix = 'w']) => [
+    for (var i = 0; i < count; i++)
+      ItemInput('$prefix$i', translations: {'yy': 'to $prefix$i'}),
+  ];
+
+  setUp(() => store = readyStore()..createLesson('Lesson 1', words(4)));
+
+  void answer(int count) {
+    for (final card in store.today(canSpeak: true).cards.take(count)) {
+      store.answer(card, correct: true, canSpeak: true);
+    }
+  }
+
+  double left() => store.overview(canSpeak: true).minLeft;
+
+  InkBody body(WidgetTester t, [Ink who = Ink.blot]) =>
+      t.state<InkStageState>(find.byType(InkStage)).body(who);
+
+  Future<void> play(WidgetTester t, int ms) async {
+    for (var past = Duration.zero; past.inMilliseconds < ms; past += frame) {
+      await t.pump(frame);
+    }
+  }
+
+  /// The place of a blot as it is painted on the phone screen, without its ring.
+  Rect seen(WidgetTester t, [Ink who = Ink.blot]) {
+    final paint = find.descendant(
+      of: blot(who).first,
+      matching: find.byType(CustomPaint, skipOffstage: false),
+      skipOffstage: false,
+    );
+    final body = (t.widget<CustomPaint>(paint).painter! as InkPainter).body;
+    final place = t.getRect(blot(who).first);
+    return Rect.fromCenter(
+      center: place.center + Offset(body.x, body.y) * (place.width / 120),
+      width: place.width * body.scale,
+      height: place.width * body.scale,
+    );
+  }
+
+  void expectSeen(Rect rect, Rect other) {
+    expect((rect.center - other.center).distance, lessThan(1.5));
+    expect(rect.width, closeTo(other.width, 1.5));
+  }
+
+  void expectTexts(WidgetTester t, {required bool shown}) {
+    expect(texts, findsWidgets);
+    for (final element in texts.evaluate()) {
+      expect(
+        element.renderObject,
+        shown ? isNot(paintsNothing) : paintsNothing,
+      );
+    }
+  }
+
+  void expectFinal(WidgetTester t) {
+    expect(body(t).text, 1);
+    expect(body(t).busy, isFalse);
+    expectTexts(t, shown: true);
+    for (final who in Ink.values) {
+      expectSeen(seen(t, who), t.getRect(blot(who)));
+    }
+  }
+
+  /// Starts the app: the first frame of [home] has been drawn after that.
+  Future<void> start(
+    WidgetTester t, {
+    Widget home = const Home(),
+    FakePhoneVoice? voice,
+    double width = 393,
+    double height = 852,
+    double textScale = 1,
+  }) async {
+    content = ValueNotifier(const SizedBox());
+    addTearDown(content.dispose);
+    await pumpApp(
+      t,
+      store: store,
+      voice: voice,
+      width: width,
+      height: height,
+      textScale: textScale,
+      home: ValueListenableBuilder(
+        valueListenable: content,
+        builder: (_, child, _) => child,
+      ),
+    );
+    content.value = home;
+    await t.pump();
+  }
+
+  /// Opens a review with [tap], answers [count] cards and starts to close it.
+  Future<void> reviewSome(WidgetTester t, int count, {Finder? tap}) async {
+    await t.tap(tap ?? review);
+    await play(t, 700);
+    expect(session, findsOneWidget);
+    answer(count);
+    await t.pump();
+    await t.binding.handlePopRoute();
+    await t.pump();
+  }
+
+  Future<void> untilClosed(WidgetTester t) async {
+    for (var i = 0; session.evaluate().isNotEmpty; i++) {
+      expect(i, lessThan(60));
+      await t.pump(frame);
+    }
+    // Only now the page behind it knows.
+    await t.pump();
+  }
+
+  group('the start of the app:', () {
+    for (final (name, count) in [('cards', 0), ('few', 10), ('done', 12)]) {
+      testWidgets('$name: gathers from drops once', (t) async {
+        answer(count);
+        await start(t);
+        final layout = [
+          for (final e in texts.evaluate()) t.getRect(find.byWidget(e.widget)),
+        ];
+        expect(body(t).drops, hasLength(7));
+        expect(body(t).scale, .3);
+        expect(body(t, Ink.pink).scale, 0);
+        expectTexts(t, shown: false);
+        await play(t, 2600);
+        expectFinal(t);
+        expect(body(t).pose.joyful, count == 12);
+        expect([
+          for (final e in texts.evaluate()) t.getRect(find.byWidget(e.widget)),
+        ], layout);
+      });
+    }
+
+    testWidgets('the number is hidden and read aloud at once', (t) async {
+      final semantics = t.ensureSemantics();
+      await start(t);
+      expect(body(t).text, 0);
+      expect(find.bySemanticsLabel('12 cards'), findsOneWidget);
+      semantics.dispose();
+    });
+
+    for (final (name, tap) in [
+      ('the button', review),
+      ('a lesson', find.text('Lesson 1')),
+    ]) {
+      testWidgets('$name works from the first frame and ends it', (t) async {
+        await start(t);
+        await t.tap(tap);
+        await t.pump();
+        await t.pump(frame);
+        expectSeen(seen(t), t.getRect(blot()));
+        expectTexts(t, shown: true);
+        await play(t, 700);
+        expect(session, findsOneWidget);
+        await t.binding.handlePopRoute();
+        await untilClosed(t);
+        await t.pump(frame);
+        expectFinal(t);
+      });
+    }
+
+    final cases = <String, Future<void> Function(WidgetTester)>{
+      'after the first run': (t) async {
+        store = newStore();
+        await start(t);
+        store
+          ..setUpLanguages(learning: 'xx', hints: ['yy'])
+          ..createLesson('Lesson 1', words(4));
+        await t.pump();
+      },
+      'after an empty screen': (t) async {
+        store = readyStore();
+        await start(t);
+        store.createLesson('Lesson 1', words(4));
+        await t.pump();
+      },
+      'after "One more word"': (t) async {
+        store = readyStore();
+        final id = store.createLesson('Lesson 1', words(1));
+        await start(t);
+        expect(texts, findsNothing);
+        store.addItems(id, words(4, 'v'));
+        await t.pump();
+      },
+      'when the voice is known on another tab': (t) async {
+        final gate = Completer<void>();
+        await start(t, voice: FakePhoneVoice()..answer = gate.future);
+        await t.tap(find.text('Lessons').last);
+        await t.pump();
+        gate.complete();
+        await play(t, 100);
+        await t.tap(find.text('Today').last);
+        await t.pump();
+      },
+      'after another tab': (t) async {
+        await start(t);
+        await play(t, 100);
+        await t.tap(find.text('Lessons').last);
+        await play(t, 400);
+        await t.tap(find.text('Today').last);
+        await t.pump();
+      },
+      'after the background': (t) async {
+        await start(t);
+        await play(t, 100);
+        for (final state in [
+          AppLifecycleState.inactive,
+          AppLifecycleState.hidden,
+          AppLifecycleState.paused,
+          AppLifecycleState.hidden,
+          AppLifecycleState.inactive,
+        ]) {
+          t.binding.handleAppLifecycleStateChanged(state);
+        }
+        await t.pump(const Duration(seconds: 1));
+        t.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+        await t.pump();
+      },
+      'after the data was replaced': (t) async {
+        await start(t);
+        await play(t, 2600);
+        content.value = const HomeTabs(epoch: 1);
+        await t.pump();
+      },
+    };
+    for (final MapEntry(key: name, value: open) in cases.entries) {
+      testWidgets('none $name', (t) async {
+        await open(t);
+        await t.pump(frame);
+        expect(body(t).drops, isEmpty);
+        expectTexts(t, shown: true);
+        // From an empty screen the blot flies to its new place.
+        if (!name.startsWith(RegExp('after (an|")'))) {
+          expectSeen(seen(t), t.getRect(blot()));
+        }
+        await play(t, 600);
+        expect(body(t).drops, isEmpty);
+      });
+    }
+
+    testWidgets('waits for the voice', (t) async {
+      final gate = Completer<void>();
+      await start(t, voice: FakePhoneVoice()..answer = gate.future);
+      await play(t, 500);
+      expect(blot(), findsNothing);
+      gate.complete();
+      for (var i = 0; blot().evaluate().isEmpty; i++) {
+        expect(i, lessThan(10));
+        await t.pump(frame);
+      }
+      expect(body(t).drops, hasLength(7));
+      await play(t, 2600);
+      expectFinal(t);
+    });
+  });
+
+  group('after a review:', () {
+    for (final (name, before, count) in [
+      ('inside', 0, 2),
+      ('out of the blot', 0, 6),
+      ('few', 6, 4),
+      ('done', 8, 4),
+    ]) {
+      testWidgets('$name: stands as before, then drains', (t) async {
+        answer(before);
+        await start(t);
+        await play(t, 2600);
+        final looks = {for (final who in Ink.values) who: seen(t, who)};
+        final share = left();
+        await reviewSome(t, count);
+        expect(left(), lessThan(share));
+        while (session.evaluate().isNotEmpty) {
+          for (final who in Ink.values) {
+            expectSeen(seen(t, who), looks[who]!);
+          }
+          expectTexts(t, shown: false);
+          await t.pump(frame);
+        }
+        // The first frame without the review.
+        for (final who in Ink.values) {
+          expectSeen(seen(t, who), looks[who]!);
+        }
+        expectTexts(t, shown: false);
+        final number = t.getRect(texts.first);
+        final isInside = t.getRect(blot()).overlaps(number.deflate(1));
+        var drops = 0;
+        for (var ms = 0; ms < 2600; ms += 16) {
+          await t.pump(frame);
+          final now = body(t);
+          drops = max(drops, now.drops.length);
+          expect(t.getRect(texts.first), number);
+          if (now.text > .1 && !isInside) {
+            final low = seen(t).center.dy + now.edge(pi) * blotUnit(t);
+            expect(low, lessThan(number.top + 4), reason: 'at $ms ms');
+          }
+          if (now.text == 0) expect(ms, lessThan(700));
+        }
+        expect(drops, greaterThanOrEqualTo(2));
+        expectFinal(t);
+      });
+    }
+
+    testWidgets('from one lesson on Today: the same', (t) async {
+      await start(t);
+      await play(t, 2600);
+      await reviewSome(t, 6, tap: find.text('Lesson 1'));
+      await untilClosed(t);
+      expect(body(t).scale, greaterThan(1.1));
+      expect(body(t).text, 0);
+      await play(t, 2600);
+      expectFinal(t);
+    });
+
+    testWidgets('no answers: no scene and the number stays', (t) async {
+      await start(t);
+      await play(t, 2600);
+      await reviewSome(t, 0);
+      while (session.evaluate().isNotEmpty) {
+        expectTexts(t, shown: true);
+        await t.pump(frame);
+      }
+      expectFinal(t);
+      await play(t, 300);
+      expect(body(t).drops, isEmpty);
+    });
+
+    testWidgets('a new day: no scene', (t) async {
+      answer(6);
+      await start(t);
+      await play(t, 2600);
+      await t.tap(review);
+      await play(t, 700);
+      store.createLesson('Lesson 2', words(4, 'v'));
+      await t.binding.handlePopRoute();
+      await t.pump();
+      await untilClosed(t);
+      await t.pump(frame);
+      expectFinal(t);
+    });
+
+    testWidgets('begun in a lesson: the final look at once', (t) async {
+      await start(t);
+      await play(t, 2600);
+      await t.tap(find.text('Lessons').last);
+      await play(t, 100);
+      await t.tap(find.text('Lesson 1').last);
+      await play(t, 700);
+      await reviewSome(
+        t,
+        6,
+        tap: find.widgetWithText(AppButton, 'Review 12').hitTestable(),
+      );
+      await untilClosed(t);
+      await t.tap(find.text('Today').last);
+      await t.pump();
+      await t.pump(frame);
+      expect(body(t).drops, isEmpty);
+      expectSeen(seen(t), t.getRect(blot()));
+      expectTexts(t, shown: true);
+    });
+
+    testWidgets('left in the middle: the final look on return', (t) async {
+      await start(t);
+      await play(t, 2600);
+      await reviewSome(t, 6);
+      await untilClosed(t);
+      await play(t, 200);
+      expect(body(t).text, 0);
+      await t.tap(find.text('Settings').last);
+      await play(t, 400);
+      await t.tap(find.text('Today').last);
+      await t.pump();
+      await t.pump(frame);
+      expectFinal(t);
+    });
+
+    testWidgets('a new review in the middle is not spoiled by it', (t) async {
+      await start(t);
+      await play(t, 2600);
+      await reviewSome(t, 6);
+      await untilClosed(t);
+      await play(t, 200);
+      await reviewSome(t, 0);
+      expect(body(t).scale, closeTo(1, .05));
+      await untilClosed(t);
+      await t.pump(frame);
+      expectFinal(t);
+    });
+  });
+
+  for (final (name, count) in [('start', null), ('review', 6), ('done', 12)]) {
+    testWidgets('reduced motion in the middle, $name: the end', (t) async {
+      await start(t);
+      if (count != null) {
+        await play(t, 2600);
+        await reviewSome(t, count);
+        await untilClosed(t);
+      }
+      await play(t, 200);
+      expect(body(t).text, 0);
+      reduceMotion(t, true);
+      await t.pumpAndSettle();
+      expectTexts(t, shown: true);
+      expectSeen(seen(t), t.getRect(blot()));
+      reduceMotion(t, false);
+      await t.pump();
+      await play(t, 600);
+      expectFinal(t);
+    });
+
+    testWidgets('scrolled away in the middle, $name: the texts are there, '
+        'and nothing plays again', (t) async {
+      store.createLesson(longPhrase, words(1, 'v'));
+      for (var i = 0; i < 20; i++) {
+        store.createLesson('Lesson $i', words(1, 'u$i'));
+      }
+      final all = store.today(canSpeak: true).cards.length;
+      await start(t, width: 320, height: 568, textScale: 1.5);
+      final scroll = t.state<ScrollableState>(find.byType(Scrollable).first);
+      if (count != null) {
+        await play(t, 2600);
+        await t.ensureVisible(review);
+        await play(t, 100);
+        await reviewSome(t, count == 12 ? all : count);
+        scroll.position.jumpTo(0);
+        await untilClosed(t);
+      }
+      await play(t, 100);
+      expect(body(t).text, 0);
+      if (count == 12) {
+        // The blots are above the edge, the texts under them are not.
+        scroll.position.jumpTo(
+          t.getRect(find.text('All done for today')).top + 2,
+        );
+        await t.pump();
+        await t.pump(frame);
+        await t.pump(frame);
+        for (final text in [find.text('All done for today'), sub]) {
+          expect(
+            t.renderObject(
+              find.ancestor(of: text, matching: find.byType(BlotText)),
+            ),
+            isNot(paintsNothing),
+          );
+        }
+      }
+      expect(t.takeException(), isNull);
+      scroll.position.jumpTo(scroll.position.maxScrollExtent);
+      await play(t, 400);
+      expect(blot(), findsNothing);
+      scroll.position.jumpTo(0);
+      await t.pump();
+      await t.pump(frame);
+      expect(body(t).text, 1);
+      expect(body(t).drops.where((d) => d.home == null), isEmpty);
+      expectSeen(seen(t), t.getRect(blot()));
+    });
+  }
+
+  testWidgets('a touch goes through the number to the blot', (t) async {
+    await start(t);
+    await play(t, 2600);
+    expect(body(t).busy, isFalse);
+    await t.tapAt(t.getCenter(texts.first));
+    await t.pump(frame);
+    expect(body(t).busy, isTrue);
+  });
+}
+
+double blotUnit(WidgetTester t) =>
+    t
+        .getSize(find.byWidgetPredicate((w) => w is Blot && w.who == Ink.blot))
+        .width /
+    120;
