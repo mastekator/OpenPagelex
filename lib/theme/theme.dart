@@ -277,7 +277,7 @@ abstract final class Sizes {
   static const double askBlot = 92, askBlotSmall = 64, answerBlot = 112;
 
   /// An answer option: in two columns, in one, and with a long text.
-  static const double option = 128, optionLow = 84, optionLong = 64;
+  static const double option = 100, optionLow = 84, optionLong = 64;
 
   /// The narrowest option in two columns at the usual text size.
   static const double optionWidth = 137;
