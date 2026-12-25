@@ -13,6 +13,7 @@ import 'package:openpagelex/screens/lesson_manual.dart';
 import 'package:openpagelex/screens/photos.dart';
 import 'package:openpagelex/theme/theme.dart';
 import 'package:openpagelex/widgets/app_button.dart';
+import 'package:openpagelex/widgets/empty_state.dart';
 
 import '../helpers.dart';
 
@@ -33,6 +34,17 @@ void main() {
       store.answer(card, correct: true, canSpeak: true);
     }
   }
+
+  testWidgets('the frame of the text for VoiceOver leaves out the buttons', (
+    t,
+  ) async {
+    final semantics = t.ensureSemantics();
+    await pumpApp(t, store: readyStore());
+    final text = find.text('Start with a page from your textbook');
+    final node = t.getSemantics(text);
+    expect(node.rect.height, t.getSize(find.byType(EmptyState)).height);
+    semantics.dispose();
+  });
 
   testWidgets('without lessons offers a photo and typing', (t) async {
     final store = readyStore();
