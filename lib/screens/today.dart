@@ -38,6 +38,9 @@ class _TodayScreenState extends State<TodayScreen> {
 
   /// What it was when a review began from here. Not null until the review has gone from sight.
   double? _before;
+
+  /// The last review begun from here: another one may begin while it still closes.
+  Future<void>? _session;
   _Scenes? _scenes;
 
   Future<void> _review({int? lessonId}) async {
@@ -45,8 +48,9 @@ class _TodayScreenState extends State<TodayScreen> {
       _before = _left;
       _scenes = null;
     });
-    await startReview(context, lessonId: lessonId);
-    if (mounted) setState(() => _before = null);
+    final session = _session = startReview(context, lessonId: lessonId);
+    await session;
+    if (mounted && session == _session) setState(() => _before = null);
   }
 
   /// The blots of the day with the movement that has to be seen now.

@@ -407,6 +407,28 @@ void main() {
       expectFinal(t);
     });
 
+    testWidgets('a new review while the last one closes: its own scene', (
+      t,
+    ) async {
+      await start(t);
+      await play(t, 2600);
+      await reviewSome(t, 2);
+      await play(t, 200);
+      expect(session, findsOneWidget);
+      await t.tap(review);
+      await play(t, 700);
+      expect(session, findsOneWidget);
+      answer(4);
+      await t.pump();
+      await t.binding.handlePopRoute();
+      await t.pump();
+      expectTexts(t, shown: false);
+      await untilClosed(t);
+      expect(body(t).scale, greaterThan(1.1));
+      await play(t, 2600);
+      expectFinal(t);
+    });
+
     testWidgets('a new review in the middle is not spoiled by it', (t) async {
       await start(t);
       await play(t, 2600);
