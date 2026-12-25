@@ -7,10 +7,12 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:openpagelex/app_scope.dart';
 import 'package:openpagelex/data/models.dart';
 import 'package:openpagelex/data/store.dart';
+import 'package:openpagelex/l10n/app_localizations.dart';
 import 'package:openpagelex/screens/lesson.dart';
 import 'package:openpagelex/screens/no_voice.dart';
 import 'package:openpagelex/speech/speech.dart';
 import 'package:openpagelex/widgets/app_button.dart';
+import 'package:openpagelex/widgets/app_card.dart';
 import 'package:openpagelex/widgets/app_field.dart';
 import 'package:openpagelex/widgets/app_icon.dart';
 import 'package:openpagelex/widgets/speak_button.dart';
@@ -291,6 +293,43 @@ void main() {
             scale == 1 ? findsOneWidget : findsNothing,
           );
         });
+
+        testWidgets('is below why there is nothing to review, $locale, '
+            'text x$scale', (t) async {
+          final l10n = lookupAppLocalizations(Locale(locale));
+          t.platformDispatcher.localesTestValue = [Locale(locale)];
+          final done = storeWith([
+            ItemInput(longWord, translations: {'yy': longPhrase}),
+            ItemInput(longPhrase, translations: {'yy': longWord}),
+          ]);
+          for (final card in done.today(canSpeak: false).cards) {
+            done.answer(card, correct: true, canSpeak: false);
+          }
+          for (final (lesson, reason) in [
+            (done, '${l10n.allDone}. ${l10n.tomorrow(4)}'),
+            (store, l10n.oneMoreWordText),
+          ]) {
+            await t.pumpWidget(const SizedBox());
+            await pumpApp(
+              t,
+              store: lesson,
+              voice: phone,
+              home: LessonScreen(lesson.lessons().first.id),
+              height: 2000,
+              textScale: scale,
+            );
+            final buttons = t.getRect(find.text(l10n.exercises));
+            final why = t.getRect(find.text(reason));
+            final tipLine = t.getRect(find.text(text));
+            expect(why.top, greaterThan(buttons.bottom));
+            expect(tipLine.top, greaterThan(why.bottom));
+            for (final line in [reason, text, action]) {
+              final rect = t.getRect(find.text(line));
+              expect(rect.left, greaterThanOrEqualTo(16));
+              expect(rect.right, lessThanOrEqualTo(304));
+            }
+          }
+        });
       }
     }
   });
@@ -399,7 +438,7 @@ void main() {
         await tapOn(t, play(word));
         expect(phone.words, [word]);
         await phone.finished('spoken');
-        await tapOn(t, find.text(word).first);
+        await tapOn(t, find.byType(AppCard));
         await t.ensureVisible(play(word).last);
         await t.pumpAndSettle();
         expect(play(word).hitTestable(), findsOneWidget);

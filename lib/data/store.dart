@@ -559,9 +559,14 @@ class Store extends ChangeNotifier {
     );
   }
 
-  /// How many cards there will be tomorrow if everything stays as it is now.
-  int tomorrow({required bool canSpeak}) =>
-      _cardsOn(dayNumber(_now()) + 1, _words(), canSpeak).cards.length;
+  /// How many cards there will be tomorrow if everything stays as it is now. For one lesson, as
+  /// many as its review will have if it goes first: lessons share the limit of new cards.
+  int tomorrow({required bool canSpeak, int? lessonId}) => _cardsOn(
+    dayNumber(_now()) + 1,
+    _words(),
+    canSpeak,
+    lessonId: lessonId,
+  ).cards.length;
 
   /// The answer to [card] and wrong ones in random order, two to four in total.
   List<Item> options(StudyCard card, Random random) {
@@ -716,7 +721,7 @@ class Store extends ChangeNotifier {
     }
     return (
       cards: cards,
-      needsMoreWords: cards.isEmpty && isWaiting && _doneOn(day) == 0,
+      needsMoreWords: cards.isEmpty && isWaiting && _doneOn(day, lessonId) == 0,
     );
   }
 
@@ -787,9 +792,10 @@ class Store extends ChangeNotifier {
   }
 
   /// Cards answered on [day] that do not come back on it.
-  int _doneOn(int day) => _int(
-    'SELECT count(*) FROM card WHERE last_on = ?1 AND due_on > ?1',
-    [day],
+  int _doneOn(int day, [int? lessonId]) => _int(
+    'SELECT count(*) FROM card WHERE last_on = ?1 AND due_on > ?1 '
+    'AND (?2 IS NULL OR item_id IN (SELECT id FROM item WHERE lesson_id = ?2))',
+    [day, lessonId],
   );
 
   Progress _progress(Row row) => Progress(

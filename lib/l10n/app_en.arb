@@ -185,10 +185,12 @@
       }
     }
   },
+  "noTranslations": "Words without a translation are not reviewed. Add a translation.",
   "emptyLesson": "There are no words here. Add a word to review it.",
   "lessonName": "Lesson name",
   "lessonNameExample": "For example, Lesson 4",
   "words": "Words",
+  "addLessonName": "Add a name",
   "firstWord": "Add the first word to save the lesson.",
   "saveWords": "{count, plural, =1{Save 1 word} other{Save {count} words}}",
   "@saveWords": {

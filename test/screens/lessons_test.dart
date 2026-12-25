@@ -3,6 +3,7 @@ import 'package:flutter/semantics.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:openpagelex/data/models.dart';
 import 'package:openpagelex/data/store.dart';
+import 'package:openpagelex/l10n/app_localizations.dart';
 import 'package:openpagelex/screens/lesson.dart';
 import 'package:openpagelex/screens/lesson_manual.dart';
 import 'package:openpagelex/widgets/app_button.dart';
@@ -103,6 +104,32 @@ void main() {
       expect(find.text('ebe'), findsOneWidget);
       await back(t);
       expect(find.text('2 words'), findsOneWidget);
+    });
+
+    testWidgets('asks for a name when only the name is missing', (t) async {
+      final semantics = t.ensureSemantics();
+      final hint = find.text('Add a name');
+      await open(t, readyStore());
+      await tapOn(t, find.bySemanticsLabel('New lesson').first);
+      await tapOn(t, find.text('Enter words by hand'));
+      expect(hint, findsNothing);
+      await addWord(t, 'aba');
+      expect(
+        t.getSemantics(hint),
+        isSemantics(label: 'Add a name', isLiveRegion: true),
+      );
+      await type(t, 'Lesson name', 'L');
+      expect(hint, findsNothing);
+      await type(t, 'Lesson name', '  ');
+      expect(hint, findsOneWidget);
+      await type(t, 'Lesson name', 'Lesson 1');
+      expect(hint, findsNothing);
+      await tapOn(t, find.text('aba'));
+      await tapOn(t, find.text('Delete word'));
+      await tapOn(t, find.text('Delete'));
+      await type(t, 'Lesson name', '');
+      expect(hint, findsNothing);
+      semantics.dispose();
     });
 
     testWidgets('its words can be changed and deleted', (t) async {
@@ -406,6 +433,86 @@ void main() {
       await t.pumpAndSettle();
       expect(find.byType(LessonScreen), findsNothing);
       expect(find.text('No lessons yet'), findsOneWidget);
+    });
+  });
+
+  group('nothing to review in a lesson:', () {
+    var now = testNow();
+    setUp(() => now = testNow());
+
+    void answerAll(Store store) {
+      for (final card in store.today(canSpeak: true).cards) {
+        store.answer(card, correct: true, canSpeak: true);
+      }
+    }
+
+    Future<void> openLesson(WidgetTester t, Store store) =>
+        pumpApp(t, store: store, home: LessonScreen(store.lessons().first.id));
+
+    const pair = [
+      word,
+      ItemInput('ebe', translations: {'yy': 'two'}),
+    ];
+
+    testWidgets('all is done, some cards come tomorrow', (t) async {
+      final semantics = t.ensureSemantics();
+      final store = readyStore(now: () => now)
+        ..createLesson('Lesson 1', pair)
+        ..createLesson('Lesson 2', const [
+          ItemInput('ibi', translations: {'yy': 'three'}),
+        ]);
+      await openLesson(t, store);
+      expect(enabled(t, 'Review 6'), isTrue);
+      expect(find.textContaining('All done'), findsNothing);
+
+      answerAll(store);
+      await t.pumpAndSettle();
+      expect(enabled(t, 'Review'), isFalse);
+      expect(
+        find.bySemanticsLabel('All done for today. Tomorrow: 6.'),
+        findsOneWidget,
+      );
+      semantics.dispose();
+    });
+
+    testWidgets('all is done, tomorrow is empty', (t) async {
+      final store = readyStore(now: () => now)..createLesson('Lesson 1', pair);
+      answerAll(store);
+      now = now.add(const Duration(days: 1));
+      answerAll(store);
+      await openLesson(t, store);
+      expect(
+        find.text('All done for today. Nothing to review tomorrow.'),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('no word has a translation', (t) async {
+      await openLesson(t, storeWith(const [ItemInput('aba')]));
+      expect(enabled(t, 'Review'), isFalse);
+      expect(
+        find.text(
+          'Words without a translation are not reviewed. Add a translation.',
+        ),
+        findsOneWidget,
+      );
+      expect(find.textContaining('All done'), findsNothing);
+    });
+
+    testWidgets('there are no wrong options', (t) async {
+      await openLesson(t, storeWith(const [word]));
+      expect(enabled(t, 'Review'), isFalse);
+      expect(
+        find.textContaining('Answer options need at least two words'),
+        findsOneWidget,
+      );
+      expect(find.textContaining('All done'), findsNothing);
+    });
+
+    testWidgets('an empty lesson has its own text', (t) async {
+      await openLesson(t, storeWith(const []));
+      expect(find.textContaining('There are no words here'), findsOneWidget);
+      expect(find.textContaining('All done'), findsNothing);
     });
   });
 
@@ -714,6 +821,101 @@ void main() {
         expectWhole(t, 'Lesson name');
         expectCaretVisible(t, 'Lesson name');
       });
+    }
+  }
+
+  for (final locale in const [Locale('en'), Locale('ru')]) {
+    for (final scale in [1.0, 1.5, 3.0]) {
+      testWidgets('the name is in sight when it is asked for, $locale '
+          'x$scale', (t) async {
+        t.platformDispatcher.localesTestValue = [locale];
+        final store = readyStore();
+        final id = store.saveManualDraft(null, '', [
+          ItemInput(longWord, translations: {'yy': longPhrase}),
+        ]);
+        await pumpApp(
+          t,
+          store: store,
+          home: ManualLessonScreen(draftId: id),
+          textScale: scale,
+        );
+        final hint = find.text(
+          locale.languageCode == 'ru' ? 'Добавьте название' : 'Add a name',
+        );
+        // As on a phone: the keyboard covers the system bar at the bottom.
+        t.view
+          ..viewInsets = const FakeViewPadding(bottom: 300)
+          ..padding = const FakeViewPadding(top: 40);
+        final name = find.byType(CupertinoTextField);
+        void expectInSight() {
+          final render = t
+              .state<EditableTextState>(find.byType(EditableText))
+              .renderEditable;
+          final caret = MatrixUtils.transformRect(
+            render.getTransformTo(null),
+            render.getLocalRectForCaret(render.selection!.extent),
+          );
+          // Below the top bar, and at least half of the line is above the hint. The test font
+          // is twice as wide as a real one, so here the hint takes more lines.
+          expect(caret.top, greaterThanOrEqualTo(84));
+          expect(caret.center.dy, lessThan(t.getRect(hint).top));
+        }
+
+        await t.showKeyboard(name);
+        await t.pumpAndSettle();
+        expectInSight();
+        await t.enterText(name, 'L');
+        await t.pumpAndSettle();
+        expect(hint, findsNothing);
+        await t.enterText(name, '');
+        await t.pumpAndSettle();
+        expectInSight();
+      });
+    }
+  }
+
+  for (final brightness in Brightness.values) {
+    for (final locale in const [Locale('en'), Locale('ru')]) {
+      for (final scale in [1.0, 1.5, 3.0]) {
+        testWidgets('why there is nothing to review fits, $locale x$scale, '
+            '${brightness.name}', (t) async {
+          t.platformDispatcher.localesTestValue = [locale];
+          final l10n = lookupAppLocalizations(locale);
+          for (final (words, text) in [
+            ([ItemInput(longWord)], l10n.noTranslations),
+            (
+              [
+                ItemInput(longPhrase, translations: {'yy': longWord}),
+              ],
+              l10n.oneMoreWordText,
+            ),
+            (
+              [
+                ItemInput(longPhrase, translations: {'yy': longWord}),
+                ItemInput(longWord, translations: {'yy': longPhrase}),
+              ],
+              '${l10n.allDone}. ${l10n.tomorrow(6)}',
+            ),
+          ]) {
+            final store = storeWith(words);
+            for (final card in store.today(canSpeak: true).cards) {
+              store.answer(card, correct: true, canSpeak: true);
+            }
+            await pumpApp(
+              t,
+              store: store,
+              home: LessonScreen(store.lessons().single.id),
+              textScale: scale,
+              brightness: brightness,
+            );
+            await scrollTo(t, find.text(text));
+            final reason = t.getRect(find.text(text));
+            expect(reason.left, greaterThanOrEqualTo(16));
+            expect(reason.right, lessThanOrEqualTo(304));
+            await t.pumpWidget(const SizedBox());
+          }
+        });
+      }
     }
   }
 

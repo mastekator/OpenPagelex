@@ -169,10 +169,31 @@ class _ManualLessonScreenState extends State<ManualLessonScreen> {
             l10n.cancel,
             onTap: () => Navigator.maybePop(context),
           ),
-          footer: AppButton(
-            _words.isEmpty ? l10n.save : l10n.saveWords(_words.length),
-            work: true,
-            onTap: _canSave ? _save : null,
+          footer: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            spacing: Space.s8,
+            children: [
+              if (_words.isNotEmpty && !_hasTitle)
+                Semantics(
+                  liveRegion: true,
+                  // Grows as the button does, to leave room for the field above the keyboard.
+                  child: DisplayTextScale(
+                    child: Text(
+                      l10n.addLessonName,
+                      textAlign: TextAlign.center,
+                      style: AppText.foot.copyWith(
+                        color: AppTheme.of(context).warn,
+                      ),
+                    ),
+                  ),
+                ),
+              AppButton(
+                _words.isEmpty ? l10n.save : l10n.saveWords(_words.length),
+                work: true,
+                onTap: _canSave ? _save : null,
+              ),
+            ],
           ),
           children: [
             AppField(
