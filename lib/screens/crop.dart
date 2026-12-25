@@ -62,6 +62,7 @@ class _CropScreenState extends State<CropScreen> {
               ),
               title: l10n.crop,
               showTitle: true,
+              isOnlyTitle: true,
               trailing: NavButton(
                 l10n.done,
                 strong: true,
@@ -260,7 +261,8 @@ class _FramePainter extends CustomPainter {
       ..drawRect(
         frame,
         Paint()
-          ..color = c.pri
+          // Unlike `pri`, it is seen on white paper.
+          ..color = c.lip
           ..style = PaintingStyle.stroke
           ..strokeWidth = Sizes.cropFrame,
       );
@@ -275,7 +277,7 @@ class _FramePainter extends CustomPainter {
         ..drawCircle(
           corner,
           Sizes.cropDot / 2 - Sizes.cropFrame,
-          Paint()..color = c.pri,
+          Paint()..color = c.lip,
         );
     }
   }

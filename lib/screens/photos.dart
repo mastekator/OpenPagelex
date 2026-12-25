@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
 
 import '../app_scope.dart';
+import '../data/disk_full.dart';
 import '../data/draft_photos.dart';
 import '../l10n/app_localizations.dart';
 import '../open_url.dart';
@@ -96,8 +97,12 @@ Future<int?> _pick(
         .pick(source, draftId: draftId, lessonId: lessonId);
   } on Exception catch (error) {
     if (!context.mounted) return null;
+    if (isDiskFull(error)) {
+      await _showProblem(context, PhotoProblem.noSpace);
+      return null;
+    }
     if (source == ImageSource.gallery) {
-      await _showBadPhoto(context);
+      await _showProblem(context, PhotoProblem.cannotOpen);
       return null;
     }
     // Any other error means that there is no camera at all.
@@ -149,11 +154,16 @@ Future<bool> _showNoCamera(
   return useGallery ?? false;
 }
 
-Future<void> _showBadPhoto(BuildContext context) {
+Future<void> _showProblem(BuildContext context, PhotoProblem problem) {
   final l10n = AppLocalizations.of(context);
+  final (title, text) = switch (problem) {
+    PhotoProblem.cannotOpen => (l10n.badPhoto, null),
+    PhotoProblem.noSpace => (l10n.noSpace, l10n.noSpaceText),
+  };
   return showAppAlert<void>(
     context,
-    title: l10n.badPhoto,
+    title: title,
+    text: text,
     buttons: (context) => [
       AppButton(
         l10n.ok,
@@ -187,11 +197,10 @@ class _PhotosScreenState extends State<PhotosScreen> {
     WidgetsBinding.instance.addPostFrameCallback((_) => _prepare());
   }
 
-  Future<void> _prepare() async =>
-      _check(await _photos.prepare(widget.draftId));
-
-  Future<void> _check(bool isGood) async {
-    if (!isGood && mounted) await _showBadPhoto(context);
+  Future<void> _prepare() async {
+    for (final problem in await _photos.prepare(widget.draftId)) {
+      if (mounted) await _showProblem(context, problem);
+    }
   }
 
   void _add() => choosePhotoSource(
@@ -212,7 +221,9 @@ class _PhotosScreenState extends State<PhotosScreen> {
         builder: (_) => CropScreen(photo),
       ),
     );
-    if (crop != null) await _check(await _photos.crop(photo, crop));
+    if (crop == null) return;
+    final problem = await _photos.crop(photo, crop);
+    if (problem != null && mounted) await _showProblem(context, problem);
   }
 
   void _next() {
