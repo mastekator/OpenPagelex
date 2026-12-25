@@ -240,6 +240,24 @@ abstract final class Motion {
 
   /// With reduced motion a new pose fades in over the old one.
   static const poseFade = Duration(milliseconds: 200);
+
+  /// A blot that was not drawn for so long is met in its final look.
+  static const unseen = Duration(milliseconds: 250);
+
+  /// An answer or a new question: the whole movement, which is also the wave of the panel.
+  static const scene = Duration(milliseconds: 1100);
+
+  /// Its parts. The panel rises and leaves; the card and the answer options come.
+  static const rise = Duration(milliseconds: 420);
+  static const leave = Duration(milliseconds: 320);
+  static const card = Duration(milliseconds: 300);
+  static const options = Duration(milliseconds: 360);
+  static const ease = Cubic(.16, 1, .3, 1), leaveEase = Cubic(.5, 0, .8, .5);
+
+  /// Where they come from.
+  static const riseFrom = Offset(0, 56);
+  static const cardFrom = Offset(18, 0), optionsFrom = Offset(0, 22);
+  static const comeOpacity = .2;
 }
 
 /// Spacing between things. Screen margins are [s16].

@@ -1,4 +1,5 @@
 import 'dart:math';
+import 'dart:typed_data';
 
 import 'package:flutter/widgets.dart';
 
@@ -32,36 +33,55 @@ class InkPainter extends CustomPainter {
     if (size.isEmpty) return;
     onPaint?.call(size.width);
     final pose = body.now, s = body.scale;
-    // In the air the blot stretches; below the ground a hop becomes a squash.
+    // On the way the blot stretches; below the ground a hop becomes a squash.
     final squash = (max(0.0, body.jump) / 60).clamp(0.0, .3);
-    final stretch = (body.jumpV.abs() / 2600).clamp(0.0, .3);
-    final sx = (1 - stretch / 2) * (1 + squash * .8);
-    final sy = (1 + stretch) * (1 - squash);
+    final vx = body.vx, vy = body.vy + body.jumpV;
+    final speed = sqrt(vx * vx + vy * vy);
+    final stretch = (speed / 2600).clamp(0.0, .3);
+    final dx = speed > 0 ? vx / speed : 0.0, dy = speed > 0 ? vy / speed : 0.0;
+    // A symmetric matrix: longer along the movement, thinner across it.
+    final xx = (1 + stretch * (dx * dx - dy * dy / 2)) * (1 + squash * .8);
+    final xy = 1.5 * stretch * dx * dy;
+    final yy = (1 + stretch * (dy * dy - dx * dx / 2)) * (1 - squash);
     final y = 3 + min(0.0, body.jump) + squash * 49 + pose.melt * 15;
     canvas
       ..save()
       ..translate(size.width / 2, size.height / 2)
       ..scale(size.width / 120)
-      ..translate(0, y * s);
+      ..translate(body.x, body.y + y * s);
     final fill = Paint()..color = colors.body;
     for (final d in body.drops) {
       _drop(canvas, d, fill);
     }
     canvas.scale(s);
-    _shape(canvas, sx, sy, pose.melt, fill);
+    _shape(canvas, xx, xy, yy, pose.melt, fill);
     canvas
       // The face runs slightly ahead of the body.
-      ..translate(0, (body.jumpV * .006).clamp(-5.0, 5.0))
-      ..scale(sx, sy);
+      ..translate((vx * .006).clamp(-6.0, 6.0), (vy * .006).clamp(-5.0, 5.0))
+      ..transform(
+        Float64List.fromList([
+          ...[xx, xy, 0, 0],
+          ...[xy, yy, 0, 0],
+          ...[0, 0, 1, 0],
+          ...[0, 0, 0, 1],
+        ]),
+      );
     _face(canvas, pose);
     canvas.restore();
   }
 
-  void _shape(Canvas canvas, double sx, double sy, double melt, Paint fill) {
-    final at = [
-      for (var i = 0; i < inkPoints; i++)
-        Offset(body.ring[i] * inkSin[i] * sx, -body.ring[i] * inkCos[i] * sy),
-    ];
+  void _shape(
+    Canvas canvas,
+    double xx,
+    double xy,
+    double yy,
+    double melt,
+    Paint fill,
+  ) {
+    final at = List.generate(inkPoints, (i) {
+      final x = body.ring[i] * inkSin[i], y = -body.ring[i] * inkCos[i];
+      return Offset(xx * x + xy * y, xy * x + yy * y);
+    });
     void curve(Path path, int i) {
       final p = at[i], middle = (p + at[(i + 1) % inkPoints]) / 2;
       path.quadraticBezierTo(p.dx, p.dy, middle.dx, middle.dy);

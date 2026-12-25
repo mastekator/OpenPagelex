@@ -6,6 +6,7 @@ import 'package:flutter/rendering.dart';
 import '../app_scope.dart';
 import '../data/models.dart';
 import '../ink/ink_body.dart';
+import '../ink/ink_scene.dart';
 import '../ink/ink_stage.dart';
 import '../l10n/app_localizations.dart';
 import '../speech/speech.dart';
@@ -67,10 +68,22 @@ class ReviewScreen extends StatefulWidget {
   State<ReviewScreen> createState() => _ReviewScreenState();
 }
 
-class _ReviewScreenState extends State<ReviewScreen> {
+class _ReviewScreenState extends State<ReviewScreen>
+    with SingleTickerProviderStateMixin {
   final _random = Random();
   final _question = GlobalKey(), _title = GlobalKey(), _panel = GlobalKey();
+  final _backdrop = GlobalKey();
   ReviewQueue? _queue;
+
+  /// Moves everything but the blots: the panel, its wave, the card and the options. Every answer
+  /// and every new question starts it again. The first question comes together with the screen.
+  late final _clock = AnimationController(
+    vsync: this,
+    duration: Motion.scene,
+    value: 1,
+  );
+  InkScene? _blueScene, _pinkScene;
+  _LeavingPanel? _leaving;
 
   /// Cards of the session without the postponed ones.
   int _total = 0;
@@ -113,6 +126,7 @@ class _ReviewScreenState extends State<ReviewScreen> {
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
+    if (AppScope.of(context).reduceMotion) _clock.value = 1;
     if (_queue != null) return;
     final cards = switch (widget.exercise) {
       final exercise? => widget.exercises!.cards(context, exercise),
@@ -127,8 +141,30 @@ class _ReviewScreenState extends State<ReviewScreen> {
 
   @override
   void dispose() {
+    _clock.dispose();
     _field.dispose();
     super.dispose();
+  }
+
+  void _move({InkScene? blue, InkScene? pink, _LeavingPanel? leaving}) {
+    _blueScene = blue;
+    _pinkScene = pink;
+    _leaving = leaving;
+    if (!AppScope.of(context).reduceMotion) _clock.forward(from: 0);
+  }
+
+  /// The answer panel where the user sees it now. Null when there is none.
+  _LeavingPanel? _panelNow() {
+    final panel = _panel.currentContext?.findRenderObject() as RenderBox?;
+    final page = _backdrop.currentContext?.findRenderObject() as RenderBox?;
+    if (panel == null || page == null) return null;
+    final top = page.globalToLocal(panel.localToGlobal(Offset.zero)).dy;
+    return (
+      top: top + _panelTop + _riseOf(_clock).dy,
+      height: page.size.height,
+      wave: _waveOf(_clock),
+      color: _colors.face,
+    );
   }
 
   void _show() {
@@ -179,6 +215,7 @@ class _ReviewScreenState extends State<ReviewScreen> {
           if (other == card || isGone && other.direction == Direction.listen)
             other,
       ];
+      _move(blue: InkScene.nod());
     });
     _onAnswerShown();
   }
@@ -245,6 +282,15 @@ class _ReviewScreenState extends State<ReviewScreen> {
     setState(() {
       _again = again;
       _result = result;
+      _move(
+        blue: switch (result) {
+          _Result.correct => InkScene.good(),
+          _Result.typo => InkScene.typo(),
+          _Result.wrong => InkScene.bad(),
+          _Result.unknown || _Result.postponed => InkScene.nod(),
+        },
+        pink: result == _Result.correct ? InkScene.goodAsker() : null,
+      );
     });
     _onAnswerShown();
   }
@@ -263,7 +309,11 @@ class _ReviewScreenState extends State<ReviewScreen> {
     // The bar of the closing screen still divides by the total.
     if (queue.current == null) return _finish();
     _total -= _postponed.length;
-    setState(_show);
+    final leaving = _panelNow();
+    setState(() {
+      _show();
+      _move(pink: InkScene.ask(), leaving: leaving);
+    });
     PrimaryScrollController.of(context).jumpTo(0);
     _focus(_question);
   }
@@ -311,16 +361,22 @@ class _ReviewScreenState extends State<ReviewScreen> {
     ),
   );
 
-  @override
-  Widget build(BuildContext context) {
-    final l10n = AppLocalizations.of(context);
+  ({Color face, Color text}) get _colors {
     final c = AppTheme.of(context);
-    final result = _result;
-    final colors = switch (result) {
+    return switch (_result) {
       _Result.correct || _Result.typo => (face: c.good, text: c.onGood),
       _Result.wrong => (face: c.bad, text: c.onBad),
       _ => (face: c.surf, text: c.ink),
     };
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final result = _result;
+    final colors = _colors;
+    // An answer leaves the question where it is.
+    final coming = result == null ? _clock : kAlwaysCompleteAnimation;
     final width = MediaQuery.widthOf(context) - 2 * Space.s16;
     final scale = MediaQuery.textScalerOf(context).scale(1);
     // One option in a row takes the place of two.
@@ -343,9 +399,15 @@ class _ReviewScreenState extends State<ReviewScreen> {
               onTap: _next,
             ),
       footerColor: result == null ? null : colors.face,
+      backdrop: CustomPaint(
+        key: _backdrop,
+        painter: _LeavingPainter(_clock, _leaving),
+      ),
       bottom: result != null
           ? _AnswerPanel(
               key: _panel,
+              clock: _clock,
+              scene: _blueScene,
               titleKey: _title,
               card: _card,
               result: result,
@@ -369,6 +431,8 @@ class _ReviewScreenState extends State<ReviewScreen> {
           children: [
             _Question(
               textKey: _question,
+              coming: coming,
+              scene: _pinkScene,
               card: _card,
               result: result,
               isVoiceGone: _isVoiceGone,
@@ -381,31 +445,81 @@ class _ReviewScreenState extends State<ReviewScreen> {
                 Note.good(l10n.alsoCorrect(word)),
                 const SizedBox(height: Space.s16),
               ],
-              AppField(
-                label: l10n.yourAnswer,
-                placeholder: l10n.wordOrPhrase,
-                controller: _field,
-                language: _field.language,
-                strong: true,
-                singleLine: true,
-                autocorrect: false,
-                autofocus: true,
-                onSubmit: _check,
+              _Coming(
+                coming,
+                from: Motion.optionsFrom,
+                duration: Motion.options,
+                child: AppField(
+                  label: l10n.yourAnswer,
+                  placeholder: l10n.wordOrPhrase,
+                  controller: _field,
+                  language: _field.language,
+                  strong: true,
+                  singleLine: true,
+                  autocorrect: false,
+                  autofocus: true,
+                  onSubmit: _check,
+                ),
               ),
             ] else if (!_card.isTyped)
-              _Options(
-                _options,
-                card: _card,
-                result: result,
-                picked: _picked,
-                isNarrow: isNarrow,
-                onTap: _pick,
+              _Coming(
+                coming,
+                from: Motion.optionsFrom,
+                duration: Motion.options,
+                child: _Options(
+                  _options,
+                  card: _card,
+                  result: result,
+                  picked: _picked,
+                  isNarrow: isNarrow,
+                  onTap: _pick,
+                ),
               )
             else if (_typed case final typed?)
               TypedText(typed, _field.language, colors: colors, typo: _typo),
           ],
         ),
       ],
+    );
+  }
+}
+
+/// How far a movement of [duration] is when [clock] is running, 0..1.
+double _progress(
+  Animation<double> clock,
+  Duration duration, [
+  Curve curve = Motion.ease,
+]) => curve.transform(
+  min(1, clock.value * Motion.scene.inMicroseconds / duration.inMicroseconds),
+);
+
+/// How far the answer panel still is from its place.
+Offset _riseOf(Animation<double> clock) =>
+    Motion.riseFrom * (1 - _progress(clock, Motion.rise));
+
+/// How far the wave has to roll, in widths of the panel.
+double _waveOf(Animation<double> clock) => 1 - _progress(clock, Motion.scene);
+
+/// A part of the question that comes to its place. It can be tapped from the first frame.
+class _Coming extends AnimatedWidget {
+  const _Coming(
+    this.clock, {
+    required this.from,
+    required this.duration,
+    required this.child,
+  }) : super(listenable: clock);
+
+  final Animation<double> clock;
+  final Offset from;
+  final Duration duration;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final done = _progress(clock, duration);
+    return Opacity(
+      opacity: Motion.comeOpacity + (1 - Motion.comeOpacity) * done,
+      child: Transform.translate(offset: from * (1 - done), child: child),
     );
   }
 }
@@ -491,6 +605,8 @@ class _Peek extends StatelessWidget {
 class _Question extends StatelessWidget {
   const _Question({
     required this.textKey,
+    required this.coming,
+    required this.scene,
     required this.card,
     required this.result,
     required this.isVoiceGone,
@@ -499,6 +615,8 @@ class _Question extends StatelessWidget {
   });
 
   final GlobalKey textKey;
+  final Animation<double> coming;
+  final InkScene? scene;
   final StudyCard card;
   final _Result? result;
   final bool isVoiceGone;
@@ -552,6 +670,7 @@ class _Question extends StatelessWidget {
       Ink.pink,
       pose: result == _Result.correct ? InkPose.good : InkPose.calm,
       width: isBelow ? Sizes.askBlotSmall : Sizes.askBlot,
+      scene: scene,
     );
     final text = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -617,13 +736,19 @@ class _Question extends StatelessWidget {
         ],
       ),
     );
+    Widget come(Widget child) => _Coming(
+      coming,
+      from: Motion.cardFrom,
+      duration: Motion.card,
+      child: child,
+    );
     return isBelow
         ? Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             spacing: Space.s4,
             children: [
               blot,
-              SizedBox(width: double.infinity, child: bubble),
+              SizedBox(width: double.infinity, child: come(bubble)),
             ],
           )
         : Row(
@@ -632,9 +757,8 @@ class _Question extends StatelessWidget {
             children: [
               blot,
               Expanded(
-                child: CustomPaint(
-                  painter: _TailPainter(c.surf),
-                  child: bubble,
+                child: come(
+                  CustomPaint(painter: _TailPainter(c.surf), child: bubble),
                 ),
               ),
             ],
@@ -843,6 +967,8 @@ class _Option extends StatelessWidget {
 class _AnswerPanel extends StatelessWidget {
   const _AnswerPanel({
     super.key,
+    required this.clock,
+    required this.scene,
     required this.titleKey,
     required this.card,
     required this.result,
@@ -854,6 +980,8 @@ class _AnswerPanel extends StatelessWidget {
     required this.isNarrow,
   });
 
+  final Animation<double> clock;
+  final InkScene? scene;
   final GlobalKey titleKey;
   final StudyCard card;
   final _Result result;
@@ -875,32 +1003,35 @@ class _AnswerPanel extends StatelessWidget {
     final item = card.item;
     final blotWidth = Sizes.answerBlot * (isNarrow ? .72 : 1);
     final language = languages[store.learningLanguage!];
-    return Padding(
-      // The blot stands out of the panel and stays clear of the options.
-      padding: const EdgeInsets.only(top: Space.s24 + Space.s20 + Sizes.wave),
-      child: CustomPaint(
-        painter: _WavePainter(colors.face),
-        child: Stack(
-          clipBehavior: Clip.none,
-          children: [
-            Positioned(
-              top: -blotWidth * .59,
-              right: isNarrow ? Space.s12 : Space.s32,
-              child: Blot(
-                Ink.blot,
-                pose: switch (result) {
-                  _Result.correct => InkPose.good,
-                  _Result.wrong => InkPose.bad,
-                  _ => InkPose.calm,
-                },
-                width: blotWidth,
-              ),
+    return CustomPaint(
+      painter: _PanelPainter(clock, colors.face),
+      child: Stack(
+        clipBehavior: Clip.none,
+        children: [
+          Positioned(
+            top: _panelTop - blotWidth * .59,
+            right: isNarrow ? Space.s12 : Space.s32,
+            child: Blot(
+              Ink.blot,
+              pose: switch (result) {
+                _Result.correct => InkPose.good,
+                _Result.wrong => InkPose.bad,
+                _ => InkPose.calm,
+              },
+              width: blotWidth,
+              scene: scene,
             ),
-            Container(
+          ),
+          // The blot does not rise with the text: it flies right to its place.
+          AnimatedBuilder(
+            animation: clock,
+            builder: (_, child) =>
+                Transform.translate(offset: _riseOf(clock), child: child),
+            child: Container(
               width: double.infinity,
               padding: EdgeInsets.fromLTRB(
                 Space.s16,
-                Space.s16,
+                _panelTop + Space.s16,
                 Space.s16,
                 MediaQuery.paddingOf(context).bottom + Space.s8,
               ),
@@ -987,36 +1118,111 @@ class _AnswerPanel extends StatelessWidget {
                 ),
               ),
             ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }
 }
 
-/// The panel with its wavy upper edge.
-class _WavePainter extends CustomPainter {
-  _WavePainter(this.color);
+/// Room above the panel: the blot stands out of it and stays clear of the options.
+const _panelTop = Space.s24 + Space.s20 + Sizes.wave;
 
+/// A panel from [top] down with its wavy upper edge, moved to the left by [wave] widths.
+void _paintPanel(
+  Canvas canvas,
+  Size size, {
+  required double top,
+  required double wave,
+  required Color color,
+}) {
+  final x = size.width / 393;
+  // One pixel over the panel, so that no gap shows between them.
+  final y = top + 1 - Sizes.wave;
+  var left = -wave * size.width;
+  final path = Path()
+    ..moveTo(left, size.height)
+    ..lineTo(left, y + 8);
+  while (left < size.width) {
+    path
+      ..cubicTo(left + 30 * x, y, left + 60 * x, y, left + 95 * x, y + 12)
+      ..cubicTo(
+        left + 130 * x,
+        y + 24,
+        left + 165 * x,
+        y + 26,
+        left + 205 * x,
+        y + 12,
+      )
+      ..cubicTo(
+        left + 245 * x,
+        y - 2,
+        left + 290 * x,
+        y + 2,
+        left + 320 * x,
+        y + 12,
+      )
+      ..cubicTo(
+        left + 350 * x,
+        y + 22,
+        left + 370 * x,
+        y + 20,
+        left += size.width,
+        y + 8,
+      );
+  }
+  path
+    ..lineTo(left, size.height)
+    ..close();
+  canvas.drawPath(path, Paint()..color = color);
+}
+
+class _PanelPainter extends CustomPainter {
+  _PanelPainter(this.clock, this.color) : super(repaint: clock);
+
+  final Animation<double> clock;
   final Color color;
 
   @override
+  void paint(Canvas canvas, Size size) => _paintPanel(
+    canvas,
+    size,
+    top: _panelTop + _riseOf(clock).dy,
+    wave: _waveOf(clock),
+    color: color,
+  );
+
+  @override
+  bool shouldRepaint(_PanelPainter old) =>
+      clock != old.clock || color != old.color;
+}
+
+/// The answer panel at the moment it was closed, on a page of [height].
+typedef _LeavingPanel = ({double top, double height, double wave, Color color});
+
+/// The old answer panel runs down behind the new question.
+class _LeavingPainter extends CustomPainter {
+  _LeavingPainter(this.clock, this.panel) : super(repaint: clock);
+
+  final Animation<double> clock;
+  final _LeavingPanel? panel;
+
+  @override
   void paint(Canvas canvas, Size size) {
-    final x = size.width / 393;
-    // One pixel over the panel, so that no gap shows between them.
-    const y = 1 - Sizes.wave;
-    final path = Path()
-      ..moveTo(0, size.height)
-      ..lineTo(0, y + 8)
-      ..cubicTo(30 * x, y, 60 * x, y, 95 * x, y + 12)
-      ..cubicTo(130 * x, y + 24, 165 * x, y + 26, 205 * x, y + 12)
-      ..cubicTo(245 * x, y - 2, 290 * x, y + 2, 320 * x, y + 12)
-      ..cubicTo(350 * x, y + 22, 370 * x, y + 20, size.width, y + 8)
-      ..lineTo(size.width, size.height)
-      ..close();
-    canvas.drawPath(path, Paint()..color = color);
+    final done = _progress(clock, Motion.leave, Motion.leaveEase);
+    if (panel case (:final top, :final height, :final wave, :final color)
+        when done < 1) {
+      _paintPanel(
+        canvas,
+        // The keyboard may already be shortening the page.
+        Size(size.width, height + Sizes.wave),
+        top: top + (height + Sizes.wave - top) * done,
+        wave: wave,
+        color: color,
+      );
+    }
   }
 
   @override
-  bool shouldRepaint(_WavePainter old) => color != old.color;
+  bool shouldRepaint(_LeavingPainter old) => panel != old.panel;
 }
