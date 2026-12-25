@@ -245,6 +245,9 @@
       }
     }
   },
+  "noVoiceTip": "Audio is off",
+  "noVoiceTipAction": "How to turn it on",
+  "hideTip": "Hide this tip",
   "howToTurnOnAudio": "How to turn on audio",
   "noVoiceIphone": "This iPhone has no {language} voice, so Listen cards and Dictation are off.",
   "@noVoiceIphone": {

@@ -120,7 +120,9 @@ class ExercisesScreen extends StatelessWidget {
           l10n.dictationText,
           off: hasVoice ?? true
               ? null
-              : l10n.noDictation(languages[store.learningLanguage!].label),
+              : l10n.noDictation(
+                  languages[store.learningLanguage!].nameIn(l10n.localeName),
+                ),
           // Not known yet: no reason to show.
           on: hasVoice ?? false,
         ),

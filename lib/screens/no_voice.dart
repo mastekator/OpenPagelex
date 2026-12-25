@@ -21,8 +21,8 @@ class NoVoiceScreen extends StatelessWidget {
     final AppScopeData(:store, :languages, :speech, :hasVoice) = AppScope.of(
       context,
     );
-    final language = languages[store.learningLanguage!];
-    final name = language.nameIn(l10n.localeName);
+    // As the settings of the phone call it.
+    final name = languages[store.learningLanguage!].nameIn(l10n.localeName);
     final isIphone = defaultTargetPlatform == TargetPlatform.iOS;
     return AppPage(
       title: l10n.howToTurnOnAudio,
@@ -33,9 +33,7 @@ class NoVoiceScreen extends StatelessWidget {
           ? [Note.good(l10n.audioIsOn)]
           : [
               Text(
-                isIphone
-                    ? l10n.noVoiceIphone(language.label)
-                    : l10n.noVoiceAndroid(language.label),
+                isIphone ? l10n.noVoiceIphone(name) : l10n.noVoiceAndroid(name),
                 style: AppText.body,
               ),
               GroupTitle(l10n.installVoice),
