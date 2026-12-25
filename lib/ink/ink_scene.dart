@@ -41,10 +41,11 @@ class InkScene {
           );
       }, fromBelow: true);
 
-  /// One drop is out of place and comes back.
+  /// One drop is out of place and comes back. It flies to the left: the typed
+  /// word is above and would cover it.
   InkScene.typo()
     : this(
-        (b) => b.later(.28, () => b.burst(1, 640, from: .6, r: 9)),
+        (b) => b.later(.28, () => b.burst(1, 640, from: -1.1, r: 9)),
         fromBelow: true,
       );
 
