@@ -91,7 +91,6 @@ class TodayScreen extends StatelessWidget {
               lesson,
               onTap: () =>
                   showExercises(context, lessonId: lesson.id, from: l10n.today),
-              end: AppIcon('chevron_right', color: AppTheme.of(context).ink2),
             ),
       ];
     }
@@ -115,11 +114,6 @@ class TodayScreen extends StatelessWidget {
     final isOnlyListen = cards.every(
       (card) => card.direction == Direction.listen,
     );
-    final toReview = [
-      for (final lesson in lessons)
-        if (byLesson[lesson.id] case final count? when count > 0)
-          (lesson: lesson, count: count),
-    ];
     return [
       _Pool(left: minLeft, count: cards.length),
       const SizedBox(height: Space.s12),
@@ -133,23 +127,23 @@ class TodayScreen extends StatelessWidget {
           child: Text(text, textAlign: TextAlign.center, style: sub),
         ),
       GroupTitle(l10n.reviewOneLesson, style: AppText.card),
-      for (final (i, (:lesson, :count)) in toReview.indexed)
-        _LessonCard(
-          lesson,
-          onTap: () => startReview(context, lessonId: lesson.id),
-          end: _Badge(count, color: i),
-        ),
+      // No number: lessons share the limit of new cards, so the numbers would not add up.
+      for (final lesson in lessons)
+        if ((byLesson[lesson.id] ?? 0) > 0)
+          _LessonCard(
+            lesson,
+            onTap: () => startReview(context, lessonId: lesson.id),
+          ),
     ];
   }
 }
 
 class _LessonCard extends StatelessWidget {
-  _LessonCard(this.lesson, {required this.onTap, required this.end})
+  _LessonCard(this.lesson, {required this.onTap})
     : super(key: ValueKey(lesson.id));
 
   final Lesson lesson;
   final VoidCallback onTap;
-  final Widget end;
 
   @override
   Widget build(BuildContext context) => Padding(
@@ -160,7 +154,7 @@ class _LessonCard extends StatelessWidget {
         spacing: Space.s12,
         children: [
           Expanded(child: Text(lesson.title, style: AppText.headline)),
-          end,
+          AppIcon('chevron_right', color: AppTheme.of(context).ink2),
         ],
       ),
     ),
@@ -271,42 +265,6 @@ class _Number extends StatelessWidget {
             Text('$count', style: style.copyWith(color: color)),
             Text(cards, style: AppText.card.copyWith(color: color)),
           ],
-        ),
-      ),
-    );
-  }
-}
-
-class _Badge extends StatelessWidget {
-  const _Badge(this.count, {required this.color});
-
-  final int count;
-
-  /// The number of the row: rows take three colors in turn.
-  final int color;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = AppTheme.of(context);
-    final (back, text) = [
-      (c.badge, c.onBadge),
-      (c.pink, c.onPink),
-      (c.amber, c.onAmber),
-    ][color % 3];
-    return Container(
-      constraints: const BoxConstraints(minWidth: 42, minHeight: 40),
-      padding: const EdgeInsets.symmetric(horizontal: Space.s8),
-      decoration: BoxDecoration(color: back, borderRadius: Radii.badge),
-      child: Center(
-        widthFactor: 1,
-        heightFactor: 1,
-        child: Text(
-          '$count',
-          semanticsLabel:
-              '$count ${AppLocalizations.of(context).cardsUnderNumber(count)}',
-          textScaler: MediaQuery.textScalerOf(context)
-              .clamp(maxScaleFactor: 1.6),
-          style: AppText.card.copyWith(color: text),
         ),
       ),
     );
