@@ -1,4 +1,4 @@
-import 'package:flutter/cupertino.dart';
+import 'package:flutter/widgets.dart';
 
 import '../app_scope.dart';
 import '../data/models.dart';
@@ -9,6 +9,7 @@ import '../widgets/app_button.dart';
 import '../widgets/app_card.dart';
 import '../widgets/app_icon.dart';
 import '../widgets/app_page.dart';
+import '../widgets/app_page_route.dart';
 import '../widgets/nav_bar.dart';
 import 'no_voice.dart';
 import 'review.dart';
@@ -19,7 +20,7 @@ void showExercises(
   required int lessonId,
   required String from,
 }) => Navigator.of(context, rootNavigator: true).push(
-  CupertinoPageRoute<void>(
+  AppPageRoute<void>(
     builder: (_) => ExercisesScreen(lessonId: lessonId, from: from),
   ),
 );
@@ -56,7 +57,7 @@ class ExercisesScreen extends StatelessWidget {
   void start(BuildContext context, Exercise exercise) =>
       Navigator.pushReplacement<void, void>(
         context,
-        CupertinoPageRoute(
+        AppPageRoute(
           fullscreenDialog: true,
           builder: (_) => ReviewScreen.exercise(exercise, exercises: this),
         ),
@@ -129,7 +130,7 @@ class ExercisesScreen extends StatelessWidget {
             kind: AppButtonKind.quiet,
             onTap: () => Navigator.push<void>(
               context,
-              CupertinoPageRoute(builder: (_) => const NoVoiceScreen()),
+              AppPageRoute(builder: (_) => const NoVoiceScreen()),
             ),
           ),
       ],

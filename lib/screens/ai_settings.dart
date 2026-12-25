@@ -1,4 +1,4 @@
-import 'package:flutter/cupertino.dart';
+import 'package:flutter/widgets.dart';
 import 'package:flutter/foundation.dart';
 
 import '../ai/providers.dart';
@@ -9,6 +9,7 @@ import '../open_url.dart';
 import '../theme/theme.dart';
 import '../widgets/app_button.dart';
 import '../widgets/app_page.dart';
+import '../widgets/app_page_route.dart';
 import '../widgets/dialogs.dart';
 import '../widgets/key_editor.dart';
 import '../widgets/nav_bar.dart';
@@ -70,10 +71,8 @@ class AiForm extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final store = AppScope.of(context).store;
-    void open(Widget screen) => Navigator.push(
-      context,
-      CupertinoPageRoute<void>(builder: (_) => screen),
-    );
+    void open(Widget screen) =>
+        Navigator.push(context, AppPageRoute<void>(builder: (_) => screen));
     return ListenableBuilder(
       listenable: store,
       builder: (context, _) {

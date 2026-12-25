@@ -13,6 +13,7 @@ import '../theme/theme.dart';
 import '../widgets/app_button.dart';
 import '../widgets/app_icon.dart';
 import '../widgets/app_page.dart';
+import '../widgets/app_page_route.dart';
 import '../widgets/dialogs.dart';
 import '../widgets/nav_bar.dart';
 import '../widgets/pressable.dart';
@@ -78,7 +79,7 @@ Future<void> startDraft(
 void openDraft(BuildContext context, int id) {
   final hasWords = AppScope.of(context).store.draftWords(id) != null;
   Navigator.of(context, rootNavigator: true).push(
-    CupertinoPageRoute<void>(
+    AppPageRoute<void>(
       fullscreenDialog: true,
       builder: (_) => hasWords ? CheckScreen(id) : PhotosScreen(id),
     ),
@@ -216,7 +217,7 @@ class _PhotosScreenState extends State<PhotosScreen> {
     final crop = await Navigator.push(
       context,
       // Without the swipe from the edge: it is where the left corners are.
-      CupertinoPageRoute<Rect>(
+      AppPageRoute<Rect>(
         fullscreenDialog: true,
         builder: (_) => CropScreen(photo),
       ),
@@ -231,9 +232,7 @@ class _PhotosScreenState extends State<PhotosScreen> {
     if (!ModalRoute.of(context)!.isCurrent) return;
     Navigator.push(
       context,
-      CupertinoPageRoute<void>(
-        builder: (_) => SendPhotosScreen(widget.draftId),
-      ),
+      AppPageRoute<void>(builder: (_) => SendPhotosScreen(widget.draftId)),
     );
   }
 

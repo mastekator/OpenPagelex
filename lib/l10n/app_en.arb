@@ -626,6 +626,11 @@
     }
   },
   "deleteDraftWords": "The words found for it will be deleted too.",
+  "motion": "Motion",
+  "reduceMotion": "Reduce motion",
+  "reduceMotionText": "Simple animations, no reaction to tilt",
+  "motionReducedIphone": "Motion is already reduced in iPhone Settings, so animations stay simple either way.",
+  "motionReducedAndroid": "Animations are already off in the phone’s settings, so they stay simple either way.",
   "backup": "Backup",
   "saveCopy": "Save a copy",
   "restoreFromFile": "Restore from a file",

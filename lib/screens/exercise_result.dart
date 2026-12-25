@@ -1,4 +1,4 @@
-import 'package:flutter/cupertino.dart';
+import 'package:flutter/widgets.dart';
 
 import '../app_scope.dart';
 import '../data/models.dart';
@@ -9,6 +9,7 @@ import '../theme/theme.dart';
 import '../widgets/app_button.dart';
 import '../widgets/app_card.dart';
 import '../widgets/app_page.dart';
+import '../widgets/app_page_route.dart';
 import '../widgets/empty_state.dart';
 import '../widgets/language_text.dart';
 import '../widgets/nav_bar.dart';
@@ -108,7 +109,7 @@ class ExerciseResultScreen extends StatelessWidget {
       if (didPop) return;
       Navigator.pushReplacement<void, void>(
         context,
-        CupertinoPageRoute(builder: (_) => exercises),
+        AppPageRoute(builder: (_) => exercises),
       );
     },
     child: AppPage(

@@ -116,6 +116,9 @@ class Store extends ChangeNotifier {
   int get newPerDay =>
       int.tryParse(setting(Setting.newPerDay) ?? '') ?? defaultNewPerDay;
 
+  /// The switch in the app; the phone may reduce motion too, see `AppScopeData.reduceMotion`.
+  bool get reduceMotion => setting(Setting.reduceMotion) == '1';
+
   String? get learningLanguage => _setting(_learningLanguage);
 
   /// A draft counts as data too: it may already hold words in the current language.

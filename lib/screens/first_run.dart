@@ -5,6 +5,7 @@ import '../l10n/app_localizations.dart';
 import '../theme/theme.dart';
 import '../widgets/app_button.dart';
 import '../widgets/app_page.dart';
+import '../widgets/app_page_route.dart';
 import '../widgets/language_list.dart';
 import '../widgets/nav_bar.dart';
 import 'ai_settings.dart';
@@ -42,7 +43,7 @@ class _StartLanguageState extends State<_StartLanguage> {
     }
     Navigator.push(
       context,
-      CupertinoPageRoute<void>(
+      AppPageRoute<void>(
         builder: (_) => _StartHints(learning: learning, hints: _hints),
       ),
     );
@@ -97,7 +98,7 @@ class _StartHintsState extends State<_StartHints> {
             ? null
             : () => Navigator.push(
                 context,
-                CupertinoPageRoute<void>(
+                AppPageRoute<void>(
                   builder: (_) =>
                       _StartKey(learning: widget.learning, hints: hints),
                 ),
