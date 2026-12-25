@@ -40,22 +40,37 @@ class AiRequestScreen<T extends Object> extends StatefulWidget {
   const AiRequestScreen({
     super.key,
     required this.data,
-    required this.preview,
+    this.preview,
     required this.waiting,
+    required this.waitingText,
+    required this.noKeyText,
+    required this.limitText,
+    this.kept,
+    this.hasNotice = false,
     required this.request,
-    required this.save,
+    this.save,
     required this.next,
-    required this.byHand,
+    this.byHand,
+    this.closesAll = true,
   });
 
   /// What will be sent. The provider and the model are added here.
   final List<Widget> data;
 
   /// Stands above the texts while waiting and after a failure.
-  final Widget preview;
+  final Widget? preview;
 
-  /// Title while waiting.
-  final String waiting;
+  /// Title and text while waiting.
+  final String waiting, waitingText;
+
+  /// What to do without a key and after the limit of the provider.
+  final String noKeyText, limitText;
+
+  /// Added to the text of a failure: what is not lost.
+  final String? kept;
+
+  /// Whether to explain once, before the first request, what the provider does with photos.
+  final bool hasNotice;
 
   /// Sends the request. Null means that the AI has found nothing.
   final Future<T?> Function(
@@ -64,13 +79,18 @@ class AiRequestScreen<T extends Object> extends StatefulWidget {
     Future<void> cancel,
   )
   request;
-  final ValueChanged<T> save;
 
-  /// The screen to show after saving, right over the tabs.
-  final WidgetBuilder next;
+  /// Null if the next screen does it.
+  final ValueChanged<T>? save;
+
+  /// The screen to show with the answer, right over the tabs.
+  final Widget Function(T answer) next;
 
   /// Goes on without the AI.
-  final VoidCallback byHand;
+  final VoidCallback? byHand;
+
+  /// Whether "Close" after a failure leads to the tabs, not to the previous screen.
+  final bool closesAll;
 
   @override
   State<AiRequestScreen<T>> createState() => _AiRequestScreenState<T>();
@@ -111,7 +131,11 @@ class _AiRequestScreenState<T extends Object>
     final key = await keys.read(chosenAi(store).provider.keySlot);
     if (!mounted) return;
     setState(() => _hasKey = key != null);
-    if (key == null || store.setting(Setting.aiNoticeSeen) != null) return;
+    if (key == null ||
+        !widget.hasNotice ||
+        store.setting(Setting.aiNoticeSeen) != null) {
+      return;
+    }
     final agreed = await _showNotice();
     if (!mounted) return;
     if (agreed) {
@@ -183,20 +207,11 @@ class _AiRequestScreenState<T extends Object>
   }
 
   void _save() {
+    final answer = _answer!;
     try {
-      widget.save(_answer!);
+      widget.save?.call(answer);
     } on Exception catch (error, stack) {
-      final isFull = isDiskFull(error);
-      if (!isFull) {
-        FlutterError.reportError(
-          FlutterErrorDetails(
-            exception: error,
-            stack: stack,
-            library: 'openpagelex',
-            context: ErrorDescription('while saving an answer of the AI'),
-          ),
-        );
-      }
+      final isFull = isDiskFullFor('the words of the AI', error, stack);
       setState(() {
         _cancel = null;
         _failure = isFull ? _Problem.noSpace : _Problem.notSaved;
@@ -205,7 +220,7 @@ class _AiRequestScreenState<T extends Object>
     }
     Navigator.pushAndRemoveUntil(
       context,
-      AppPageRoute<void>(builder: widget.next),
+      AppPageRoute<void>(builder: (_) => widget.next(answer)),
       (route) => route.isFirst,
     );
   }
@@ -224,13 +239,15 @@ class _AiRequestScreenState<T extends Object>
     await _readKey();
   }
 
-  void _close() => Navigator.popUntil(context, (route) => route.isFirst);
+  void _close() => widget.closesAll
+      ? Navigator.popUntil(context, (route) => route.isFirst)
+      : Navigator.pop(context);
 
   @override
   Widget build(BuildContext context) {
     final problem = _problem;
     return PopScope(
-      // After a failure there is nothing to go back to: the screen closes with the photos.
+      // After a failure "back" is the same as "Close".
       canPop: problem == null,
       onPopInvokedWithResult: (didPop, _) => didPop ? _stop() : _close(),
       child: _cancel != null
@@ -276,7 +293,7 @@ class _AiRequestScreenState<T extends Object>
     return _StatusPage(
       preview: widget.preview,
       title: widget.waiting,
-      text: l10n.findingWordsText,
+      text: widget.waitingText,
       footer: AppButton(
         l10n.cancel,
         kind: AppButtonKind.quiet,
@@ -290,10 +307,10 @@ class _AiRequestScreenState<T extends Object>
     final l10n = AppLocalizations.of(context);
     final provider = chosenAi(AppScope.of(context).store).provider.title;
     final (title, text) = switch (problem) {
-      _Problem.noKey => (l10n.noKey, l10n.noKeyText),
+      _Problem.noKey => (l10n.noKey, widget.noKeyText),
       _Problem.wrongKey => (l10n.wrongKey, l10n.wrongKeyText(provider)),
       _Problem.offline => (l10n.offline, l10n.offlineText),
-      _Problem.limit => (l10n.limitReached, l10n.limitReachedText),
+      _Problem.limit => (l10n.limitReached, widget.limitText),
       _Problem.noAnswer => (l10n.noAnswer, l10n.noAnswerText),
       _Problem.nothingFound => (l10n.noWords, l10n.noWordsText),
       _Problem.noSpace => (l10n.noSpace, l10n.noSpaceText),
@@ -305,6 +322,9 @@ class _AiRequestScreenState<T extends Object>
     AppButton quiet(String label, VoidCallback onTap) =>
         AppButton(label, kind: AppButtonKind.quiet, onTap: onTap);
     void again() => setState(() => _failure = null);
+    final byHand = [
+      if (widget.byHand case final byHand?) quiet(l10n.byHand, byHand),
+    ];
     return _StatusPage(
       preview: widget.preview,
       title: title,
@@ -313,26 +333,20 @@ class _AiRequestScreenState<T extends Object>
         if (isAnswered)
           l10n.wordsStayHere
         else if (problem != _Problem.nothingFound)
-          l10n.photosKept,
+          ?widget.kept,
       ].join(' '),
       leading: NavButton(l10n.close, onTap: _close),
       footer: Column(
         children: switch (problem) {
-          _Problem.noKey => [
-            button(l10n.addKey, _openSettings),
-            quiet(l10n.byHand, widget.byHand),
-          ],
+          _Problem.noKey => [button(l10n.addKey, _openSettings), ...byHand],
           _Problem.wrongKey => [
             button(l10n.openAiSettings, _openSettings),
             quiet(l10n.tryAgain, again),
           ],
-          _Problem.limit => [
-            button(l10n.tryAgain, again),
-            quiet(l10n.byHand, widget.byHand),
-          ],
+          _Problem.limit => [button(l10n.tryAgain, again), ...byHand],
           _Problem.nothingFound => [
             button(l10n.retake, () => Navigator.pop(context), icon: 'cam'),
-            quiet(l10n.byHand, widget.byHand),
+            ...byHand,
           ],
           _Problem.offline ||
           _Problem.noAnswer => [button(l10n.tryAgain, again)],
@@ -355,7 +369,7 @@ class _StatusPage extends StatelessWidget {
     this.child,
   });
 
-  final Widget preview;
+  final Widget? preview;
   final String title;
   final String text;
   final Widget? leading;
@@ -384,8 +398,10 @@ class _StatusPage extends StatelessWidget {
                       child: Column(
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: [
-                          preview,
-                          const SizedBox(height: Space.s24),
+                          if (preview case final preview?) ...[
+                            preview,
+                            const SizedBox(height: Space.s24),
+                          ],
                           Semantics(
                             header: true,
                             liveRegion: true,
@@ -479,6 +495,44 @@ class _WaitingBarState extends State<_WaitingBar>
           alignment: _place,
           child: FractionallySizedBox(widthFactor: .38, child: bar(c.ink)),
         ),
+      ],
+    );
+  }
+}
+
+/// The [task] in short and, after a tap, the [full] text that is sent.
+class Instruction extends StatefulWidget {
+  const Instruction(this.task, {super.key, required this.full});
+
+  final String task;
+  final String full;
+
+  @override
+  State<Instruction> createState() => _InstructionState();
+}
+
+class _InstructionState extends State<Instruction> {
+  bool _isOpen = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text(widget.task, style: AppText.body),
+        AppButton(
+          _isOpen ? l10n.showLess : l10n.showInFull,
+          kind: AppButtonKind.quiet,
+          onTap: () => setState(() => _isOpen = !_isOpen),
+        ),
+        if (_isOpen)
+          Text.rich(
+            // Always in English, whatever the language of the app is.
+            TextSpan(text: widget.full, locale: const Locale('en')),
+            textDirection: TextDirection.ltr,
+            style: AppText.sub.copyWith(color: AppTheme.of(context).ink2),
+          ),
       ],
     );
   }

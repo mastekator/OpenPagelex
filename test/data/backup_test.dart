@@ -100,7 +100,7 @@ void main() {
       store.answer(card, correct: i != 1, canSpeak: true, typed: 'arbbo');
     }
     db.execute(
-      "INSERT INTO lesson_text VALUES (7, ?, 'a story', 'in yy', 'short', 1, 2, 3)",
+      "INSERT INTO lesson_text VALUES (7, ?, 'a story', 'in yy', 'short', 1, 2, 3, 'a title', 'yy')",
       [lesson],
     );
     return store;
@@ -435,6 +435,8 @@ void main() {
         'blumo',
         'arbo',
       ]);
+      final text = store.texts(store.lessons().single.id).single;
+      expect((text.body, text.translationLanguage), ('a story', 'yy'));
       expect(
         store.options(store.today(canSpeak: true).cards.first, Random(1)),
         isNotEmpty,

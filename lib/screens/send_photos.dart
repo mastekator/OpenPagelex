@@ -6,7 +6,6 @@ import '../data/draft_photos.dart';
 import '../data/models.dart';
 import '../l10n/app_localizations.dart';
 import '../theme/theme.dart';
-import '../widgets/app_button.dart';
 import '../widgets/row_group.dart';
 import 'ai_request.dart';
 import 'check.dart';
@@ -64,7 +63,7 @@ class SendPhotosScreen extends StatelessWidget {
           style: AppText.body,
         ),
         GroupTitle(l10n.instructions),
-        _Instruction(
+        Instruction(
           l10n.wordsTask,
           full: wordsInstruction(learning.englishName, [
             for (final hint in hints) hint.englishName,
@@ -73,6 +72,11 @@ class SendPhotosScreen extends StatelessWidget {
       ],
       preview: _Thumbnails(sent),
       waiting: l10n.findingWords(sent.length),
+      waitingText: l10n.findingWordsText,
+      noKeyText: l10n.noKeyText,
+      limitText: l10n.limitReachedText,
+      kept: l10n.photosKept,
+      hasNotice: true,
       request: (provider, model, cancel) async {
         final answer = await ai.readWords(
           provider: provider,
@@ -116,42 +120,4 @@ class _Thumbnails extends StatelessWidget {
         ),
     ],
   );
-}
-
-/// The [task] in short and, after a tap, the [full] text that is sent.
-class _Instruction extends StatefulWidget {
-  const _Instruction(this.task, {required this.full});
-
-  final String task;
-  final String full;
-
-  @override
-  State<_Instruction> createState() => _InstructionState();
-}
-
-class _InstructionState extends State<_Instruction> {
-  bool _isOpen = false;
-
-  @override
-  Widget build(BuildContext context) {
-    final l10n = AppLocalizations.of(context);
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Text(widget.task, style: AppText.body),
-        AppButton(
-          _isOpen ? l10n.showLess : l10n.showInFull,
-          kind: AppButtonKind.quiet,
-          onTap: () => setState(() => _isOpen = !_isOpen),
-        ),
-        if (_isOpen)
-          Text.rich(
-            // Always in English, whatever the language of the app is.
-            TextSpan(text: widget.full, locale: const Locale('en')),
-            textDirection: TextDirection.ltr,
-            style: AppText.sub.copyWith(color: AppTheme.of(context).ink2),
-          ),
-      ],
-    );
-  }
 }

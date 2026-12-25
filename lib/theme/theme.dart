@@ -231,6 +231,9 @@ abstract final class Motion {
   /// A switch from off to on.
   static const toggle = Duration(milliseconds: 200);
 
+  /// The page moves by itself to what the user has just opened, as fast as a panel.
+  static const scroll = Duration(milliseconds: 300);
+
   /// With reduced motion a new pose fades in over the old one.
   static const poseFade = Duration(milliseconds: 200);
 }

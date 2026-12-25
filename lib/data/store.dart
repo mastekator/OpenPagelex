@@ -196,7 +196,8 @@ class Store extends ChangeNotifier {
   List<Lesson> lessons() => [
     for (final row in _db.select(
       'SELECT id, title, created_at, '
-      '(SELECT count(*) FROM item WHERE lesson_id = lesson.id) AS item_count '
+      '(SELECT count(*) FROM item WHERE lesson_id = lesson.id) AS item_count, '
+      '(SELECT count(*) FROM lesson_text WHERE lesson_id = lesson.id) AS text_count '
       'FROM lesson ORDER BY created_at',
     ))
       Lesson(
@@ -207,6 +208,7 @@ class Store extends ChangeNotifier {
           isUtc: true,
         ),
         itemCount: row['item_count'] as int,
+        textCount: row['text_count'] as int,
       ),
   ];
 
@@ -460,6 +462,52 @@ class Store extends ChangeNotifier {
     }
     return {for (final term in terms) term: ?byTerm[normalizeAnswer(term)]};
   }
+
+  // Texts of the AI
+
+  /// In the order they were added.
+  List<LessonText> texts(int lessonId) => [
+    for (final row in _db.select(
+      'SELECT * FROM lesson_text WHERE lesson_id = ? ORDER BY created_at',
+      [lessonId],
+    ))
+      LessonText(
+        id: row['id'] as int,
+        title: row['title'] as String,
+        body: row['body'] as String,
+        translation: row['translation'] as String,
+        translationLanguage: row['translation_lang'] as String,
+        length: TextLength.values.byName(row['length'] as String),
+        used: row['used'] as int,
+        total: row['total'] as int,
+      ),
+  ];
+
+  /// Returns the id of the saved text.
+  int addText(int lessonId, LessonText text) => _write(() {
+    // Later than any other text even if the phone clock went back: this is the display order.
+    final last = _int('SELECT coalesce(max(created_at), 0) FROM lesson_text');
+    return _insertWithId(
+      'INSERT INTO lesson_text (id, lesson_id, title, body, translation, '
+      'translation_lang, length, used, total, created_at) '
+      'VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+      [
+        lessonId,
+        text.title,
+        text.body,
+        text.translation,
+        text.translationLanguage,
+        text.length.name,
+        text.used,
+        text.total,
+        max(_now().millisecondsSinceEpoch, last + 1),
+      ],
+    );
+  });
+
+  void deleteText(int id) => _write(() {
+    _db.execute('DELETE FROM lesson_text WHERE id = ?', [id]);
+  });
 
   // Review
 

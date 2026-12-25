@@ -11,6 +11,7 @@ class AppPage extends StatefulWidget {
   const AppPage({
     super.key,
     this.title,
+    this.heading,
     this.centerTitle = false,
     this.work = false,
     this.navBar = true,
@@ -26,6 +27,9 @@ class AppPage extends StatefulWidget {
   /// Null on a screen with its own [bar].
   final String? title;
   final bool centerTitle;
+
+  /// Replaces the large [title] on the page: a text in another language has its own look.
+  final Widget? heading;
 
   /// Pale background of the work screens instead of the study one.
   final bool work;
@@ -164,15 +168,17 @@ class _AppPageState extends State<AppPage> with WidgetsBindingObserver {
                               if (title != null) ...[
                                 Semantics(
                                   header: true,
-                                  child: DisplayTextScale(
-                                    child: Text(
-                                      title,
-                                      textAlign: widget.centerTitle
-                                          ? TextAlign.center
-                                          : null,
-                                      style: AppText.largeTitle,
-                                    ),
-                                  ),
+                                  child:
+                                      widget.heading ??
+                                      DisplayTextScale(
+                                        child: Text(
+                                          title,
+                                          textAlign: widget.centerTitle
+                                              ? TextAlign.center
+                                              : null,
+                                          style: AppText.largeTitle,
+                                        ),
+                                      ),
                                 ),
                                 const SizedBox(height: Space.s16),
                               ],

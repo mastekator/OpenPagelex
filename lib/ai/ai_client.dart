@@ -24,15 +24,6 @@ class AiException implements Exception {
 /// Only the name is sent.
 typedef Language = ({String code, String name});
 
-enum TextLength {
-  short(80),
-  medium(200);
-
-  const TextLength(this.words);
-
-  final int words;
-}
-
 /// Sends photos and words to the provider the user has chosen. Each call is one request: it is
 /// never repeated, because every request spends the user's limit.
 ///
@@ -114,7 +105,7 @@ class AiClient {
         for (final item in items)
           {'word': item.term, 'translation': ?item.translations[hint.code]},
       ]),
-      answer: const {'text': _string, 'translation': _string},
+      answer: const {'title': _string, 'text': _string, 'translation': _string},
       cancel: cancel,
     );
     return parseText(completion) ??
@@ -287,5 +278,6 @@ The message is a list of words the learner is studying, with translations into $
 
 Use as many of these words as fit naturally, in the given form where grammar allows. Keep the other words and the grammar simple.
 
-text: the text in $learning, without a title and formatting.
+title: a short title of the text in $learning.
+text: the text in $learning, without the title and formatting.
 translation: the translation of the whole text into $hint.''';

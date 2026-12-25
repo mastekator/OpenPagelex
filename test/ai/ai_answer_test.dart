@@ -184,13 +184,28 @@ void main() {
   test('a text is accepted only whole', () {
     TextAnswer? text(String content, {bool isCut = false}) =>
         parseText((content: content, isCut: isCut));
-    const whole = '{"text":" Mirelo sota. ","translation":"River stone."}';
+    const whole =
+        '{"title":" Mirelo ","text":" Mirelo sota. ","translation":"River stone."}';
 
-    expect(text(whole), (text: 'Mirelo sota.', translation: 'River stone.'));
+    expect(text(whole), (
+      title: 'Mirelo',
+      text: 'Mirelo sota.',
+      translation: 'River stone.',
+    ));
     expect(text(whole, isCut: true), isNull);
-    expect(text(whole.substring(0, 40)), isNull);
+    expect(text(whole.substring(0, 60)), isNull);
     expect(text('{"text":"Mirelo","translation":" "}'), isNull);
     expect(text('{"text":"Mirelo"}'), isNull);
+  });
+
+  test('a text without a title is accepted', () {
+    for (final title in ['', '"title":" ",', '"title":null,', '"title":5,']) {
+      final answer = parseText((
+        content: '{$title"text":"Mirelo","translation":"River"}',
+        isCut: false,
+      ));
+      expect(answer, (title: '', text: 'Mirelo', translation: 'River'));
+    }
   });
 
   test('finds what the model wrote', () {
