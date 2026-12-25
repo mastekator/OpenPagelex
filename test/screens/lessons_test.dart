@@ -302,6 +302,19 @@ void main() {
       expect(find.text('Draft, no words yet'), findsOneWidget);
     });
 
+    testWidgets('a draft with only a title is deleted without an empty line', (
+      t,
+    ) async {
+      final store = readyStore()..saveManualDraft(null, 'Lesson 1', const []);
+      await open(t, store);
+      await t.drag(find.text('Lesson 1'), const Offset(-300, 0));
+      await t.pumpAndSettle();
+      expect(find.text('Delete the draft?'), findsOneWidget);
+      expect(find.text(''), findsNothing);
+      await tapOn(t, find.text('Delete'));
+      expect(store.drafts(), isEmpty);
+    });
+
     testWidgets('its draft is deleted from the list', (t) async {
       final semantics = t.ensureSemantics();
       final store = readyStore()..saveManualDraft(null, ' ', const [word]);

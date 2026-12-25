@@ -76,13 +76,15 @@ class LessonsScreen extends StatelessWidget {
                   confirm: () => confirmDelete(
                     context,
                     title: l10n.deleteDraftQuestion,
-                    text: [
-                      if (photoCount > 0) l10n.deleteDraftText,
-                      if (draft.wordCount > 0)
-                        draft.isManual
-                            ? l10n.deleteManualWords
-                            : l10n.deleteDraftWords,
-                    ].join(' '),
+                    text: photoCount == 0 && draft.wordCount == 0
+                        ? null
+                        : [
+                            if (photoCount > 0) l10n.deleteDraftText,
+                            if (draft.wordCount > 0)
+                              draft.isManual
+                                  ? l10n.deleteManualWords
+                                  : l10n.deleteDraftWords,
+                          ].join(' '),
                     action: l10n.delete,
                   ),
                   onDelete: () => store.deleteDraft(draft.id),
