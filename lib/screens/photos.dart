@@ -20,6 +20,7 @@ import '../widgets/pressable.dart';
 import '../widgets/row_group.dart';
 import 'check.dart';
 import 'crop.dart';
+import 'lesson_manual.dart';
 import 'send_photos.dart';
 
 /// Asks where to take photos from. [byHand] adds the way without them.
@@ -72,14 +73,19 @@ Future<void> startDraft(
   int? lessonId,
 }) async {
   final id = await _pick(context, source, lessonId: lessonId);
-  if (id != null && context.mounted) openDraft(context, id);
+  if (id != null && context.mounted) await openDraft(context, id);
 }
 
-/// Over the tabs. The words that are already found open instead of the photos.
-void openDraft(BuildContext context, int id) {
-  final hasWords = AppScope.of(context).store.draftWords(id) != null;
-  Navigator.of(context, rootNavigator: true).push(
-    AppPageRoute<void>(
+/// Over the tabs. The words that are already found open instead of the photos. A draft that was
+/// entered by hand returns the same as [createLessonByHand].
+Future<int?> openDraft(BuildContext context, int id) {
+  final store = AppScope.of(context).store;
+  if (store.manualDraft(id) != null) {
+    return createLessonByHand(context, draftId: id);
+  }
+  final hasWords = store.draftWords(id) != null;
+  return Navigator.of(context, rootNavigator: true).push(
+    AppPageRoute<int>(
       fullscreenDialog: true,
       builder: (_) => hasWords ? CheckScreen(id) : PhotosScreen(id),
     ),

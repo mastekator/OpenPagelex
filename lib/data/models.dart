@@ -26,17 +26,29 @@ class Lesson {
   final int itemCount;
 }
 
-/// Photos and recognized words that are not a lesson yet, or not a part of it.
+/// Photos and words that are not a lesson yet, or not a part of it.
 class Draft {
-  const Draft({required this.id, this.lesson, required this.wordCount});
+  const Draft({
+    required this.id,
+    required this.title,
+    this.lesson,
+    required this.wordCount,
+    required this.isManual,
+  });
 
   final int id;
+
+  /// As it was typed or suggested by the AI, may be blank.
+  final String title;
 
   /// The title of the lesson that the words will be added to, with its id.
   final ({int id, String title})? lesson;
 
-  /// Words the AI has found, 0 until the photos are sent.
+  /// Words the AI has found, 0 until the photos are sent, or words entered by hand.
   final int wordCount;
+
+  /// A lesson entered by hand: it has no photos, see `Store.manualDraft`.
+  final bool isManual;
 }
 
 /// Names, words, translations and notes are one line: replace every match with a space.
