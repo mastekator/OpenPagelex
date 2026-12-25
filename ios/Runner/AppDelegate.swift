@@ -41,7 +41,10 @@ import UIKit
       binaryMessenger: engineBridge.applicationRegistrar.messenger()
     ).setMethodCallHandler { call, result in
       guard call.method == "isAvailable" else { return result(FlutterMethodNotImplemented) }
-      result(UIImagePickerController.isSourceTypeAvailable(.camera))
+      // The same two checks as in image_picker: a simulator passes only the first one.
+      result(
+        UIImagePickerController.isSourceTypeAvailable(.camera)
+          && UIImagePickerController.isCameraDeviceAvailable(.rear))
     }
   }
 }
