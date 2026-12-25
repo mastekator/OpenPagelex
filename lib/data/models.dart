@@ -1,3 +1,5 @@
+import 'package:characters/characters.dart';
+
 /// Setting names are stored in the database: do not rename them.
 ///
 /// The learning language is not here, see `Store.setLearningLanguage`. AI keys and the voice
@@ -18,12 +20,16 @@ class Lesson {
     required this.title,
     required this.createdAt,
     required this.itemCount,
+    required this.textCount,
   });
 
   final int id;
   final String title;
   final DateTime createdAt;
   final int itemCount;
+
+  /// Saved texts of the AI.
+  final int textCount;
 }
 
 /// Photos and words that are not a lesson yet, or not a part of it.
@@ -110,6 +116,63 @@ class Item extends ItemInput {
   });
 
   final int id;
+}
+
+/// How long a text of the AI is. The names are stored in the database: do not rename them.
+enum TextLength {
+  short(80),
+  medium(200);
+
+  const TextLength(this.words);
+
+  final int words;
+}
+
+/// A text that the AI has written with the words of a lesson.
+class LessonText {
+  const LessonText({
+    this.id,
+    required this.title,
+    required this.body,
+    required this.translation,
+    required this.translationLanguage,
+    required this.length,
+    required this.used,
+    required this.total,
+  });
+
+  /// Null until the text is saved.
+  final int? id;
+
+  /// In the learning language. Empty if the AI did not give one, see [name].
+  final String title;
+  final String body;
+  final String translation;
+
+  /// The code of the language that was the main one when the text was written.
+  final String translationLanguage;
+  final TextLength length;
+
+  /// How many words of the lesson were in the text when it was written, and how many were sent.
+  final int used, total;
+
+  /// The title, or the beginning of the text instead of it.
+  String get name {
+    if (title.isNotEmpty) return title;
+    final start = body.replaceAll(lineBreaks, ' ').characters;
+    return start.length <= 40 ? start.string : '${start.take(40)}…';
+  }
+
+  LessonText withId(int id) => LessonText(
+    id: id,
+    title: title,
+    body: body,
+    translation: translation,
+    translationLanguage: translationLanguage,
+    length: length,
+    used: used,
+    total: total,
+  );
 }
 
 /// What is asked about a word. The names are stored in the database: do not rename them.

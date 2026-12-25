@@ -93,6 +93,12 @@ CREATE TABLE draft (
 ) STRICT;
 CREATE INDEX draft_lesson ON draft (lesson_id);
 ''',
+  '''
+ALTER TABLE lesson_text ADD COLUMN title TEXT NOT NULL DEFAULT '';
+ALTER TABLE lesson_text ADD COLUMN translation_lang TEXT NOT NULL DEFAULT '';
+UPDATE lesson_text SET translation_lang =
+  coalesce((SELECT code FROM hint_language ORDER BY position LIMIT 1), '');
+''',
 ];
 
 /// The file cannot be used by this version of the app. It was not changed.

@@ -98,13 +98,15 @@ Future<bool> confirmDelete(
   return confirmed ?? false;
 }
 
-/// Asks what to do with unsaved edits: true is to save, false is to drop them, null is to
-/// keep editing. Without [canSave] there is no button to save.
+/// Asks what to do with something unsaved: true is to save, false is to drop it, null is to go
+/// on, which [stay] is the button for, "Keep editing" by default. Without [canSave] there is no
+/// button to save.
 Future<bool?> askToSave(
   BuildContext context, {
   required String title,
   required String text,
   required bool canSave,
+  String? stay,
 }) => showAppAlert<bool>(
   context,
   title: title,
@@ -124,7 +126,7 @@ Future<bool?> askToSave(
         onTap: () => Navigator.pop(context, false),
       ),
       AppButton(
-        l10n.keepEditing,
+        stay ?? l10n.keepEditing,
         kind: AppButtonKind.quiet,
         onTap: () => Navigator.pop(context),
       ),
@@ -166,15 +168,18 @@ Future<bool?> askToKeepDraft(
 }
 
 /// Panel at the bottom, above the keyboard. Also closes with a tap above it, a swipe down or
-/// the system "back". [title] is only read aloud; [builder] returns an [AppSheet].
+/// the system "back". [title] is only read aloud; [builder] returns an [AppSheet]. Without [dims]
+/// the page above stays bright, to be read together with the panel.
 Future<T?> showAppSheet<T>(
   BuildContext context, {
   required String title,
+  bool dims = true,
   required WidgetBuilder builder,
 }) {
+  final scrim = AppTheme.of(context).scrim;
   return showGeneralDialog<T>(
     context: context,
-    barrierColor: AppTheme.of(context).scrim,
+    barrierColor: dims ? scrim : scrim.withValues(alpha: 0),
     barrierDismissible: true,
     barrierLabel: AppLocalizations.of(context).close,
     transitionDuration: const Duration(milliseconds: 300),

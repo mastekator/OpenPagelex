@@ -150,6 +150,7 @@ class _LessonCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = AppTheme.of(context);
+    final l10n = AppLocalizations.of(context);
     return AppCard(
       onTap: onTap,
       child: Row(
@@ -161,7 +162,10 @@ class _LessonCard extends StatelessWidget {
               children: [
                 Text(lesson.title, style: AppText.headline),
                 Text(
-                  AppLocalizations.of(context).wordCount(lesson.itemCount),
+                  [
+                    l10n.wordCount(lesson.itemCount),
+                    if (lesson.textCount > 0) l10n.textCount(lesson.textCount),
+                  ].join(', '),
                   style: AppText.sub.copyWith(color: c.ink2),
                 ),
               ],

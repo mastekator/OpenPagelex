@@ -230,7 +230,7 @@ void main() {
         [one],
       );
       db.execute(
-        "INSERT INTO lesson_text VALUES (1, ?, 'body', 'text', 'short', 1, 1, 0)",
+        "INSERT INTO lesson_text VALUES (1, ?, 'body', 'text', 'short', 1, 1, 0, 'title', 'aa')",
         [one],
       );
       db.execute(
@@ -570,6 +570,76 @@ void main() {
         draftId: id,
       );
       expect(store.items(lesson).first.translations, {'aa': 'a1'});
+    });
+  });
+
+  group('texts of the AI', () {
+    LessonText text(String title, {int used = 1}) => LessonText(
+      title: title,
+      body: 'Blumo arfa.',
+      translation: 'A flower.',
+      translationLanguage: 'aa',
+      length: TextLength.medium,
+      used: used,
+      total: 2,
+    );
+
+    test('are kept in the order they were added and deleted one by one', () {
+      final store = open();
+      final one = store.createLesson('One', const [ItemInput('blumo')]);
+      final two = store.createLesson('Two', const []);
+      final first = store.addText(one, text('First'));
+      store
+        ..addText(one, text('Second', used: 2))
+        ..addText(two, text('Third'));
+      final saved = store.texts(one);
+      expect([for (final text in saved) text.title], ['First', 'Second']);
+      expect(
+        (saved.last.body, saved.last.translation, saved.last.length),
+        ('Blumo arfa.', 'A flower.', TextLength.medium),
+      );
+      expect((saved.last.used, saved.last.total), (2, 2));
+      expect([for (final lesson in store.lessons()) lesson.textCount], [2, 1]);
+
+      store.deleteText(first);
+      expect(store.texts(one).single.title, 'Second');
+      expect(store.items(one), hasLength(1));
+      store.deleteLesson(one);
+      expect(store.texts(one), isEmpty);
+      expect(store.texts(two), hasLength(1));
+    });
+
+    test('stay as they were after their language and words are gone', () {
+      final store = open();
+      final id = store.createLesson('One', const [ItemInput('blumo')]);
+      store.addText(id, text('First'));
+      final others = store.hintLanguages.where((code) => code != 'aa').toList();
+      expect(others, isNotEmpty);
+      store
+        ..reorderHintLanguages([...others, 'aa'])
+        ..removeHintLanguage('aa')
+        ..deleteItem(store.items(id).single.id);
+      final saved = store.texts(id).single;
+      expect(
+        (saved.translation, saved.translationLanguage),
+        ('A flower.', 'aa'),
+      );
+      expect((saved.used, saved.total), (1, 2));
+    });
+
+    test('without a title are named by their beginning', () {
+      expect(text('Title').name, 'Title');
+      expect(text('').name, 'Blumo arfa.');
+      final long = LessonText(
+        title: '',
+        body: 'İ\n${'a' * 60}',
+        translation: '',
+        translationLanguage: 'aa',
+        length: TextLength.short,
+        used: 0,
+        total: 0,
+      );
+      expect(long.name, 'İ ${'a' * 38}…');
     });
   });
 }

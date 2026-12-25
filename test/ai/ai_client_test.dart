@@ -168,7 +168,11 @@ void main() {
         final answer =
             await AiClient(
               answering(
-                _completion({'text': 'Mirelo ñ.', 'translation': 'River.'}),
+                _completion({
+                  'title': 'Sota',
+                  'text': 'Mirelo ñ.',
+                  'translation': 'River.',
+                }),
               ),
               const AiKeys(),
             ).writeText(
@@ -187,7 +191,11 @@ void main() {
               length: TextLength.medium,
             );
 
-        expect(answer, (text: 'Mirelo ñ.', translation: 'River.'));
+        expect(answer, (
+          title: 'Sota',
+          text: 'Mirelo ñ.',
+          translation: 'River.',
+        ));
         final request = sent.single;
         expect('${request.url}', '${_urls[provider]}/chat/completions');
         expect(request.headers, headers(provider));
@@ -215,10 +223,11 @@ void main() {
               'schema': {
                 'type': 'object',
                 'properties': {
+                  'title': {'type': 'string'},
                   'text': {'type': 'string'},
                   'translation': {'type': 'string'},
                 },
-                'required': ['text', 'translation'],
+                'required': ['title', 'text', 'translation'],
                 'additionalProperties': false,
               },
             },
