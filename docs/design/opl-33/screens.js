@@ -448,7 +448,7 @@ let shown = 1; // the share the Today blot was last drawn with
 const cues = {
   good:c => { c.blot.at(.02, () => { c.blot.hop(330); c.blot.burst(4, 460, -1.2, 1.2, 6); }); if (c.pink) c.pink.at(.08, () => { c.pink.hop(210); c.pink.burst(2, 330, -.8, .8, 6); }); },
   bad:c => { c.blot.set(Ink.POSE.flat); c.blot.at(.42, () => { c.blot.set(Ink.POSE.bad); c.blot.kick(0, 160); }); },
-  typo:c => { c.blot.at(.28, () => { c.blot.burst(1, 640, .6, .6, 9); }); }, // one drop is out of place and comes back
+  typo:c => { c.blot.at(.28, () => { c.blot.burst(1, 640, -1.1, -1.1, 9); }); }, // one drop is out of place and comes back
   idk:c => c.blot.hop(110)
 };
 const open_ = (phone, launch) => {
