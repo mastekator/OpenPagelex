@@ -6,6 +6,7 @@ import 'package:image_picker/image_picker.dart';
 import '../app_scope.dart';
 import '../data/models.dart';
 import '../ink/ink_body.dart';
+import '../ink/ink_scene.dart';
 import '../ink/ink_stage.dart';
 import '../l10n/app_localizations.dart';
 import '../theme/theme.dart';
@@ -21,8 +22,78 @@ import 'photos.dart';
 import 'review.dart';
 import 'word_editor.dart';
 
-class TodayScreen extends StatelessWidget {
+class TodayScreen extends StatefulWidget {
   const TodayScreen({super.key});
+
+  @override
+  State<TodayScreen> createState() => _TodayScreenState();
+}
+
+/// A movement of each blot.
+typedef _Scenes = ({InkScene blot, InkScene pink, InkScene amber});
+
+class _TodayScreenState extends State<TodayScreen> {
+  /// `minLeft` of `Store.overview` that is drawn now.
+  double _left = 1;
+
+  /// What it was when a review began from here. Not null until the review has gone from sight.
+  double? _before;
+
+  /// The last review begun from here: another one may begin while it still closes.
+  Future<void>? _session;
+  _Scenes? _scenes;
+
+  Future<void> _review({int? lessonId}) async {
+    setState(() {
+      _before = _left;
+      _scenes = null;
+    });
+    final session = _session = startReview(context, lessonId: lessonId);
+    await session;
+    if (mounted && session == _session) setState(() => _before = null);
+  }
+
+  /// The blots of the day with the movement that has to be seen now.
+  Widget _pool(double left, int count) {
+    _left = left;
+    if (InkStage.of(context).takeLaunch() &&
+        TickerMode.valuesOf(context).enabled) {
+      final width = MediaQuery.widthOf(context);
+      final small = _Pool.smallPose(count);
+      _scenes = (
+        blot: InkScene.launch(
+          InkPose.day(
+            left,
+            numberOutside: !_Pool.isInside(context, left, count),
+          ),
+          InkPose.dayWidth(left, width),
+        ),
+        pink: InkScene.launchSmall(small, 0),
+        amber: InkScene.launchSmall(small, 1),
+      );
+    } else if (_before case final before?) {
+      final small = _Pool.smallPose(count);
+      _scenes = left >= before
+          ? null
+          : (
+              blot: InkScene.drain(
+                InkPose.day(
+                  left,
+                  numberOutside: !_Pool.isInside(context, left, count),
+                ),
+                before - left,
+              ),
+              pink: InkScene.drainSmall(small, 0),
+              amber: InkScene.drainSmall(small, 1),
+            );
+    }
+    return _Pool(
+      left: left,
+      count: count,
+      scenes: _scenes,
+      isHeld: _before != null,
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -45,6 +116,7 @@ class TodayScreen extends StatelessWidget {
         AppScope.of(context);
     final lessons = store.lessons();
     if (lessons.isEmpty) {
+      InkStage.of(context).takeLaunch();
       return [
         // Only here: with lessons every prepared photo would count the whole day again.
         ListenableBuilder(
@@ -91,22 +163,26 @@ class TodayScreen extends StatelessWidget {
     final sub = AppText.sub.copyWith(color: AppTheme.of(context).ink2);
     if (isFinished) {
       return [
-        _Pool(left: minLeft, count: 0),
-        DisplayTextScale(
-          child: Text(
-            l10n.allDone,
-            textAlign: TextAlign.center,
-            style: AppText.title,
+        _pool(minLeft, 0),
+        BlotText(
+          child: DisplayTextScale(
+            child: Text(
+              l10n.allDone,
+              textAlign: TextAlign.center,
+              style: AppText.title,
+            ),
           ),
         ),
         const SizedBox(height: Space.s8),
-        Text(
-          [
-            if (done > 0) l10n.reviewedToday(done),
-            l10n.tomorrow(store.tomorrow(canSpeak: hasVoice)),
-          ].join(' '),
-          textAlign: TextAlign.center,
-          style: sub,
+        BlotText(
+          child: Text(
+            [
+              if (done > 0) l10n.reviewedToday(done),
+              l10n.tomorrow(store.tomorrow(canSpeak: hasVoice)),
+            ].join(' '),
+            textAlign: TextAlign.center,
+            style: sub,
+          ),
         ),
         GroupTitle(l10n.practiceBeforeClass, style: AppText.card),
         for (final lesson in lessons)
@@ -119,6 +195,7 @@ class TodayScreen extends StatelessWidget {
       ];
     }
     if (cards.isEmpty) {
+      InkStage.of(context).takeLaunch();
       return [
         EmptyState(l10n.oneMoreWord, l10n.oneMoreWordText),
         AppButton(
@@ -139,9 +216,9 @@ class TodayScreen extends StatelessWidget {
       (card) => card.direction == Direction.listen,
     );
     return [
-      _Pool(left: minLeft, count: cards.length),
+      _pool(minLeft, cards.length),
       const SizedBox(height: Space.s12),
-      AppButton(l10n.startReview, onTap: () => startReview(context)),
+      AppButton(l10n.startReview, onTap: _review),
       for (final text in [
         if (newCount > 0) l10n.newCards(newCount),
         if (postponedBecause case final reason? when isOnlyListen)
@@ -155,10 +232,7 @@ class TodayScreen extends StatelessWidget {
       // No number: lessons share the limit of new cards, so the numbers would not add up.
       for (final lesson in lessons)
         if ((byLesson[lesson.id] ?? 0) > 0)
-          _LessonCard(
-            lesson,
-            onTap: () => startReview(context, lessonId: lesson.id),
-          ),
+          _LessonCard(lesson, onTap: () => _review(lessonId: lesson.id)),
     ];
   }
 }
@@ -189,23 +263,41 @@ class _LessonCard extends StatelessWidget {
 /// The blots of the day: the big one shows how much is left and holds the number while it is
 /// big enough.
 class _Pool extends StatelessWidget {
-  const _Pool({required this.left, required this.count});
+  const _Pool({
+    required this.left,
+    required this.count,
+    required this.scenes,
+    required this.isHeld,
+  });
 
   /// `minLeft` of `Store.overview`.
   final double left;
 
   /// Zero is not shown.
   final int count;
+  final _Scenes? scenes;
+
+  /// See [Blot.isHeld].
+  final bool isHeld;
+
+  /// Whether the number is inside the big blot.
+  static bool isInside(BuildContext context, double left, int count) =>
+      count > 0 &&
+      left >= .75 &&
+      count < 1000 &&
+      MediaQuery.textScalerOf(context).scale(1) <= 1.2;
+
+  static InkPose smallPose(int count) =>
+      count == 0 ? InkPose.good : InkPose.calm;
 
   @override
   Widget build(BuildContext context) {
     final width = MediaQuery.widthOf(context);
-    final scale = MediaQuery.textScalerOf(context).scale(1);
-    final isInside = count > 0 && left >= .75 && count < 1000 && scale <= 1.2;
+    final isInside = _Pool.isInside(context, left, count);
     final blotWidth = InkPose.dayWidth(left, width);
     final small = .68 + .32 * left;
     final pinkWidth = min(Sizes.pink, Sizes.pinkShare * width) * small;
-    final pose = count == 0 ? InkPose.good : InkPose.calm;
+    final pose = smallPose(count);
     return ConstrainedBox(
       constraints: const BoxConstraints(minHeight: Sizes.pool),
       child: Stack(
@@ -215,7 +307,13 @@ class _Pool extends StatelessWidget {
             left: 0,
             top: count == 0 ? 120 : null,
             bottom: count == 0 ? null : 0,
-            child: Blot(Ink.pink, pose: pose, width: pinkWidth),
+            child: Blot(
+              Ink.pink,
+              pose: pose,
+              width: pinkWidth,
+              scene: scenes?.pink,
+              isHeld: isHeld,
+            ),
           ),
           Positioned(
             right: 0,
@@ -224,6 +322,8 @@ class _Pool extends StatelessWidget {
               Ink.amber,
               pose: pose,
               width: min(Sizes.amber, Sizes.amberShare * width) * small,
+              scene: scenes?.amber,
+              isHeld: isHeld,
             ),
           ),
           Column(
@@ -235,6 +335,8 @@ class _Pool extends StatelessWidget {
                     Ink.blot,
                     pose: InkPose.day(left, numberOutside: !isInside),
                     width: blotWidth,
+                    scene: scenes?.blot,
+                    isHeld: isHeld,
                   ),
                   if (isInside)
                     // Between the mouth and the bottom edge at any size of the blot.
@@ -278,18 +380,20 @@ class _Number extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final cards = AppLocalizations.of(context).cardsUnderNumber(count);
-    return Semantics(
-      container: true,
-      label: '$count $cards',
-      excludeSemantics: true,
-      child: FittedBox(
-        fit: BoxFit.scaleDown,
-        alignment: Alignment.bottomCenter,
-        child: Column(
-          children: [
-            Text('$count', style: style.copyWith(color: color)),
-            Text(cards, style: AppText.card.copyWith(color: color)),
-          ],
+    return BlotText(
+      child: Semantics(
+        container: true,
+        label: '$count $cards',
+        excludeSemantics: true,
+        child: FittedBox(
+          fit: BoxFit.scaleDown,
+          alignment: Alignment.bottomCenter,
+          child: Column(
+            children: [
+              Text('$count', style: style.copyWith(color: color)),
+              Text(cards, style: AppText.card.copyWith(color: color)),
+            ],
+          ),
         ),
       ),
     );

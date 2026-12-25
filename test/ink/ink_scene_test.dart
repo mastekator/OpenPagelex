@@ -14,7 +14,30 @@ final scenes = <String, (InkScene Function(), InkPose, double)>{
   'typo': (InkScene.typo, InkPose.calm, 1.6),
   'nod': (InkScene.nod, InkPose.calm, 1.2),
   'ask': (InkScene.ask, InkPose.calm, 1.2),
+  for (final left in [1.0, .5, .125, 0.0]) ...{
+    'launch, $left': (() => InkScene.launch(day(left), 200), day(left), 2.4),
+    'after a review, $left': (
+      () => InkScene.drain(day(left), .35),
+      day(left),
+      left == 0 ? 2.8 : 2,
+    ),
+  },
+  for (final (name, pose) in [('calm', InkPose.calm), ('good', InkPose.good)])
+    for (final i in [0, 1]) ...{
+      'launch, small $i, $name': (
+        () => InkScene.launchSmall(pose, i),
+        pose,
+        2.4,
+      ),
+      'after a review, small $i, $name': (
+        () => InkScene.drainSmall(pose, i),
+        pose,
+        2.4,
+      ),
+    },
 };
+
+InkPose day(double left) => InkPose.day(left, numberOutside: left < .75);
 
 void run(InkBody body, double seconds) {
   for (var i = 0; i < seconds / inkStep; i++) {
@@ -94,6 +117,9 @@ void main() {
         run(body, time);
         expect(body.busy, isFalse);
         expect(body.pose, pose);
+        expect(body.text, 1);
+        expect(body.scale, closeTo(1, .01));
+        expect(body.drops.length, pose.joyful ? 6 : 0);
       });
 
       test('another scene, or the end, drops the steps to come', () {
@@ -110,6 +136,7 @@ void main() {
             run(body, inkStep);
             expect(body.pose, InkPose.calm);
             expect(body.drops.where((d) => d.home == null), isEmpty);
+            expect(body.text, 1);
           }
           expect(body.busy, isFalse);
         }

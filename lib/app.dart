@@ -67,10 +67,14 @@ class Home extends StatelessWidget {
     final store = AppScope.of(context).store;
     return ListenableBuilder(
       listenable: store,
-      builder: (_, _) =>
-          store.learningLanguage == null || store.hintLanguages.isEmpty
-          ? const FirstRun()
-          : HomeTabs(epoch: store.replacements),
+      builder: (context, _) {
+        if (store.learningLanguage != null && store.hintLanguages.isNotEmpty) {
+          return HomeTabs(epoch: store.replacements);
+        }
+        // The blots do not gather on Today after that.
+        InkStage.of(context).takeLaunch();
+        return const FirstRun();
+      },
     );
   }
 }

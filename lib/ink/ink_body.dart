@@ -119,6 +119,17 @@ class InkPose {
   /// Six drops hover around.
   final bool joyful;
 
+  /// The same without the drops around: they come later.
+  InkPose get alone => InkPose._of(_values);
+
+  /// Gathers from drops: round, with a small mouth and the eyes shut.
+  InkPose get _asleep => InkPose._of(
+    _values
+      ..setAll(0, [0, 0, 0])
+      ..[_lid] = 0
+      ..setAll(_lid + 2, [4, 0, 0]),
+  );
+
   List<double> get _values => [
     egg,
     arms,
@@ -161,9 +172,44 @@ class InkPose {
 class InkDrop {
   InkDrop(this.x, this.y, this.vx, this.vy, this.r, {this.home});
 
+  /// Flies to the blot from afar after [delay] seconds.
+  InkDrop._flying(
+    this.x,
+    this.y,
+    this.vx,
+    this.vy,
+    this.r, {
+    required double delay,
+    required void Function() this._onJoin,
+  }) : _age = -delay;
+
+  /// Runs down to [_floor], growing to [_fullR], and soaks away there.
+  InkDrop._falling(
+    this.x,
+    this.y,
+    this.vy, {
+    required double this._floor,
+    required this._fullR,
+  }) : vx = 0,
+       r = 1;
+
   double x, y, vx, vy, r;
   (double, double, double)? home;
   double _age = 0, _back = .2;
+  void Function()? _onJoin;
+  double? _floor;
+  double _fullR = 0;
+
+  /// How much of a fallen drop has not soaked away yet, 1..0.
+  double wet = 1;
+
+  /// It lies on the ground and spreads.
+  bool get isDown => wet < 1;
+
+  /// Not on its way yet.
+  bool get isWaiting => _age < 0;
+
+  bool get _isOfScene => _onJoin != null || _floor != null;
 }
 
 const _homes = [
@@ -196,6 +242,13 @@ class InkBody {
   final _off = Float64List(inkPoints);
   double _time = 0, _scaleV = 0, _squintEnd = 0;
 
+  /// The size it goes to: a scene grows or shrinks it in steps.
+  double _size = 1;
+
+  /// Stays where it is instead of moving to its place.
+  bool _isPinned = false;
+  bool _isTextComing = true;
+
   /// Steps of a scene that are still to come, with their time.
   final _queue = <(double, void Function())>[];
 
@@ -205,6 +258,9 @@ class InkBody {
 
   /// Size of the body: 1 fills its place.
   double scale = 1;
+
+  /// How much of the text in its way is seen, 0..1.
+  double text = 1;
 
   /// Hop: height (negative is up) and speed.
   double jump = 0, jumpV = 0;
@@ -244,8 +300,25 @@ class InkBody {
   void later(double delay, void Function() step) =>
       _queue.add((_time + delay, step));
 
-  /// Drops the steps that are still to come.
-  void cancel() => _queue.clear();
+  /// Drops the steps that are still to come, and their drops. Nothing hides the text any more.
+  void cancel() {
+    _queue.clear();
+    drops.removeWhere((d) => d._isOfScene);
+    _size = 1;
+    _isPinned = false;
+    showText();
+  }
+
+  /// At once and not little by little, as a scene does.
+  void showText() {
+    _isTextComing = true;
+    text = 1;
+  }
+
+  void _hideText() {
+    _isTextComing = false;
+    text = 0;
+  }
 
   /// Jumps to the end of any movement.
   void settle(InkPose pose) {
@@ -294,6 +367,89 @@ class InkBody {
     scale = .35;
     y = 75;
   }
+
+  /// Seven drops from all sides become the blot, one after another. [rx] and [ry] tell how far they
+  /// start. The drops around a joyful blot come last.
+  void gather(InkPose pose, double rx, double ry) {
+    const n = 7;
+    settle(pose._asleep);
+    scale = _size = .3;
+    _hideText();
+    var joined = 0;
+    void join() {
+      _size = sqrt(.1 + .9 * ++joined / n);
+      _scaleV += .6;
+      if (joined < n) return;
+      this.pose = pose.alone;
+      hop(90);
+      _isTextComing = true;
+    }
+
+    for (var i = 0; i < n; i++) {
+      final a = i * 2.4 + .6, d = 1 + .12 * (i % 3);
+      drops.add(
+        InkDrop._flying(
+          sin(a) * d * rx,
+          -cos(a) * d * ry,
+          cos(a) * 60,
+          sin(a) * 60,
+          _radius * sqrt(.9 / n) * (.8 + .2 * (i % 3)),
+          delay: i * .055,
+          onJoin: join,
+        ),
+      );
+    }
+    if (pose.joyful) later(.95, () => this.pose = pose);
+  }
+
+  /// Is not there, and in [delay] seconds grows in its place.
+  void sprout(InkPose pose, double delay) {
+    settle(pose.alone);
+    scale = _size = 0;
+    later(delay, () {
+      this.pose = pose;
+      _size = 1;
+      _scaleV = 3;
+    });
+  }
+
+  /// Keeps its look, and in [delay] seconds changes and moves to its place.
+  void wait(InkPose pose, double delay) {
+    _size = scale;
+    _isPinned = true;
+    later(delay, () {
+      this.pose = pose;
+      _isPinned = false;
+    });
+  }
+
+  /// [n] drops run down from its sides to [floor] and soak away. Each takes a part of the blot, the
+  /// last one leaves it in its own size and lets the text come.
+  void drain(int n, double floor) {
+    final from = scale;
+    _size = from;
+    _hideText();
+    for (var i = 0; i < n; i++) {
+      later(.1 + i * .13, () {
+        final a = pi + const [-.95, 1.05, -1.1, .9, -1.0][i], d = edge(a) - 9;
+        drops.add(
+          InkDrop._falling(
+            sin(a) * d,
+            -cos(a) * d,
+            26,
+            floor: floor,
+            fullR: 9.0 - i,
+          ),
+        );
+        kick(a, 90, .35);
+        _size = sqrt(_lerp(from * from, 1, (i + 1) / n));
+        if (i == n - 1) _isTextComing = true;
+      });
+    }
+  }
+
+  /// It takes its own size again.
+  void fill() => _size = 1;
 
   /// A touch at [angle]: a dent, a wave and a squint. Not a scene: it changes neither the pose nor
   /// the steps to come.
@@ -345,7 +501,8 @@ class InkBody {
     if (_queue.isNotEmpty || _time < _squintEnd || x.abs() + y.abs() > .3) {
       return true;
     }
-    if ((scale - 1).abs() > .003 || jump.abs() > .2 || jumpV.abs() > 2) {
+    if (text < 1) return true;
+    if ((scale - _size).abs() > .003 || jump.abs() > .2 || jumpV.abs() > 2) {
       return true;
     }
     for (final d in drops) {
@@ -368,8 +525,12 @@ class InkBody {
     for (int i; (i = _queue.indexWhere((s) => s.$1 <= _time)) >= 0;) {
       _queue.removeAt(i).$2();
     }
-    final ax = -Springs.move.k * x - Springs.move.c * vx;
-    final ay = -Springs.move.k * y - Springs.move.c * vy;
+    if (_isTextComing && text < 1) {
+      text = min(1, text + dt * 1e3 / Motion.number.inMilliseconds);
+    }
+    final pull = _isPinned ? 0.0 : Springs.move.k;
+    final ax = -pull * x - Springs.move.c * vx;
+    final ay = -pull * y - Springs.move.c * vy;
     vx += ax * dt;
     vy += ay * dt;
     x += vx * dt;
@@ -377,7 +538,8 @@ class InkBody {
     // The outline lags behind the flight.
     final lagX = ax.clamp(-6000, 6000) * .35,
         lagY = ay.clamp(-6000, 6000) * .35;
-    _scaleV += (Springs.size.k * (1 - scale) - Springs.size.c * _scaleV) * dt;
+    _scaleV +=
+        (Springs.size.k * (_size - scale) - Springs.size.c * _scaleV) * dt;
     scale += _scaleV * dt;
     jumpV += (-Springs.jump.k * jump - Springs.jump.c * jumpV) * dt;
     jump += jumpV * dt;
@@ -415,6 +577,20 @@ class InkBody {
   bool _stepDrop(InkDrop d) {
     const dt = inkStep;
     d._age += dt;
+    if (d.isWaiting) return false;
+    if (d._floor case final floor?) {
+      if (d.r < d._fullR) d.r += 60 * dt;
+      d
+        ..vy += (d._age > .12 ? 1500 : 200) * dt
+        ..y += d.vy * dt;
+      if (d.y > floor) {
+        d
+          ..y = floor
+          ..vy = 0
+          ..wet -= dt / .28;
+      }
+      return d.wet <= 0;
+    }
     final home = d.home;
     if (home != null) {
       final k = Springs.move.k * .7, c = Springs.move.c * .8;
@@ -428,8 +604,14 @@ class InkBody {
         ..r += (home.$3 - d.r) * 8 * dt;
       return false;
     }
-    final back = d._age > d._back;
-    final k = back ? 150.0 : 0.0, c = back ? 3.0 : 4.0;
+    final onJoin = d._onJoin;
+    final back = onJoin != null || d._age > d._back;
+    final (k, c) = switch (back) {
+      // A quarter of a swing takes .36 seconds.
+      _ when onJoin != null => (pow(pi / 2 / .36, 2), 0.0),
+      true => (150.0, 3.0),
+      false => (0.0, 4.0),
+    };
     d
       ..vx += (-k * d.x - c * d.vx) * dt
       ..vy += (-k * d.y - c * d.vy) * dt
@@ -437,7 +619,10 @@ class InkBody {
       ..y += d.vy * dt;
     final a = atan2(d.x, -d.y);
     final merged = back && sqrt(d.x * d.x + d.y * d.y) < edge(a) + d.r * .1;
-    if (merged) kick(a, d.r * 14, .45);
+    if (merged) {
+      kick(a, d.r * 14, .45);
+      onJoin?.call();
+    }
     return merged;
   }
 

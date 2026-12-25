@@ -51,7 +51,7 @@ class InkPainter extends CustomPainter {
       ..translate(body.x, body.y + y * s);
     final fill = Paint()..color = colors.body;
     for (final d in body.drops) {
-      _drop(canvas, d, fill);
+      if (!d.isWaiting) _drop(canvas, d, fill);
     }
     canvas.scale(s);
     _shape(canvas, xx, xy, yy, pose.melt, fill);
@@ -119,6 +119,19 @@ class InkPainter extends CustomPainter {
     final stretch =
         (sqrt(d.vx * d.vx + d.vy * d.vy) / 900).clamp(0.0, .5) *
         ((gap - reach) / reach).clamp(0.0, 1.0);
+    if (d.isDown) {
+      // It gets wide and flat while it soaks away.
+      final wide = 2 * r * sqrt(max(0, d.wet));
+      canvas.drawOval(
+        Rect.fromCenter(
+          center: Offset(d.x, d.y),
+          width: wide * (2 - d.wet),
+          height: wide * (.2 + .8 * d.wet),
+        ),
+        fill,
+      );
+      return;
+    }
     canvas
       ..save()
       ..translate(d.x, d.y)
