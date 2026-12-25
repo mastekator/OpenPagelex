@@ -306,6 +306,76 @@ void main() {
     semantics.dispose();
   });
 
+  testWidgets('a page is read from its bar to its bottom buttons', (t) async {
+    final semantics = t.ensureSemantics();
+    Future<void> open({Widget? leading, Widget? trailing, Widget? footer}) =>
+        pumpApp(
+          t,
+          home: AppPage(
+            title: 'Page',
+            leading: leading,
+            trailing: trailing,
+            footer: footer,
+            children: const [
+              Text('First'),
+              SizedBox(height: 1000),
+              Text('Last'),
+            ],
+          ),
+        );
+    const back = NavButton.back('Lessons');
+    final edit = NavButton('Edit', onTap: () {});
+    final save = AppButton('Save', onTap: () {});
+
+    await open(
+      leading: back,
+      trailing: edit,
+      footer: Column(
+        children: [
+          save,
+          AppButton('Cancel', onTap: () {}),
+        ],
+      ),
+    );
+    expect(readingOrder(t), [
+      'Lessons',
+      'Edit',
+      'Page',
+      'First',
+      'Save',
+      'Cancel',
+    ]);
+    // Now the title is in the bar too.
+    await t.drag(find.byType(CustomScrollView), const Offset(0, -20));
+    await t.pumpAndSettle();
+    expect(t.widget<NavBar>(find.byType(NavBar)).showTitle, isTrue);
+    expect(readingOrder(t).where((label) => label == 'Page'), hasLength(1));
+    await scrollTo(t, find.text('Last'));
+    expect(readingOrder(t), ['Lessons', 'Edit', 'Last', 'Save', 'Cancel']);
+
+    // A lone button is still a button.
+    await t.pumpWidget(const SizedBox());
+    await open(leading: back, footer: save);
+    expect(readingOrder(t), ['Lessons', 'Page', 'First', 'Save']);
+    for (final label in ['Lessons', 'Save']) {
+      expect(
+        t.getSemantics(find.text(label)),
+        isSemantics(label: label, isButton: true, hasTapAction: true),
+      );
+    }
+
+    // Without buttons there are no empty groups to stop at.
+    await open();
+    expect(readingOrder(t), ['Page', 'First']);
+    expect(
+      find.semantics.byPredicate(
+        (node) => node.sortKey != null && !node.hasChildren,
+      ),
+      findsNothing,
+    );
+    semantics.dispose();
+  });
+
   testWidgets('a disabled button does nothing and says so', (t) async {
     final semantics = t.ensureSemantics();
     await pumpApp(

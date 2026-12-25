@@ -451,6 +451,11 @@ Future<void> scrollTo(WidgetTester t, Finder finder) async {
   }
 }
 
+/// Labels in the order in which a screen reader goes through the screen.
+List<String> readingOrder(WidgetTester t) => [
+  for (final node in t.semantics.simulatedAccessibilityTraversal()) node.label,
+];
+
 /// Taps [finder] after scrolling the open page to it.
 Future<void> tapOn(WidgetTester t, Finder finder) async {
   await scrollTo(t, finder);

@@ -133,6 +133,9 @@ class _AppPageState extends State<AppPage> with WidgetsBindingObserver {
                 trailing: widget.trailing,
               )
             : null);
+    // Without buttons the line has only the title, which is not read aloud.
+    final barIsRead =
+        widget.bar != null || widget.leading != null || widget.trailing != null;
     final top = media.padding.top + (bar == null ? 0 : Sizes.navBar);
     final bottom = footer == null ? media.padding.bottom : _footerHeight;
     return ColoredBox(
@@ -143,58 +146,65 @@ class _AppPageState extends State<AppPage> with WidgetsBindingObserver {
         child: Stack(
           children: [
             Positioned.fill(
-              child: MediaQuery(
-                data: media
-                    .removeViewInsets(removeBottom: true)
-                    .copyWith(
-                      padding: media.padding.copyWith(top: top, bottom: bottom),
-                    ),
-                child: NotificationListener<ScrollMetricsNotification>(
-                  onNotification: (n) => n.depth == 0 && _onMetrics(n.metrics),
-                  child: NotificationListener<ScrollUpdateNotification>(
+              child: _inOrder(
+                1,
+                MediaQuery(
+                  data: media
+                      .removeViewInsets(removeBottom: true)
+                      .copyWith(
+                        padding: media.padding.copyWith(
+                          top: top,
+                          bottom: bottom,
+                        ),
+                      ),
+                  child: NotificationListener<ScrollMetricsNotification>(
                     onNotification: (n) =>
                         n.depth == 0 && _onMetrics(n.metrics),
-                    child: CustomScrollView(
-                      slivers: [
-                        SliverPadding(
-                          padding: EdgeInsets.fromLTRB(
-                            Space.s16,
-                            top + Space.s12,
-                            Space.s16,
-                            widget.bottom == null ? bottom + Space.s20 : 0,
-                          ),
-                          sliver: SliverList.list(
-                            children: [
-                              if (title != null) ...[
-                                Semantics(
-                                  header: true,
-                                  child:
-                                      widget.heading ??
-                                      DisplayTextScale(
-                                        child: Text(
-                                          title,
-                                          textAlign: widget.centerTitle
-                                              ? TextAlign.center
-                                              : null,
-                                          style: AppText.largeTitle,
+                    child: NotificationListener<ScrollUpdateNotification>(
+                      onNotification: (n) =>
+                          n.depth == 0 && _onMetrics(n.metrics),
+                      child: CustomScrollView(
+                        slivers: [
+                          SliverPadding(
+                            padding: EdgeInsets.fromLTRB(
+                              Space.s16,
+                              top + Space.s12,
+                              Space.s16,
+                              widget.bottom == null ? bottom + Space.s20 : 0,
+                            ),
+                            sliver: SliverList.list(
+                              children: [
+                                if (title != null) ...[
+                                  Semantics(
+                                    header: true,
+                                    child:
+                                        widget.heading ??
+                                        DisplayTextScale(
+                                          child: Text(
+                                            title,
+                                            textAlign: widget.centerTitle
+                                                ? TextAlign.center
+                                                : null,
+                                            style: AppText.largeTitle,
+                                          ),
                                         ),
-                                      ),
-                                ),
-                                const SizedBox(height: Space.s16),
+                                  ),
+                                  const SizedBox(height: Space.s16),
+                                ],
+                                ...widget.children,
                               ],
-                              ...widget.children,
-                            ],
-                          ),
-                        ),
-                        if (widget.bottom case final bottom?)
-                          SliverFillRemaining(
-                            hasScrollBody: false,
-                            child: Align(
-                              alignment: Alignment.bottomCenter,
-                              child: bottom,
                             ),
                           ),
-                      ],
+                          if (widget.bottom case final bottom?)
+                            SliverFillRemaining(
+                              hasScrollBody: false,
+                              child: Align(
+                                alignment: Alignment.bottomCenter,
+                                child: bottom,
+                              ),
+                            ),
+                        ],
+                      ),
                     ),
                   ),
                 ),
@@ -213,7 +223,12 @@ class _AppPageState extends State<AppPage> with WidgetsBindingObserver {
               ),
             ),
             if (bar != null)
-              Positioned(top: media.padding.top, left: 0, right: 0, child: bar),
+              Positioned(
+                top: media.padding.top,
+                left: 0,
+                right: 0,
+                child: barIsRead ? _inOrder(0, bar) : bar,
+              ),
             if (footer != null) ...[
               Positioned(
                 bottom: 0,
@@ -233,15 +248,18 @@ class _AppPageState extends State<AppPage> with WidgetsBindingObserver {
                 right: 0,
                 child: _ReportHeight(
                   onChange: (height) => setState(() => _footerHeight = height),
-                  child: Container(
-                    color: widget.footerColor,
-                    padding: EdgeInsets.fromLTRB(
-                      Space.s16,
-                      Space.s8,
-                      Space.s16,
-                      media.padding.bottom + Space.s8,
+                  child: _inOrder(
+                    2,
+                    Container(
+                      color: widget.footerColor,
+                      padding: EdgeInsets.fromLTRB(
+                        Space.s16,
+                        Space.s8,
+                        Space.s16,
+                        media.padding.bottom + Space.s8,
+                      ),
+                      child: footer,
                     ),
-                    child: footer,
                   ),
                 ),
               ),
@@ -252,6 +270,15 @@ class _AppPageState extends State<AppPage> with WidgetsBindingObserver {
     );
   }
 }
+
+/// A part of the page that a screen reader reads as the [order]th one. The bar
+/// lies over the list, so without this it would come after the whole list.
+Widget _inOrder(double order, Widget child) => Semantics(
+  container: true,
+  explicitChildNodes: true,
+  sortKey: OrdinalSortKey(order),
+  child: child,
+);
 
 /// Tells the height of [child] after layout, so the list can end above it.
 class _ReportHeight extends SingleChildRenderObjectWidget {
