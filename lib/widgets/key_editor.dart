@@ -229,6 +229,7 @@ class KeyEditorState extends State<KeyEditor> {
           error: _error,
           warning: _warning,
           autocorrect: false,
+          singleLine: true,
         ),
       ),
       if (_works) Note.good(AppLocalizations.of(context).keyWorks),

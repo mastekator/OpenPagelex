@@ -50,6 +50,7 @@ class _LanguageListState extends State<LanguageList> {
           placeholder: l10n.nameOrCode,
           controller: _query,
           autocorrect: false,
+          singleLine: true,
         ),
         ListenableBuilder(
           listenable: _query,

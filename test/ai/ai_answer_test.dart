@@ -57,6 +57,26 @@ void main() {
     expect(answer.words.last.doubt, isNull);
   });
 
+  test('puts what the book breaks into lines on one line', () {
+    final answer = parse(
+      jsonEncode({
+        'title': 'Lesson\n3',
+        'items': [
+          item('mirelo\r\n  sota', hintish: 'big\u2028river', note: 'a \n\n b'),
+          item('mirelo sota', hintish: 'wide\u2029river'),
+        ],
+      }),
+    )!;
+    expect(answer.title, 'Lesson 3');
+    final word = answer.words.single;
+    expect(word.term, 'mirelo sota');
+    expect(word.translations, {'aa': 'big river'});
+    expect(word.otherTranslations, {
+      'aa': ['wide river'],
+    });
+    expect(word.note, 'a b');
+  });
+
   test('an answer cut at any place gives its whole items', () {
     final first = item('mi"re}lo', note: r'a \ b ] {');
     final whole = jsonEncode({
