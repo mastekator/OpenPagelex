@@ -148,6 +148,27 @@ class FakePicker extends Fake implements ImagePicker {
       LostDataResponse(file: lost?.last, files: lost, type: RetrieveType.image);
 }
 
+/// Until the end of the test the phone has no space for prepared photos.
+void fillDisk() {
+  IOOverrides.global = _FullDisk();
+  addTearDown(() => IOOverrides.global = null);
+}
+
+base class _FullDisk extends IOOverrides {
+  @override
+  File createFile(String path) =>
+      path.endsWith('.tmp') ? _FullFile() : super.createFile(path);
+}
+
+class _FullFile extends Fake implements File {
+  @override
+  Future<File> writeAsBytes(
+    List<int> bytes, {
+    FileMode mode = FileMode.write,
+    bool flush = false,
+  }) async => throw const FileSystemException('', '', OSError('', 28));
+}
+
 /// Takes the place of the system windows for files.
 class FakeSystemFiles extends Fake implements SystemFiles {
   /// What [save] and [share] answer, unless there is an [error].
