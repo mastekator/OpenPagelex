@@ -191,7 +191,7 @@ class _LessonCard extends StatelessWidget {
 class _Pool extends StatelessWidget {
   const _Pool({required this.left, required this.count});
 
-  /// See `Store.minLeft`.
+  /// `minLeft` of `Store.overview`.
   final double left;
 
   /// Zero is not shown.
