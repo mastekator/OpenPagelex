@@ -10,6 +10,7 @@ import 'ai/ai_client.dart';
 import 'ai/ai_keys.dart';
 import 'app.dart';
 import 'app_scope.dart';
+import 'data/backup.dart';
 import 'data/draft_photos.dart';
 import 'data/languages.dart';
 import 'data/schema.dart';
@@ -33,7 +34,7 @@ Future<void> main() async {
 
 Future<Database> _openDatabase() async {
   final folder = await getApplicationSupportDirectory();
-  return sqlite3.open('${folder.path}/openpagelex.db');
+  return openDatabase('${folder.path}/openpagelex.db');
 }
 
 /// The app, or an explanation if the user's data cannot be opened.
@@ -64,9 +65,16 @@ Future<Widget> startApp(
   } catch (error, stack) {
     _report(error, stack, 'while restoring photos of drafts');
   }
+  final backup = Backup(Directory('${folder.path}/backup'), store);
+  try {
+    backup.clear();
+  } catch (error, stack) {
+    _report(error, stack, 'while deleting unfinished backups');
+  }
   return AppScope(
     store: store,
     photos: photos,
+    backup: backup,
     languages: languages,
     keys: keys,
     ai: AiClient(client, keys),

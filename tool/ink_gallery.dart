@@ -14,6 +14,7 @@ import 'package:openpagelex/ai/ai_client.dart';
 import 'package:openpagelex/ai/ai_keys.dart';
 import 'package:openpagelex/app.dart';
 import 'package:openpagelex/app_scope.dart';
+import 'package:openpagelex/data/backup.dart';
 import 'package:openpagelex/data/draft_photos.dart';
 import 'package:openpagelex/data/languages.dart';
 import 'package:openpagelex/data/store.dart';
@@ -46,6 +47,7 @@ void main() {
     AppScope(
       store: store,
       photos: DraftPhotos(Directory('${folder.path}/drafts'), store),
+      backup: Backup(Directory('${folder.path}/backup'), store),
       languages: languages,
       keys: const AiKeys(),
       ai: AiClient(client, const AiKeys()),
@@ -84,6 +86,7 @@ class _Gallery extends StatelessWidget {
           day: scope.day,
           store: scope.store,
           photos: scope.photos,
+          backup: scope.backup,
           languages: scope.languages,
           keys: scope.keys,
           ai: scope.ai,

@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:io';
 import 'dart:math';
 
 import 'package:flutter/foundation.dart';
@@ -22,16 +23,20 @@ typedef _Day = ({List<StudyCard> cards, bool needsMoreWords});
 /// All user data. Every change is one transaction followed by one notification.
 class Store extends ChangeNotifier {
   /// Takes over [db] and closes it in [dispose], or right away if the file cannot be used.
-  Store(this._db, {required this._now, this._newId = _randomId}) {
+  Store(Database db, {required this._now, this._newId = _randomId})
+    : _db = _migrated(db);
+
+  static Database _migrated(Database db) {
     try {
-      migrate(_db);
+      migrate(db);
+      return db;
     } catch (_) {
-      _db.close();
+      db.close();
       rethrow;
     }
   }
 
-  final Database _db;
+  Database _db;
   final DateTime Function() _now;
   final int Function() _newId;
 
@@ -39,6 +44,60 @@ class Store extends ChangeNotifier {
   void dispose() {
     _db.close();
     super.dispose();
+  }
+
+  // Backup
+
+  /// Writes a copy of all data except drafts to [file], which does not exist yet. Returns the
+  /// value of [Setting.exportedAt] in the copy; here it changes only when the copy is safe.
+  String exportTo(File file) {
+    _db.execute('VACUUM INTO ?', [file.path]);
+    final copy = Store(sqlite3.open(file.path), now: _now);
+    try {
+      final exportedAt = '${_now().millisecondsSinceEpoch}';
+      copy._db.execute('DELETE FROM draft');
+      copy._saveSetting(Setting.exportedAt.name, exportedAt);
+      // Deleted rows stay in the file until this.
+      copy._db.execute('VACUUM');
+      return exportedAt;
+    } finally {
+      copy.dispose();
+    }
+  }
+
+  /// How many times all data was replaced. Open screens of the old data make no sense any more.
+  int get replacements => _replacements;
+  int _replacements = 0;
+
+  /// Replaces all data with [next], a closed database that `Backup` has checked, on the same
+  /// disk as this one. After an error the old data is back.
+  ///
+  /// Without `await` anywhere: no screen may ask a closed database. Listeners delete photos of
+  /// drafts for good, so they are told only when there is no way back.
+  void replaceWith(File next) {
+    final path = _db.select('PRAGMA database_list').first['file'] as String;
+    final old = oldDatabase(path);
+    _db.close();
+    try {
+      if (File('$path-journal').existsSync()) {
+        throw FileSystemException('The database was not closed', path);
+      }
+      File(path).renameSync(old.path);
+      next.renameSync(path);
+      final db = _migrated(sqlite3.open(path));
+      try {
+        old.deleteSync();
+      } catch (_) {
+        db.close();
+        rethrow;
+      }
+      _db = db;
+    } catch (_) {
+      _db = _migrated(openDatabase(path));
+      rethrow;
+    }
+    _replacements++;
+    notifyListeners();
   }
 
   // Settings

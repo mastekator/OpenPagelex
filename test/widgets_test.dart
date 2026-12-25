@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:openpagelex/ai/ai_keys.dart';
 import 'package:openpagelex/app_scope.dart';
+import 'package:openpagelex/data/backup.dart';
 import 'package:openpagelex/theme/theme.dart';
 import 'package:openpagelex/widgets/app_button.dart';
 import 'package:openpagelex/widgets/app_card.dart';
@@ -431,6 +432,7 @@ void main() {
             day: 0,
             store: store,
             photos: testPhotos(store),
+            backup: Backup(newFolder(), store),
             languages: testLanguages,
             keys: const AiKeys(),
             ai: testAi(),

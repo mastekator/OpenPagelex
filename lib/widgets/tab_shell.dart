@@ -19,11 +19,20 @@ class AppTab {
 
 /// Tabs with their own screen stacks and a translucent menu that stays over them.
 class TabShell extends StatefulWidget {
-  const TabShell({super.key, required this.label, required this.tabs});
+  const TabShell({
+    super.key,
+    required this.label,
+    required this.tabs,
+    this.epoch = 0,
+  });
 
   /// Read aloud as the name of the menu.
   final String label;
   final List<AppTab> tabs;
+
+  /// A new number closes everything that is open in the other tabs. The current one stays: it is
+  /// where the number has changed, and it tells the user about that.
+  final int epoch;
 
   @override
   State<TabShell> createState() => _TabShellState();
@@ -32,9 +41,22 @@ class TabShell extends StatefulWidget {
 class _TabShellState extends State<TabShell> {
   int _current = 0;
   late final _speech = AppScope.of(context).speech;
-  late final _observers = [
-    for (final _ in widget.tabs) <NavigatorObserver>[SpeechObserver(_speech)],
-  ];
+  late final _observers = [for (final _ in widget.tabs) _newObservers()];
+  late final _epochs = [for (final _ in widget.tabs) widget.epoch];
+
+  List<NavigatorObserver> _newObservers() => [SpeechObserver(_speech)];
+
+  @override
+  void didUpdateWidget(TabShell old) {
+    super.didUpdateWidget(old);
+    if (widget.epoch == old.epoch) return;
+    for (var i = 0; i < widget.tabs.length; i++) {
+      if (i == _current) continue;
+      _epochs[i] = widget.epoch;
+      // An observer cannot move from one navigator to another.
+      _observers[i] = _newObservers();
+    }
+  }
 
   void _show(int tab) {
     if (tab != _current) _speech.stop();
@@ -66,6 +88,7 @@ class _TabShellState extends State<TabShell> {
                     child: ExcludeFocus(
                       excluding: i != _current,
                       child: CupertinoTabView(
+                        key: ValueKey(_epochs[i]),
                         navigatorObservers: _observers[i],
                         builder: (_) => tab.screen,
                       ),

@@ -70,19 +70,23 @@ class Home extends StatelessWidget {
       builder: (_, _) =>
           store.learningLanguage == null || store.hintLanguages.isEmpty
           ? const FirstRun()
-          : const HomeTabs(),
+          : HomeTabs(epoch: store.replacements),
     );
   }
 }
 
 class HomeTabs extends StatelessWidget {
-  const HomeTabs({super.key});
+  const HomeTabs({super.key, this.epoch = 0});
+
+  /// See [TabShell.epoch].
+  final int epoch;
 
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     return TabShell(
       label: l10n.tabs,
+      epoch: epoch,
       tabs: [
         AppTab('sun', l10n.today, const TodayScreen()),
         AppTab('book', l10n.lessons, const LessonsScreen()),

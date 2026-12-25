@@ -5,8 +5,12 @@ There is no expiry date, but every update must be signed with the same key.
 
 ## Before you start: protect your data
 
-**Export a backup from the app first** if it is already on the phone and has your words in it.
-Save the file somewhere other than the phone. The database lives only on the phone: Android's
+**Export a backup from the app first** if it is already on the phone and has your words in it: open
+Settings, then under Backup tap Save a copy → Save to files. Save the file somewhere other than the
+phone, for example in Google Drive. To bring the data back after a new install, tap Restore from a
+file in the same place. The backup has no AI keys, photos or voice recordings in it.
+
+The database lives only on the phone: Android's
 automatic backup and phone-to-phone transfer are turned off for this app.
 
 Two things erase the database, and only an exported backup brings it back:
@@ -65,7 +69,7 @@ separate app, installed next to the real one.
 
 ## Update
 
-1. Export a backup from the app.
+1. Export a backup from the app: Settings → Backup → Save a copy.
 2. Get the new code: `git pull`.
 3. Repeat step 3 with the same key. Your words and progress stay in place.
 

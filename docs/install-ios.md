@@ -5,10 +5,12 @@ app opens for 7 days, then you install it again over the old one; your data stay
 
 ## Before you start: protect your data
 
-**Export a backup from the app first** if it is already on the phone and has your words in it.
-Save the file somewhere other than the phone.
+**Export a backup from the app first** if it is already on the phone and has your words in it: open
+Settings, then under Backup tap Save a copy → Save to files. Save the file somewhere other than the
+phone, for example in iCloud Drive.
 
-> The app cannot export a backup yet. Until it can, deleting the app means losing your data.
+To bring the data back after a new install, tap Restore from a file in the same place. The backup
+has no AI keys, photos or voice recordings in it.
 
 These things erase the database or leave you with an empty one:
 
@@ -81,7 +83,7 @@ When the app is open, press `q` in the terminal. The app stays on the phone.
 When the 7 days are over, the app does not open, but its data is still there. **Do not delete the
 app.** You can also do this earlier, while it still opens:
 
-1. Export a backup from the app, if it opens.
+1. Export a backup from the app, if it opens: Settings → Backup → Save a copy.
 2. To get a new version, run `git pull`. To only renew the app, skip this.
 3. Connect the iPhone and run `flutter run --release` with the same `Signing.xcconfig`.
 
