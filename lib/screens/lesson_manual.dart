@@ -17,26 +17,39 @@ import '../widgets/speak_button.dart';
 import 'word_editor.dart';
 
 /// Opens [ManualLessonScreen] over the tabs and returns what it closes with.
-Future<int?> createLessonByHand(BuildContext context) =>
+Future<int?> createLessonByHand(BuildContext context, {int? draftId}) =>
     Navigator.of(context, rootNavigator: true).push(
       AppPageRoute<int>(
         fullscreenDialog: true,
-        builder: (_) => const ManualLessonScreen(),
+        builder: (_) => ManualLessonScreen(draftId: draftId),
       ),
     );
 
-/// A new lesson without photos and AI. Everything stays in memory until it is saved; then the
-/// screen closes with the id of the lesson, but only if the user saved it to go on with it.
+/// A new lesson without photos and AI. Every change goes into a draft right away: the phone may
+/// close the app at any moment. The screen closes with the id of the lesson if it was saved.
 class ManualLessonScreen extends StatefulWidget {
-  const ManualLessonScreen({super.key});
+  const ManualLessonScreen({super.key, this.draftId});
+
+  /// What was entered before, null to start from nothing.
+  final int? draftId;
 
   @override
   State<ManualLessonScreen> createState() => _ManualLessonScreenState();
 }
 
 class _ManualLessonScreenState extends State<ManualLessonScreen> {
-  final _title = TextEditingController();
-  final _words = <ItemInput>[];
+  late final _store = AppScope.of(context).store;
+
+  /// Null while nothing is entered.
+  late int? _draftId = widget.draftId;
+  late final _opened = switch (widget.draftId) {
+    null => null,
+    final id => _store.manualDraft(id),
+  };
+  late final _title = TextEditingController(text: _opened?.title)
+    ..addListener(_onTitle);
+  late String _savedTitle = _opened?.title ?? '';
+  late List<ItemInput> _words = _opened?.words ?? const [];
 
   @override
   void dispose() {
@@ -47,34 +60,58 @@ class _ManualLessonScreenState extends State<ManualLessonScreen> {
   bool get _hasTitle => _title.text.trim().isNotEmpty;
   bool get _canSave => _hasTitle && _words.isNotEmpty;
 
-  int _create() => AppScope.of(context).store.createLesson(_title.text, _words);
+  void _saveDraft(List<ItemInput> words, {bool notify = true}) {
+    _draftId = _store.saveManualDraft(
+      _draftId,
+      _title.text,
+      words,
+      notify: notify,
+    );
+    _savedTitle = _title.text;
+  }
+
+  /// The field also reports every move of the cursor.
+  void _onTitle() {
+    if (_title.text != _savedTitle) _saveDraft(_words, notify: false);
+  }
+
+  /// The draft goes first: if it cannot be saved, the panel of the word stays open.
+  void _setWords(List<ItemInput> words) {
+    _saveDraft(words);
+    setState(() => _words = words);
+  }
+
+  /// The keyboard may still correct the title while the screen is closing. That must not bring
+  /// the draft back.
+  void _close([int? lessonId]) {
+    _title.removeListener(_onTitle);
+    Navigator.pop(context, lessonId);
+  }
 
   void _save() {
     // A second tap while the screen is closing must not add another lesson.
     if (!ModalRoute.of(context)!.isCurrent) return;
-    Navigator.pop(context, _create());
+    _close(_store.createLesson(_title.text, _words, draftId: _draftId));
   }
 
   Future<void> _leave() async {
-    final l10n = AppLocalizations.of(context);
-    final save = await askToSave(
+    final keep = await askToKeepDraft(
       context,
-      title: _canSave ? l10n.saveLessonQuestion : l10n.lessonNotSaved,
-      text: _canSave
-          ? l10n.saveLessonText(_words.length)
-          : _hasTitle
-          ? l10n.lessonNeedsWords
-          : l10n.lessonNeedsName,
-      canSave: _canSave,
+      stay: AppLocalizations.of(context).keepEditing,
     );
-    if (save == null || !mounted) return;
-    if (save) _create();
-    Navigator.pop(context);
+    if (keep == null || !mounted) return;
+    if (keep) {
+      // Again, now for the list of lessons too.
+      _saveDraft(_words);
+    } else if (_draftId case final id?) {
+      _store.deleteDraft(id);
+    }
+    _close();
   }
 
   void _add() {
     _hideKeyboard();
-    showWordEditor(context, onSave: (word) => setState(() => _words.add(word)));
+    showWordEditor(context, onSave: (word) => _setWords([..._words, word]));
   }
 
   void _edit(int index) {
@@ -82,8 +119,8 @@ class _ManualLessonScreenState extends State<ManualLessonScreen> {
     showWordEditor(
       context,
       word: _words[index],
-      onSave: (word) => setState(() => _words[index] = word),
-      onDelete: () => setState(() => _words.removeAt(index)),
+      onSave: (word) => _setWords([..._words]..[index] = word),
+      onDelete: () => _setWords([..._words]..removeAt(index)),
     );
   }
 

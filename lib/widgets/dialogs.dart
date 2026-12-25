@@ -132,6 +132,34 @@ Future<bool?> askToSave(
   },
 );
 
+/// Asks what to do with a draft on the way out: true is to keep it, false is to delete it, null
+/// is to go on, which [stay] is the button for.
+Future<bool?> askToKeepDraft(BuildContext context, {required String stay}) {
+  final l10n = AppLocalizations.of(context);
+  return showAppAlert<bool>(
+    context,
+    title: l10n.keepDraftQuestion,
+    text: l10n.keepDraftText,
+    buttons: (context) => [
+      AppButton(
+        l10n.keepDraft,
+        work: true,
+        onTap: () => Navigator.pop(context, true),
+      ),
+      AppButton(
+        l10n.deleteDraft,
+        kind: AppButtonKind.danger,
+        onTap: () => Navigator.pop(context, false),
+      ),
+      AppButton(
+        stay,
+        kind: AppButtonKind.quiet,
+        onTap: () => Navigator.pop(context),
+      ),
+    ],
+  );
+}
+
 /// Panel at the bottom, above the keyboard. Also closes with a tap above it, a swipe down or
 /// the system "back". [title] is only read aloud; [builder] returns an [AppSheet].
 Future<T?> showAppSheet<T>(

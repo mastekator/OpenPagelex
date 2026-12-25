@@ -255,6 +255,17 @@ void main() {
       expect(photos.of(draft), isEmpty);
     });
 
+    testWidgets('warns about a draft entered by hand, not about photos', (
+      t,
+    ) async {
+      store.saveManualDraft(null, 'Lesson 1', const []);
+      files.toOpen = made();
+      await open(t);
+      await tap(t, 'Restore from a file');
+      expect(find.textContaining('including the draft.'), findsOneWidget);
+      expect(find.textContaining('photo'), findsNothing);
+    });
+
     testWidgets('a bad file is explained, another one can be chosen', (
       t,
     ) async {

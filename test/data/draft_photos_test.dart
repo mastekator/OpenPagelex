@@ -238,6 +238,12 @@ void main() {
       expect(folder.listSync(), hasLength(1));
     });
 
+    test('one entered by hand stays at launch, even without words', () async {
+      final id = store.saveManualDraft(null, 'Lesson 1', const []);
+      await photos.restore();
+      expect(store.drafts().single.id, id);
+    });
+
     group('when Android closed the app while the camera was open', () {
       setUp(() => debugDefaultTargetPlatformOverride = TargetPlatform.android);
       tearDown(() => debugDefaultTargetPlatformOverride = null);

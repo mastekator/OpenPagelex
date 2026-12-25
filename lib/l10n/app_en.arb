@@ -198,18 +198,6 @@
       }
     }
   },
-  "saveLessonQuestion": "Save the lesson?",
-  "saveLessonText": "{count, plural, =1{It has 1 word that is not saved yet.} other{It has {count} words that are not saved yet.}}",
-  "@saveLessonText": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
-  "lessonNotSaved": "The lesson is not saved",
-  "lessonNeedsName": "To save it, add a name.",
-  "lessonNeedsWords": "To save it, add at least one word.",
   "word": "Word",
   "mainLanguage": "{language}, main",
   "@mainLanguage": {
@@ -626,6 +614,20 @@
     }
   },
   "deleteDraftWords": "The words found for it will be deleted too.",
+  "manualDraftWords": "{count, plural, =1{1 word, not saved yet} other{{count} words, not saved yet}}",
+  "@manualDraftWords": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "manualDraftEmpty": "Draft, no words yet",
+  "deleteManualWords": "The words you entered will be deleted too.",
+  "keepDraftQuestion": "Keep the lesson for later?",
+  "keepDraftText": "Everything you entered will stay in the draft.",
+  "keepDraft": "Keep as a draft",
+  "deleteDraft": "Delete draft",
   "motion": "Motion",
   "reduceMotion": "Reduce motion",
   "reduceMotionText": "Simple animations, no reaction to tilt",
