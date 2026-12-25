@@ -250,7 +250,7 @@ void main() {
     testWidgets('a word that cannot be played is postponed', (t) async {
       final semantics = t.ensureSemantics();
       keep(Direction.listen);
-      final before = store.minLeft(canSpeak: true);
+      final before = store.overview(canSpeak: true).minLeft;
       final phone = await open(t);
       final word = phone.words.single! as String;
       await phone.finished('failed');
@@ -263,7 +263,7 @@ void main() {
       expect(text('Correct answer'), findsNothing);
       expect(left(), hasLength(4));
       expect(left().every((card) => !card.progress.lapsed), isTrue);
-      expect(store.minLeft(canSpeak: true), before);
+      expect(store.overview(canSpeak: true).minLeft, before);
 
       await tapOn(t, text('Next'));
       expect(progress(1, 3), findsOneWidget);

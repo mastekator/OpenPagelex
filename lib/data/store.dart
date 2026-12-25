@@ -525,7 +525,7 @@ class Store extends ChangeNotifier {
   }) => _cardsOn(dayNumber(_now()), _words(), canSpeak, lessonId: lessonId);
 
   /// Everything about today at once: [today] with the number of cards that a review of each
-  /// lesson has, and [minLeft].
+  /// lesson has, and `minLeft`, the smallest share of cards left today.
   ///
   /// `done` cards were answered today and do not come back today. `isFinished` is not the same
   /// as having no cards: maybe there are no words yet that could be reviewed.
@@ -638,15 +638,6 @@ class Store extends ChangeNotifier {
     return _studyCard(word, card.direction, card.language, after, words);
   });
 
-  /// The smallest share of cards left today, from 1 to 0. It never grows during a day.
-  ///
-  /// Saves a smaller share without a notification: screens read it while they are being built.
-  double minLeft({required bool canSpeak}) {
-    final day = dayNumber(_now());
-    final words = _words();
-    return _updateMinLeft(day, words, _cardsOn(day, words, canSpeak));
-  }
-
   // Helpers
 
   /// All words in the order of lessons.
@@ -756,6 +747,9 @@ class Store extends ChangeNotifier {
       !today.needsMoreWords &&
       words.any((word) => word.item.translations.isNotEmpty);
 
+  /// The smallest share of cards left on [day], from 1 to 0. It never grows during a day.
+  ///
+  /// Saves a smaller share without a notification: screens read it while they are being built.
   /// If the share is not [isRequired] to be saved, one that cannot be is only returned. Never so
   /// inside a transaction: SQLite may have undone all of it.
   double _updateMinLeft(

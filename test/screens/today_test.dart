@@ -200,7 +200,7 @@ void main() {
       await pumpApp(t, store: store);
       expect(find.text('Add at least one more word'), findsOneWidget);
       expect(find.text('All done for today'), findsNothing);
-      expect(store.minLeft(canSpeak: true), 1);
+      expect(store.overview(canSpeak: true).minLeft, 1);
       await tapOn(t, find.widgetWithText(AppButton, 'Add a word'));
       await t.enterText(find.byType(EditableText).first, 'new');
       await t.enterText(find.byType(EditableText).at(1), 'to new');
@@ -390,7 +390,7 @@ void main() {
     gate.complete();
     await t.pumpAndSettle();
     expect(find.widgetWithText(AppButton, 'Review 2'), findsOneWidget);
-    expect(store.minLeft(canSpeak: true), closeTo(1 / 3, .01));
+    expect(store.overview(canSpeak: true).minLeft, closeTo(1 / 3, .01));
   });
 
   testWidgets('says why only listening is left', (t) async {
