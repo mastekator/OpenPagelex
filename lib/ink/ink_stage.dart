@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:math';
 
+import 'package:flutter/rendering.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/widgets.dart';
 
@@ -38,6 +39,18 @@ class InkStageState extends State<InkStage>
   Duration _last = Duration.zero;
   double _debt = 0;
   bool _still = false;
+  bool _isLaunched = false;
+
+  /// True only for the first caller: the first thing that the app shows decides whether the blots
+  /// gather from drops.
+  bool takeLaunch() {
+    final isFirst = !_isLaunched;
+    _isLaunched = true;
+    return isFirst;
+  }
+
+  /// How much of the text in the way of the main blot is seen, 0..1.
+  double get _text => _still ? 1 : _characters[Ink.blot]!.text;
 
   InkBody body(Ink who) => _characters[who]!.body;
 
@@ -111,7 +124,14 @@ class InkStageState extends State<InkStage>
       for (final c in _characters.values)
         if (c.places.any((p) => p.drawn)) c,
     ];
-    if (shown.isEmpty) return _stop();
+    for (final c in _characters.values) {
+      // Nothing is in the way, and the clock may stop.
+      if (!shown.contains(c)) c.showText();
+    }
+    if (shown.isEmpty) {
+      _frame.next();
+      return _stop();
+    }
     // After a long pause the movement goes on instead of jumping ahead.
     _debt += min(.05, passed.inMicroseconds / 1e6);
     final steps = _debt ~/ inkStep;
@@ -161,12 +181,30 @@ class _Place {
   }
 
   /// The scene to start now. One that nobody could see in time is dropped.
-  InkScene? takeScene() {
-    final scene = _isOld(_sceneTime) ? null : _scene;
+  InkScene? takeScene(Ink who) {
+    final scene = _scene;
     _scene = null;
-    return scene;
+    final isNew = scene?.playedBy.add(who) ?? false;
+    return isNew && !_isOld(_sceneTime) ? scene : null;
+  }
+
+  /// How it looks while it is held, and until the first drawing after that.
+  _Look? _look;
+
+  void hold(InkPose pose) =>
+      _look = width == 0 ? null : (pose: pose, width: width, center: center);
+
+  void release() => _sceneTime = _now;
+
+  _Look? takeLook() {
+    final look = _look;
+    _look = null;
+    return look;
   }
 }
+
+/// How a blot was drawn on its page.
+typedef _Look = ({InkPose pose, double width, Offset center});
 
 /// Time of the current frame, or of the last one between frames.
 Duration get _now => SchedulerBinding.instance.currentSystemFrameTimeStamp;
@@ -175,9 +213,26 @@ Duration get _now => SchedulerBinding.instance.currentSystemFrameTimeStamp;
 bool _isOld(Duration time) => _now - time > Motion.unseen;
 
 class _Character {
-  _Character(Ink who) : body = InkBody(who);
+  _Character(this.who) : body = InkBody(who);
 
+  final Ink who;
   final InkBody body;
+
+  /// See [Blot.isHeld].
+  final held = <_Place>{};
+
+  /// A scene that has not started yet hides the text already.
+  double get text =>
+      [...places, ...held].any((p) => p._scene?.hidesText ?? false)
+      ? 0
+      : body.text;
+
+  void showText() {
+    for (final p in places) {
+      if (p._scene?.hidesText ?? false) p.takeScene(who);
+    }
+    body.showText();
+  }
 
   /// In the order they appeared; the last visible one sets the pose.
   final places = <_Place>[];
@@ -210,7 +265,7 @@ class _Character {
       final from = lead, isTakingOff = _isTakingOff;
       final isSeen = from != null && !_isOld(from.time);
       final isSamePage = from != null && from.page == place.page;
-      final scene = place.takeScene();
+      final scene = place.takeScene(who), look = place.takeLook();
       _isTakingOff = false;
       void fly() {
         final way = (from!.center - center) * (120 / width);
@@ -219,7 +274,10 @@ class _Character {
           ..y += way.dy;
       }
 
-      if (!isSeen || from != place && !isSamePage && scene != null) {
+      if (look != null) {
+        body.settle(scene == null ? place.pose : look.pose);
+        if (scene != null) body.stand(look, width, center);
+      } else if (!isSeen || from != place && !isSamePage && scene != null) {
         body.settle(place.pose);
         if (from != place && (scene?.fromBelow ?? false)) body.sink();
       } else if (from == place) {
@@ -259,6 +317,7 @@ class Blot extends StatefulWidget {
     required this.pose,
     required this.width,
     this.scene,
+    this.isHeld = false,
   });
 
   final Ink who;
@@ -267,6 +326,11 @@ class Blot extends StatefulWidget {
 
   /// Starts with the first drawing and ends in [pose].
   final InkScene? scene;
+
+  /// Stands as it was last drawn here, with that pose, width and place, whatever the character does
+  /// on another screen. After that [scene] starts from this look; without a scene the new look is
+  /// there at once.
+  final bool isHeld;
 
   @override
   State<Blot> createState() => _BlotState();
@@ -286,22 +350,38 @@ class _BlotState extends State<Blot> {
 
   void _enter() {
     _character = _stage._characters[widget.who]!;
-    _character.places.add(_place);
+    widget.isHeld ? _character.held.add(_place) : _character.places.add(_place);
   }
 
-  void _leave() => _character.places.remove(_place);
+  void _leave() {
+    _character.places.remove(_place);
+    _character.held.remove(_place);
+  }
 
   @override
   void didUpdateWidget(Blot old) {
     super.didUpdateWidget(old);
-    if (widget.who != old.who) {
+    if (widget.who != old.who || widget.isHeld != old.isHeld) {
       _leave();
       _enter();
     }
     if (widget.scene != old.scene) _place.scene = widget.scene;
+    if (widget.isHeld != old.isHeld) {
+      if (widget.isHeld) {
+        _place.hold(old.pose);
+        if (_character.lead == _place) {
+          _character.body
+            ..cancel()
+            ..pose = old.pose;
+        }
+      } else {
+        _place.release();
+      }
+      _stage._wake();
+    }
     if (widget.pose == _place.pose) return;
     _place.pose = widget.pose;
-    if (_character.lead == _place) {
+    if (_character.lead == _place && !widget.isHeld) {
       _character.body
         ..cancel()
         ..pose = widget.pose;
@@ -322,14 +402,15 @@ class _BlotState extends State<Blot> {
     _enter();
   }
 
-  void _onPaint(double width) {
+  Offset get _center {
     final box = context.findRenderObject()! as RenderBox;
     // On the page and not on the phone screen: a page moves while it opens.
     final page = _route?.subtreeContext?.findRenderObject();
-    final center = box.localToGlobal(
-      box.size.center(Offset.zero),
-      ancestor: page,
-    );
+    return box.localToGlobal(box.size.center(Offset.zero), ancestor: page);
+  }
+
+  void _onPaint(double width) {
+    final center = _center;
     final isMoving = _character.onPaint(_place, width, center);
     if (isMoving || _stage._rest == null) _stage._wake();
   }
@@ -344,7 +425,15 @@ class _BlotState extends State<Blot> {
     final colors = inkColors(AppTheme.of(context), widget.who);
     final isStill = AppScope.of(context).reduceMotion;
     _place.page = _route = ModalRoute.of(context);
-    if (isStill) _place.scene = null;
+    if (isStill) {
+      _place
+        ..takeScene(widget.who)
+        ..takeLook();
+    }
+    // Its own body: the character is busy on another screen.
+    final held = widget.isHeld
+        ? (InkBody(widget.who)..settle(_place._look?.pose ?? widget.pose))
+        : null;
     return ExcludeSemantics(
       child: RepaintBoundary(
         child: SizedBox.square(
@@ -371,15 +460,101 @@ class _BlotState extends State<Blot> {
               : Listener(
                   onPointerDown: _onTouch,
                   child: CustomPaint(
-                    painter: InkPainter(
-                      _character.body,
-                      colors,
-                      onPaint: _onPaint,
-                      repaint: _stage._frame,
-                    ),
+                    painter: held == null
+                        ? InkPainter(
+                            _character.body,
+                            colors,
+                            onPaint: _onPaint,
+                            repaint: _stage._frame,
+                          )
+                        : InkPainter(
+                            held,
+                            colors,
+                            onPaint: (width) {
+                              if (_place._look case final look?) {
+                                held.stand(look, width, _center);
+                              }
+                            },
+                          ),
                   ),
                 ),
         ),
+      ),
+    );
+  }
+}
+
+extension on InkBody {
+  /// Drawn in a place of [width] at [center], it is seen as [look].
+  void stand(_Look look, double width, Offset center) {
+    final way = (look.center - center) * (120 / width);
+    scale = look.width / width;
+    x = way.dx;
+    y = way.dy;
+  }
+}
+
+/// A text that the main blot may cover in a scene. It keeps its place and is read aloud at once, but
+/// is seen only when the blot has left. Touches go through it.
+class BlotText extends SingleChildRenderObjectWidget {
+  const BlotText({super.key, required Widget super.child});
+
+  @override
+  RenderObject createRenderObject(BuildContext context) =>
+      _RenderBlotText(InkStage.of(context));
+
+  @override
+  void updateRenderObject(BuildContext context, RenderObject renderObject) =>
+      renderObject.markNeedsPaint();
+}
+
+/// Looks at the blot while painting and not while building: a scene starts with a drawing.
+class _RenderBlotText extends RenderProxyBox {
+  _RenderBlotText(this._stage);
+
+  final InkStageState _stage;
+  double _shown = 1;
+
+  @override
+  bool get isRepaintBoundary => true;
+
+  @override
+  void attach(PipelineOwner owner) {
+    super.attach(owner);
+    _stage._frame.addListener(_onFrame);
+  }
+
+  @override
+  void detach() {
+    _stage._frame.removeListener(_onFrame);
+    super.detach();
+  }
+
+  void _onFrame() {
+    if (_stage._text != _shown) markNeedsPaint();
+  }
+
+  @override
+  bool hitTest(BoxHitTestResult result, {required Offset position}) => false;
+
+  @override
+  void paint(PaintingContext context, Offset offset) {
+    _shown = _stage._text;
+    if (_shown == 1) return super.paint(context, offset);
+    final k = Motion.ease.transform(_shown);
+    if (k == 0) return;
+    final scale = Motion.numberFrom + (1 - Motion.numberFrom) * k;
+    final center = size.center(Offset.zero);
+    context.pushOpacity(
+      offset,
+      (k * 255).round(),
+      (context, offset) => context.pushTransform(
+        true,
+        offset,
+        Matrix4.translationValues(center.dx, center.dy, 0)
+          ..scaleByDouble(scale, scale, 1, 1)
+          ..translateByDouble(-center.dx, -center.dy, 0, 1),
+        super.paint,
       ),
     );
   }

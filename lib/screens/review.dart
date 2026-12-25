@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math';
 
 import 'package:flutter/widgets.dart';
@@ -30,14 +31,17 @@ import '../widgets/typed_answer.dart';
 import 'exercise_result.dart';
 import 'exercises.dart';
 
-/// Reviews the cards of today, all or of one lesson, over the tabs.
-void startReview(BuildContext context, {int? lessonId}) =>
-    Navigator.of(context, rootNavigator: true).push(
-      AppPageRoute<void>(
-        fullscreenDialog: true,
-        builder: (_) => ReviewScreen(lessonId: lessonId),
-      ),
-    );
+/// Reviews the cards of today, all or of one lesson, over the tabs. Ends when the screen has gone
+/// from sight.
+Future<void> startReview(BuildContext context, {int? lessonId}) {
+  final route = AppPageRoute<void>(
+    fullscreenDialog: true,
+    builder: (_) => ReviewScreen(lessonId: lessonId),
+  );
+  // Its own future ends when the screen only starts to close.
+  unawaited(Navigator.of(context, rootNavigator: true).push(route));
+  return route.completed;
+}
 
 enum _Result { correct, typo, wrong, unknown, postponed }
 

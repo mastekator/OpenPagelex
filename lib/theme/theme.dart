@@ -244,6 +244,10 @@ abstract final class Motion {
   /// A blot that was not drawn for so long is met in its final look.
   static const unseen = Duration(milliseconds: 250);
 
+  /// The number of the day comes after the blot has left its place; how small it is at first.
+  static const number = Duration(milliseconds: 260);
+  static const double numberFrom = .8;
+
   /// An answer or a new question: the whole movement, which is also the wave of the panel.
   static const scene = Duration(milliseconds: 1100);
 
