@@ -509,7 +509,7 @@ void main() {
             ai: testAi(),
             speech: testSpeech(store),
             hasVoice: true,
-            speechFailed: false,
+            postponedBecause: null,
             hasSystemVoice: true,
             phoneReducesMotion: false,
             reduceMotion: false,

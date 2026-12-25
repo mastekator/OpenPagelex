@@ -1,10 +1,13 @@
-import 'package:flutter/semantics.dart';
+import 'dart:async';
+
+import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
+import 'package:openpagelex/app_scope.dart';
 import 'package:openpagelex/data/models.dart';
 import 'package:openpagelex/data/store.dart';
 import 'package:openpagelex/ink/ink_body.dart';
@@ -14,6 +17,8 @@ import 'package:openpagelex/speech/speech.dart';
 import 'package:openpagelex/theme/theme.dart';
 import 'package:openpagelex/widgets/app_button.dart';
 import 'package:openpagelex/widgets/speak_button.dart';
+import 'package:openpagelex/widgets/voice_reason.dart';
+import 'package:openpagelex/widgets/wait_ring.dart';
 
 import '../helpers.dart';
 
@@ -346,24 +351,255 @@ void main() {
         await phone.finished('spoken');
       });
 
-      for (final (name, respond) in <(String, MockClientHandler)>[
-        ('no network', (_) => throw http.ClientException('no network')),
-        ('429', (_) async => http.Response('', 429)),
-        ('a wrong key', (_) async => http.Response('', 403)),
-        ('no answer', (_) async => http.Response('', 500)),
-      ]) {
-        testWidgets('$name: the word is postponed', (t) async {
-          final phone = await openWith(t, respond);
-          expect(phone.played, isEmpty);
-          expect(text('Let’s keep it for later'), findsOneWidget);
-          expect(text('The voice did not answer'), findsOneWidget);
+      for (final (respond, reason, isForAll)
+          in <(MockClientHandler, String, bool)>[
+            ((_) => throw http.ClientException(''), 'No internet', true),
+            ((_) async => http.Response('', 429), 'Gemini limit reached', true),
+            ((_) async => http.Response('', 403), 'Voice key rejected', true),
+            (
+              (_) async => http.Response('', 500),
+              'Gemini did not answer',
+              false,
+            ),
+          ]) {
+        testWidgets('$reason: ${isForAll ? 'all go' : 'one goes'} away', (
+          t,
+        ) async {
+          await openWith(t, respond);
+          expect(text(reason), findsOneWidget);
+          expect(
+            text(isForAll ? '4 cards for later' : 'Let’s keep it for later'),
+            findsOneWidget,
+          );
           expect(left(), hasLength(4));
           expect(left().every((card) => !card.progress.lapsed), isTrue);
           await tapOn(t, text('Next'));
-          expect(progress(1, 3), findsOneWidget);
+          if (isForAll) {
+            expect(session, findsNothing);
+          } else {
+            expect(progress(1, 3), findsOneWidget);
+          }
         });
       }
+
+      testWidgets('cards with a recording stay', (t) async {
+        FlutterSecureStorage.setMockInitialValues({'voice': 'google key-1'});
+        keep(Direction.listen);
+        final phone = FakePhoneVoice(voices: []);
+        var isOnline = true;
+        final speech = testSpeech(
+          store,
+          respond: (_) async => isOnline
+              ? voiceAnswer()
+              : throw http.ClientException('no network'),
+        );
+        await speech.setCloudOn(true);
+        await t.pump();
+        // Two of the four words.
+        for (final card in left().take(2)) {
+          speech.speak(card.item.term, itemId: card.item.id).ignore();
+          await t.pump();
+          await t.pump();
+          await phone.finished('spoken');
+        }
+        isOnline = false;
+        await open(t, voice: phone, speech: speech);
+        var played = 0;
+        while (text('2 cards for later').evaluate().isEmpty) {
+          await phone.finished('spoken');
+          await tapOn(t, text('I don’t know'));
+          await tapOn(t, text('Next'));
+          played++;
+        }
+        expect(played, lessThanOrEqualTo(3));
+        expect(speech.postponedBecause, SpeechResult.noNetwork);
+        await tapOn(t, text('Next'));
+        // Only what can be heard is left, also after a mistake.
+        while (session.evaluate().isNotEmpty) {
+          expect(text('No internet'), findsNothing);
+          await phone.finished('spoken');
+          final word = store
+              .terms()
+              .entries
+              .firstWhere((e) => phone.played.last.path.contains('/${e.key}-'))
+              .value;
+          final item = store.items(lesson).firstWhere((i) => i.term == word);
+          await tapOn(t, text(item.translations['yy']!));
+          await tapOn(t, text('Next'));
+        }
+        expect(speech.postponedBecause, SpeechResult.noNetwork);
+      });
+
+      testWidgets('without the key recordings go away too', (t) async {
+        final phone = await openWith(t, (_) async => voiceAnswer());
+        final speech = AppScope.of(t.element(session)).speech;
+        await phone.finished('spoken');
+        for (final card in left()) {
+          speech.speak(card.item.term, itemId: card.item.id).ignore();
+          await t.pump();
+          await t.pump();
+          await phone.finished('spoken');
+        }
+        FlutterSecureStorage.setMockInitialValues({});
+        await speech.readCloudKey();
+        await tapOn(t, text('I don’t know'));
+        await tapOn(t, text('Next'));
+        expect(text('No voice on the phone'), findsOneWidget);
+        expect(text('4 cards for later'), findsOneWidget);
+      });
     });
+  });
+
+  group('waiting for the cloud voice', () {
+    late Completer<http.Response> answer;
+    late Speech speech;
+
+    Future<FakePhoneVoice> openWaiting(
+      WidgetTester t,
+      Direction direction, {
+      double width = 393,
+    }) async {
+      FlutterSecureStorage.setMockInitialValues({'voice': 'google key-1'});
+      keep(direction);
+      answer = Completer();
+      final phone = FakePhoneVoice(voices: []);
+      speech = testSpeech(store, respond: (_) => answer.future);
+      await speech.setCloudOn(true);
+      await open(t, voice: phone, speech: speech, width: width);
+      return phone;
+    }
+
+    Future<void> come(WidgetTester t, http.Response response) async {
+      answer.complete(response);
+      for (var i = 0; i < 4; i++) {
+        await t.pump();
+      }
+    }
+
+    final ring = inSession(find.byType(WaitRing));
+
+    testWidgets('a ring and words, but not the word itself', (t) async {
+      final semantics = t.ensureSemantics();
+      final phone = await openWaiting(t, Direction.listen);
+      await t.pump(const Duration(milliseconds: 300));
+      expect(ring, findsOneWidget);
+      final height = t.getSize(find.bySemanticsLabel('Loading the voice'));
+      for (final item in store.items(lesson)) {
+        expect(spokenTexts(t), isNot(contains(item.term)));
+      }
+      await come(t, voiceAnswer());
+      await phone.started();
+      await t.pump();
+      expect(ring, findsNothing);
+      expect(t.getSize(find.bySemanticsLabel('Play again')), height);
+      expect(phone.played, hasLength(1));
+      await phone.finished('spoken');
+      semantics.dispose();
+    });
+
+    for (final width in [320.0, 393.0]) {
+      testWidgets('the reason leaves the word open at $width', (t) async {
+        await openWaiting(t, Direction.recognize, width: width);
+        await t.tap(inSession(find.byType(SpeakButton)));
+        await t.pump();
+        await come(t, http.Response('', 429));
+        final item = asked(t);
+        final reason = t.getRect(text('Gemini limit reached'));
+        final word = t.getRect(text(item.term));
+        expect(reason.overlaps(word), isFalse);
+        expect(reason.top, greaterThan(word.bottom));
+        await t.pump(const Duration(seconds: 30));
+      });
+    }
+
+    testWidgets('a second tap does not start the 4 seconds again', (t) async {
+      await openWaiting(t, Direction.listen);
+      await t.pump(const Duration(seconds: 2));
+      await t.tap(find.bySemanticsLabel('Loading the voice'));
+      await t.pump(const Duration(seconds: 2));
+      await t.pump();
+      await t.pump();
+      expect(text('Gemini did not answer'), findsOneWidget);
+      // The request ends by itself.
+      await t.pump(const Duration(seconds: 30));
+    });
+
+    testWidgets('an answer counts, the late voice sounds after it', (t) async {
+      final phone = await openWaiting(t, Direction.listen);
+      await t.pump(const Duration(milliseconds: 300));
+      await t.tap(text('I don’t know'));
+      await t.pump();
+      expect(ring, findsNothing);
+      expect(text('Here it is'), findsOneWidget);
+      expect(left().where((card) => card.progress.lapsed), hasLength(1));
+      await come(t, voiceAnswer());
+      expect(phone.played, hasLength(1));
+      await phone.finished('spoken');
+    });
+
+    testWidgets('"Next" cancels the late voice', (t) async {
+      final phone = await openWaiting(t, Direction.recognize);
+      await t.tap(inSession(find.byType(SpeakButton)));
+      await t.pump(const Duration(milliseconds: 300));
+      expect(ring, findsOneWidget);
+      await t.tap(text('I don’t know'));
+      await t.pump();
+      expect(ring, findsNothing);
+      await tapOn(t, text('Next'));
+      await come(t, voiceAnswer());
+      expect(phone.played, isEmpty);
+    });
+
+    testWidgets('no reason if it fails after the answer', (t) async {
+      await openWaiting(t, Direction.recognize);
+      await t.tap(inSession(find.byType(SpeakButton)));
+      await t.pump(const Duration(milliseconds: 300));
+      await t.tap(text('I don’t know'));
+      await come(t, http.Response('', 500));
+      expect(find.byType(VoiceReason), findsNothing);
+      // A new tap is an ordinary one.
+      await t.tap(inSession(find.byType(SpeakButton)));
+      for (var i = 0; i < 4; i++) {
+        await t.pump();
+      }
+      expect(find.text('Gemini did not answer'), findsOneWidget);
+      await t.pump(const Duration(seconds: 4));
+      expect(find.text('Gemini did not answer'), findsNothing);
+    });
+
+    for (final (locale, scale) in [
+      ('en', 1.0),
+      ('ru', 1.0),
+      ('ru', 1.5),
+      ('ru', 3.1),
+    ]) {
+      testWidgets('fits, $locale, x$scale', (t) async {
+        await openWaiting(t, Direction.listen, width: 320);
+        t.platformDispatcher
+          ..localesTestValue = [Locale(locale)]
+          ..textScaleFactorTestValue = scale;
+        await t.pump();
+        final before = t.getSize(find.byType(IndexedStack).last);
+        await t.pump(const Duration(milliseconds: 300));
+        expect(ring, findsOneWidget);
+        expect(t.getSize(find.byType(IndexedStack).last), before);
+        // No word is split.
+        final words = t.renderObject<RenderParagraph>(
+          find.descendant(
+            of: text(locale == 'ru' ? 'Загружаем голос' : 'Loading the voice'),
+            matching: find.byType(RichText),
+          ),
+        );
+        expect(
+          words.getMinIntrinsicWidth(double.infinity),
+          lessThanOrEqualTo(words.constraints.maxWidth),
+        );
+        expect(t.takeException(), isNull);
+        await come(t, voiceAnswer());
+        await t.pump(const Duration(seconds: 4));
+        await t.pump();
+      });
+    }
   });
 
   testWidgets('"Next" stops the voice', (t) async {

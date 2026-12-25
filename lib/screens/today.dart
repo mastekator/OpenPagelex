@@ -41,9 +41,8 @@ class TodayScreen extends StatelessWidget {
 
   List<Widget> _content(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    final AppScopeData(:store, :photos, :hasVoice, :speechFailed) = AppScope.of(
-      context,
-    );
+    final AppScopeData(:store, :photos, :hasVoice, :postponedBecause) =
+        AppScope.of(context);
     final lessons = store.lessons();
     if (lessons.isEmpty) {
       return [
@@ -145,7 +144,8 @@ class TodayScreen extends StatelessWidget {
       AppButton(l10n.startReview, onTap: () => startReview(context)),
       for (final text in [
         if (newCount > 0) l10n.newCards(newCount),
-        if (isOnlyListen && speechFailed) l10n.onlyListenLeft,
+        if (postponedBecause case final reason? when isOnlyListen)
+          l10n.onlyListenLeft(reason.name),
       ])
         Padding(
           padding: const EdgeInsets.only(top: Space.s8),

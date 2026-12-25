@@ -150,21 +150,38 @@ class Speech extends ChangeNotifier {
     }
   }
 
-  /// Whether the last word could not be read. An interrupted one says nothing about the voice.
-  bool get hasFailed => _hasFailed;
-  bool _hasFailed = false;
+  /// Whether the cloud voice has read any word that is still in a lesson.
+  bool get hasRecordings => _recordings.isNotEmpty;
+
+  /// Whether a word of a lesson can be played without asking the cloud voice.
+  bool hasRecording(int itemId, String term) =>
+      _recordings.fileOf(itemId, term)?.existsSync() ?? false;
+
+  /// Why the last review put off cards that are only heard. Null if it did not.
+  SpeechResult? get postponedBecause => _postponedBecause;
+  SpeechResult? _postponedBecause;
+  set postponedBecause(SpeechResult? reason) =>
+      _update(() => _postponedBecause = reason);
 
   /// Reads [text] and tells how it ended. [owner] is the route of the screen, see [stop].
   ///
   /// Only a word of a lesson has an [itemId], and only such a word may be sent to the cloud
   /// voice.
-  Future<SpeechResult> speak(String text, {Object? owner, int? itemId}) async {
+  ///
+  /// [onWait] is told that the cloud voice keeps the user waiting, and then that the word sounds.
+  /// If it never does, only the result comes.
+  Future<SpeechResult> speak(
+    String text, {
+    Object? owner,
+    int? itemId,
+    ValueChanged<bool>? onWait,
+  }) async {
     final recording = itemId == null || _hasCloudVoice != true
         ? null
         : _recordings.fileOf(itemId, text);
     if (recording == null && _voice == null) return SpeechResult.noVoice;
     _end(SpeechResult.interrupted);
-    final phrase = _phrase = _Phrase(text, owner);
+    final phrase = _phrase = _Phrase(text, owner, onWait);
     if (recording == null) {
       _speak(phrase);
     } else {
@@ -186,6 +203,8 @@ class Speech extends ChangeNotifier {
       // The previous word would go on sounding while this one is requested.
       _channel.invokeMethod<void>('stop').ignore();
       final key = _cloudKey;
+      // Nothing is requested after a refusal, so there is nothing to wait for.
+      if (key != null && _refusalOf(key) == null) phrase.startWaiting();
       final failure = await _requestOnce(recording, phrase.text).timeout(
         const Duration(seconds: 4),
         onTimeout: () {
@@ -241,11 +260,7 @@ class Speech extends ChangeNotifier {
     // Deleted.
     if (key == null) return SpeechResult.noVoice;
 
-    if (_refusal case (key: final refused, :final failure)
-        when refused == key &&
-            (failure.reason == SpeechResult.wrongKey ||
-                // The clock of the phone may have gone back.
-                _now().difference(failure.at).abs() < limitPause)) {
+    if (_refusalOf(key) case final failure?) {
       _setCloudFailure(key, failure);
       return failure.reason;
     }
@@ -259,6 +274,17 @@ class Speech extends ChangeNotifier {
     _setCloudFailure(key, failure);
     return reason;
   }
+
+  /// Why [key] is not to be used now.
+  CloudFailure? _refusalOf(String key) => switch (_refusal) {
+    (key: final refused, :final failure)
+        when refused == key &&
+            (failure.reason == SpeechResult.wrongKey ||
+                // The clock of the phone may have gone back.
+                _now().difference(failure.at).abs() < limitPause) =>
+      failure,
+    _ => null,
+  };
 
   Future<SpeechResult?> _send(
     File recording,
@@ -320,7 +346,7 @@ class Speech extends ChangeNotifier {
     if (_store.learningLanguage == _language) return;
     _language = _store.learningLanguage;
     stop();
-    _hasFailed = false;
+    postponedBecause = null;
     _setVoice(null, known: false);
     _refresh();
   }
@@ -377,8 +403,13 @@ class Speech extends ChangeNotifier {
 
   /// Notifies only if [change] matters to screens.
   void _update(VoidCallback change) {
-    (bool?, bool?, bool?, CloudFailure?) state() =>
-        (hasVoice, hasSystemVoice, hasCloudVoice, cloudFailure);
+    (bool?, bool?, bool?, CloudFailure?, SpeechResult?) state() => (
+      hasVoice,
+      hasSystemVoice,
+      hasCloudVoice,
+      cloudFailure,
+      postponedBecause,
+    );
     final before = state();
     change();
     if (state() != before) notifyListeners();
@@ -391,6 +422,7 @@ class Speech extends ChangeNotifier {
     if (phrase == null || id != phrase.id) return;
     if (call.method == 'started') {
       phrase.silence?.cancel();
+      phrase.stopWaiting();
       return;
     }
     switch (rest.single! as String) {
@@ -409,22 +441,19 @@ class Speech extends ChangeNotifier {
     if (phrase == null) return;
     _phrase = null;
     phrase.silence?.cancel();
+    phrase.wait?.cancel();
     phrase.result.complete(result);
     // Also connects to the speech engine of Android again.
     if (result == SpeechResult.failed) _refresh();
-    if (result == SpeechResult.interrupted) return;
-    final hasFailed = result != SpeechResult.spoken;
-    if (hasFailed == _hasFailed) return;
-    _hasFailed = hasFailed;
-    notifyListeners();
   }
 }
 
 class _Phrase {
-  _Phrase(this.text, this.owner);
+  _Phrase(this.text, this.owner, this.onWait);
 
   final String text;
   final Object? owner;
+  final ValueChanged<bool>? onWait;
 
   /// Of the last attempt to read it. Null while the cloud voice is asked.
   int? id;
@@ -432,7 +461,16 @@ class _Phrase {
   /// What is being played, null if the voice of the phone reads.
   File? recording;
   final result = Completer<SpeechResult>();
-  Timer? silence;
+  Timer? silence, wait;
+
+  /// A shorter wait is not worth showing.
+  void startWaiting() =>
+      wait = Timer(const Duration(milliseconds: 300), () => onWait?.call(true));
+
+  void stopWaiting() {
+    wait?.cancel();
+    onWait?.call(false);
+  }
 }
 
 /// Stops the voice when its screen is closed or covered by another one. Every navigator needs

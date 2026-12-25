@@ -12,6 +12,7 @@ import 'package:openpagelex/screens/check.dart';
 import 'package:openpagelex/screens/lesson.dart';
 import 'package:openpagelex/screens/lesson_manual.dart';
 import 'package:openpagelex/screens/photos.dart';
+import 'package:openpagelex/speech/speech.dart';
 import 'package:openpagelex/theme/theme.dart';
 import 'package:openpagelex/widgets/app_button.dart';
 import 'package:openpagelex/widgets/empty_state.dart';
@@ -415,6 +416,30 @@ void main() {
     await t.binding.handlePopRoute();
     await t.pumpAndSettle();
     expect(find.text(reason), findsNothing);
+  });
+
+  testWidgets('names the reason of Gemini', (t) async {
+    final store = readyStore()..createLesson('Lesson 1', words(2));
+    for (final card in store.today(canSpeak: true).cards) {
+      if (card.direction == Direction.listen) continue;
+      store.answer(card, correct: true, canSpeak: true);
+    }
+    final phone = FakePhoneVoice();
+    final speech = testSpeech(store);
+    await pumpApp(t, store: store, voice: phone, speech: speech);
+    for (final (reason, part) in [
+      (SpeechResult.noNetwork, 'there was no internet'),
+      (SpeechResult.limit, 'the Gemini limit was reached'),
+      (SpeechResult.wrongKey, 'Google rejected the voice key'),
+      (SpeechResult.noAnswer, 'Gemini did not answer'),
+    ]) {
+      speech.postponedBecause = reason;
+      await t.pumpAndSettle();
+      expect(
+        find.text('Only Listen cards are left: $part last time.'),
+        findsOneWidget,
+      );
+    }
   });
 
   for (final (locale, scale) in [

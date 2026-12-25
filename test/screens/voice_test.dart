@@ -249,12 +249,12 @@ void main() {
       // As after a reinstall on iPhone: nothing was sent before the tap.
       await open(t, stored: {'voice': 'google $_key'});
       expect(isChosen(t, system), isTrue);
-      expect(find.textContaining('recordings Gemini has made'), findsOneWidget);
+      // The key outlives the app, the recordings do not.
+      expect(find.textContaining('recordings Gemini has made'), findsNothing);
       await hear(t);
       expect(sent, isEmpty);
       await tapOn(t, gemini);
       expect((isChosen(t, gemini), isMarked()), (true, true));
-      expect(find.textContaining('recordings Gemini has made'), findsNothing);
       await tapOn(t, system);
       expect((isChosen(t, system), isMarked()), (true, false));
       await hear(t);
@@ -371,6 +371,19 @@ void main() {
       expect(field(t).error, 'Google rejected this key. Paste it again.');
     });
   });
+
+  for (final hasRecording in [true, false]) {
+    testWidgets('turned off, a recording: $hasRecording', (t) async {
+      await open(t, on: true);
+      respond = (_) async => hasRecording ? voiceAnswer() : Response('', 500);
+      await hear(t);
+      final kept = find.textContaining('recordings Gemini has made are kept');
+      expect(kept, findsNothing);
+      await tapOn(t, system);
+      expect(isChosen(t, system), isTrue);
+      expect(kept, hasRecording ? findsOneWidget : findsNothing);
+    });
+  }
 
   group('the last failure', () {
     String note(WidgetTester t) {
