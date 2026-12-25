@@ -62,7 +62,7 @@ class _CropScreenState extends State<CropScreen> {
               ),
               title: l10n.crop,
               showTitle: true,
-              isOnlyTitle: true,
+              readAloud: true,
               trailing: NavButton(
                 l10n.done,
                 strong: true,

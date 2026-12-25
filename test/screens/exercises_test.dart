@@ -120,6 +120,12 @@ void main() {
       for (final row in db.select('SELECT * FROM $table')) row.values,
   ];
 
+  /// [text] is read aloud once, as a heading.
+  void expectHeading(String text) => expect(
+    find.semantics.byLabel(text).evaluate().single,
+    isSemantics(label: text, isHeader: true),
+  );
+
   InkPose pose(WidgetTester t) => t
       .widgetList<Blot>(find.byType(Blot).hitTestable())
       .firstWhere((blot) => blot.who == Ink.blot)
@@ -417,7 +423,29 @@ void main() {
     expect(lessonScreen.hitTestable(), findsOneWidget);
   });
 
+  testWidgets('the result says aloud which exercise it is for', (t) async {
+    final semantics = t.ensureSemantics();
+    await open(t);
+    await tapOn(t, find.text('Spelling'));
+    for (var i = 0; i < 3; i++) {
+      await tapOn(t, find.text('I don’t know'));
+      await next(t);
+    }
+    expectHeading('Spelling');
+    expectHeading('0 of 3 correct');
+
+    await tapOn(t, find.text('Start over'));
+    for (var i = 0; i < 3; i++) {
+      await answer(t, asked().term);
+      await next(t);
+    }
+    expect(find.text('All 3 words correct'), findsOneWidget);
+    expectHeading('Spelling');
+    semantics.dispose();
+  });
+
   testWidgets('no word was played and none can be spelled', (t) async {
+    final semantics = t.ensureSemantics();
     create(const [ItemInput('lumeta')]);
     final phone = await open(t);
     await tapOn(t, find.text('Dictation'));
@@ -425,6 +453,8 @@ void main() {
     await t.pumpAndSettle();
     expect(find.text('Dictation needs a voice'), findsOneWidget);
     expect(find.text('Practice spelling instead'), findsNothing);
+    expectHeading('Dictation');
+    semantics.dispose();
   });
 
   group('the choice:', () {

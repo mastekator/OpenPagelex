@@ -54,7 +54,11 @@ class ExerciseResultScreen extends StatelessWidget {
   Widget _score(BuildContext context, AppLocalizations l10n, int total) {
     final isPerfect = correct == total && skipped.isEmpty;
     return AppPage(
-      bar: NavBar(title: exerciseName(l10n, exercise), showTitle: true),
+      bar: NavBar(
+        title: exerciseName(l10n, exercise),
+        showTitle: true,
+        readAloud: true,
+      ),
       title: isPerfect ? null : l10n.score(correct, total),
       bottom: isPerfect
           ? _Centered(
@@ -121,6 +125,7 @@ class ExerciseResultScreen extends StatelessWidget {
         ),
         title: exerciseName(l10n, exercise),
         showTitle: true,
+        readAloud: true,
       ),
       footer: Column(
         children: [
