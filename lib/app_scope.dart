@@ -112,7 +112,7 @@ class _AppScopeState extends State<AppScope> with WidgetsBindingObserver {
       ai: widget.ai,
       speech: widget.speech,
       hasVoice: widget.speech.hasVoice,
-      speechFailed: widget.speech.hasFailed,
+      postponedBecause: widget.speech.postponedBecause,
       hasSystemVoice: widget.speech.hasSystemVoice,
       phoneReducesMotion: phoneReducesMotion,
       reduceMotion: phoneReducesMotion || _reduceMotion,
@@ -135,7 +135,7 @@ class AppScopeData extends InheritedWidget {
     required this.ai,
     required this.speech,
     required this.hasVoice,
-    required this.speechFailed,
+    required this.postponedBecause,
     required this.hasSystemVoice,
     required this.phoneReducesMotion,
     required this.reduceMotion,
@@ -162,8 +162,8 @@ class AppScopeData extends InheritedWidget {
   /// See [Speech.hasVoice].
   final bool? hasVoice;
 
-  /// See [Speech.hasFailed].
-  final bool speechFailed;
+  /// See [Speech.postponedBecause].
+  final SpeechResult? postponedBecause;
 
   /// See [Speech.hasSystemVoice].
   final bool? hasSystemVoice;
@@ -185,7 +185,7 @@ class AppScopeData extends InheritedWidget {
       ai != oldWidget.ai ||
       speech != oldWidget.speech ||
       hasVoice != oldWidget.hasVoice ||
-      speechFailed != oldWidget.speechFailed ||
+      postponedBecause != oldWidget.postponedBecause ||
       hasSystemVoice != oldWidget.hasSystemVoice ||
       phoneReducesMotion != oldWidget.phoneReducesMotion ||
       reduceMotion != oldWidget.reduceMotion ||

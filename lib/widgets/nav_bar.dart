@@ -4,6 +4,7 @@ import '../l10n/app_localizations.dart';
 import '../theme/theme.dart';
 import 'app_icon.dart';
 import 'pressable.dart';
+import 'wait_ring.dart';
 
 /// One line, always [Sizes.navBar] high, so its text grows only up to 1.5 times.
 class NavBar extends StatelessWidget {
@@ -81,6 +82,7 @@ class NavButton extends StatelessWidget {
     required this.onTap,
   }) : icon = null,
        color = null,
+       isWaiting = false,
        _back = false;
 
   /// Shows only [icon]; [label] is read aloud.
@@ -89,6 +91,7 @@ class NavButton extends StatelessWidget {
     this.label, {
     super.key,
     this.color,
+    this.isWaiting = false,
     required this.onTap,
   }) : strong = false,
        _back = false;
@@ -98,6 +101,7 @@ class NavButton extends StatelessWidget {
     : icon = 'chevron_left',
       color = null,
       strong = false,
+      isWaiting = false,
       onTap = null,
       _back = true;
 
@@ -106,6 +110,9 @@ class NavButton extends StatelessWidget {
 
   /// Of the icon, when it is not on a page.
   final Color? color;
+
+  /// Whether a ring runs around the icon.
+  final bool isWaiting;
 
   /// Bold, for the button that saves.
   final bool strong;
@@ -134,7 +141,16 @@ class NavButton extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            if (icon case final icon?) AppIcon(icon, color: color),
+            if (icon case final icon?)
+              isWaiting
+                  ? WaitRing(
+                      color: color,
+                      child: Transform.scale(
+                        scale: .74,
+                        child: AppIcon(icon, color: color),
+                      ),
+                    )
+                  : AppIcon(icon, color: color),
             if (!iconOnly)
               Flexible(
                 child: Text(
