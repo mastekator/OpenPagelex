@@ -258,10 +258,7 @@ void main() {
     });
 
     testWidgets('in the puddle does not stop it from gathering', (t) async {
-      await show(
-        t,
-        at(0, key: 'a', pose: InkPose.bad, scene: InkScene.bad()),
-      );
+      await show(t, at(0, key: 'a', pose: InkPose.bad, scene: InkScene.bad()));
       await play(t, 200);
       expect(bodyOf(t).pose, InkPose.puddle);
       await t.tap(find.byType(Blot));

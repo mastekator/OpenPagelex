@@ -1,0 +1,407 @@
+import 'package:flutter/cupertino.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:openpagelex/data/models.dart';
+import 'package:openpagelex/data/store.dart';
+import 'package:openpagelex/ink/ink_body.dart';
+import 'package:openpagelex/ink/ink_stage.dart';
+import 'package:openpagelex/screens/review.dart';
+import 'package:openpagelex/widgets/app_button.dart';
+
+import '../helpers.dart';
+
+// Reviews with the motion on. All words are made up.
+void main() {
+  const words = [
+    ItemInput('lumeta', translations: {'yy': 'one'}),
+    ItemInput('sirope', translations: {'yy': 'two'}),
+    ItemInput('dolanu', translations: {'yy': 'three'}),
+    ItemInput('mirako', translations: {'yy': 'four'}),
+  ];
+  const frame = Duration(microseconds: 16667);
+  late Store store;
+
+  setUp(() => store = readyStore()..createLesson('Lesson 1', words));
+
+  final session = find.byType(ReviewScreen);
+  Finder text(String text) =>
+      find.descendant(of: session, matching: find.text(text));
+  final next = find.widgetWithText(AppButton, 'Next');
+  final dontKnow = find.widgetWithText(AppButton, 'I don’t know');
+  Finder blot(Ink who) => find.descendant(
+    of: session,
+    matching: find.byWidgetPredicate((w) => w is Blot && w.who == who),
+  );
+
+  void keep(Direction direction) {
+    for (final card in store.today(canSpeak: true).cards) {
+      if (card.direction != direction) {
+        store.answer(card, correct: true, canSpeak: true);
+      }
+    }
+  }
+
+  InkBody body(WidgetTester t, [Ink who = Ink.blot]) =>
+      t.state<InkStageState>(find.byType(InkStage)).body(who);
+
+  Future<void> play(WidgetTester t, int ms) async {
+    for (var past = Duration.zero; past.inMilliseconds < ms; past += frame) {
+      await t.pump(frame);
+    }
+  }
+
+  /// Where the blue blot is drawn on the phone screen.
+  Offset drawn(WidgetTester t) =>
+      t.getCenter(blot(Ink.blot)) +
+      Offset(body(t).x, body(t).y) * (t.getSize(blot(Ink.blot)).width / 120);
+
+  Future<FakePhoneVoice> open(
+    WidgetTester t, {
+    Direction direction = Direction.recognize,
+    double width = 393,
+    double height = 852,
+    double textScale = 1,
+  }) async {
+    keep(direction);
+    final phone = FakePhoneVoice();
+    await pumpApp(
+      t,
+      store: store,
+      voice: phone,
+      width: width,
+      height: height,
+      textScale: textScale,
+    );
+    await scrollTo(t, find.widgetWithText(AppButton, 'Review'));
+    reduceMotion(t, false);
+    await t.pump();
+    await t.tap(find.widgetWithText(AppButton, 'Review'));
+    await play(t, 900);
+    if (direction == Direction.listen) await phone.started();
+    return phone;
+  }
+
+  /// The options, of which the first [right] or wrong one is taken.
+  Finder option(WidgetTester t, {required bool right}) {
+    final word = words.firstWhere((w) => text(w.term).evaluate().isNotEmpty);
+    final other = words.firstWhere(
+      (w) =>
+          (w == word) == right &&
+          text(w.translations['yy']!).evaluate().isNotEmpty,
+    );
+    return text(other.translations['yy']!);
+  }
+
+  double top(WidgetTester t, String title) => t.getTopLeft(text(title)).dy;
+
+  /// Moves done by the clock of the screen: nothing of it is left after the end.
+  double opacity(WidgetTester t) => t
+      .widgetList<Opacity>(
+        find.descendant(of: session, matching: find.byType(Opacity)),
+      )
+      .map((w) => w.opacity)
+      .reduce((a, b) => a < b ? a : b);
+
+  testWidgets('a mistake: through the puddle to the kind look', (t) async {
+    await open(t);
+    final from = drawn(t);
+    await t.tap(option(t, right: false));
+    await t.pump();
+    await t.pump(frame);
+    expect((drawn(t) - from).distance, lessThan(12), reason: 'no jump');
+    await play(t, 350);
+    expect(body(t).pose, InkPose.puddle);
+    expect(body(t).now.melt, greaterThan(.7));
+    await play(t, 1600);
+    expect(body(t).pose, InkPose.bad);
+    expect(body(t).busy, isFalse);
+  });
+
+  testWidgets('right: drops leave the blots and come back', (t) async {
+    await open(t);
+    await t.tap(option(t, right: true));
+    await play(t, 150);
+    for (final (who, count) in [(Ink.blot, 4), (Ink.pink, 2)]) {
+      expect(body(t, who).drops.where((d) => d.home == null), hasLength(count));
+    }
+    await play(t, 2200);
+    expect(body(t).pose, InkPose.good);
+    expect(body(t).busy, isFalse);
+  });
+
+  testWidgets('"Next" in the middle of a mistake drops the rest', (t) async {
+    await open(t);
+    await t.tap(option(t, right: false));
+    await play(t, 200);
+    await t.tap(next);
+    await play(t, 100);
+    expect(text('Incorrect'), findsNothing);
+    for (var i = 0; i < 30; i++) {
+      await play(t, 50);
+      expect(body(t).pose, InkPose.calm);
+    }
+    expect(body(t).busy, isFalse);
+  });
+
+  testWidgets('closing in the middle of a mistake: the look of Today', (
+    t,
+  ) async {
+    await open(t);
+    await t.tap(option(t, right: false));
+    await play(t, 200);
+    await t.tap(find.bySemanticsLabel('End session'));
+    await play(t, 2500);
+    expect(session, findsNothing);
+    final today = t
+        .widgetList<Blot>(find.byType(Blot))
+        .firstWhere((blot) => blot.who == Ink.blot);
+    expect(body(t).pose, today.pose);
+    expect(body(t).busy, isFalse);
+  });
+
+  testWidgets('the background in the middle of a mistake: the final look', (
+    t,
+  ) async {
+    await open(t);
+    await t.tap(option(t, right: false));
+    await play(t, 200);
+    await t.pump(const Duration(seconds: 5));
+    await t.pump();
+    expect(body(t).pose, InkPose.bad);
+    expect(body(t).now.melt, closeTo(InkPose.bad.melt, .02));
+    expect(opacity(t), 1);
+  });
+
+  testWidgets('everything can be tapped from the first frame', (t) async {
+    await open(t);
+    for (var i = 0; i < 3; i++) {
+      await t.tap(i == 2 ? dontKnow : option(t, right: true));
+      await t.pump();
+      expect(next.hitTestable(), findsOneWidget);
+      await t.tap(next);
+      await t.pump();
+      expect(text(i == 2 ? '3 of 4' : '${i + 2} of 4'), findsOneWidget);
+      expect(dontKnow.hitTestable(), findsOneWidget);
+    }
+  });
+
+  testWidgets('reduced motion in the middle: everything is in its place', (
+    t,
+  ) async {
+    await open(t);
+    await t.tap(option(t, right: false));
+    await play(t, 80);
+    final rising = top(t, 'Incorrect');
+    reduceMotion(t, true);
+    expect(await t.pumpAndSettle(), lessThan(20));
+    final still = top(t, 'Incorrect');
+    expect(still, lessThan(rising));
+
+    reduceMotion(t, false);
+    await t.pump();
+    expect(top(t, 'Incorrect'), still);
+    await t.tap(next);
+    await play(t, 80);
+    expect(opacity(t), lessThan(1));
+    reduceMotion(t, true);
+    await t.pump();
+    expect(opacity(t), 1);
+    await t.pumpAndSettle();
+    expect(body(t).busy, isFalse);
+  });
+
+  for (final (name, width, scale) in [
+    ('393 pt', 393.0, 1.0),
+    ('320 pt, large text', 320.0, 1.5),
+  ]) {
+    testWidgets('the layout is final from the first frame, $name', (t) async {
+      store = readyStore()
+        ..createLesson('Lesson 1', [
+          for (var i = 0; i < 4; i++)
+            ItemInput(
+              '$i${longWord.substring(1)}',
+              translations: {'yy': '$i${longPhrase.substring(1)}'},
+            ),
+        ]);
+      await open(t, width: width, height: 640, textScale: scale);
+      ScrollPosition position() => PrimaryScrollController.of(
+        t.element(find.descendant(of: session, matching: next)),
+      ).position;
+      List<double> layout() => [
+        position().maxScrollExtent,
+        position().pixels,
+        t.getSize(blot(Ink.blot)).width,
+        t.getTopLeft(blot(Ink.blot)).dy,
+      ];
+      await t.tap(dontKnow);
+      await t.pump();
+      await t.pump(frame);
+      await t.pump(frame);
+      final first = layout();
+      await play(t, 2000);
+      expect(layout(), first);
+      expect(t.takeException(), isNull);
+      await t.tap(next);
+      await play(t, 1500);
+      expect(t.takeException(), isNull);
+    });
+  }
+
+  testWidgets('the old panel leaves from where it was', (t) async {
+    final semantics = t.ensureSemantics();
+    await open(t);
+    await t.tap(dontKnow);
+    await play(t, 1500);
+    await t.tap(next);
+    await t.pump();
+    final backdrop = find
+        .descendant(of: session, matching: find.byType(IgnorePointer))
+        .first;
+    final picture = find.descendant(
+      of: backdrop,
+      matching: find.byType(CustomPaint),
+    );
+    expect(t.renderObject(picture), paints..path());
+    expect(find.semantics.byLabel('Here it is').evaluate(), isEmpty);
+    expect(dontKnow.hitTestable(), findsOneWidget);
+    await play(t, 400);
+    expect(t.renderObject(picture), paintsNothing);
+    semantics.dispose();
+  });
+
+  testWidgets('a touch of the blot over the panel', (t) async {
+    await open(t);
+    await t.tap(dontKnow);
+    await play(t, 1500);
+    expect(body(t).busy, isFalse);
+    // The upper part stands out of the panel.
+    await t.tapAt(t.getRect(blot(Ink.blot)).topCenter + const Offset(0, 12));
+    await play(t, 40);
+    expect(body(t).busy, isTrue);
+    await play(t, 1500);
+    expect(body(t).busy, isFalse);
+  });
+
+  testWidgets('the blue blot was off the screen: it grows from below', (
+    t,
+  ) async {
+    await open(t, width: 320, textScale: 1.5);
+    // The narrow screen has no place for it in a question.
+    expect(blot(Ink.blot), findsNothing);
+    await scrollTo(t, dontKnow);
+    await t.tap(dontKnow);
+    await t.pump();
+    await t.pump(frame);
+    expect(body(t).scale, lessThan(.6));
+    expect(body(t).y, greaterThan(40));
+    await play(t, 2500);
+    expect(body(t).busy, isFalse);
+  });
+
+  testWidgets('it was scrolled away: it grows from below too', (t) async {
+    store = readyStore()
+      ..createLesson('Lesson 1', [
+        for (var i = 0; i < 4; i++)
+          ItemInput('word$i', translations: {'yy': '$i $longPhrase'}),
+      ]);
+    await open(t, height: 480);
+    final scroll = PrimaryScrollController.of(t.element(dontKnow));
+    scroll.jumpTo(0);
+    await play(t, 500);
+    // Beyond the lower edge, so nothing draws it.
+    expect(blot(Ink.blot), findsNothing);
+    await t.tap(dontKnow);
+    await t.pump();
+    await t.pump(frame);
+    expect(body(t).scale, lessThan(.6));
+    await play(t, 2000);
+    expect(body(t).busy, isFalse);
+  });
+
+  testWidgets('a long answer scrolled to the end leaves from there', (t) async {
+    store = readyStore(hints: ['yy', 'zz-Aaaa', 'phrase', 'word'])
+      ..createLesson('Lesson 1', [
+        for (var i = 0; i < 4; i++)
+          ItemInput(
+            'word$i',
+            translations: {
+              'yy': 'one $i',
+              for (final code in ['zz-Aaaa', 'phrase', 'word'])
+                code: '$i $longPhrase',
+            },
+            note: longPhrase,
+          ),
+      ]);
+    await open(t, height: 680);
+    await t.tap(dontKnow);
+    await play(t, 1500);
+    final scroll = PrimaryScrollController.of(t.element(next));
+    final opened = scroll.offset;
+    scroll.jumpTo(scroll.position.maxScrollExtent);
+    expect(scroll.offset, greaterThan(opened + 20));
+    await play(t, 500);
+    final from = drawn(t);
+    await t.tap(next);
+    await t.pump();
+    expect(scroll.offset, 0);
+    expect((drawn(t) - from).distance, lessThan(2));
+    await play(t, 2000);
+    expect(body(t).busy, isFalse);
+  });
+
+  testWidgets('answered while the screen opens: nothing flies from Today', (
+    t,
+  ) async {
+    keep(Direction.recognize);
+    await pumpApp(t, store: store, width: 320, height: 852, textScale: 1.5);
+    await scrollTo(t, find.widgetWithText(AppButton, 'Review'));
+    reduceMotion(t, false);
+    await t.pump();
+    await t.tap(find.widgetWithText(AppButton, 'Review'));
+    await play(t, 350);
+    await t.tap(dontKnow);
+    await t.pump();
+    await t.pump(frame);
+    expect(body(t).x, closeTo(0, .01));
+    expect(body(t).y, inInclusiveRange(40, 75));
+    await play(t, 2000);
+    expect(body(t).busy, isFalse);
+  });
+
+  testWidgets('a skipped word of a dictation: no old panel, no blinking of '
+      'the keyboard', (t) async {
+    final phone = FakePhoneVoice();
+    await pumpApp(t, store: store, voice: phone, width: 393, height: 852);
+    await tapOn(t, find.text('Lessons').last);
+    await tapOn(t, find.text('Lesson 1'));
+    await tapOn(t, find.widgetWithText(AppButton, 'Exercises'));
+    reduceMotion(t, false);
+    await t.pump();
+    await t.tap(find.text('Dictation'));
+    await play(t, 900);
+    expect(t.testTextInput.isVisible, isTrue);
+    t.testTextInput.log.clear();
+    await phone.finished('failed');
+    await t.pump();
+    expect(text('1 of 3'), findsOneWidget);
+    expect(opacity(t), lessThan(1), reason: 'the new question comes');
+    expect(
+      t.renderObject(
+        find.descendant(
+          of: find
+              .descendant(of: session, matching: find.byType(IgnorePointer))
+              .first,
+          matching: find.byType(CustomPaint),
+        ),
+      ),
+      paintsNothing,
+    );
+    await play(t, 1500);
+    expect(
+      t.testTextInput.log.map((call) => call.method),
+      isNot(
+        anyOf(contains('TextInput.hide'), contains('TextInput.clearClient')),
+      ),
+    );
+    await phone.finished('spoken');
+  });
+}
