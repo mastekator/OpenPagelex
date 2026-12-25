@@ -16,6 +16,7 @@ import '../widgets/nav_bar.dart';
 import '../widgets/note.dart';
 import '../widgets/row_group.dart';
 import '../widgets/steps.dart';
+import '../widgets/try_save.dart';
 
 class AiSettingsScreen extends StatelessWidget {
   const AiSettingsScreen({super.key, this.back});
@@ -192,8 +193,10 @@ class _ChoiceScreen extends StatelessWidget {
               onTap: () {
                 // A second tap while the screen is closing must not close another one.
                 if (!ModalRoute.of(context)!.isCurrent) return;
-                AppScope.of(context).store.setSetting(setting, value);
-                Navigator.pop(context);
+                final store = AppScope.of(context).store;
+                if (trySave(context, () => store.setSetting(setting, value))) {
+                  Navigator.pop(context);
+                }
               },
             ),
         ],

@@ -16,6 +16,7 @@ import '../widgets/pressable.dart';
 import '../widgets/row_group.dart';
 import '../widgets/speak_button.dart';
 import '../widgets/swipe_to_delete.dart';
+import '../widgets/try_save.dart';
 import '../widgets/word_row.dart';
 import 'photos.dart' show openDraft;
 import 'word_editor.dart';
@@ -54,6 +55,9 @@ class _CheckScreenState extends State<CheckScreen> {
   late final _title = TextEditingController(text: _answer.title)
     ..addListener(_onTitle);
   late String _savedTitle = _answer.title;
+
+  /// The user knows that the title is not saved: not to be told on every letter.
+  bool _isTitleLost = false;
   late final _rows = [for (final word in _answer.words) _Row(word)];
   late Map<String, Lesson> _known = _findKnown();
 
@@ -92,12 +96,19 @@ class _CheckScreenState extends State<CheckScreen> {
       notify: notify,
     );
     _savedTitle = _title.text;
+    _isTitleLost = false;
   }
 
   /// The field also reports every move of the cursor.
   void _onTitle() {
     if (_title.text == _savedTitle) return;
-    _saveDraft([for (final row in _rows) row.word], notify: false);
+    if (!trySave(
+      context,
+      () => _saveDraft([for (final row in _rows) row.word], notify: false),
+      tell: !_isTitleLost,
+    )) {
+      _isTitleLost = true;
+    }
   }
 
   /// The draft goes first: if it cannot be saved, the panel of the word stays open.
@@ -223,13 +234,16 @@ class _CheckScreenState extends State<CheckScreen> {
       for (final row in _rows)
         if (_isIncluded(row)) row.word,
     ];
-    final int id;
-    if (_lesson case final lesson?) {
-      id = lesson.id;
-      _store.addItems(id, words, draftId: widget.draftId);
-    } else {
-      id = _store.createLesson(_title.text, words, draftId: widget.draftId);
-    }
+    late final int id;
+    final isSaved = trySave(context, () {
+      if (_lesson case final lesson?) {
+        id = lesson.id;
+        _store.addItems(id, words, draftId: widget.draftId);
+      } else {
+        id = _store.createLesson(_title.text, words, draftId: widget.draftId);
+      }
+    });
+    if (!isSaved) return;
     Navigator.pop(context);
     widget.onSaved?.call(id);
   }
@@ -246,13 +260,17 @@ class _CheckScreenState extends State<CheckScreen> {
       stay: l10n.keepChecking,
     );
     if (keep == null || !mounted) return;
-    if (keep) {
-      // Again, now for the list of lessons too.
-      _saveDraft([for (final row in _rows) row.word]);
-    } else {
-      _store.deleteDraft(widget.draftId);
-    }
-    Navigator.pop(context);
+    void close() => Navigator.pop(context);
+    final isDone = keep
+        // Again, now for the list of lessons too.
+        ? trySave(context, () => _saveDraft([for (final r in _rows) r.word]))
+        // The draft stays in the list if it cannot be deleted. The user can still leave.
+        : trySave(
+            context,
+            () => _store.deleteDraft(widget.draftId),
+            onClosed: close,
+          );
+    if (isDone) close();
   }
 
   /// Otherwise it comes back for the name after every word.
@@ -283,7 +301,7 @@ class _CheckScreenState extends State<CheckScreen> {
       // The panel of the word has a button for it.
       isOneButton: false,
       confirm: () => _confirmRemoval(word),
-      onDelete: () => _remove(row),
+      onDelete: () => trySave(context, () => _remove(row)),
       child: WordRow(
         word,
         isOff: !isIncluded,
@@ -298,7 +316,7 @@ class _CheckScreenState extends State<CheckScreen> {
             ? Pressable(
                 label: l10n.addAnyway,
                 toggled: isIncluded,
-                onTap: () => _toggle(row),
+                onTap: () => trySave(context, () => _toggle(row)),
                 child: SizedBox(
                   height: Sizes.touch,
                   child: Center(child: AppSwitch(isIncluded)),

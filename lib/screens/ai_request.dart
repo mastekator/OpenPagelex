@@ -17,6 +17,7 @@ import '../widgets/dialogs.dart';
 import '../widgets/nav_bar.dart';
 import '../widgets/note.dart';
 import '../widgets/steps.dart';
+import '../widgets/try_save.dart';
 import 'ai_settings.dart';
 
 enum _Problem {
@@ -112,9 +113,11 @@ class _AiRequestScreenState<T extends Object>
     setState(() => _hasKey = key != null);
     if (key == null || store.setting(Setting.aiNoticeSeen) != null) return;
     final agreed = await _showNotice();
+    if (!mounted) return;
     if (agreed) {
-      store.setSetting(Setting.aiNoticeSeen, '1');
-    } else if (mounted) {
+      // If it is not saved, the notice only comes again next time.
+      trySave(context, () => store.setSetting(Setting.aiNoticeSeen, '1'));
+    } else {
       Navigator.pop(context);
     }
   }

@@ -601,6 +601,8 @@
   "addKey": "Add a key",
   "noSpace": "Not enough space on the phone",
   "noSpaceText": "Free up some space and try again.",
+  "changeNotSaved": "The change could not be saved",
+  "changeNotSavedText": "Try again.",
   "wordsNotSaved": "The words could not be saved",
   "wordsStayHere": "The words are found, but not saved yet. Do not close this screen.",
   "checkWords": "Check the words",

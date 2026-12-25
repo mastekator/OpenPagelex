@@ -48,8 +48,8 @@ final testLanguages = Languages([
 DateTime testNow() => DateTime(2030);
 
 /// An empty store, before the first run.
-Store newStore({DateTime Function() now = testNow}) {
-  final store = Store(sqlite3.openInMemory(), now: now);
+Store newStore({DateTime Function() now = testNow, Database? db}) {
+  final store = Store(db ?? sqlite3.openInMemory(), now: now);
   addTearDown(store.dispose);
   return store;
 }
@@ -58,7 +58,8 @@ Store newStore({DateTime Function() now = testNow}) {
 Store readyStore({
   List<String> hints = const ['yy'],
   DateTime Function() now = testNow,
-}) => newStore(now: now)..setUpLanguages(learning: 'xx', hints: hints);
+  Database? db,
+}) => newStore(now: now, db: db)..setUpLanguages(learning: 'xx', hints: hints);
 
 /// An empty folder that is deleted after the test.
 Directory newFolder() {
@@ -146,6 +147,39 @@ class FakePicker extends Fake implements ImagePicker {
   @override
   Future<LostDataResponse> retrieveLostData() async =>
       LostDataResponse(file: lost?.last, files: lost, type: RetrieveType.image);
+}
+
+/// Every change in [db] fails until [repair]: for lack of space, or for another reason if it is
+/// [broken].
+void fillDatabase(Database db, {bool broken = false}) {
+  db.execute('CREATE TABLE IF NOT EXISTS ballast (a)');
+  final tables = db.select(
+    "SELECT name FROM sqlite_schema WHERE type = 'table' "
+    "AND name <> 'ballast' AND name NOT LIKE 'sqlite_%'",
+  );
+  for (final row in tables) {
+    for (final change in ['INSERT', 'UPDATE', 'DELETE']) {
+      db.execute(
+        'CREATE TEMP TRIGGER "full ${row['name']} $change" '
+        'BEFORE $change ON main."${row['name']}" BEGIN '
+        '${broken ? "SELECT RAISE(ABORT, 'broken')" : 'INSERT INTO ballast VALUES (zeroblob(1000000))'}; '
+        'END',
+      );
+    }
+  }
+  if (broken) return;
+  final pages = db.select('PRAGMA page_count').single.values.single;
+  db.execute('PRAGMA max_page_count = $pages');
+}
+
+/// Undoes [fillDatabase].
+void repair(Database db) {
+  for (final row in db.select(
+    "SELECT name FROM sqlite_temp_schema WHERE type = 'trigger'",
+  )) {
+    db.execute('DROP TRIGGER temp."${row['name']}"');
+  }
+  db.execute('PRAGMA max_page_count = 100000');
 }
 
 /// Until the end of the test the phone has no space for prepared photos.

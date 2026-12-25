@@ -8,6 +8,7 @@ import '../widgets/app_page.dart';
 import '../widgets/app_page_route.dart';
 import '../widgets/language_list.dart';
 import '../widgets/nav_bar.dart';
+import '../widgets/try_save.dart';
 import 'ai_settings.dart';
 import 'language_settings.dart';
 
@@ -119,7 +120,10 @@ class _StartHintsState extends State<_StartHints> {
           ),
         AddLanguageButton(
           taken: [widget.learning, ...hints],
-          onPick: (code) => setState(() => hints.add(code)),
+          onPick: (code) {
+            setState(() => hints.add(code));
+            return true;
+          },
         ),
       ],
     );
@@ -136,9 +140,11 @@ class _StartKey extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    void finish() =>
-        AppScope.of(context).store
-            .setUpLanguages(learning: learning, hints: hints);
+    final store = AppScope.of(context).store;
+    void finish() => trySave(
+      context,
+      () => store.setUpLanguages(learning: learning, hints: hints),
+    );
     return AiForm(
       builder: (context, editor, form) {
         final isReady = (editor.hasSaved ?? false) && !editor.hasNew;

@@ -14,6 +14,7 @@ import '../widgets/language_text.dart';
 import '../widgets/nav_bar.dart';
 import '../widgets/row_group.dart';
 import '../widgets/speak_button.dart';
+import '../widgets/try_save.dart';
 import 'exercises.dart';
 import 'photos.dart';
 import 'review.dart';
@@ -148,8 +149,9 @@ class _LessonScreenState extends State<LessonScreen> {
   Future<void> _delete(Lesson lesson) async {
     final store = AppScope.of(context).store;
     if (!await confirmDeleteLesson(context, lesson) || !mounted) return;
-    store.deleteLesson(lesson.id);
-    Navigator.pop(context);
+    if (trySave(context, () => store.deleteLesson(lesson.id))) {
+      Navigator.pop(context);
+    }
   }
 
   @override
@@ -248,8 +250,9 @@ class _RenameFormState extends State<_RenameForm> {
   }
 
   void _save() {
-    widget.onSave(_title.text);
-    Navigator.pop(context);
+    if (trySave(context, () => widget.onSave(_title.text))) {
+      Navigator.pop(context);
+    }
   }
 
   @override

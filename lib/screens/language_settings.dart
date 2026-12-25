@@ -12,6 +12,7 @@ import '../widgets/dialogs.dart';
 import '../widgets/language_list.dart';
 import '../widgets/nav_bar.dart';
 import '../widgets/row_group.dart';
+import '../widgets/try_save.dart';
 
 /// Opened only while there are no lessons; closes if one has appeared since.
 class LearningLanguageScreen extends StatelessWidget {
@@ -33,7 +34,7 @@ class LearningLanguageScreen extends StatelessWidget {
             hidden: store.hintLanguages,
             // A lesson may appear while this list stays open on its tab.
             onPick: (code) => store.canChangeLearningLanguage
-                ? store.setLearningLanguage(code)
+                ? trySave(context, () => store.setLearningLanguage(code))
                 : Navigator.pop(context),
           ),
         ],
@@ -55,7 +56,8 @@ class HintLanguagesScreen extends StatelessWidget {
       text: l10n.removeText(name),
       action: l10n.remove,
     );
-    if (confirmed) store.removeHintLanguage(language.code);
+    if (!confirmed || !context.mounted) return;
+    trySave(context, () => store.removeHintLanguage(language.code));
   }
 
   @override
@@ -73,7 +75,8 @@ class HintLanguagesScreen extends StatelessWidget {
           children: [
             HintLanguageRows(
               codes: hints,
-              onReorder: store.reorderHintLanguages,
+              onReorder: (codes) =>
+                  trySave(context, () => store.reorderHintLanguages(codes)),
               onRemove: (language) => _remove(context, language),
             ),
             const SizedBox(height: Space.s8),
@@ -83,7 +86,8 @@ class HintLanguagesScreen extends StatelessWidget {
             ),
             AddLanguageButton(
               taken: [?store.learningLanguage, ...hints],
-              onPick: store.addHintLanguage,
+              onPick: (code) =>
+                  trySave(context, () => store.addHintLanguage(code)),
             ),
           ],
         );
@@ -101,7 +105,9 @@ class AddLanguageButton extends StatelessWidget {
   });
 
   final List<String> taken;
-  final ValueChanged<String> onPick;
+
+  /// Returns whether it worked. If not, the list stays open.
+  final bool Function(String code) onPick;
 
   @override
   Widget build(BuildContext context) {
@@ -126,8 +132,7 @@ class AddLanguageButton extends StatelessWidget {
                 onPick: (code) {
                   // A second tap while the screen is closing must not add another one.
                   if (!ModalRoute.of(context)!.isCurrent) return;
-                  Navigator.pop(context);
-                  onPick(code);
+                  if (onPick(code)) Navigator.pop(context);
                 },
               ),
             ],
@@ -162,8 +167,10 @@ class AppLanguageScreen extends StatelessWidget {
                 AppRow(
                   code == null ? l10n.asInSystem : languages[code].label,
                   selected: code == store.setting(Setting.interfaceLanguage),
-                  onTap: () =>
-                      store.setSetting(Setting.interfaceLanguage, code),
+                  onTap: () => trySave(
+                    context,
+                    () => store.setSetting(Setting.interfaceLanguage, code),
+                  ),
                 ),
             ],
           ),

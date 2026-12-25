@@ -14,6 +14,7 @@ import '../widgets/empty_state.dart';
 import '../widgets/nav_bar.dart';
 import '../widgets/row_group.dart';
 import '../widgets/swipe_to_delete.dart';
+import '../widgets/try_save.dart';
 import 'lesson.dart';
 import 'lesson_manual.dart';
 import 'photos.dart';
@@ -85,7 +86,8 @@ class LessonsScreen extends StatelessWidget {
                           ].join(' '),
                     action: l10n.delete,
                   ),
-                  onDelete: () => store.deleteDraft(draft.id),
+                  onDelete: () =>
+                      trySave(context, () => store.deleteDraft(draft.id)),
                   child: RowGroup(
                     children: [
                       AppRow(
@@ -124,7 +126,8 @@ class LessonsScreen extends StatelessWidget {
                   key: ValueKey(lesson.id),
                   radius: Radii.blobbyCard,
                   confirm: () => confirmDeleteLesson(context, lesson),
-                  onDelete: () => store.deleteLesson(lesson.id),
+                  onDelete: () =>
+                      trySave(context, () => store.deleteLesson(lesson.id)),
                   child: _LessonCard(
                     lesson,
                     onTap: () => _open(context, lesson.id),

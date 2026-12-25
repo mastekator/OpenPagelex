@@ -7,6 +7,8 @@ import 'package:openpagelex/data/store.dart';
 import 'package:openpagelex/study/schedule.dart';
 import 'package:sqlite3/sqlite3.dart';
 
+import '../helpers.dart' show fillDatabase, repair;
+
 // All words are made up.
 void main() {
   late Database db;
@@ -309,6 +311,19 @@ void main() {
       expect(row(first), before);
       expect(count('answer'), 0);
       expect(notifications, 0);
+    });
+
+    test('is not lost silently when the phone is full', () {
+      store.createLesson('One', words(2));
+      final first = today().first;
+      final before = row(first);
+      fillDatabase(db);
+      expect(() => answer(first), throwsA(isA<SqliteException>()));
+      expect(row(first), before);
+      expect(count('answer'), 0);
+      repair(db);
+      answer(first);
+      expect(count('answer'), 1);
     });
 
     test('survives a restart: a mistake is still there to review', () {

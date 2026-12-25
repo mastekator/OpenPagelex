@@ -10,6 +10,7 @@ import 'package:openpagelex/screens/crop.dart';
 import 'package:openpagelex/screens/lesson.dart';
 import 'package:openpagelex/screens/photos.dart';
 import 'package:openpagelex/theme/theme.dart';
+import 'package:openpagelex/widgets/app_button.dart';
 
 import '../helpers.dart';
 
@@ -248,6 +249,50 @@ void main() {
       expect(find.bySemanticsLabel('Delete photo 2'), findsOneWidget);
       expect(find.byType(RawImage), findsOneWidget);
     });
+  });
+
+  testWidgets('a photo is prepared again when the user is back with space', (
+    t,
+  ) async {
+    setUpDraft(t);
+    Future<void> leaveAndReturn() async {
+      const away = [
+        AppLifecycleState.inactive,
+        AppLifecycleState.hidden,
+        AppLifecycleState.paused,
+      ];
+      [
+        ...away,
+        ...away.reversed.skip(1),
+        AppLifecycleState.resumed,
+      ].forEach(t.binding.handleAppLifecycleStateChanged);
+      await settlePhotos(t);
+    }
+
+    bool canGoOn() =>
+        t.widget<AppButton>(find.widgetWithText(AppButton, 'Next')).onTap !=
+        null;
+    final message = find.text('Not enough space on the phone');
+
+    await open(t);
+    fillDisk();
+    take(1);
+    await start(t, 'Take a photo');
+    expect(message, findsOneWidget);
+
+    await leaveAndReturn();
+    expect(message, findsOneWidget, reason: 'not a second one over the first');
+    await tapOn(t, find.text('OK'));
+    expect(message, findsNothing);
+    expect(canGoOn(), isFalse);
+
+    await leaveAndReturn();
+    expect(message, findsOneWidget);
+    IOOverrides.global = null;
+    await leaveAndReturn();
+    await tapOn(t, find.text('OK'));
+    expect(find.byType(RawImage), findsOneWidget);
+    expect(canGoOn(), isTrue);
   });
 
   testWidgets('a file that is not a photo is explained and dropped', (t) async {
