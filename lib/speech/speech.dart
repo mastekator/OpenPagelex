@@ -28,6 +28,9 @@ enum SpeechResult {
   noAnswer,
 }
 
+/// Why the cloud voice has not read a word, and when it was.
+typedef CloudFailure = ({SpeechResult reason, DateTime at});
+
 /// Reads words of the learning language aloud. One word at a time: a new one interrupts the
 /// previous one.
 ///
@@ -49,15 +52,18 @@ class Speech extends ChangeNotifier {
       onHide: stop,
       onShow: () {
         _refresh();
-        _readCloud();
+        readCloudKey();
       },
     );
     _store.addListener(_onStore);
     _onStore();
-    _readCloud();
+    readCloudKey();
   }
 
   static const _channel = MethodChannel('openpagelex/speech');
+
+  /// How long the provider is left alone after it has said the limit is used up.
+  static const limitPause = Duration(minutes: 15);
 
   final Store _store;
   final Languages _languages;
@@ -75,7 +81,7 @@ class Speech extends ChangeNotifier {
 
   /// Whether words of lessons can be read aloud. Null means it is not known yet: do not count
   /// the cards of the day until it is.
-  bool? get hasVoice => switch ((_hasSystemVoice, _hasCloud)) {
+  bool? get hasVoice => switch ((_hasSystemVoice, _hasCloudVoice)) {
     (true, _) || (_, true) => true,
     (null, _) || (_, null) => null,
     _ => false,
@@ -86,37 +92,62 @@ class Speech extends ChangeNotifier {
   bool? _hasSystemVoice;
 
   /// Whether the cloud voice is turned on, with a key and a consent. Null until the key is read.
-  bool? _hasCloud;
+  bool? get hasCloudVoice => _hasCloudVoice;
+  bool? _hasCloudVoice;
   int _lastCloudRead = 0;
 
-  /// Why the cloud voice has not read the last word it was asked for, null if it has.
-  SpeechResult? get cloudFailure => _cloudFailure;
-  SpeechResult? _cloudFailure;
+  /// The last key of the cloud voice. Stays when the voice is turned off.
+  String? _cloudKey;
+
+  /// Of the last word the cloud voice was asked for, null if it has read it or is off.
+  CloudFailure? get cloudFailure =>
+      _hasCloudVoice ?? false ? _cloudFailure : null;
+  CloudFailure? _cloudFailure;
 
   /// Requests on their way by the path of the recording.
   final _requests = <String, Future<SpeechResult?>>{};
 
-  /// The provider is left alone for a while after it has said the limit is used up.
-  DateTime? _limitedAt;
+  /// The limit is used up or the key is wrong. The key is here so that a new one works at once.
+  ({String key, CloudFailure failure})? _refusal;
 
-  /// The key itself, so that a new one works at once.
-  String? _rejectedKey;
+  /// Whether the user has chosen the cloud voice. Not read from the phone every time: it has to
+  /// stay off even if the phone cannot save that.
+  late bool _isCloudOn = _recordings.isOn;
 
-  /// Whether the user has chosen the cloud voice.
-  bool get isCloudOn => _recordings.isOn;
-
-  /// Call it also after the key has changed. Turning the voice off keeps the recordings.
+  /// Turning the voice off keeps the recordings. Throws if the phone cannot save the choice.
   Future<void> setCloudOn(bool value) {
-    _recordings.isOn = value;
-    _setCloudFailure(null);
-    return _readCloud();
+    if (value) _recordings.isOn = true;
+    _isCloudOn = value;
+    final done = readCloudKey();
+    // The last step: nothing is sent any more even if it fails.
+    if (!value) _recordings.isOn = false;
+    return done;
   }
 
-  Future<void> _readCloud() async {
+  /// To be called after the key has changed.
+  Future<void> readCloudKey() async {
     final read = ++_lastCloudRead;
-    var hasCloud = isCloudOn;
-    if (hasCloud) hasCloud = await _keys.readVoice(voiceProvider) != null;
-    if (read == _lastCloudRead) _update(() => _hasCloud = hasCloud);
+    final key = _isCloudOn ? await _keys.readVoice(voiceProvider) : null;
+    if (read == _lastCloudRead) _setCloudKey(key);
+  }
+
+  void _setCloudKey(String? key) => _update(() {
+    _hasCloudVoice = key != null;
+    if (key == null || key == _cloudKey) return;
+    _cloudKey = key;
+    _cloudFailure = null;
+  });
+
+  /// Completes if the provider accepts [key], throws an [AiException] otherwise.
+  Future<void> checkCloudKey(String key, {Future<void>? cancel}) async {
+    key = key.trim();
+    await checkVoiceKey(_client, key, cancel: cancel);
+    // The pause after the limit stays: this request does not touch the limit.
+    if (_refusal case (key: final refused, :final failure)
+        when refused == key && failure.reason == SpeechResult.wrongKey) {
+      _refusal = null;
+      if (key == _cloudKey) _update(() => _cloudFailure = null);
+    }
   }
 
   /// Whether the last word could not be read. An interrupted one says nothing about the voice.
@@ -128,7 +159,7 @@ class Speech extends ChangeNotifier {
   /// Only a word of a lesson has an [itemId], and only such a word may be sent to the cloud
   /// voice.
   Future<SpeechResult> speak(String text, {Object? owner, int? itemId}) async {
-    final recording = itemId == null || _hasCloud != true
+    final recording = itemId == null || _hasCloudVoice != true
         ? null
         : _recordings.fileOf(itemId, text);
     if (recording == null && _voice == null) return SpeechResult.noVoice;
@@ -154,10 +185,11 @@ class Speech extends ChangeNotifier {
     if (!recording.existsSync()) {
       // The previous word would go on sounding while this one is requested.
       _channel.invokeMethod<void>('stop').ignore();
+      final key = _cloudKey;
       final failure = await _requestOnce(recording, phrase.text).timeout(
         const Duration(seconds: 4),
         onTimeout: () {
-          _setCloudFailure(SpeechResult.noAnswer);
+          _setCloudFailure(key, (reason: SpeechResult.noAnswer, at: _now()));
           return SpeechResult.noAnswer;
         },
       );
@@ -203,23 +235,29 @@ class Speech extends ChangeNotifier {
   Future<SpeechResult?> _request(File recording, String word) async {
     final language = _languages[_language!];
     final key = await _keys.readVoice(voiceProvider);
-    // Turned off, or the key was deleted.
-    if (key == null) _update(() => _hasCloud = false);
-    if (key == null || _hasCloud != true) return SpeechResult.noVoice;
+    // Turned off meanwhile.
+    if (_hasCloudVoice != true) return SpeechResult.noVoice;
+    _setCloudKey(key);
+    // Deleted.
+    if (key == null) return SpeechResult.noVoice;
 
-    final SpeechResult? failure;
-    final limitedAt = _limitedAt;
-    if (key == _rejectedKey) {
-      failure = SpeechResult.wrongKey;
-    } else if (limitedAt != null &&
-        // The clock of the phone may have gone back.
-        _now().difference(limitedAt).abs() < const Duration(minutes: 15)) {
-      failure = SpeechResult.limit;
-    } else {
-      failure = await _send(recording, word, language, key);
+    if (_refusal case (key: final refused, :final failure)
+        when refused == key &&
+            (failure.reason == SpeechResult.wrongKey ||
+                // The clock of the phone may have gone back.
+                _now().difference(failure.at).abs() < limitPause)) {
+      _setCloudFailure(key, failure);
+      return failure.reason;
     }
-    _setCloudFailure(failure);
-    return failure;
+    final reason = await _send(recording, word, language, key);
+    final failure = reason == null ? null : (reason: reason, at: _now());
+    if (failure != null &&
+        key == _cloudKey &&
+        (reason == SpeechResult.limit || reason == SpeechResult.wrongKey)) {
+      _refusal = (key: key, failure: failure);
+    }
+    _setCloudFailure(key, failure);
+    return reason;
   }
 
   Future<SpeechResult?> _send(
@@ -238,25 +276,20 @@ class Speech extends ChangeNotifier {
       _recordings.save(recording, wav);
       return null;
     } on AiException catch (error) {
-      switch (error.failure) {
-        case AiFailure.noNetwork:
-          return SpeechResult.noNetwork;
-        case AiFailure.limit:
-          _limitedAt = _now();
-          return SpeechResult.limit;
-        case AiFailure.wrongKey:
-          _rejectedKey = key;
-          return SpeechResult.wrongKey;
-        case AiFailure.noAnswer || AiFailure.noKey || AiFailure.cancelled:
-          return SpeechResult.noAnswer;
-      }
+      return switch (error.failure) {
+        AiFailure.noNetwork => SpeechResult.noNetwork,
+        AiFailure.limit => SpeechResult.limit,
+        AiFailure.wrongKey => SpeechResult.wrongKey,
+        AiFailure.noAnswer ||
+        AiFailure.noKey ||
+        AiFailure.cancelled => SpeechResult.noAnswer,
+      };
     }
   }
 
-  void _setCloudFailure(SpeechResult? failure) {
-    if (failure == _cloudFailure) return;
-    _cloudFailure = failure;
-    notifyListeners();
+  /// An answer to an old [key] says nothing about the new one.
+  void _setCloudFailure(String? key, CloudFailure? failure) {
+    if (key == _cloudKey) _update(() => _cloudFailure = failure);
   }
 
   /// With an [owner] stops only what that screen has started: the next screen may be speaking
@@ -344,9 +377,11 @@ class Speech extends ChangeNotifier {
 
   /// Notifies only if [change] matters to screens.
   void _update(VoidCallback change) {
-    final before = (hasVoice, hasSystemVoice);
+    (bool?, bool?, bool?, CloudFailure?) state() =>
+        (hasVoice, hasSystemVoice, hasCloudVoice, cloudFailure);
+    final before = state();
     change();
-    if ((hasVoice, hasSystemVoice) != before) notifyListeners();
+    if (state() != before) notifyListeners();
   }
 
   Future<void> _onEvent(MethodCall call) async {

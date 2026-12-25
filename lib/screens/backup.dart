@@ -1,7 +1,6 @@
 import 'dart:async';
 
 import 'package:flutter/cupertino.dart';
-import 'package:intl/intl.dart';
 
 import '../app_scope.dart';
 import '../data/backup.dart';
@@ -12,7 +11,8 @@ import '../l10n/app_localizations.dart';
 import '../study/schedule.dart';
 import '../theme/theme.dart';
 import '../widgets/app_button.dart';
-import '../widgets/app_icon.dart';
+import '../widgets/contents_list.dart';
+import '../widgets/date_text.dart';
 import '../widgets/dialogs.dart';
 import '../widgets/note.dart';
 import '../widgets/row_group.dart';
@@ -190,18 +190,9 @@ Future<T> _wait<T>(BuildContext context, Future<T> work) async {
 
 String _lastCopy(BuildContext context, DateTime at, int today) {
   final l10n = AppLocalizations.of(context);
-  if (dayNumber(at) != today) return l10n.lastCopy(_date(context, at));
-  final time = MediaQuery.alwaysUse24HourFormatOf(context)
-      ? DateFormat.Hm(l10n.localeName)
-      : DateFormat.jm(l10n.localeName);
-  return l10n.lastCopyToday(time.format(at));
+  if (dayNumber(at) != today) return l10n.lastCopy(dateText(context, at));
+  return l10n.lastCopyToday(timeText(context, at));
 }
-
-/// Without the Russian "г." after the year: a sentence may end here.
-String _date(BuildContext context, DateTime at) =>
-    DateFormat.yMMMMd(AppLocalizations.of(context).localeName)
-        .format(at)
-        .replaceFirst(RegExp(r'\sг\.$'), '');
 
 /// Says what is in the file. True is to share it, false is to save it, null is neither.
 Future<bool?> _showExport(BuildContext context) {
@@ -212,14 +203,14 @@ Future<bool?> _showExport(BuildContext context) {
     builder: (context) => AppSheet(
       title: l10n.saveCopy,
       children: [
-        _Contents(l10n.inFile, included: true, [
-          l10n.inFileLessons,
-          l10n.inFileProgress,
-          l10n.inFileSettings,
+        ContentsList(l10n.inFile, included: true, [
+          Text(l10n.inFileLessons),
+          Text(l10n.inFileProgress),
+          Text(l10n.inFileSettings),
         ]),
-        _Contents(l10n.notInFile, included: false, [
-          l10n.notInFileKeys,
-          l10n.notInFilePhotos,
+        ContentsList(l10n.notInFile, included: false, [
+          Text(l10n.notInFileKeys),
+          Text(l10n.notInFilePhotos),
         ]),
         Padding(
           padding: const EdgeInsets.symmetric(vertical: Space.s8),
@@ -251,43 +242,6 @@ Future<bool?> _showExport(BuildContext context) {
   );
 }
 
-class _Contents extends StatelessWidget {
-  const _Contents(this.title, this.lines, {required this.included});
-
-  final String title;
-  final List<String> lines;
-  final bool included;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = AppTheme.of(context);
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      spacing: Space.s4,
-      children: [
-        Semantics(header: true, child: Text(title, style: AppText.headline)),
-        for (final line in lines)
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            spacing: Space.s8,
-            children: [
-              AppIcon(
-                included ? 'ok' : 'close',
-                color: included ? c.link : c.ink2,
-              ),
-              Expanded(
-                child: Text(
-                  line,
-                  style: AppText.body.copyWith(color: included ? null : c.ink2),
-                ),
-              ),
-            ],
-          ),
-      ],
-    );
-  }
-}
-
 /// True is to replace, false is to save a copy first, null is neither.
 Future<bool?> _showReplace(
   BuildContext context,
@@ -313,7 +267,7 @@ Future<bool?> _showReplace(
           children: [
             AppRow(
               l10n.copyMade,
-              value: _date(context, chosen.createdAt.toLocal()),
+              value: dateText(context, chosen.createdAt.toLocal()),
             ),
             const Hairline(),
             AppRow(l10n.lessons, value: '${chosen.lessons}'),

@@ -3,14 +3,18 @@ import 'package:flutter/widgets.dart';
 import '../theme/theme.dart';
 import 'app_icon.dart';
 
-/// Colored plate with an icon. Good news is read aloud as soon as it appears.
+/// Colored plate with an icon. Good news and failures are read aloud as soon as they appear.
 class Note extends StatelessWidget {
-  const Note.good(this.text, {super.key}) : _icon = 'ok';
-  const Note.warning(this.text, {super.key}) : _icon = 'warn';
-  const Note.calm(this.text, {super.key}) : _icon = 'calm';
+  const Note.good(this.text, {super.key}) : _icon = 'ok', failure = null;
+  const Note.warning(this.text, {super.key}) : _icon = 'warn', failure = null;
+  const Note.failure(String this.failure, this.text, {super.key})
+    : _icon = 'warn';
+  const Note.calm(this.text, {super.key}) : _icon = 'calm', failure = null;
 
-  const Note.book(this.text, {super.key}) : _icon = 'book';
+  const Note.book(this.text, {super.key}) : _icon = 'book', failure = null;
 
+  /// What has happened, in bold before the [text].
+  final String? failure;
   final String text;
   final String _icon;
 
@@ -24,7 +28,7 @@ class Note extends StatelessWidget {
     };
     return Semantics(
       container: true,
-      liveRegion: _icon == 'ok',
+      liveRegion: _icon == 'ok' || failure != null,
       child: Container(
         padding: const EdgeInsets.all(Space.s12),
         decoration: BoxDecoration(
@@ -37,7 +41,19 @@ class Note extends StatelessWidget {
           children: [
             AppIcon(_icon, color: color),
             Expanded(
-              child: Text(text, style: AppText.sub.copyWith(color: color)),
+              child: Text.rich(
+                TextSpan(
+                  children: [
+                    if (failure case final failure?)
+                      TextSpan(
+                        text: '$failure ',
+                        style: const TextStyle(fontWeight: FontWeight.w600),
+                      ),
+                    TextSpan(text: text),
+                  ],
+                ),
+                style: AppText.sub.copyWith(color: color),
+              ),
             ),
           ],
         ),
