@@ -12,6 +12,7 @@ import 'package:openpagelex/screens/no_voice.dart';
 import 'package:openpagelex/speech/speech.dart';
 import 'package:openpagelex/widgets/app_button.dart';
 import 'package:openpagelex/widgets/app_field.dart';
+import 'package:openpagelex/widgets/app_icon.dart';
 import 'package:openpagelex/widgets/speak_button.dart';
 
 import '../helpers.dart';
@@ -182,7 +183,7 @@ void main() {
   });
 
   group('the tip about audio', () {
-    final tip = find.text('Audio is off. How to turn it on');
+    final tip = find.text('How to turn it on');
     Finder hide() => find.bySemanticsLabel('Hide this tip');
     late Store store;
     late FakePhoneVoice phone;
@@ -203,6 +204,7 @@ void main() {
     testWidgets('is two buttons, and closing it is for good', (t) async {
       final semantics = t.ensureSemantics();
       await open(t);
+      expect(t.getSemantics(tip).label, 'Audio is off\nHow to turn it on');
       for (final button in [tip, hide()]) {
         expect(
           t.getSemantics(button),
@@ -266,24 +268,30 @@ void main() {
       expect(tip, findsNothing);
     });
 
-    for (final locale in ['en', 'ru']) {
-      testWidgets('fits, $locale, text x3', (t) async {
-        t.platformDispatcher.localesTestValue = [Locale(locale)];
-        await pumpApp(
-          t,
-          store: store,
-          voice: phone,
-          home: LessonScreen(store.lessons().first.id),
-          textScale: 3,
-        );
-        final text = find.text(
-          locale == 'en'
-              ? 'Audio is off. How to turn it on'
-              : 'Озвучка выключена. Как включить',
-        );
-        await scrollTo(t, text);
-        expect(text.hitTestable(), findsOneWidget);
-      });
+    for (final (locale, text, action) in [
+      ('en', 'Audio is off', 'How to turn it on'),
+      ('ru', 'Озвучка выключена', 'Как включить'),
+    ]) {
+      for (final scale in [1.0, 3.0]) {
+        testWidgets('fits, $locale, text x$scale', (t) async {
+          t.platformDispatcher.localesTestValue = [Locale(locale)];
+          await pumpApp(
+            t,
+            store: store,
+            voice: phone,
+            home: LessonScreen(store.lessons().first.id),
+            textScale: scale,
+          );
+          for (final line in [text, action]) {
+            await scrollTo(t, find.text(line));
+            expect(find.text(line).hitTestable(), findsOneWidget);
+          }
+          expect(
+            find.byWidgetPredicate((w) => w is AppIcon && w.name == 'mute'),
+            scale == 1 ? findsOneWidget : findsNothing,
+          );
+        });
+      }
     }
   });
 

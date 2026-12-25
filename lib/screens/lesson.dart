@@ -188,8 +188,23 @@ class _LessonScreenState extends State<LessonScreen> {
       child: Row(
         spacing: Space.s12,
         children: [
-          AppIcon('mute', color: AppTheme.of(context).ink2),
-          Expanded(child: Text(l10n.noVoiceTip, style: AppText.body)),
+          // In very large text the words need the whole width.
+          if (MediaQuery.textScalerOf(context).scale(1) <= 1.6)
+            AppIcon('mute', color: AppTheme.of(context).ink2),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(l10n.noVoiceTip, style: AppText.body),
+                Text(
+                  l10n.noVoiceTipAction,
+                  style: AppText.headline.copyWith(
+                    color: AppTheme.of(context).link,
+                  ),
+                ),
+              ],
+            ),
+          ),
         ],
       ),
     );

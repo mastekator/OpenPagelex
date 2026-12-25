@@ -62,7 +62,7 @@ void main() {
     await tapOn(t, find.text('Lessons').last);
     await tapOn(t, find.text('Lesson 1'));
     fillDatabase(db);
-    await tapOn(t, find.text('Audio is off. How to turn it on'));
+    await tapOn(t, find.text('How to turn it on'));
     expect(find.byType(NoVoiceScreen), findsOneWidget);
     expect(noSpace, findsNothing);
   });
