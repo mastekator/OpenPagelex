@@ -141,7 +141,7 @@ class AppRow extends StatelessWidget {
   /// For a list of choices: the current one has a check mark, the others have nothing.
   final bool? selected;
 
-  /// For a row with a switch.
+  /// For a row with a switch; it moves under the texts in the same cases as [value].
   final bool? toggled;
 
   /// Bold title, the same as in a row with a [subtitle].
@@ -165,11 +165,9 @@ class AppRow extends StatelessWidget {
           ),
           if (trailing case final trailing?)
             trailing
-          else if (toggled case final toggled?)
-            AppSwitch(toggled)
           else if (selected ?? false)
             AppIcon('ok', color: c.link)
-          else if (selected == null && onTap != null)
+          else if (selected == null && toggled == null && onTap != null)
             AppIcon('chevron_right', color: c.ink2),
         ],
       ),
@@ -190,12 +188,17 @@ class AppRow extends StatelessWidget {
         ? AppText.headline
         : AppText.body;
     final value = this.value;
-    final valueBelow =
-        value != null &&
+    final toggle = toggled == null ? null : AppSwitch(toggled!);
+    // Room taken from the title by what stands on the right.
+    final aside = toggle != null
+        ? Sizes.toggle.width
+        : value != null
+        ? min(measureText(context, value, sub).line, width / 2)
+        : null;
+    final below =
+        aside != null &&
         (MediaQuery.textScalerOf(context).scale(1) > 1.6 ||
-            measureText(context, title, titleStyle).word +
-                    Space.s12 +
-                    min(measureText(context, value, sub).line, width / 2) >
+            measureText(context, title, titleStyle).word + Space.s12 + aside >
                 width);
     return Row(
       spacing: Space.s12,
@@ -206,15 +209,20 @@ class AppRow extends StatelessWidget {
             children: [
               Text(title, style: titleStyle),
               if (subtitle case final subtitle?) Text(subtitle, style: sub),
-              if (value != null && valueBelow) Text(value, style: sub),
+              if (value != null && below) Text(value, style: sub),
+              if (toggle != null && below) ...[
+                const SizedBox(height: Space.s12),
+                toggle,
+              ],
             ],
           ),
         ),
-        if (value != null && !valueBelow)
+        if (value != null && !below)
           ConstrainedBox(
             constraints: BoxConstraints(maxWidth: width / 2),
             child: Text(value, textAlign: TextAlign.end, style: sub),
           ),
+        if (toggle != null && !below) toggle,
       ],
     );
   }

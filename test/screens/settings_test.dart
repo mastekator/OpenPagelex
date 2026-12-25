@@ -1,6 +1,6 @@
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/foundation.dart';
-import 'package:flutter/semantics.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:openpagelex/data/models.dart';
 import 'package:openpagelex/data/store.dart';
@@ -373,6 +373,58 @@ void main() {
         TargetPlatform.android,
       }),
     );
+
+    // At x1.7 the English words would fit next to the switch.
+    for (final (language, scale, below) in [
+      ('ru', 1.0, false),
+      ('ru', 1.5, true),
+      ('en', 1.6, false),
+      ('en', 1.7, true),
+    ]) {
+      testWidgets(
+        'the switch does not split words of the title, x$scale, $language',
+        (t) async {
+          final store = readyStore()
+            ..setSetting(Setting.interfaceLanguage, language);
+          await pumpApp(
+            t,
+            home: const SettingsScreen(),
+            store: store,
+            textScale: scale,
+          );
+          await scrollTo(t, find.byType(AppSwitch));
+          final toggle = t.getRect(find.byType(AppSwitch));
+          final title = find.text(
+            language == 'ru' ? 'Уменьшить движение' : 'Reduce motion',
+          );
+          final text = t.getRect(
+            find.textContaining(
+              language == 'ru' ? 'Простые анимации' : 'Simple animations',
+            ),
+          );
+          if (below) {
+            expect(
+              toggle.topLeft,
+              text.bottomLeft + const Offset(0, Space.s12),
+            );
+          } else {
+            expect(toggle.left, greaterThan(text.right));
+          }
+          final paragraph = t.renderObject<RenderParagraph>(
+            find.descendant(of: title, matching: find.byType(RichText)),
+          );
+          expect(
+            paragraph.size.width,
+            greaterThanOrEqualTo(
+              paragraph.getMinIntrinsicWidth(double.infinity),
+            ),
+          );
+
+          await tapOn(t, title);
+          expect(store.reduceMotion, isTrue, reason: 'the whole row is tapped');
+        },
+      );
+    }
 
     for (final language in ['en', 'ru']) {
       for (final scale in [1.0, 1.5, 3.0]) {
