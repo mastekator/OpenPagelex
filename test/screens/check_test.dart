@@ -454,7 +454,7 @@ void main() {
           await tapInPanel(t, 'Keep checking');
           await tapOn(t, find.text('Save 51 words'));
           expect(store.lessons().last.itemCount, 51);
-          //X          expect(t.takeException(), isNull);
+          expect(t.takeException(), isNull);
         });
       }
     }
