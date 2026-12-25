@@ -494,6 +494,25 @@ void main() {
       }),
     );
 
+    for (final (voice, texts, words) in [
+      (true, 'Whole texts are always read by', 'Words will be read by'),
+      (false, 'Gemini doesn’t read whole texts', 'This phone has no voice'),
+    ]) {
+      testWidgets('who reads without Gemini: voice on the phone $voice', (
+        t,
+      ) async {
+        await open(t, on: true, voice: voice);
+        final footnote = find.textContaining(texts);
+        await scrollTo(t, footnote);
+        expect(footnote, findsOneWidget);
+        await tapOn(t, button('Delete key'));
+        expect(find.textContaining(words), findsOneWidget);
+        await tapOn(t, button('Delete'));
+        await scrollTo(t, footnote);
+        expect(footnote, findsOneWidget);
+      });
+    }
+
     testWidgets('a voice of the phone is enough', (t) async {
       await open(t, home: const NoVoiceScreen());
       expect(find.text('Audio is on'), findsOneWidget);
@@ -550,6 +569,16 @@ void main() {
             await hear(t);
             await toTheEnd();
             expect(await saved(KeySlot.voice), 'google $_key');
+            await tapOn(
+              t,
+              button(locale == 'en' ? 'Delete key' : 'Удалить ключ'),
+            );
+            final delete = button(locale == 'en' ? 'Delete' : 'Удалить');
+            // The question scrolls when it is taller than the screen.
+            await t.ensureVisible(delete);
+            await t.tap(delete);
+            await t.pumpAndSettle();
+            expect(await saved(KeySlot.voice), isNull);
           },
         );
       }

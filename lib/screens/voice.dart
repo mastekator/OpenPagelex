@@ -145,7 +145,9 @@ class VoiceScreen extends StatelessWidget {
                 const SizedBox(height: Space.s16),
                 Text(
                   [
-                    l10n.systemVoiceReadsTexts,
+                    hasSystemVoice ?? true
+                        ? l10n.systemVoiceReadsTexts
+                        : l10n.nobodyReadsTexts,
                     if (hasKey && !isCloudOn) l10n.recordingsKept,
                   ].join(' '),
                   style: foot,
@@ -156,7 +158,9 @@ class VoiceScreen extends StatelessWidget {
                   const SizedBox(height: Space.s16),
                   ...editor.savedButtons(
                     deleteTitle: l10n.deleteVoiceKeyQuestion,
-                    deleteText: l10n.deleteVoiceKeyText,
+                    deleteText: hasSystemVoice ?? true
+                        ? l10n.deleteVoiceKeyText
+                        : l10n.deleteOnlyVoiceKeyText,
                   ),
                   const SizedBox(height: Space.s16),
                   Text(l10n.googleLimitPerProject, style: foot),
