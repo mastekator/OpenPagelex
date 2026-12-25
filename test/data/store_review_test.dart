@@ -51,7 +51,7 @@ void main() {
     }
   }
 
-  double minLeft() => store.minLeft(canSpeak: true);
+  double minLeft() => store.overview(canSpeak: true).minLeft;
 
   void setLimit(int limit) => store.setSetting(Setting.newPerDay, '$limit');
 
@@ -457,7 +457,7 @@ void main() {
       });
       expect(today(lessonId: empty), isEmpty);
       expect(overview.done, 1);
-      expect(overview.minLeft, minLeft());
+      expect(overview.minLeft, 7 / 8);
       expect(overview.isFinished, isFalse);
       answerAll();
       expect(store.overview(canSpeak: true).isFinished, isTrue);
