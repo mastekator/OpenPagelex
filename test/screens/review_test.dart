@@ -449,6 +449,19 @@ void main() {
     semantics.dispose();
   });
 
+  testWidgets('the answer is read between the bar and "Next"', (t) async {
+    final semantics = t.ensureSemantics();
+    keep(Direction.recall);
+    await open(t);
+    await tapOn(t, text('I don’t know'));
+    final order = readingOrder(t);
+    expect(order.take(2), ['End session', '1 of 4']);
+    expect(order[2], startsWith('How do you say this?'));
+    expect(order.indexOf('Here it is'), greaterThan(2));
+    expect(order.last, 'Next');
+    semantics.dispose();
+  });
+
   group('no overflow with', () {
     const hints = ['yy', 'zz-Aaaa', 'phrase', 'word'];
     for (final (name, term) in [

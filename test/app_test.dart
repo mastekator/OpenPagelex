@@ -64,6 +64,16 @@ void main() {
     semantics.dispose();
   });
 
+  testWidgets('the menu is read after the page', (t) async {
+    final semantics = t.ensureSemantics();
+    await pumpApp(t);
+    final order = readingOrder(t);
+    expect(order.first, 'Today');
+    expect(order.length, greaterThan(4));
+    expect(order.sublist(order.length - 3), ['Today', 'Lessons', 'Settings']);
+    semantics.dispose();
+  });
+
   group('system back', () {
     Future<void> open(WidgetTester t, String title) async {
       final context = t.element(findPage);

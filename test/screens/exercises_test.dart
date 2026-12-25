@@ -433,6 +433,9 @@ void main() {
     }
     expectHeading('Spelling');
     expectHeading('0 of 3 correct');
+    final order = readingOrder(t);
+    expect(order.take(3), ['Spelling', '0 of 3 correct', 'Mistakes']);
+    expect(order.sublist(order.length - 2), ['Finish', 'Start over']);
 
     await tapOn(t, find.text('Start over'));
     for (var i = 0; i < 3; i++) {
@@ -454,6 +457,12 @@ void main() {
     expect(find.text('Dictation needs a voice'), findsOneWidget);
     expect(find.text('Practice spelling instead'), findsNothing);
     expectHeading('Dictation');
+    expect(readingOrder(t), [
+      'Exercises',
+      'Dictation',
+      startsWith('Dictation needs a voice'),
+      'Try again',
+    ]);
     semantics.dispose();
   });
 
