@@ -1,15 +1,27 @@
 import 'dart:async';
 
 import 'package:flutter/cupertino.dart';
+import 'package:flutter/foundation.dart';
+import 'package:flutter/semantics.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart';
 import 'package:http/testing.dart';
 import 'package:openpagelex/ai/ai_keys.dart';
+import 'package:openpagelex/data/models.dart';
 import 'package:openpagelex/data/store.dart';
 import 'package:openpagelex/widgets/app_button.dart';
 
 import '../helpers.dart';
+
+/// A phone that can read keys but not delete them.
+class _StuckKeys extends AiKeys {
+  const _StuckKeys();
+
+  @override
+  Future<void> delete(KeySlot slot) async => throw PlatformException(code: '');
+}
 
 void main() {
   final learningTitle = find.text('What language are you learning?');
@@ -22,10 +34,18 @@ void main() {
     WidgetTester t, {
     String system = 'qq',
     MockClientHandler? respond,
+    AiKeys keys = const AiKeys(),
+    double height = 640,
   }) async {
     t.platformDispatcher.localeTestValue = Locale(system);
     final store = newStore();
-    await pumpApp(t, store: store, respond: respond);
+    await pumpApp(
+      t,
+      store: store,
+      respond: respond,
+      keys: keys,
+      height: height,
+    );
     return store;
   }
 
@@ -197,6 +217,157 @@ void main() {
     });
   });
 
+  /// Where a screen reader finds the text.
+  Rect readAt(WidgetTester t, Finder finder) {
+    final node = t.getSemantics(finder);
+    var rect = node.rect;
+    for (SemanticsNode? n = node; n != null; n = n.parent) {
+      if (n.transform case final move?) {
+        rect = MatrixUtils.transformRect(move, rect);
+      }
+    }
+    return rect;
+  }
+
+  // An iPhone keeps the key when the app is deleted.
+  group('a key saved before', () {
+    const key = 'made-up-key-4f7Q', other = 'another-key-9kTe';
+    final input = find.byType(CupertinoTextField);
+    final intro = find.textContaining('It needs your own key');
+    final alreadySaved = find.textContaining('The key is already saved on');
+    final byHand = find.textContaining('add words by hand');
+    final notice = find.textContaining('Google may use the photos');
+    Finder button(String label) => find.widgetWithText(AppButton, label);
+
+    Future<Store> open(
+      WidgetTester t, {
+      MockClientHandler? respond,
+      AiKeys keys = const AiKeys(),
+    }) async {
+      FlutterSecureStorage.setMockInitialValues({'google': key});
+      final store = await start(
+        t,
+        system: 'yy',
+        respond: respond,
+        keys: keys,
+        // The whole page is in view, so what is not found is not there.
+        height: 1400,
+      );
+      await tapOn(t, findLanguage('xx'));
+      await tapOn(t, find.text('Next'));
+      await tapOn(t, find.text('Next'));
+      return store;
+    }
+
+    Future<void> enter(WidgetTester t, String key) async {
+      await scrollTo(t, input);
+      await t.enterText(input, key);
+      await t.pumpAndSettle();
+    }
+
+    Future<String?> saved() => const AiKeys().read(KeySlot.google);
+
+    testWidgets(
+      'is mentioned and leads on',
+      (t) async {
+        final store = await open(t);
+        expect(
+          find.text(
+            defaultTargetPlatform == TargetPlatform.iOS
+                ? 'The key is already saved on this iPhone.'
+                : 'The key is already saved on this phone.',
+          ),
+          findsOneWidget,
+        );
+        expect(intro, findsNothing);
+        expect(byHand, findsNothing);
+        expect(notice, findsOneWidget);
+        expect(button('Skip for now'), findsNothing);
+        await tapOn(t, button('Next'));
+        expect(find.text('Today'), findsWidgets);
+        expect(store.learningLanguage, 'xx');
+        expect(await saved(), key);
+      },
+      variant: const TargetPlatformVariant({
+        TargetPlatform.android,
+        TargetPlatform.iOS,
+      }),
+    );
+
+    testWidgets('can be deleted, only after a question', (t) async {
+      final semantics = t.ensureSemantics();
+      await open(t);
+      await tapOn(t, button('Delete key'));
+      await tapOn(t, button('Cancel'));
+      expect(alreadySaved, findsOneWidget);
+      expect(await saved(), key);
+
+      await tapOn(t, button('Delete key'));
+      await tapOn(t, button('Delete'));
+      expect(await saved(), isNull);
+      expect(alreadySaved, findsNothing);
+      expect(intro, findsOneWidget);
+      expect(byHand, findsOneWidget);
+      expect(notice, findsOneWidget);
+      expect(button('Delete key'), findsNothing);
+      // The buttons have moved up to make room for "Skip for now".
+      for (final label in ['Check and save', 'Skip for now']) {
+        expect(readAt(t, find.text(label)), t.getRect(button(label)));
+      }
+      semantics.dispose();
+      await tapOn(t, button('Skip for now'));
+      expect(find.text('Today'), findsWidgets);
+    });
+
+    testWidgets('that the phone did not delete is still mentioned', (t) async {
+      await open(t, keys: const _StuckKeys());
+      await tapOn(t, button('Delete key'));
+      await tapOn(t, button('Delete'));
+      expect(find.textContaining('could not delete the key'), findsOneWidget);
+      expect(alreadySaved, findsOneWidget);
+      expect(button('Next'), findsOneWidget);
+    });
+
+    testWidgets('can be replaced', (t) async {
+      final response = Completer<Response>();
+      await open(t, respond: (_) => response.future);
+      await enter(t, other);
+      await t.tap(button('Check and save'));
+      await t.pump();
+      expect(t.widget<AppButton>(button('Delete key')).onTap, isNull);
+      response.complete(Response('{}', 200));
+      await t.pumpAndSettle();
+      expect(find.text('Today'), findsWidgets);
+      expect(await saved(), other);
+    });
+
+    testWidgets('stays when the new one is rejected', (t) async {
+      await open(t, respond: (_) async => Response('{}', 401));
+      await enter(t, other);
+      await tapOn(t, button('Check and save'));
+      expect(find.textContaining('rejected this key'), findsOneWidget);
+      expect(alreadySaved, findsOneWidget);
+      await tapOn(t, button('Skip for now'));
+      expect(find.text('Today'), findsWidgets);
+      expect(await saved(), key);
+    });
+
+    testWidgets('is not mentioned for another provider', (t) async {
+      final store = await open(t);
+      store.setSetting(Setting.provider, 'openai');
+      await t.pumpAndSettle();
+      expect(alreadySaved, findsNothing);
+      expect(intro, findsOneWidget);
+      expect(button('Delete key'), findsNothing);
+      expect(button('Skip for now'), findsOneWidget);
+
+      store.setSetting(Setting.provider, 'google');
+      await t.pumpAndSettle();
+      expect(alreadySaved, findsOneWidget);
+      expect(button('Next'), findsOneWidget);
+    });
+  });
+
   testWidgets('search', (t) async {
     await start(t);
     final field = find.byType(CupertinoTextField);
@@ -247,6 +418,18 @@ void main() {
         await t.enterText(find.byType(CupertinoTextField), longPhrase * 2);
         await t.pumpAndSettle();
         expect(find.text('Nothing found'), findsOneWidget);
+        await check();
+
+        // The same step with a key that is already there.
+        await const AiKeys().write(KeySlot.google, 'made-up-key-4f7Q');
+        await t.binding.handlePopRoute();
+        await t.pumpAndSettle();
+        await tapOn(t, find.text('Next'));
+        final delete = find.widgetWithText(AppButton, 'Delete key');
+        await check();
+        await scrollTo(t, delete);
+        await check();
+        await tapOn(t, delete);
         await check();
         semantics.dispose();
       });
