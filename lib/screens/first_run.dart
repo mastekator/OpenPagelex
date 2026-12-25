@@ -1,4 +1,5 @@
 import 'package:flutter/cupertino.dart';
+import 'package:flutter/foundation.dart';
 
 import '../app_scope.dart';
 import '../l10n/app_localizations.dart';
@@ -147,7 +148,9 @@ class _StartKey extends StatelessWidget {
     );
     return AiForm(
       builder: (context, editor, form) {
-        final isReady = (editor.hasSaved ?? false) && !editor.hasNew;
+        // An iPhone keeps the key even after the app was deleted.
+        final hasSaved = editor.hasSaved ?? false;
+        final isReady = hasSaved && !editor.hasNew;
         return AppPage(
           title: l10n.startKeyTitle,
           work: true,
@@ -168,12 +171,26 @@ class _StartKey extends StatelessWidget {
             ],
           ),
           children: [
-            Text(l10n.startKeyIntro, style: AppText.body),
+            Text(
+              !hasSaved
+                  ? l10n.startKeyIntro
+                  : defaultTargetPlatform == TargetPlatform.iOS
+                  ? l10n.startKeySavedIphone
+                  : l10n.startKeySavedAndroid,
+              style: AppText.body,
+            ),
             const SizedBox(height: Space.s16),
             ...form,
-            const SizedBox(height: Space.s8),
+            if (hasSaved) ...[
+              const SizedBox(height: Space.s16),
+              editor.deleteButton(text: l10n.deleteAiKeyText),
+              const SizedBox(height: Space.s16),
+            ] else
+              const SizedBox(height: Space.s8),
             Text(
-              '${keyStays(l10n)} ${l10n.startKeyByHand}',
+              hasSaved
+                  ? keyStays(l10n)
+                  : '${keyStays(l10n)} ${l10n.startKeyByHand}',
               style: AppText.foot.copyWith(color: AppTheme.of(context).ink2),
             ),
           ],

@@ -222,6 +222,7 @@ class KeyEditorState extends State<KeyEditor> {
     _focus.unfocus();
     final l10n = AppLocalizations.of(context);
     final storage = widget.storage!;
+    ModalRoute<Object?>? alert;
     final confirmed = await showAppAlert<bool>(
       context,
       title: title ?? l10n.deleteKeyQuestion,
@@ -230,7 +231,10 @@ class KeyEditorState extends State<KeyEditor> {
         AppButton(
           l10n.delete,
           kind: AppButtonKind.danger,
-          onTap: () => Navigator.pop(context, true),
+          onTap: () {
+            alert = ModalRoute.of(context);
+            Navigator.pop(context, true);
+          },
         ),
         AppButton(
           l10n.cancel,
@@ -247,6 +251,8 @@ class KeyEditorState extends State<KeyEditor> {
     } on Exception {
       error = l10n.keyNotDeleted;
     }
+    // Screen readers do not notice that a button has moved under an open alert.
+    await alert?.completed;
     if (!mounted) return;
     _works = false;
     _error = error;
@@ -292,7 +298,14 @@ class KeyEditorState extends State<KeyEditor> {
           },
   );
 
-  /// The buttons for a saved key. [deleteText] tells what stops working without it.
+  /// Asks first. [text] tells what stops working without the key.
+  Widget deleteButton({String? title, required String text}) => AppButton(
+    AppLocalizations.of(context).deleteKey,
+    kind: AppButtonKind.danger,
+    onTap: _busy ? null : () => _delete(title, text),
+  );
+
+  /// The buttons for a saved key, see [deleteButton].
   List<Widget> savedButtons({String? deleteTitle, required String deleteText}) {
     final l10n = AppLocalizations.of(context);
     return [
@@ -303,11 +316,7 @@ class KeyEditorState extends State<KeyEditor> {
         busy: _busy,
         onTap: check,
       ),
-      AppButton(
-        l10n.deleteKey,
-        kind: AppButtonKind.danger,
-        onTap: _busy ? null : () => _delete(deleteTitle, deleteText),
-      ),
+      deleteButton(title: deleteTitle, text: deleteText),
     ];
   }
 

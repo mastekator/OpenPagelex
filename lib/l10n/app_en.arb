@@ -149,6 +149,8 @@
   },
   "startKeyTitle": "Your AI key",
   "startKeyIntro": "AI reads words from textbook photos and writes short texts. It needs your own key, and a free one is enough.",
+  "startKeySavedIphone": "The key is already saved on this iPhone.",
+  "startKeySavedAndroid": "The key is already saved on this phone.",
   "startKeyByHand": "You can add words by hand without it.",
   "skipForNow": "Skip for now",
   "save": "Save",
