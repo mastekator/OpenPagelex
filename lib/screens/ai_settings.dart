@@ -71,7 +71,7 @@ class AiForm extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    final store = AppScope.of(context).store;
+    final AppScopeData(:store, :keys, :ai) = AppScope.of(context);
     void open(Widget screen) =>
         Navigator.push(context, AppPageRoute<void>(builder: (_) => screen));
     return ListenableBuilder(
@@ -81,8 +81,13 @@ class AiForm extends StatelessWidget {
         final isGoogle = provider == AiProvider.google;
         return KeyEditor(
           key: ValueKey(provider),
-          provider: provider,
-          slot: provider.keySlot,
+          provider: provider.title,
+          storage: (
+            read: () => keys.read(provider.keySlot),
+            write: (key) => keys.write(provider.keySlot, key),
+            delete: () => keys.delete(provider.keySlot),
+          ),
+          check: (key, cancel) => ai.checkKey(provider, key, cancel: cancel),
           label: isGoogle ? l10n.googleKey : l10n.apiKey,
           builder: (context, editor) => builder(context, editor, [
             RowGroup(

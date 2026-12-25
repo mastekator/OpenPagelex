@@ -7,6 +7,7 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
+import 'package:openpagelex/ai/ai_client.dart' show AiException;
 import 'package:openpagelex/ai/ai_keys.dart';
 import 'package:openpagelex/data/models.dart';
 import 'package:openpagelex/data/store.dart';
@@ -384,7 +385,7 @@ void main() {
             isEmpty,
           ],
         );
-        expect(speech.cloudFailure, reason);
+        expect(speech.cloudFailure?.reason, reason);
         await phone.finished('spoken');
         await t.pump();
         expect(read, [SpeechResult.spoken]);
@@ -413,7 +414,7 @@ void main() {
       expect(phone.words, isEmpty);
       await t.pump(const Duration(milliseconds: 100));
       expect(phone.words, ['aba']);
-      expect(speech.cloudFailure, SpeechResult.noAnswer);
+      expect(speech.cloudFailure?.reason, SpeechResult.noAnswer);
       await t.pump(const Duration(seconds: 3));
       answer.complete(voiceAnswer());
       await t.pump();
@@ -437,11 +438,14 @@ void main() {
       await say('aba');
       now = now.add(const Duration(minutes: 14, seconds: 59));
       await say('ebe');
-      expect((sent.length, speech.cloudFailure), (1, SpeechResult.limit));
+      expect(
+        (sent.length, speech.cloudFailure?.reason),
+        (1, SpeechResult.limit),
+      );
       now = now.add(const Duration(seconds: 1));
       respond = (_) async => voiceAnswer();
       await say('ebe');
-      expect((sent.length, speech.cloudFailure), (2, null));
+      expect((sent.length, speech.cloudFailure?.reason), (2, null));
     });
 
     testWidgets('a rejected key is not sent again, a new one works at once', (
@@ -625,6 +629,185 @@ void main() {
       );
     });
 
+    /// Asks for [word] and lets the phone finish it.
+    Future<void> hear(
+      WidgetTester t,
+      FakePhoneVoice phone,
+      Speech speech,
+      String word,
+    ) async {
+      sayWord(speech, word);
+      await t.pump();
+      await phone.finished('spoken');
+      await t.pump();
+    }
+
+    testWidgets('a new key does not wait for the limit of the old one', (
+      t,
+    ) async {
+      respond = (request) async => request.headers.containsValue('key-2')
+          ? voiceAnswer()
+          : http.Response('', 429);
+      final (phone, speech) = await on(t);
+      await hear(t, phone, speech, 'aba');
+      expect(speech.cloudFailure?.reason, SpeechResult.limit);
+      await const AiKeys().writeVoice('google', 'key-2');
+      await speech.readCloudKey();
+      expect(speech.cloudFailure, isNull);
+      await hear(t, phone, speech, 'aba');
+      expect((sent.length, phone.played.length), (2, 1));
+
+      // The old one still waits.
+      await const AiKeys().writeVoice('google', 'key-1');
+      await speech.readCloudKey();
+      await hear(t, phone, speech, 'ebe');
+      expect(
+        (sent.length, speech.cloudFailure?.reason),
+        (2, SpeechResult.limit),
+      );
+    });
+
+    testWidgets('the time of a refusal is the time of the request', (t) async {
+      respond = (_) async => http.Response('', 429);
+      final (phone, speech) = await on(t);
+      final first = now;
+      await hear(t, phone, speech, 'aba');
+      now = now.add(const Duration(minutes: 5));
+      await hear(t, phone, speech, 'ebe');
+      expect(sent.length, 1);
+      expect(speech.cloudFailure, (reason: SpeechResult.limit, at: first));
+      // Turning the voice off and on again is not a way around the limit.
+      await speech.setCloudOn(false);
+      expect(speech.cloudFailure, isNull);
+      await speech.setCloudOn(true);
+      expect(speech.cloudFailure, (reason: SpeechResult.limit, at: first));
+      await hear(t, phone, speech, 'ebe');
+      expect(sent.length, 1);
+    });
+
+    testWidgets('a late answer to the old key says nothing about the new one', (
+      t,
+    ) async {
+      for (final status in [429, 401]) {
+        final answer = Completer<http.Response>();
+        respond = (_) => answer.future;
+        await const AiKeys().writeVoice('google', 'old-$status');
+        final (phone, speech) = await on(t);
+        sayWord(speech, 'aba');
+        await t.pump();
+        await const AiKeys().writeVoice('google', 'new-$status');
+        await speech.readCloudKey();
+        // Neither the time that has run out nor the answer itself.
+        await t.pump(const Duration(seconds: 4));
+        expect(speech.cloudFailure, isNull);
+        answer.complete(http.Response('', status));
+        await t.pump();
+        expect(speech.cloudFailure, isNull);
+        await phone.finished('spoken');
+        final before = sent.length;
+        respond = (_) async => voiceAnswer();
+        await hear(t, phone, speech, 'ebe');
+        expect(sent.length, before + 1);
+        for (final file in folder.listSync()) {
+          file.deleteSync();
+        }
+      }
+    });
+
+    testWidgets('a rejected key works again after a good check', (t) async {
+      respond = (_) async => http.Response('', 401);
+      final (phone, speech) = await on(t);
+      await hear(t, phone, speech, 'aba');
+      await expectLater(
+        speech.checkCloudKey('key-1'),
+        throwsA(isA<AiException>()),
+      );
+      expect(speech.cloudFailure?.reason, SpeechResult.wrongKey);
+      respond = (request) async =>
+          request.method == 'GET' ? http.Response('{}', 200) : voiceAnswer();
+      await speech.checkCloudKey('another');
+      expect(speech.cloudFailure?.reason, SpeechResult.wrongKey);
+      await speech.checkCloudKey(' key-1 ');
+      expect(speech.cloudFailure, isNull);
+      await hear(t, phone, speech, 'aba');
+      expect(phone.played.length, 1);
+    });
+
+    testWidgets('a good check does not end the pause after the limit', (
+      t,
+    ) async {
+      respond = (request) async =>
+          http.Response('{}', request.method == 'GET' ? 200 : 429);
+      final (phone, speech) = await on(t);
+      await hear(t, phone, speech, 'aba');
+      await speech.checkCloudKey('key-1');
+      expect(speech.cloudFailure?.reason, SpeechResult.limit);
+      await hear(t, phone, speech, 'ebe');
+      expect(sent.where((request) => request.method == 'POST').length, 1);
+    });
+
+    testWidgets('turned off: no requests, the recordings stay', (t) async {
+      final (phone, speech) = await on(t);
+      var changes = 0;
+      speech.addListener(() => changes++);
+      await hear(t, phone, speech, 'aba');
+      final recording = phone.played.single;
+      await speech.setCloudOn(false);
+      expect((speech.hasCloudVoice, changes), (false, 1));
+      await hear(t, phone, speech, 'aba');
+      await hear(t, phone, speech, 'ebe');
+      expect(sent.length, 1);
+      expect(phone.words, ['aba', 'ebe']);
+      expect(recording.existsSync(), isTrue);
+      await speech.setCloudOn(true);
+      expect((speech.hasCloudVoice, changes), (true, 2));
+      await hear(t, phone, speech, 'aba');
+      expect((sent.length, phone.played.length), (1, 2));
+    });
+
+    testWidgets('turned off for good even if the phone cannot save that', (
+      t,
+    ) async {
+      final (phone, speech) = await on(t);
+      IOOverrides.global = _StuckMark();
+      addTearDown(() => IOOverrides.global = null);
+      expect(
+        () => speech.setCloudOn(false),
+        throwsA(isA<FileSystemException>()),
+      );
+      expect(File('${folder.path}/on').existsSync(), isTrue);
+      expect(speech.hasCloudVoice, isFalse);
+      await background(t);
+      await foreground(t);
+      await hear(t, phone, speech, 'aba');
+      expect(sent, isEmpty);
+      expect(phone.words, ['aba']);
+
+      // Another try, when the phone is well again.
+      IOOverrides.global = null;
+      await speech.setCloudOn(false);
+      expect(File('${folder.path}/on').existsSync(), isFalse);
+    });
+
+    testWidgets('a key without the choice or a choice without the key: off', (
+      t,
+    ) async {
+      final phone = FakePhoneVoice();
+      // After a reinstall: the Keychain has outlived the app.
+      var speech = create();
+      await t.pump();
+      expect(speech.hasCloudVoice, isFalse);
+      await hear(t, phone, speech, 'aba');
+      // Keys are not in a backup.
+      File('${folder.path}/on').createSync();
+      FlutterSecureStorage.setMockInitialValues({});
+      speech = create();
+      await t.pump();
+      expect(speech.hasCloudVoice, isFalse);
+      await hear(t, phone, speech, 'aba');
+      expect(sent, isEmpty);
+    });
+
     testWidgets(
       'it is not known whether there is a voice until the key is read',
       (t) async {
@@ -639,4 +822,28 @@ void main() {
       },
     );
   });
+}
+
+/// The choice of the voice cannot be deleted.
+base class _StuckMark extends IOOverrides {
+  @override
+  File createFile(String path) => path.endsWith('/on')
+      ? _StuckFile(super.createFile(path))
+      : super.createFile(path);
+}
+
+class _StuckFile extends Fake implements File {
+  _StuckFile(this._file);
+
+  final File _file;
+
+  @override
+  String get path => _file.path;
+
+  @override
+  bool existsSync() => _file.existsSync();
+
+  @override
+  void deleteSync({bool recursive = false}) =>
+      throw const FileSystemException('', '', OSError('', 13));
 }
