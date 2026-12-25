@@ -101,6 +101,30 @@ void main() {
       .map((w) => w.opacity)
       .reduce((a, b) => a < b ? a : b);
 
+  final answerPanel = find
+      .ancestor(of: blot(Ink.blot), matching: find.byType(CustomPaint))
+      .first;
+  final leavingPanel = find.descendant(
+    of: find
+        .descendant(of: session, matching: find.byType(IgnorePointer))
+        .first,
+    matching: find.byType(CustomPaint),
+  );
+
+  /// Upper edge of a panel on the phone screen.
+  double edge(WidgetTester t, Finder panel) {
+    var top = double.nan;
+    expect(
+      t.renderObject(panel),
+      paints..something((method, arguments) {
+        if (method != #drawPath) return false;
+        top = (arguments.first as Path).getBounds().top;
+        return true;
+      }),
+    );
+    return t.getTopLeft(panel).dy + top;
+  }
+
   testWidgets('a mistake: through the puddle to the kind look', (t) async {
     await open(t);
     final from = drawn(t);
@@ -251,20 +275,14 @@ void main() {
     await open(t);
     await t.tap(dontKnow);
     await play(t, 1500);
+    final from = edge(t, answerPanel);
     await t.tap(next);
     await t.pump();
-    final backdrop = find
-        .descendant(of: session, matching: find.byType(IgnorePointer))
-        .first;
-    final picture = find.descendant(
-      of: backdrop,
-      matching: find.byType(CustomPaint),
-    );
-    expect(t.renderObject(picture), paints..path());
+    expect(edge(t, leavingPanel), closeTo(from, 1));
     expect(find.semantics.byLabel('Here it is').evaluate(), isEmpty);
     expect(dontKnow.hitTestable(), findsOneWidget);
     await play(t, 400);
-    expect(t.renderObject(picture), paintsNothing);
+    expect(t.renderObject(leavingPanel), paintsNothing);
     semantics.dispose();
   });
 
@@ -339,10 +357,11 @@ void main() {
     scroll.jumpTo(scroll.position.maxScrollExtent);
     expect(scroll.offset, greaterThan(opened + 20));
     await play(t, 500);
-    final from = drawn(t);
+    final from = drawn(t), panel = edge(t, answerPanel);
     await t.tap(next);
     await t.pump();
     expect(scroll.offset, 0);
+    expect(edge(t, leavingPanel), closeTo(panel, 1));
     expect((drawn(t) - from).distance, lessThan(2));
     await play(t, 2000);
     expect(body(t).busy, isFalse);
@@ -384,17 +403,7 @@ void main() {
     await t.pump();
     expect(text('1 of 3'), findsOneWidget);
     expect(opacity(t), lessThan(1), reason: 'the new question comes');
-    expect(
-      t.renderObject(
-        find.descendant(
-          of: find
-              .descendant(of: session, matching: find.byType(IgnorePointer))
-              .first,
-          matching: find.byType(CustomPaint),
-        ),
-      ),
-      paintsNothing,
-    );
+    expect(t.renderObject(leavingPanel), paintsNothing);
     await play(t, 1500);
     expect(
       t.testTextInput.log.map((call) => call.method),
