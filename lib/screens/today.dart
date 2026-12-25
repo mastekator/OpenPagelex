@@ -41,20 +41,45 @@ class TodayScreen extends StatelessWidget {
 
   List<Widget> _content(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    final AppScopeData(:store, :hasVoice, :speechFailed) = AppScope.of(context);
+    final AppScopeData(:store, :photos, :hasVoice, :speechFailed) = AppScope.of(
+      context,
+    );
     final lessons = store.lessons();
     if (lessons.isEmpty) {
       return [
-        EmptyState(l10n.startWithPage, l10n.startWithPageText),
-        AppButton(
-          l10n.photograph,
-          icon: 'cam',
-          onTap: () => startDraft(context, ImageSource.camera),
-        ),
-        AppButton(
-          l10n.enterByHand,
-          kind: AppButtonKind.quiet,
-          onTap: () => createLessonByHand(context),
+        // Only here: with lessons every prepared photo would count the whole day again.
+        ListenableBuilder(
+          listenable: photos,
+          builder: (_, _) {
+            final draft = store
+                .drafts()
+                .where((draft) => !photos.isEmpty(draft))
+                .lastOrNull;
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                if (draft == null) ...[
+                  EmptyState(l10n.startWithPage, l10n.startWithPageText),
+                  AppButton(
+                    l10n.photograph,
+                    icon: 'cam',
+                    onTap: () => startDraft(context, ImageSource.camera),
+                  ),
+                ] else ...[
+                  EmptyState(l10n.draftStarted, l10n.draftStartedText),
+                  AppButton(
+                    l10n.continueDraft,
+                    onTap: () => openDraft(context, draft.id),
+                  ),
+                ],
+                AppButton(
+                  l10n.enterByHand,
+                  kind: AppButtonKind.quiet,
+                  onTap: () => createLessonByHand(context),
+                ),
+              ],
+            );
+          },
         ),
       ];
     }
