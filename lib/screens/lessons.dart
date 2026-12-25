@@ -46,12 +46,10 @@ class LessonsScreen extends StatelessWidget {
       listenable: Listenable.merge([store, photos]),
       builder: (context, _) {
         final lessons = store.lessons();
-        // An empty one exists only while its first photo is being taken.
         final drafts = [
           for (final draft in store.drafts())
-            if (photos.of(draft.id).length case final count
-                when draft.isManual || count > 0 || draft.wordCount > 0)
-              (draft: draft, photoCount: count),
+            if (!photos.isEmpty(draft))
+              (draft: draft, photoCount: photos.of(draft.id).length),
         ];
         return AppPage(
           title: l10n.lessons,

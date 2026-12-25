@@ -7,8 +7,14 @@ import 'package:openpagelex/data/models.dart';
 import 'package:openpagelex/data/store.dart';
 import 'package:openpagelex/ink/ink_body.dart';
 import 'package:openpagelex/ink/ink_stage.dart';
+import 'package:openpagelex/l10n/app_localizations.dart';
+import 'package:openpagelex/screens/check.dart';
+import 'package:openpagelex/screens/lesson.dart';
+import 'package:openpagelex/screens/lesson_manual.dart';
+import 'package:openpagelex/screens/photos.dart';
 import 'package:openpagelex/theme/theme.dart';
 import 'package:openpagelex/widgets/app_button.dart';
+import 'package:openpagelex/widgets/empty_state.dart';
 
 import '../helpers.dart';
 
@@ -36,6 +42,17 @@ void main() {
     }
   }
 
+  testWidgets('the frame of the text for VoiceOver leaves out the buttons', (
+    t,
+  ) async {
+    final semantics = t.ensureSemantics();
+    await pumpApp(t, store: readyStore());
+    final text = find.text('Start with a page from your textbook');
+    final node = t.getSemantics(text);
+    expect(node.rect.height, t.getSize(find.byType(EmptyState)).height);
+    semantics.dispose();
+  });
+
   testWidgets('without lessons offers a photo and typing', (t) async {
     final store = readyStore();
     await pumpApp(t, store: store);
@@ -44,6 +61,132 @@ void main() {
     expect(blot(t).pose, InkPose.calm);
     await tapOn(t, find.text('Enter words by hand'));
     expect(find.text('Lesson name'), findsOneWidget);
+  });
+
+  group('a draft without lessons', () {
+    final goOn = find.widgetWithText(AppButton, 'Continue draft');
+    final takePhoto = find.widgetWithText(AppButton, 'Take a photo');
+    const found = WordsAnswer(
+      title: 'Lesson 1',
+      words: [
+        FoundWord(
+          'aba',
+          translations: {'yy': 'one'},
+          note: '',
+          otherTranslations: {},
+          doubt: null,
+        ),
+      ],
+      isComplete: true,
+    );
+
+    /// A store whose clock never stands still: the order of drafts depends on it.
+    Store tickingStore() {
+      var now = testNow();
+      return readyStore(
+        now: () => now = now.add(const Duration(milliseconds: 1)),
+      );
+    }
+
+    Future<void> back(WidgetTester t) async {
+      await t.binding.handlePopRoute();
+      await t.pumpAndSettle();
+    }
+
+    testWidgets('with photos is offered as soon as it has one', (t) async {
+      final store = readyStore();
+      final picker = FakePicker()..pictures.add(testPicture());
+      final photos = testPhotos(store, picker: picker);
+      await pumpApp(t, store: store, photos: photos);
+      expect(goOn, findsNothing);
+      await t.runAsync(() => photos.pick(.camera));
+      await t.pumpAndSettle();
+      expect(find.text('You started a new lesson'), findsOneWidget);
+      expect(find.text('Start with a page from your textbook'), findsNothing);
+      expect(takePhoto, findsNothing);
+      await scrollTo(t, goOn);
+      await t.tap(goOn);
+      await settlePhotos(t);
+      expect(find.byType(PhotosScreen), findsOneWidget);
+      await back(t);
+
+      store.deleteDraft(store.drafts().single.id);
+      await t.pumpAndSettle();
+      expect(goOn, findsNothing);
+      expect(takePhoto, findsOneWidget);
+    });
+
+    testWidgets('with found words opens them', (t) async {
+      final store = readyStore();
+      store.saveDraftWords(store.createDraft(), found);
+      await pumpApp(t, store: store);
+      await tapOn(t, goOn);
+      expect(find.byType(CheckScreen), findsOneWidget);
+    });
+
+    testWidgets('by hand becomes a lesson, and the day begins', (t) async {
+      final store = readyStore()..saveManualDraft(null, 'Lesson 1', words(2));
+      await pumpApp(t, store: store);
+      await tapOn(t, goOn);
+      expect(find.byType(ManualLessonScreen), findsOneWidget);
+      await tapOn(t, find.text('Save 2 words'));
+      expect(store.lessons(), hasLength(1));
+      expect(find.byType(LessonScreen), findsNothing);
+      expect(goOn, findsNothing);
+      expect(review, findsOneWidget);
+    });
+
+    testWidgets('is the newest one that is not empty', (t) async {
+      final store = tickingStore()
+        ..saveManualDraft(null, 'Lesson 1', words(1))
+        // Even if it has only a title.
+        ..saveManualDraft(null, 'Lesson 2', const [])
+        // The camera is open.
+        ..createDraft();
+      await pumpApp(t, store: store);
+      await tapOn(t, goOn);
+      expect(find.text('Lesson 2'), findsOneWidget);
+      await back(t);
+      await tapOn(t, find.text('Keep as a draft'));
+
+      await tapOn(t, find.widgetWithText(AppButton, 'Enter words by hand'));
+      expect(find.byType(ManualLessonScreen), findsOneWidget);
+      expect(find.text('Lesson 2'), findsNothing);
+    });
+
+    testWidgets('an empty one is not offered', (t) async {
+      final store = readyStore()..createDraft();
+      await pumpApp(t, store: store);
+      expect(goOn, findsNothing);
+      expect(takePhoto, findsOneWidget);
+    });
+
+    testWidgets('is not offered when there is a lesson', (t) async {
+      final store = readyStore()
+        ..createLesson('Lesson 1', words(2))
+        ..saveManualDraft(null, 'Lesson 2', words(1));
+      await pumpApp(t, store: store);
+      expect(goOn, findsNothing);
+      expect(review, findsOneWidget);
+    });
+
+    for (final locale in ['en', 'ru']) {
+      testWidgets('fits a narrow phone with a large text, $locale', (t) async {
+        t.platformDispatcher.localesTestValue = [Locale(locale)];
+        final l10n = lookupAppLocalizations(Locale(locale));
+        final store = readyStore()
+          ..saveManualDraft(null, '$longPhrase $longWord', const []);
+        await pumpApp(t, store: store, textScale: 3);
+        for (final text in [
+          l10n.draftStartedText,
+          l10n.continueDraft,
+          l10n.enterByHand,
+        ]) {
+          await scrollTo(t, find.text(text));
+          expect(find.text(text).hitTestable(), findsOneWidget);
+        }
+      });
+    }
   });
 
   for (final (name, items) in [

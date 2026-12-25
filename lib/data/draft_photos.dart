@@ -8,6 +8,7 @@ import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
 
 import 'disk_full.dart';
+import 'models.dart';
 import 'prepare_photo.dart';
 import 'store.dart';
 
@@ -215,15 +216,17 @@ class DraftPhotos extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// A draft with neither photos nor words is not shown, but it would lock the learning language.
-  /// One entered by hand may have only a title, `Store` itself deletes it when it is empty.
-  /// If it cannot be deleted, [restore] does it at the next launch.
+  /// Whether the draft has neither photos nor words, as while its first photo is being taken. Such
+  /// a draft is not shown. One entered by hand may have only a title, `Store` itself deletes it
+  /// when it is empty.
+  bool isEmpty(Draft draft) =>
+      !draft.isManual && draft.wordCount == 0 && _numbers(draft.id).isEmpty;
+
+  /// An empty draft would lock the learning language. If it cannot be deleted, [restore] does it at
+  /// the next launch.
   void deleteIfEmpty(int draftId) {
     final draft = _store.drafts().where((d) => d.id == draftId).firstOrNull;
-    if (draft != null &&
-        !draft.isManual &&
-        draft.wordCount == 0 &&
-        _numbers(draftId).isEmpty) {
+    if (draft != null && isEmpty(draft)) {
       try {
         _store.deleteDraft(draftId);
       } on Exception catch (error, stack) {

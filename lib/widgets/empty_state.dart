@@ -18,36 +18,44 @@ class EmptyState extends StatelessWidget {
   final InkPose pose;
 
   @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.symmetric(
-      horizontal: Space.s8,
-      vertical: Space.s24,
-    ),
-    child: Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Stack(
-          clipBehavior: Clip.none,
-          children: [
-            Blot(Ink.blot, pose: pose, width: Sizes.emptyBlot),
-            Positioned(
-              right: -44,
-              bottom: -6,
-              child: Blot(Ink.pink, pose: pose, width: Sizes.emptyPink),
+  Widget build(BuildContext context) => Semantics(
+    // Without its own node VoiceOver's frame also covers the buttons below.
+    container: true,
+    child: Padding(
+      padding: const EdgeInsets.symmetric(
+        horizontal: Space.s8,
+        vertical: Space.s24,
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Stack(
+            clipBehavior: Clip.none,
+            children: [
+              Blot(Ink.blot, pose: pose, width: Sizes.emptyBlot),
+              Positioned(
+                right: -44,
+                bottom: -6,
+                child: Blot(Ink.pink, pose: pose, width: Sizes.emptyPink),
+              ),
+            ],
+          ),
+          const SizedBox(height: Space.s20),
+          DisplayTextScale(
+            child: Text(
+              title,
+              textAlign: TextAlign.center,
+              style: AppText.title,
             ),
-          ],
-        ),
-        const SizedBox(height: Space.s20),
-        DisplayTextScale(
-          child: Text(title, textAlign: TextAlign.center, style: AppText.title),
-        ),
-        const SizedBox(height: Space.s8),
-        Text(
-          text,
-          textAlign: TextAlign.center,
-          style: AppText.sub.copyWith(color: AppTheme.of(context).ink2),
-        ),
-      ],
+          ),
+          const SizedBox(height: Space.s8),
+          Text(
+            text,
+            textAlign: TextAlign.center,
+            style: AppText.sub.copyWith(color: AppTheme.of(context).ink2),
+          ),
+        ],
+      ),
     ),
   );
 }

@@ -401,6 +401,9 @@
       }
     }
   },
+  "draftStarted": "You started a new lesson",
+  "draftStartedText": "It’s saved as a draft. Finish it, and its words will be ready to review.",
+  "continueDraft": "Continue draft",
   "startWithPage": "Start with a page from your textbook",
   "startWithPageText": "Take a photo of a lesson. Its words will be ready to review in a couple of minutes.",
   "photograph": "Take a photo",
