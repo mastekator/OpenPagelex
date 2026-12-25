@@ -210,6 +210,21 @@ class _LessonScreenState extends State<LessonScreen> {
     );
   }
 
+  /// Why there is nothing to review now.
+  String _whyNothing(
+    Store store, {
+    required bool canSpeak,
+    required bool needsMoreWords,
+  }) {
+    final l10n = AppLocalizations.of(context);
+    if (needsMoreWords) return l10n.oneMoreWordText;
+    if (_items.every((item) => item.translations.isEmpty)) {
+      return l10n.noTranslations;
+    }
+    final tomorrow = store.tomorrow(canSpeak: canSpeak, lessonId: widget.id);
+    return '${l10n.allDone}. ${l10n.tomorrow(tomorrow)}';
+  }
+
   List<Widget> _wordList(bool hasVoice) {
     final l10n = AppLocalizations.of(context);
     return [
@@ -284,9 +299,10 @@ class _LessonScreenState extends State<LessonScreen> {
       builder: (context, _) {
         _load(store);
         final lesson = _lesson!;
-        final count = hasVoice == null
-            ? 0
-            : store.today(canSpeak: hasVoice, lessonId: widget.id).cards.length;
+        final today = hasVoice == null
+            ? null
+            : store.today(canSpeak: hasVoice, lessonId: widget.id);
+        final count = today?.cards.length ?? 0;
         final review = count == 0 ? l10n.startReview : l10n.reviewCount(count);
         return AppPage(
           title: lesson.title,
@@ -319,6 +335,21 @@ class _LessonScreenState extends State<LessonScreen> {
                   ),
                 ],
               ),
+              if (hasVoice != null && count == 0)
+                Padding(
+                  padding: const EdgeInsets.only(top: Space.s8),
+                  child: Text(
+                    _whyNothing(
+                      store,
+                      canSpeak: hasVoice,
+                      needsMoreWords: today!.needsMoreWords,
+                    ),
+                    textAlign: TextAlign.center,
+                    style: AppText.sub.copyWith(
+                      color: AppTheme.of(context).ink2,
+                    ),
+                  ),
+                ),
               const SizedBox(height: Space.s20),
               if (hasVoice == false &&
                   store.setting(Setting.noVoiceTipSeen) == null) ...[

@@ -193,6 +193,28 @@ void main() {
       expect(store.today(canSpeak: true).needsMoreWords, isFalse);
     });
 
+    test('a lesson asks for more words even if another one is done today', () {
+      const same = {'aa': 'hill'};
+      final one = store.createLesson('One', [
+        const ItemInput('dora', translations: same),
+      ]);
+      final two = store.createLesson('Two', [
+        const ItemInput('blumo', translations: {'bb': 'b1'}),
+        const ItemInput('veka', translations: {'bb': 'b2'}),
+      ]);
+      bool needsMoreWords([int? lessonId]) =>
+          store.today(canSpeak: true, lessonId: lessonId).needsMoreWords;
+      expect(needsMoreWords(one), isTrue);
+      expect(needsMoreWords(two), isFalse);
+      answerAll();
+      expect(today(), isEmpty);
+      expect(needsMoreWords(one), isTrue);
+      expect(needsMoreWords(two), isFalse);
+      // The whole day is done.
+      expect(needsMoreWords(), isFalse);
+      expect(store.overview(canSpeak: true).isFinished, isTrue);
+    });
+
     test('more words are not asked for when they would not help', () {
       expect(store.today(canSpeak: true).needsMoreWords, isFalse);
       store.createLesson('One', [const ItemInput('blumo')]);
@@ -452,6 +474,26 @@ void main() {
       final expected = store.tomorrow(canSpeak: false);
       nextDay();
       expect(store.today(canSpeak: false).cards, hasLength(expected));
+    });
+
+    test('tomorrow of one lesson has only its cards', () {
+      final one = store.createLesson('One', words(2));
+      final two = store.createLesson('Two', words(3, prefix: 'x'));
+      int tomorrow(int id) => store.tomorrow(canSpeak: true, lessonId: id);
+      answerAll();
+      expect((tomorrow(one), tomorrow(two)), (6, 9));
+      nextDay();
+      expect(today(lessonId: one), hasLength(6));
+      answerAll();
+      // The next time is in three days.
+      expect((tomorrow(one), tomorrow(two)), (0, 0));
+      // Each lesson may take the whole limit of new cards.
+      store
+        ..addItems(one, words(2, prefix: 'y'))
+        ..addItems(two, words(2, prefix: 'z'));
+      setLimit(4);
+      expect((tomorrow(one), tomorrow(two)), (4, 4));
+      expect(store.tomorrow(canSpeak: true), 4);
     });
   });
 }
