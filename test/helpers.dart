@@ -463,20 +463,23 @@ Future<void> tapOn(WidgetTester t, Finder finder) async {
   await t.pumpAndSettle();
 }
 
-/// Photos are prepared in real time, which stands still in a widget test.
+/// Photos are prepared and decoded in real time, which stands still in a widget
+/// test: waits until no photo is loading and every picture is there.
 Future<void> settlePhotos(WidgetTester t) async {
-  for (var i = 0; i < 2000; i++) {
+  // Test time, not a real wait: sheets close, screens open, the work starts.
+  for (var i = 0; i < 20; i++) {
+    await t.pump(const Duration(milliseconds: 50));
+  }
+  bool loading() =>
+      t.any(find.byType(CupertinoActivityIndicator, skipOffstage: false)) ||
+      t
+          .widgetList<RawImage>(find.byType(RawImage, skipOffstage: false))
+          .any((picture) => picture.image == null);
+  for (var i = 0; i < 2000 && loading(); i++) {
     await t.runAsync(
       () => Future<void>.delayed(const Duration(milliseconds: 5)),
     );
     await t.pump(const Duration(milliseconds: 50));
-    if (i > 15 &&
-        find
-            .byType(CupertinoActivityIndicator, skipOffstage: false)
-            .evaluate()
-            .isEmpty) {
-      break;
-    }
   }
   await t.pumpAndSettle();
 }
