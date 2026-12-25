@@ -19,6 +19,7 @@ import '../widgets/dialogs.dart';
 import '../widgets/language_text.dart';
 import '../widgets/nav_bar.dart';
 import '../widgets/speak_button.dart';
+import '../widgets/try_save.dart';
 import 'new_text.dart';
 
 /// A text of the AI to read, saved or not saved yet. An unsaved one lives only here.
@@ -211,8 +212,9 @@ class _LessonTextScreenState extends State<LessonTextScreen> {
       action: l10n.delete,
     );
     if (!confirmed || !mounted) return;
-    store.deleteText(_text.id!);
-    Navigator.pop(context);
+    if (trySave(context, () => store.deleteText(_text.id!))) {
+      Navigator.pop(context);
+    }
   }
 
   void _rewrite() => Navigator.push(

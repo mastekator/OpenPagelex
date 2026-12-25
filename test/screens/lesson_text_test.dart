@@ -427,6 +427,28 @@ void main() {
       expect(store.items(lessonId()), hasLength(3));
     });
 
+    testWidgets('stays when a full phone cannot delete it', (t) async {
+      final db = sqlite3.openInMemory();
+      final full = Store(db, now: testNow)
+        ..setUpLanguages(learning: 'xx', hints: ['yy']);
+      addTearDown(full.dispose);
+      await open(t, into: full, text: saved);
+      await tapOn(t, find.text('Old title'));
+      fillDatabase(db);
+      await tapOn(t, find.text('Delete'));
+      await tapOn(t, find.text('Delete').last);
+      expect(find.text('Not enough space on the phone'), findsOneWidget);
+      await tapOn(t, find.text('OK'));
+      expect(find.byType(LessonTextScreen), findsOneWidget);
+      expect(texts(), hasLength(1));
+
+      repair(db);
+      await tapOn(t, find.text('Delete'));
+      await tapOn(t, find.text('Delete').last);
+      expect(find.byType(LessonTextScreen), findsNothing);
+      expect(texts(), isEmpty);
+    });
+
     testWidgets('keeps its translation after the main language is gone', (
       t,
     ) async {
