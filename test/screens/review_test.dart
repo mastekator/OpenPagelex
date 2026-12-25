@@ -7,6 +7,7 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
+import 'package:openpagelex/app_scope.dart';
 import 'package:openpagelex/data/models.dart';
 import 'package:openpagelex/data/store.dart';
 import 'package:openpagelex/ink/ink_body.dart';
@@ -428,6 +429,24 @@ void main() {
         }
         expect(speech.postponedBecause, SpeechResult.noNetwork);
       });
+
+      testWidgets('without the key recordings go away too', (t) async {
+        final phone = await openWith(t, (_) async => voiceAnswer());
+        final speech = AppScope.of(t.element(session)).speech;
+        await phone.finished('spoken');
+        for (final card in left()) {
+          speech.speak(card.item.term, itemId: card.item.id).ignore();
+          await t.pump();
+          await t.pump();
+          await phone.finished('spoken');
+        }
+        FlutterSecureStorage.setMockInitialValues({});
+        await speech.readCloudKey();
+        await tapOn(t, text('I don’t know'));
+        await tapOn(t, text('Next'));
+        expect(text('No voice on the phone'), findsOneWidget);
+        expect(text('4 cards for later'), findsOneWidget);
+      });
     });
   });
 
@@ -468,8 +487,6 @@ void main() {
       for (final item in store.items(lesson)) {
         expect(spokenTexts(t), isNot(contains(item.term)));
       }
-      // A second tap does not start the 4 seconds again.
-      await t.tap(find.bySemanticsLabel('Loading the voice'));
       await come(t, voiceAnswer());
       await phone.started();
       await t.pump();
@@ -478,6 +495,18 @@ void main() {
       expect(phone.played, hasLength(1));
       await phone.finished('spoken');
       semantics.dispose();
+    });
+
+    testWidgets('a second tap does not start the 4 seconds again', (t) async {
+      await openWaiting(t, Direction.listen);
+      await t.pump(const Duration(seconds: 2));
+      await t.tap(find.bySemanticsLabel('Loading the voice'));
+      await t.pump(const Duration(seconds: 2));
+      await t.pump();
+      await t.pump();
+      expect(text('Gemini did not answer'), findsOneWidget);
+      // The request ends by itself.
+      await t.pump(const Duration(seconds: 30));
     });
 
     testWidgets('an answer counts, the late voice sounds after it', (t) async {
