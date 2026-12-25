@@ -446,11 +446,14 @@ class Store extends ChangeNotifier {
     );
   }
 
-  /// Checks [typed] against [card] and all other words; saves nothing.
+  /// Checks [typed] against [card] and all other words; saves nothing. A heard word is the only
+  /// right one: nothing else was asked.
   AnswerCheck check(StudyCard card, String typed) => checkAnswer(
     right: card.item.term,
     typed: typed,
-    translation: card.item.translations[card.language],
+    translation: card.direction == Direction.listen
+        ? null
+        : card.item.translations[card.language],
     vocabulary: [
       for (final Word(:item) in _words())
         (term: item.term, translation: item.translations[card.language]),

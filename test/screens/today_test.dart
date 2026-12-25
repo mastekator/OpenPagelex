@@ -130,6 +130,39 @@ void main() {
     );
   });
 
+  testWidgets('a finished day offers the exercises of each lesson', (t) async {
+    final store = readyStore()
+      ..createLesson('Lesson 1', words(2))
+      ..createLesson('Empty', const [])
+      ..createLesson('Lesson 2', words(1, 'x'));
+    await pumpApp(t, store: store);
+    expect(find.text('Practice before class'), findsNothing);
+    answer(store, 9);
+    await t.pumpAndSettle();
+    await scrollTo(t, find.text('Lesson 2'));
+    expect(find.text('Practice before class'), findsOneWidget);
+    expect(find.text('Empty'), findsNothing);
+    await tapOn(t, find.text('Lesson 2'));
+    expect(find.textContaining('Lesson 2\u2069. 1 word.'), findsOneWidget);
+    await tapOn(t, find.text('Spelling'));
+    expect(find.text('to x0'), findsOneWidget);
+    await t.binding.handlePopRoute();
+    await t.pumpAndSettle();
+    expect(find.text('All done for today'), findsOneWidget);
+  });
+
+  for (final scale in [1.0, 3.0]) {
+    testWidgets('a finished day fits, x$scale', (t) async {
+      final store = readyStore()
+        ..createLesson(longPhrase, words(1))
+        ..createLesson(longWord, words(1, 'x'));
+      answer(store, 6);
+      await pumpApp(t, store: store, textScale: scale);
+      await scrollTo(t, find.text(longWord));
+      expect(find.text(longWord).hitTestable(), findsOneWidget);
+    });
+  }
+
   testWidgets('nothing is counted until the voice is known', (t) async {
     final phone = FakePhoneVoice();
     final gate = Completer<void>();

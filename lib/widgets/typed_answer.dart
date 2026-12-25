@@ -1,4 +1,3 @@
-import 'dart:math';
 import 'dart:ui' show BoxHeightStyle;
 
 import 'package:flutter/rendering.dart';
@@ -10,10 +9,9 @@ import '../study/answer_check.dart';
 import '../theme/theme.dart';
 import 'app_button.dart';
 import 'language_text.dart';
-import 'measure_text.dart';
 
 /// "I don't know" and "Check" side by side: one under the other they would hide the field on a
-/// small phone with the keyboard open. The labels get smaller only when a word does not fit.
+/// small phone with the keyboard open.
 class TypingButtons extends StatelessWidget {
   const TypingButtons(
     this.field, {
@@ -29,44 +27,22 @@ class TypingButtons extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    final dontKnow = AppButton(
-      l10n.dontKnow,
-      kind: AppButtonKind.secondary,
-      onTap: onDontKnow,
-    );
-    final check = ListenableBuilder(
-      listenable: field,
-      builder: (_, _) => AppButton(
-        l10n.check,
-        onTap: normalizeAnswer(field.text).isEmpty ? null : onCheck,
-      ),
-    );
-    return DisplayTextScale(
-      child: LayoutBuilder(
-        builder: (context, constraints) {
-          final room =
-              (constraints.maxWidth - Space.s12) / 2 - 2 * AppButton.padding;
-          final longest = [
-            for (final label in [l10n.dontKnow, l10n.check])
-              measureText(context, label, AppText.button).word,
-          ].reduce(max);
-          final size = AppText.button.fontSize!;
-          final scale = MediaQuery.textScalerOf(context).scale(size) / size;
-          return MediaQuery.withClampedTextScaling(
-            maxScaleFactor: scale * min(1, (room - 1) / longest),
-            child: IntrinsicHeight(
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                spacing: Space.s12,
-                children: [
-                  Expanded(child: dontKnow),
-                  Expanded(child: check),
-                ],
-              ),
-            ),
-          );
-        },
-      ),
+    return ButtonPair(
+      labels: [l10n.dontKnow, l10n.check],
+      children: [
+        AppButton(
+          l10n.dontKnow,
+          kind: AppButtonKind.secondary,
+          onTap: onDontKnow,
+        ),
+        ListenableBuilder(
+          listenable: field,
+          builder: (_, _) => AppButton(
+            l10n.check,
+            onTap: normalizeAnswer(field.text).isEmpty ? null : onCheck,
+          ),
+        ),
+      ],
     );
   }
 }

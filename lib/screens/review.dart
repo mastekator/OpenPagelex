@@ -10,6 +10,7 @@ import '../ink/ink_stage.dart';
 import '../l10n/app_localizations.dart';
 import '../speech/speech.dart';
 import '../study/answer_check.dart';
+import '../study/exercise.dart';
 import '../study/review_queue.dart';
 import '../theme/theme.dart';
 import '../widgets/app_button.dart';
@@ -23,6 +24,8 @@ import '../widgets/pressable.dart';
 import '../widgets/note.dart';
 import '../widgets/speak_button.dart';
 import '../widgets/typed_answer.dart';
+import 'exercise_result.dart';
+import 'exercises.dart';
 
 /// Reviews the cards of today, all or of one lesson, over the tabs.
 void startReview(BuildContext context, {int? lessonId}) =>
@@ -36,10 +39,27 @@ void startReview(BuildContext context, {int? lessonId}) =>
 enum _Result { correct, typo, wrong, unknown, postponed }
 
 /// One session. An answer is saved as soon as it is given, so closing loses nothing.
+///
+/// An exercise looks the same, but saves nothing and ends with a result.
 class ReviewScreen extends StatefulWidget {
-  const ReviewScreen({super.key, this.lessonId});
+  const ReviewScreen({super.key, this.lessonId})
+    : exercise = null,
+      exercises = null;
 
+  const ReviewScreen.exercise(
+    Exercise this.exercise, {
+    super.key,
+    required ExercisesScreen this.exercises,
+  }) : lessonId = null;
+
+  /// Null means all lessons.
   final int? lessonId;
+
+  /// Null in a review.
+  final Exercise? exercise;
+
+  /// Where the exercise was chosen.
+  final ExercisesScreen? exercises;
 
   @override
   State<ReviewScreen> createState() => _ReviewScreenState();
@@ -79,14 +99,25 @@ class _ReviewScreenState extends State<ReviewScreen> {
   List<StudyCard> _postponed = const [];
   bool _isVoiceGone = false;
 
+  // The score of an exercise.
+  int _correct = 0;
+  final _mistakes = <Item>[], _skipped = <Item>[];
+
+  /// The word of a dictation has sounded at least once, so it can be answered.
+  bool _isHeard = false;
+
   bool get _canSpeak => AppScope.of(context).hasVoice ?? false;
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
     if (_queue != null) return;
-    final (:cards, needsMoreWords: _) = AppScope.of(context).store
-        .today(canSpeak: _canSpeak, lessonId: widget.lessonId);
+    final cards = switch (widget.exercise) {
+      final exercise? => widget.exercises!.cards(context, exercise),
+      null => AppScope.of(
+        context,
+      ).store.today(canSpeak: _canSpeak, lessonId: widget.lessonId).cards,
+    };
     _queue = ReviewQueue(cards, _random);
     _total = cards.length;
     _show();
@@ -112,6 +143,7 @@ class _ReviewScreenState extends State<ReviewScreen> {
     _field.clear();
     _again = null;
     _postponed = const [];
+    _isHeard = false;
     if (_card.direction == Direction.listen) _play();
   }
 
@@ -123,10 +155,20 @@ class _ReviewScreenState extends State<ReviewScreen> {
       owner: ModalRoute.of(context),
     );
     if (!mounted || card != _card || _result != null) return;
+    if (result == SpeechResult.spoken) _isHeard = true;
     if (result == SpeechResult.spoken || result == SpeechResult.interrupted) {
       return;
     }
     final isGone = result == SpeechResult.noVoice;
+    if (widget.exercise != null) {
+      // Nothing may replace the lesson under an exercise that is closing.
+      if (_isHeard || !ModalRoute.of(context)!.isCurrent) return;
+      _skipped.add(card.item);
+      _isVoiceGone = isGone;
+      _result = _Result.postponed;
+      _postponed = [card];
+      return _next();
+    }
     setState(() {
       _result = _Result.postponed;
       _isVoiceGone = isGone;
@@ -172,12 +214,20 @@ class _ReviewScreenState extends State<ReviewScreen> {
 
   void _answer(_Result result) {
     if (_result != null) return;
-    final again = AppScope.of(context).store.answer(
-      _card,
-      correct: result == _Result.correct || result == _Result.typo,
-      canSpeak: _canSpeak,
-      typed: _typed,
-    );
+    final isCorrect = result == _Result.correct || result == _Result.typo;
+    StudyCard? again;
+    if (widget.exercise == null) {
+      again = AppScope.of(context).store.answer(
+        _card,
+        correct: isCorrect,
+        canSpeak: _canSpeak,
+        typed: _typed,
+      );
+    } else if (isCorrect) {
+      _correct++;
+    } else {
+      _mistakes.add(_card.item);
+    }
     setState(() {
       _again = again;
       _result = result;
@@ -197,11 +247,30 @@ class _ReviewScreenState extends State<ReviewScreen> {
       queue.next(_again);
     }
     // The bar of the closing screen still divides by the total.
-    if (queue.current == null) return Navigator.pop(context);
+    if (queue.current == null) return _finish();
     _total -= _postponed.length;
     setState(_show);
     PrimaryScrollController.of(context).jumpTo(0);
     _focus(_question);
+  }
+
+  void _finish() {
+    final exercise = widget.exercise;
+    if (exercise == null) return Navigator.pop(context);
+    Navigator.pushReplacement<void, void>(
+      context,
+      CupertinoPageRoute(
+        fullscreenDialog: true,
+        builder: (_) => ExerciseResultScreen(
+          exercise,
+          exercises: widget.exercises!,
+          correct: _correct,
+          mistakes: _mistakes,
+          skipped: _skipped,
+          isVoiceGone: _isVoiceGone,
+        ),
+      ),
+    );
   }
 
   void _onAnswerShown() {
@@ -441,6 +510,13 @@ class _Question extends StatelessWidget {
         (result == null || result == _Result.postponed);
     final hasSpeakButton =
         card.direction == Direction.recognize && (hasVoice ?? false);
+    // The word itself is in the answer below, except when it has no translation at all.
+    final meanings = [
+      if (card.direction == Direction.recall || card.isTyped)
+        for (final code in {card.language, ...store.hintLanguages})
+          if (item.translations[code] case final text?)
+            (text: text, language: languages[code]),
+    ];
     final room =
         MediaQuery.widthOf(context) -
         2 * Space.s16 -
@@ -453,15 +529,9 @@ class _Question extends StatelessWidget {
     final isBelow =
         isNarrow ||
         [
-          if (card.direction == Direction.recall) ...[
-            (
-              item.translations[card.language]!,
-              AppText.word(item.translations[card.language]!),
-            ),
-            for (final code in store.hintLanguages)
-              if (item.translations[code] case final other?) (other, sub),
-          ] else
-            (item.term, AppText.word(item.term)),
+          for (final (i, (:text, language: _)) in meanings.indexed)
+            (text, i == 0 ? AppText.word(text) : sub),
+          if (meanings.isEmpty) (item.term, AppText.word(item.term)),
         ].any((text) => measureText(context, text.$1, text.$2).word > room);
     final blot = Blot(
       Ink.pink,
@@ -477,25 +547,23 @@ class _Question extends StatelessWidget {
             languages[store.learningLanguage!].label,
           ),
           Direction.recall => l10n.howDoYouSay,
+          Direction.listen when card.isTyped => l10n.typeWhatYouHear,
           Direction.listen => l10n.whatDoesWordMean,
         }, style: sub),
-        if (card.direction == Direction.recall) ...[
-          LanguageText(
-            item.translations[card.language]!,
-            languages[card.language],
-            style: AppText.word(item.translations[card.language]!),
-          ),
-          for (final code in store.hintLanguages)
-            if (item.translations[code] case final other?
-                when code != card.language)
-              LanguageText(other, languages[code], style: sub),
-        ] else if (!isSecret)
-          LanguageText(
-            item.term,
-            languages[store.learningLanguage!],
-            style: AppText.word(item.term),
-          )
-        else if (result == _Result.postponed)
+        if (!isSecret) ...[
+          for (final (i, (:text, :language)) in meanings.indexed)
+            LanguageText(
+              text,
+              language,
+              style: i == 0 ? AppText.word(text) : sub,
+            ),
+          if (meanings.isEmpty)
+            LanguageText(
+              item.term,
+              languages[store.learningLanguage!],
+              style: AppText.word(item.term),
+            ),
+        ] else if (result == _Result.postponed)
           Row(
             spacing: Space.s8,
             children: [

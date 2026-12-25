@@ -5,7 +5,16 @@ import 'pressable.dart';
 
 /// Card of the study screens.
 class AppCard extends StatelessWidget {
-  const AppCard({super.key, this.onTap, this.trailing, required this.child});
+  const AppCard({
+    super.key,
+    this.isOff = false,
+    this.onTap,
+    this.trailing,
+    required this.child,
+  });
+
+  /// Looks and is read as a disabled button, unlike a card that is only text.
+  final bool isOff;
 
   final VoidCallback? onTap;
 
@@ -25,9 +34,9 @@ class AppCard extends StatelessWidget {
         Space.s12,
       ),
       decoration: BoxDecoration(
-        color: c.surf,
+        color: isOff ? null : c.surf,
         borderRadius: Radii.blobbyCard,
-        border: Border.all(color: c.edge, width: 2),
+        border: Border.all(color: isOff ? c.line : c.edge, width: 2),
       ),
       child: Align(
         alignment: AlignmentDirectional.centerStart,
@@ -35,7 +44,7 @@ class AppCard extends StatelessWidget {
         child: child,
       ),
     );
-    final tappable = onTap == null
+    final tappable = onTap == null && !isOff
         ? card
         : Pressable(onTap: onTap, child: card);
     if (trailing == null) return tappable;

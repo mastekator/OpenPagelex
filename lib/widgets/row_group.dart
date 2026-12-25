@@ -92,14 +92,22 @@ class Hairline extends StatelessWidget {
 
 /// Title of the [RowGroup] below it.
 class GroupTitle extends StatelessWidget {
-  const GroupTitle(this.text, {super.key, this.style = AppText.headline});
+  const GroupTitle(
+    this.text, {
+    super.key,
+    this.style = AppText.headline,
+    this.top = Space.s24,
+  });
 
   final String text;
   final TextStyle style;
 
+  /// Space above, zero right under the title of the page.
+  final double top;
+
   @override
   Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.only(top: Space.s24, bottom: Space.s8),
+    padding: EdgeInsets.only(top: top, bottom: Space.s8),
     child: Semantics(header: true, child: Text(text, style: style)),
   );
 }
