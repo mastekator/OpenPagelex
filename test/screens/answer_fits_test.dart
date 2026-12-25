@@ -2,7 +2,6 @@ import 'package:flutter/cupertino.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:openpagelex/data/models.dart';
-import 'package:openpagelex/data/store.dart';
 import 'package:openpagelex/l10n/app_localizations.dart';
 import 'package:openpagelex/screens/review.dart';
 import 'package:openpagelex/widgets/app_button.dart';
