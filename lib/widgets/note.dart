@@ -5,30 +5,35 @@ import 'app_icon.dart';
 
 /// Colored plate with an icon. Good news is read aloud as soon as it appears.
 class Note extends StatelessWidget {
-  const Note.good(this.text, {super.key}) : _good = true;
-  const Note.warning(this.text, {super.key}) : _good = false;
+  const Note.good(this.text, {super.key}) : _icon = 'ok';
+  const Note.warning(this.text, {super.key}) : _icon = 'warn';
+  const Note.calm(this.text, {super.key}) : _icon = 'calm';
 
   final String text;
-  final bool _good;
+  final String _icon;
 
   @override
   Widget build(BuildContext context) {
     final c = AppTheme.of(context);
-    final color = _good ? c.onGood : c.warn;
+    final (color, background) = switch (_icon) {
+      'ok' => (c.onGood, c.good),
+      'warn' => (c.warn, c.warnSoft),
+      _ => (c.ink, c.linkSoft),
+    };
     return Semantics(
       container: true,
-      liveRegion: _good,
+      liveRegion: _icon == 'ok',
       child: Container(
         padding: const EdgeInsets.all(Space.s12),
         decoration: BoxDecoration(
-          color: _good ? c.good : c.warnSoft,
+          color: background,
           borderRadius: BorderRadius.circular(Radii.work),
         ),
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           spacing: Space.s8,
           children: [
-            AppIcon(_good ? 'ok' : 'warn', color: color),
+            AppIcon(_icon, color: color),
             Expanded(
               child: Text(text, style: AppText.sub.copyWith(color: color)),
             ),

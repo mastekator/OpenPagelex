@@ -283,6 +283,8 @@ void main() {
       await tapOn(t, text('Next'));
       expect(text('3 cards for later'), findsOneWidget);
       expect(text('No voice on the phone'), findsOneWidget);
+      reduceMotion(t, false);
+      await t.pump();
       await t.tap(text('Next'));
       await t.pump();
       // The screen is built again while it is closing, now without a single card.
@@ -290,6 +292,7 @@ void main() {
       await t.pump(const Duration(milliseconds: 50));
       expect(session, findsOneWidget);
       expect(t.takeException(), isNull);
+      reduceMotion(t, true);
       await t.pumpAndSettle();
       expect(session, findsNothing);
       expect(left(), hasLength(4));

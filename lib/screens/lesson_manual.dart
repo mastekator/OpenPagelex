@@ -1,4 +1,4 @@
-import 'package:flutter/cupertino.dart';
+import 'package:flutter/widgets.dart';
 
 import '../app_scope.dart';
 import '../data/models.dart';
@@ -7,6 +7,7 @@ import '../theme/theme.dart';
 import '../widgets/app_button.dart';
 import '../widgets/app_field.dart';
 import '../widgets/app_page.dart';
+import '../widgets/app_page_route.dart';
 import '../widgets/dialogs.dart';
 import '../widgets/language_text.dart';
 import '../widgets/nav_bar.dart';
@@ -18,7 +19,7 @@ import 'word_editor.dart';
 /// Opens [ManualLessonScreen] over the tabs and returns what it closes with.
 Future<int?> createLessonByHand(BuildContext context) =>
     Navigator.of(context, rootNavigator: true).push(
-      CupertinoPageRoute<int>(
+      AppPageRoute<int>(
         fullscreenDialog: true,
         builder: (_) => const ManualLessonScreen(),
       ),

@@ -139,14 +139,14 @@ Future<T?> showAppSheet<T>(
   required String title,
   required WidgetBuilder builder,
 }) {
-  final reduceMotion = AppScope.of(context).reduceMotion;
   return showGeneralDialog<T>(
     context: context,
     barrierColor: AppTheme.of(context).scrim,
     barrierDismissible: true,
     barrierLabel: AppLocalizations.of(context).close,
     transitionDuration: const Duration(milliseconds: 300),
-    transitionBuilder: (_, animation, _, child) => reduceMotion
+    transitionBuilder: (context, animation, _, child) =>
+        AppScope.of(context).reduceMotion
         ? FadeTransition(opacity: animation, child: child)
         : SlideTransition(
             position: Tween(

@@ -89,7 +89,8 @@ void main() {
     final db = sqlite3.open(path);
     final store = Store(db, now: testNow)
       ..setUpLanguages(learning: 'xx', hints: ['yy', 'zz-Aaaa'])
-      ..setSetting(Setting.newPerDay, '35');
+      ..setSetting(Setting.newPerDay, '35')
+      ..setSetting(Setting.reduceMotion, '1');
     final lesson = store.createLesson('Lesson 1', [
       ItemInput(word, translations: const {'yy': 'flower'}, note: 'a note'),
       const ItemInput('arbo', translations: {'yy': 'tree', 'zz-Aaaa': 'tri'}),

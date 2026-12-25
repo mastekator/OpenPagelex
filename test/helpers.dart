@@ -331,6 +331,11 @@ Speech testSpeech(
   return speech;
 }
 
+/// As the phone does it.
+void reduceMotion(WidgetTester t, bool on) =>
+    t.platformDispatcher.accessibilityFeaturesTestValue =
+        FakeAccessibilityFeatures(reduceMotion: on);
+
 /// Shows [app], or [home] in the real app, or the real app itself on a narrow phone with system bars.
 Future<void> pumpApp(
   WidgetTester tester, {
@@ -359,8 +364,7 @@ Future<void> pumpApp(
     ..platformBrightnessTestValue = brightness;
   if (app == null && home == null) {
     // The blots of the tabs never rest otherwise, and this function would wait forever.
-    tester.platformDispatcher.accessibilityFeaturesTestValue =
-        const FakeAccessibilityFeatures(reduceMotion: true);
+    reduceMotion(tester, true);
   }
   addTearDown(tester.view.reset);
   addTearDown(tester.platformDispatcher.clearAllTestValues);

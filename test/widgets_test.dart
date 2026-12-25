@@ -44,6 +44,7 @@ Widget everything(String text) => TabShell(
             AppButton(text, onTap: null),
             Note.good(text),
             Note.warning(text),
+            Note.calm(text),
             AppCard(onTap: () {}, child: Text(text)),
             RowGroup(
               children: [
@@ -440,6 +441,7 @@ void main() {
             hasVoice: true,
             speechFailed: false,
             hasSystemVoice: true,
+            phoneReducesMotion: false,
             reduceMotion: false,
             reduceTransparency: reduce,
             child: Glass(

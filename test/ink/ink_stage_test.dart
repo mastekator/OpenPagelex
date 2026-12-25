@@ -58,10 +58,6 @@ Widget blot({
   child: Blot(who, pose: pose, width: width),
 );
 
-void reduceMotion(WidgetTester t, bool on) =>
-    t.platformDispatcher.accessibilityFeaturesTestValue =
-        FakeAccessibilityFeatures(reduceMotion: on);
-
 void main() {
   testWidgets('at rest about 30 moves a second and no Ticker', (t) async {
     await show(t, blot());
@@ -268,6 +264,37 @@ void main() {
     expect(body.pose, InkPose.good);
     expect(body.drops, hasLength(6), reason: 'the splash is not resumed');
     expect(await moves(t), greaterThan(20));
+  });
+
+  testWidgets('reduced motion: the old pose fades in its own width', (t) async {
+    addTearDown(t.platformDispatcher.clearAllTestValues);
+    reduceMotion(t, true);
+    final content = await show(t, blot());
+    final blots = find.descendant(
+      of: find.byType(Blot),
+      matching: find.byType(CustomPaint),
+    );
+    List<double> widths() => [for (final e in blots.evaluate()) e.size!.width];
+
+    // Only the width: at once, without a blink.
+    content.value = blot(width: 160);
+    await t.pump();
+    expect(widths(), [160]);
+
+    content.value = blot(pose: InkPose.good, width: 100);
+    for (final time in [Duration.zero, const Duration(milliseconds: 100)]) {
+      await t.pump(time);
+      expect(widths(), [160, 100]);
+      expect(t.getSize(find.byType(Blot)).width, 100);
+      expect(t.getCenter(blots.first), t.getCenter(blots.last));
+      expect(
+        t.renderObject(find.byType(Blot)),
+        isNot(paints..clipRect()),
+        reason: 'the old pose is larger than the place',
+      );
+    }
+    await t.pumpAndSettle();
+    expect(widths(), [100]);
   });
 
   testWidgets('screen readers do not see the blots', (t) async {
