@@ -232,6 +232,13 @@ abstract final class Motion {
   /// From one end of the waiting bar to the other.
   static const wait = Duration(milliseconds: 1600);
 
+  /// The voice is loading: one turn of the ring or, with reduced motion, from bright to dim.
+  static const turn = Duration(milliseconds: 900);
+  static const breathe = Duration(milliseconds: 800);
+
+  /// How long it is written at a button why its word is not heard.
+  static const reason = Duration(seconds: 4);
+
   /// A switch from off to on.
   static const toggle = Duration(milliseconds: 200);
 
@@ -298,6 +305,16 @@ abstract final class Sizes {
   /// The narrowest option in two columns at the usual text size.
   static const double optionWidth = 137;
   static const double bubble = 106, playButton = 74, progress = 12, wave = 26;
+
+  /// The ring around a speaker while the voice is loading, in a small and in the large button.
+  static const double ring = 36, ringLarge = 44, ringLine = 3;
+
+  /// Why a word is not heard: how far the bubble goes over its button or over the card of a
+  /// question and how much of the screen it takes; its square tail, half of which is seen.
+  static const double reasonOver = 4,
+      reasonOverCard = 18,
+      reasonShare = .52,
+      reasonTail = 10;
 
   /// A switch and its knob in both states.
   static const toggle = Size(51, 31);

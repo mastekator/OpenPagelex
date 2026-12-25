@@ -45,6 +45,11 @@ class Recordings {
     return _names!.contains(name) ? File('${_folder.path}/$name') : null;
   }
 
+  /// Whether there is any word to play. Neither the mark nor a file that is not finished is one.
+  bool get isNotEmpty =>
+      _folder.existsSync() &&
+      _folder.listSync().any((file) => file.path.endsWith('.wav'));
+
   /// Deletes a recording that cannot be played: otherwise the word would never sound again.
   void delete(File file) {
     if (file.existsSync()) file.deleteSync();

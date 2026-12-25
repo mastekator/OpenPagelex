@@ -215,22 +215,20 @@ void main() {
     expect(speech.hasVoice, isFalse);
   });
 
-  testWidgets('remembers a failure until a word is read', (t) async {
-    final (phone, speech) = await ready(t);
-    var notifications = 0;
-    speech.addListener(() => notifications++);
-    for (final (result, hasFailed) in [
-      ('failed', true),
-      ('interrupted', true),
-      ('spoken', false),
-      ('interrupted', false),
-    ]) {
-      say(speech, ['aba']);
-      await t.pump();
-      await phone.finished(result);
-      expect(speech.hasFailed, hasFailed, reason: result);
-    }
-    expect(notifications, 2);
+  testWidgets('forgets why cards were postponed with the language', (t) async {
+    final store = readyStore();
+    FakePhoneVoice();
+    final speech = testSpeech(store);
+    await t.pump();
+    var changes = 0;
+    speech.addListener(() => changes++);
+    speech
+      ..postponedBecause = SpeechResult.limit
+      ..postponedBecause = SpeechResult.limit;
+    expect(changes, 1);
+    store.setLearningLanguage('word');
+    expect(speech.postponedBecause, isNull);
+    await t.pump();
   });
 
   group('the cloud voice', () {
@@ -284,6 +282,19 @@ void main() {
           .then((r) => result[0] = r)
           .ignore();
       return result;
+    }
+
+    /// Asks for [word] and lets the phone finish it.
+    Future<void> hear(
+      WidgetTester t,
+      FakePhoneVoice phone,
+      Speech speech,
+      String word,
+    ) async {
+      sayWord(speech, word);
+      await t.pump();
+      await phone.finished('spoken');
+      await t.pump();
     }
 
     testWidgets('requests a word once, then plays it without a network', (
@@ -424,6 +435,92 @@ void main() {
       await t.pump();
       expect((sent.length, phone.played.length), (1, 1));
       await phone.finished('spoken');
+    });
+
+    group('tells about the waiting', () {
+      late List<bool> waits;
+      setUp(() => waits = []);
+      void sayAba(Speech speech) =>
+          speech.speak('aba', itemId: idOf('aba'), onWait: waits.add).ignore();
+
+      testWidgets('after 300 ms and until the sound', (t) async {
+        final answer = Completer<http.Response>();
+        respond = (_) => answer.future;
+        final (phone, speech) = await on(t);
+        sayAba(speech);
+        await t.pump(const Duration(milliseconds: 299));
+        expect(waits, isEmpty);
+        await t.pump(const Duration(milliseconds: 1));
+        expect(waits, [true]);
+        answer.complete(voiceAnswer());
+        await t.pump();
+        await t.pump();
+        expect((phone.played.length, waits.length), (1, 1));
+        await phone.started();
+        expect(waits, [true, false]);
+        await phone.finished('spoken');
+      });
+
+      testWidgets('also until the phone reads instead', (t) async {
+        respond = (_) async => http.Response('', 500);
+        final (phone, speech) = await on(t);
+        sayAba(speech);
+        await t.pump();
+        expect(phone.words, ['aba']);
+        await t.pump(const Duration(milliseconds: 300));
+        expect(waits, [true]);
+        await phone.started();
+        expect(waits, [true, false]);
+        await phone.finished('spoken');
+      });
+
+      testWidgets('not without a request, however slow the phone is', (
+        t,
+      ) async {
+        final (phone, speech) = await on(t);
+        Future<void> slowly() async {
+          sayAba(speech);
+          await t.pump();
+          await t.pump(const Duration(seconds: 3));
+          expect(waits, isNot(contains(true)));
+          await phone.started();
+          await phone.finished('spoken');
+        }
+
+        await hear(t, phone, speech, 'aba');
+        await slowly();
+        expect(phone.played, hasLength(2), reason: 'a recording');
+        phone.played.last.deleteSync();
+        respond = (_) async => http.Response('', 429);
+        await hear(t, phone, speech, 'aba');
+        final requests = sent.length;
+        await slowly();
+        expect(sent, hasLength(requests), reason: 'a refusal');
+        await speech.setCloudOn(false);
+        await slowly();
+      });
+
+      testWidgets('not after it is stopped', (t) async {
+        respond = (_) => Completer<http.Response>().future;
+        final (_, speech) = await on(t);
+        sayAba(speech);
+        await t.pump(const Duration(milliseconds: 200));
+        speech.stop();
+        // The request ends by itself.
+        await t.pump(const Duration(seconds: 30));
+        expect(waits, isEmpty);
+      });
+    });
+
+    testWidgets('knows what is recorded', (t) async {
+      final (phone, speech) = await on(t);
+      // The mark that the voice is on and a file that is not finished do not count.
+      File('${folder.path}/1-0.wav.tmp').createSync();
+      expect(speech.hasRecordings, isFalse);
+      await hear(t, phone, speech, 'aba');
+      expect(speech.hasRecordings, isTrue);
+      expect(speech.hasRecording(idOf('aba'), 'aba'), isTrue);
+      expect(speech.hasRecording(idOf('ebe'), 'ebe'), isFalse);
     });
 
     testWidgets('no request for 15 minutes after 429', (t) async {
@@ -628,19 +725,6 @@ void main() {
         ],
       );
     });
-
-    /// Asks for [word] and lets the phone finish it.
-    Future<void> hear(
-      WidgetTester t,
-      FakePhoneVoice phone,
-      Speech speech,
-      String word,
-    ) async {
-      sayWord(speech, word);
-      await t.pump();
-      await phone.finished('spoken');
-      await t.pump();
-    }
 
     testWidgets('a new key does not wait for the limit of the old one', (
       t,

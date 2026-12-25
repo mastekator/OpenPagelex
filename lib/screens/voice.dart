@@ -148,7 +148,8 @@ class VoiceScreen extends StatelessWidget {
                     hasSystemVoice ?? true
                         ? l10n.systemVoiceReadsTexts
                         : l10n.nobodyReadsTexts,
-                    if (hasKey && !isCloudOn) l10n.recordingsKept,
+                    if (hasKey && !isCloudOn && speech.hasRecordings)
+                      l10n.recordingsKept,
                   ].join(' '),
                   style: foot,
                 ),

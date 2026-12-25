@@ -28,6 +28,8 @@ import '../widgets/note.dart';
 import '../widgets/speak_button.dart';
 import '../widgets/try_save.dart';
 import '../widgets/typed_answer.dart';
+import '../widgets/voice_reason.dart';
+import '../widgets/wait_ring.dart';
 import 'exercise_result.dart';
 import 'exercises.dart';
 
@@ -116,11 +118,18 @@ class _ReviewScreenState extends State<ReviewScreen>
 
   /// Cards that go away together with this one because they cannot be played.
   List<StudyCard> _postponed = const [];
-  bool _isVoiceGone = false;
+  SpeechResult? _postponedBecause;
+
+  /// Whether the cloud voice keeps the user waiting for the word of the question.
+  bool _isWaiting = false;
+
+  /// Why the word was not heard this time, at the button that plays it.
+  Widget? _reason;
 
   // The score of an exercise.
   int _correct = 0;
-  final _mistakes = <Item>[], _skipped = <Item>[];
+  final _mistakes = <Item>[];
+  final _skipped = <SkippedWord>[];
 
   /// The word of a dictation has sounded at least once, so it can be answered.
   bool _isHeard = false;
@@ -186,37 +195,79 @@ class _ReviewScreenState extends State<ReviewScreen>
     _again = null;
     _postponed = const [];
     _isHeard = false;
+    _isWaiting = false;
+    _reason = null;
     if (_card.direction == Direction.listen) _play();
   }
 
   Future<void> _play() async {
+    if (_isWaiting) return;
     final card = _card;
-    final result = await AppScope.of(context).speech.speak(
+    final speech = AppScope.of(context).speech;
+    final result = await speech.speak(
       card.item.term,
       itemId: card.item.id,
       owner: ModalRoute.of(context),
+      onWait: (isWaiting) {
+        if (mounted) setState(() => _isWaiting = isWaiting);
+      },
     );
-    if (!mounted || card != _card || _result != null) return;
+    if (!mounted || card != _card) return;
+    if (_isWaiting || _reason != null) {
+      setState(() {
+        _isWaiting = false;
+        _reason = null;
+      });
+    }
+    // Also when it is heard after the answer.
+    if (result == SpeechResult.spoken &&
+        widget.exercise == null &&
+        _postponedBecause == null) {
+      speech.postponedBecause = null;
+    }
+    if (_result != null) return;
     if (result == SpeechResult.spoken) _isHeard = true;
     if (result == SpeechResult.spoken || result == SpeechResult.interrupted) {
       return;
     }
-    final isGone = result == SpeechResult.noVoice;
     if (widget.exercise != null) {
       // Nothing may replace the lesson under an exercise that is closing.
-      if (_isHeard || !ModalRoute.of(context)!.isCurrent) return;
-      _skipped.add(card.item);
-      _isVoiceGone = isGone;
+      if (!ModalRoute.of(context)!.isCurrent) return;
+      if (_isHeard) {
+        return setState(
+          () => _reason = VoiceReason(
+            result,
+            key: UniqueKey(),
+            isBelow: true,
+            onDone: () => setState(() => _reason = null),
+          ),
+        );
+      }
+      _skipped.add((item: card.item, reason: result));
       _result = _Result.postponed;
       _postponed = [card];
       return _next();
     }
+    // These do not pass by the next card.
+    final isForAll = const {
+      SpeechResult.noVoice,
+      SpeechResult.noNetwork,
+      SpeechResult.limit,
+      SpeechResult.wrongKey,
+    }.contains(result);
+    bool canPlay(Item item) =>
+        result != SpeechResult.noVoice &&
+        speech.hasRecording(item.id, item.term);
+    speech.postponedBecause = result;
     setState(() {
       _result = _Result.postponed;
-      _isVoiceGone = isGone;
+      _postponedBecause = result;
       _postponed = [
         for (final other in _queue!.cards)
-          if (other == card || isGone && other.direction == Direction.listen)
+          if (other == card ||
+              isForAll &&
+                  other.direction == Direction.listen &&
+                  !canPlay(other.item))
             other,
       ];
       _move(blue: InkScene.nod());
@@ -335,7 +386,6 @@ class _ReviewScreenState extends State<ReviewScreen>
           correct: _correct,
           mistakes: _mistakes,
           skipped: _skipped,
-          isVoiceGone: _isVoiceGone,
         ),
       ),
     );
@@ -439,8 +489,10 @@ class _ReviewScreenState extends State<ReviewScreen>
               scene: _pinkScene,
               card: _card,
               result: result,
-              isVoiceGone: _isVoiceGone,
+              postponedBecause: _postponedBecause,
               isNarrow: isNarrow,
+              isWaiting: _isWaiting,
+              reason: _reason,
               onPlay: _play,
             ),
             const SizedBox(height: Space.s24),
@@ -613,8 +665,10 @@ class _Question extends StatelessWidget {
     required this.scene,
     required this.card,
     required this.result,
-    required this.isVoiceGone,
+    required this.postponedBecause,
     required this.isNarrow,
+    required this.isWaiting,
+    required this.reason,
     required this.onPlay,
   });
 
@@ -623,8 +677,12 @@ class _Question extends StatelessWidget {
   final InkScene? scene;
   final StudyCard card;
   final _Result? result;
-  final bool isVoiceGone;
+  final SpeechResult? postponedBecause;
   final bool isNarrow;
+
+  /// See [_PlayButton].
+  final bool isWaiting;
+  final Widget? reason;
   final VoidCallback onPlay;
 
   static const _padding = EdgeInsets.fromLTRB(
@@ -707,10 +765,11 @@ class _Question extends StatelessWidget {
             children: [
               AppIcon('mute', color: c.ink),
               Expanded(
-                child: Text(
-                  isVoiceGone ? l10n.voiceGone : l10n.voiceFailed,
-                  style: AppText.headline,
-                ),
+                child: Text(switch (postponedBecause!) {
+                  SpeechResult.noVoice => l10n.voiceGone,
+                  SpeechResult.failed => l10n.voiceFailed,
+                  final reason => l10n.notHeard(reason.name),
+                }, style: AppText.headline),
               ),
             ],
           ),
@@ -733,10 +792,18 @@ class _Question extends StatelessWidget {
               Expanded(
                 child: Semantics(key: textKey, container: true, child: text),
               ),
-              if (hasSpeakButton) SpeakButton(item.term, itemId: item.id),
+              if (hasSpeakButton)
+                SpeakButton(
+                  item.term,
+                  // The answer ends the waiting that is seen, but the voice still comes.
+                  key: ValueKey((item.id, result == null)),
+                  itemId: item.id,
+                  reasonUnder: context,
+                ),
             ],
           ),
-          if (isSecret && result == null) _PlayButton(onTap: onPlay),
+          if (isSecret && result == null)
+            _PlayButton(isWaiting: isWaiting, reason: reason, onTap: onPlay),
         ],
       ),
     );
@@ -772,25 +839,96 @@ class _Question extends StatelessWidget {
 
 /// Its label does not tell the word.
 class _PlayButton extends StatelessWidget {
-  const _PlayButton({required this.onTap});
+  const _PlayButton({
+    required this.isWaiting,
+    required this.reason,
+    required this.onTap,
+  });
 
+  final bool isWaiting;
+
+  /// A [VoiceReason] to show.
+  final Widget? reason;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
     final c = AppTheme.of(context);
-    return Pressable(
-      label: AppLocalizations.of(context).playAgain,
-      onTap: onTap,
-      child: Container(
-        constraints: const BoxConstraints(minHeight: Sizes.playButton),
-        alignment: Alignment.center,
-        decoration: BoxDecoration(
-          color: c.link,
-          borderRadius: Radii.blobbyCard,
+    final icon = AppIcon('say', color: c.onLink);
+    return Stack(
+      fit: StackFit.passthrough,
+      children: [
+        Pressable(
+          label: isWaiting ? l10n.loadingVoice : l10n.playAgain,
+          onTap: onTap,
+          child: ExcludeSemantics(
+            child: Container(
+              constraints: const BoxConstraints(minHeight: Sizes.playButton),
+              padding: const EdgeInsets.all(Space.s8),
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                color: c.link,
+                borderRadius: Radii.blobbyCard,
+              ),
+              // Both take their place at once, so that nothing jumps when the waiting starts.
+              child: IndexedStack(
+                index: isWaiting ? 1 : 0,
+                alignment: Alignment.center,
+                children: [
+                  icon,
+                  LayoutBuilder(
+                    builder: (context, constraints) {
+                      final style = AppText.card.copyWith(color: c.onLink);
+                      final word =
+                          measureText(context, l10n.loadingVoice, style).word +
+                          1;
+                      final room = constraints.maxWidth;
+                      final isStacked =
+                          word > room - Sizes.ringLarge - Space.s8;
+                      final size = style.fontSize!;
+                      final scaler = MediaQuery.textScalerOf(context);
+                      return Flex(
+                        direction: isStacked ? Axis.vertical : Axis.horizontal,
+                        mainAxisSize: MainAxisSize.min,
+                        spacing: Space.s8,
+                        children: [
+                          SizedBox.square(
+                            dimension: Sizes.ringLarge,
+                            child: isWaiting
+                                ? WaitRing(
+                                    size: Sizes.ringLarge,
+                                    color: c.onLink,
+                                    child: icon,
+                                  )
+                                : null,
+                          ),
+                          Flexible(
+                            flex: isStacked ? 0 : 1,
+                            child: Text(
+                              l10n.loadingVoice,
+                              textAlign: isStacked ? TextAlign.center : null,
+                              style: style,
+                              // Smaller only when a word does not fit even in the whole width.
+                              textScaler: scaler.clamp(
+                                maxScaleFactor:
+                                    scaler.scale(size) /
+                                    size *
+                                    min(1, room / word),
+                              ),
+                            ),
+                          ),
+                        ],
+                      );
+                    },
+                  ),
+                ],
+              ),
+            ),
+          ),
         ),
-        child: AppIcon('say', color: c.onLink),
-      ),
+        if (reason case final reason?) Positioned.fill(child: reason),
+      ],
     );
   }
 }

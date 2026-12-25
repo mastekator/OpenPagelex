@@ -4,6 +4,7 @@ import '../app_scope.dart';
 import '../data/models.dart';
 import '../ink/ink_body.dart';
 import '../l10n/app_localizations.dart';
+import '../speech/speech.dart';
 import '../study/exercise.dart';
 import '../theme/theme.dart';
 import '../widgets/app_button.dart';
@@ -17,6 +18,9 @@ import '../widgets/row_group.dart';
 import '../widgets/speak_button.dart';
 import 'exercises.dart';
 
+/// A word of a dictation that could not be played.
+typedef SkippedWord = ({Item item, SpeechResult reason});
+
 /// What came out of an exercise. Nothing of it is saved.
 class ExerciseResultScreen extends StatelessWidget {
   const ExerciseResultScreen(
@@ -26,7 +30,6 @@ class ExerciseResultScreen extends StatelessWidget {
     required this.correct,
     required this.mistakes,
     required this.skipped,
-    required this.isVoiceGone,
   });
 
   final Exercise exercise;
@@ -36,11 +39,24 @@ class ExerciseResultScreen extends StatelessWidget {
   final int correct;
   final List<Item> mistakes;
 
-  /// Words of a dictation that could not be played: they are not in the score.
-  final List<Item> skipped;
+  /// Not in the score.
+  final List<SkippedWord> skipped;
 
-  /// Whether they were skipped because the phone has no voice.
-  final bool isVoiceGone;
+  /// [skipped] by the reason.
+  Map<SpeechResult, List<Item>> get _groups {
+    // The voice of the phone fails first, and only then it turns out that there is none.
+    final isVoiceGone = skipped.any(
+      (word) => word.reason == SpeechResult.noVoice,
+    );
+    final groups = <SpeechResult, List<Item>>{};
+    for (final (:item, :reason) in skipped) {
+      final why = isVoiceGone && reason == SpeechResult.failed
+          ? SpeechResult.noVoice
+          : reason;
+      (groups[why] ??= []).add(item);
+    }
+    return groups;
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -90,14 +106,16 @@ class ExerciseResultScreen extends StatelessWidget {
             style: AppText.card,
             top: mistakes.isEmpty ? 0 : Space.s24,
           ),
-          Text(
-            isVoiceGone
-                ? l10n.skippedNoVoice(skipped.length)
-                : l10n.skippedNoAnswer(skipped.length),
-            style: AppText.sub.copyWith(color: AppTheme.of(context).ink2),
-          ),
-          const SizedBox(height: Space.s12),
-          for (final item in skipped) _WordCard(item),
+          for (final (i, MapEntry(key: reason, value: items))
+              in _groups.entries.indexed) ...[
+            if (i > 0) const SizedBox(height: Space.s16),
+            Text(
+              l10n.skippedText(items.length, l10n.whyNotHeard(reason.name)),
+              style: AppText.sub.copyWith(color: AppTheme.of(context).ink2),
+            ),
+            const SizedBox(height: Space.s12),
+            for (final item in items) _WordCard(item),
+          ],
         ],
       ],
     );
@@ -142,10 +160,13 @@ class ExerciseResultScreen extends StatelessWidget {
         ],
       ),
       bottom: _Centered(
-        EmptyState(
-          l10n.dictationNeedsVoice,
-          isVoiceGone ? l10n.nothingPlayedNoVoice : l10n.nothingPlayedNoAnswer,
-        ),
+        EmptyState(l10n.dictationNeedsVoice, switch (_groups.keys.toList()) {
+          [final reason] => l10n.nothingPlayed(
+            reason.name,
+            l10n.whyNotHeard(reason.name),
+          ),
+          _ => l10n.nothingPlayedMixed,
+        }),
       ),
       children: const [],
     ),

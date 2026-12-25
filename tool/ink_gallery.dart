@@ -103,7 +103,7 @@ class _Gallery extends StatelessWidget {
           ai: scope.ai,
           speech: scope.speech,
           hasVoice: scope.hasVoice,
-          speechFailed: scope.speechFailed,
+          postponedBecause: scope.postponedBecause,
           hasSystemVoice: scope.hasSystemVoice,
           phoneReducesMotion: scope.phoneReducesMotion,
           reduceMotion: true,

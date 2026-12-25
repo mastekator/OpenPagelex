@@ -2,7 +2,9 @@ import 'dart:async';
 
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/semantics.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart';
 import 'package:openpagelex/data/models.dart';
 import 'package:openpagelex/data/store.dart';
 import 'package:openpagelex/ink/ink_body.dart';
@@ -12,6 +14,7 @@ import 'package:openpagelex/screens/exercises.dart';
 import 'package:openpagelex/screens/lesson.dart';
 import 'package:openpagelex/screens/no_voice.dart';
 import 'package:openpagelex/screens/review.dart';
+import 'package:openpagelex/speech/speech.dart';
 import 'package:openpagelex/theme/theme.dart';
 import 'package:openpagelex/widgets/app_button.dart';
 import 'package:openpagelex/widgets/empty_state.dart';
@@ -59,6 +62,7 @@ void main() {
   Future<FakePhoneVoice> open(
     WidgetTester t, {
     FakePhoneVoice? voice,
+    Speech? speech,
     double textScale = 1,
     double width = 393,
     double height = 852,
@@ -69,6 +73,7 @@ void main() {
       t,
       store: store,
       voice: phone,
+      speech: speech,
       textScale: textScale,
       width: width,
       height: height,
@@ -336,6 +341,88 @@ void main() {
     expect(series, findsNothing);
     expect(find.text('0 of 2 correct'), findsOneWidget);
     expect(find.text('1 word skipped'), findsOneWidget);
+  });
+
+  group('a dictation with the cloud voice only:', () {
+    late List<int> codes;
+
+    /// Every next word gets the next of [codes], 0 is no network.
+    Future<FakePhoneVoice> dictate(WidgetTester t) async {
+      FlutterSecureStorage.setMockInitialValues({'voice': 'google key-1'});
+      final phone = FakePhoneVoice(voices: []);
+      final speech = testSpeech(
+        store,
+        respond: (_) async => switch (codes.removeAt(0)) {
+          0 => throw ClientException(''),
+          200 => voiceAnswer(),
+          final code => Response('', code),
+        },
+      );
+      await speech.setCloudOn(true);
+      await open(t, voice: phone, speech: speech);
+      await t.tap(find.text('Dictation'));
+      // Not until everything settles: the voice would fail meanwhile.
+      for (var i = 0; i < 20; i++) {
+        await t.pump(const Duration(milliseconds: 50));
+      }
+      return phone;
+    }
+
+    testWidgets('skipped words are grouped by the reason', (t) async {
+      create([...words, const ItemInput('nubila'), const ItemInput('torvek')]);
+      codes = [0, 500, 0, 200, 500];
+      final phone = await dictate(t);
+      await phone.finished('spoken');
+      await tapOn(t, find.text('I don’t know'));
+      await next(t);
+      expect(find.text('0 of 1 correct'), findsOneWidget);
+      await scrollTo(t, find.text('4 words skipped'));
+      expect(find.text('4 words skipped'), findsOneWidget);
+      for (final reason in ['no internet', 'Gemini did not answer']) {
+        final group = find.text(
+          'They couldn’t be played: $reason. They are not in the score.',
+        );
+        await scrollTo(t, group);
+        expect(group, findsOneWidget);
+      }
+    });
+
+    testWidgets('no word was played, for one reason', (t) async {
+      codes = [0, 0, 0];
+      await dictate(t);
+      expect(
+        find.textContaining('played: no internet. Try again when you are'),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('no word was played, for different reasons', (t) async {
+      codes = [0, 500, 0];
+      await dictate(t);
+      expect(
+        find.textContaining('could be played. Try again a little later.'),
+        findsOneWidget,
+      );
+    });
+  });
+
+  testWidgets('a word that was heard is not skipped: the button tells why it '
+      'is silent', (t) async {
+    final phone = await open(t);
+    await tapOn(t, find.text('Dictation'));
+    await phone.finished('spoken');
+    final button = find.bySemanticsLabel('Play again');
+    await t.tap(button);
+    await t.pump();
+    await phone.finished('failed');
+    await t.pump();
+    await t.pump();
+    final reason = find.text('Couldn’t play it');
+    expect(reason, findsOneWidget);
+    expect(find.text('1 of 3'), findsOneWidget);
+    expect(t.getRect(reason).top, greaterThan(t.getRect(button).center.dy));
+    await t.pump(const Duration(seconds: 4));
+    expect(reason, findsNothing);
   });
 
   testWidgets('an answer before the failure counts', (t) async {
