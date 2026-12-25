@@ -292,6 +292,103 @@
   "namesDiffer": "On some phones the names are slightly different.",
   "openVoiceSettings": "Open text-to-speech settings",
   "audioIsOn": "Audio is on",
+  "voice": "Voice",
+  "systemVoice": "System",
+  "systemVoiceText": "Works offline and without a key",
+  "noSystemVoice": "No {language} voice on this phone",
+  "@noSystemVoice": {
+    "placeholders": {
+      "language": {
+        "type": "String"
+      }
+    }
+  },
+  "geminiText": "Sounds more natural. Needs a key and internet",
+  "howToInstallVoice": "How to install a voice",
+  "voiceLimitReached": "Google limit reached, {time}.",
+  "@voiceLimitReached": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "voiceOffline": "No internet, {time}.",
+  "@voiceOffline": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "voiceNoAnswer": "Gemini did not answer, {time}.",
+  "@voiceNoAnswer": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "voiceKeyStopped": "The key stopped working, {time}.",
+  "@voiceKeyStopped": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "systemVoiceReads": "Words without a recording are read by the system voice.",
+  "nobodyReads": "Words without a recording can’t be played for now.",
+  "nextTry": "Next try after {time}.",
+  "@nextTry": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "systemVoiceReadsTexts": "Whole texts are always read by the system voice.",
+  "recordingsKept": "The recordings Gemini has made are kept and will be used if you turn it on again.",
+  "voiceKey": "Key for the voice",
+  "googleVoiceKey": "Google API key for the voice",
+  "googleLimitPerProject": "Google counts the limit per project, not per key. A second key from the same project won’t raise it; you need a key from another project.",
+  "deleteVoiceKeyQuestion": "Delete the voice key?",
+  "deleteVoiceKeyText": "Words will be read by the system voice. To turn Gemini on again, you will need a key and your consent. The key for photos and texts will stay.",
+  "newVoiceKey": "A key for the voice",
+  "newVoiceKeyText": "The voice has its own key. The key for photos and texts is not used here, but you can paste the same one.",
+  "checkAndContinue": "Check and continue",
+  "keyNotCheckedOffline": "No internet, the key is not checked. Try again later.",
+  "keyNotCheckedNoAnswer": "{provider} did not answer, the key is not checked. Try again later.",
+  "@keyNotCheckedNoAnswer": {
+    "placeholders": {
+      "provider": {
+        "type": "String"
+      }
+    }
+  },
+  "geminiVoice": "Google Gemini voice",
+  "geminiConsent": "The words you listen to will go to Google one at a time, without asking each time.",
+  "sent": "What is sent",
+  "sentWord": "One word or phrase",
+  "sentLanguage": "The language: {language}",
+  "@sentLanguage": {
+    "placeholders": {
+      "language": {
+        "type": "String"
+      }
+    }
+  },
+  "sentInstruction": "An instruction to read it aloud",
+  "notSent": "What is not sent",
+  "notSentTranslations": "Translations and notes",
+  "notSentLesson": "The lesson name",
+  "notSentProgress": "Your progress",
+  "sentOnce": "Each word is sent once. Its recording stays on the phone. You can turn this voice off in settings at any time.",
+  "googleVoiceNotice": "Google processes the data under its own terms. On the free plan, it may use the data for its own products.",
+  "turnOn": "Turn on",
+  "orTurnOnGemini": "Or turn on the Google Gemini voice",
+  "orTurnOnGeminiText": "Needs internet and a key. A free one is enough.",
+  "turnOnGemini": "Turn on Gemini",
   "takePhoto": "Take a photo",
   "chooseFromLibrary": "Choose from library",
   "enterByHand": "Enter words by hand",

@@ -6,6 +6,7 @@ import '../app_scope.dart';
 import '../data/models.dart';
 import '../data/store.dart';
 import '../l10n/app_localizations.dart';
+import '../speech/voice_request.dart' show voiceTitle;
 import '../theme/theme.dart';
 import '../widgets/app_button.dart';
 import '../widgets/app_page.dart';
@@ -18,6 +19,7 @@ import 'ai_settings.dart';
 import 'backup.dart';
 import 'language_settings.dart';
 import 'no_voice.dart';
+import 'voice.dart';
 
 class SettingsScreen extends StatelessWidget {
   const SettingsScreen({super.key});
@@ -25,12 +27,19 @@ class SettingsScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    final AppScopeData(:store, :languages, :hasVoice, :phoneReducesMotion) =
-        AppScope.of(context);
+    final AppScopeData(
+      :store,
+      :languages,
+      :speech,
+      :hasVoice,
+      :phoneReducesMotion,
+    ) = AppScope.of(
+      context,
+    );
     void open(Widget screen) =>
         Navigator.push(context, AppPageRoute<void>(builder: (_) => screen));
     return ListenableBuilder(
-      listenable: store,
+      listenable: Listenable.merge([store, speech]),
       builder: (context, _) {
         final learning = languages[store.learningLanguage!].label;
         final appLanguage = store.setting(Setting.interfaceLanguage);
@@ -95,6 +104,13 @@ class SettingsScreen extends StatelessWidget {
                   l10n.photosAndTexts,
                   value: chosenAi(store).provider.title,
                   onTap: () => open(const AiSettingsScreen()),
+                ),
+                AppRow(
+                  l10n.voice,
+                  value: speech.hasCloudVoice ?? false
+                      ? voiceTitle
+                      : l10n.systemVoice,
+                  onTap: () => open(const VoiceScreen()),
                 ),
                 if (hasVoice == false)
                   AppRow(

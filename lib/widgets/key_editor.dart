@@ -3,9 +3,6 @@ import 'dart:async';
 import 'package:flutter/widgets.dart';
 
 import '../ai/ai_client.dart';
-import '../ai/ai_keys.dart';
-import '../ai/providers.dart';
-import '../app_scope.dart';
 import '../l10n/app_localizations.dart';
 import '../theme/theme.dart';
 import 'app_button.dart';
@@ -13,25 +10,43 @@ import 'app_field.dart';
 import 'dialogs.dart';
 import 'note.dart';
 
-/// Enters, checks, saves and deletes the key of one [slot]. The page around it is made by
-/// [builder], because the parts stand in different places on different screens.
+/// Where one key is kept.
+typedef KeyStorage = ({
+  Future<String?> Function() read,
+  Future<void> Function(String key) write,
+  Future<void> Function() delete,
+});
+
+/// Enters, checks, saves and deletes one key. The page around it is made by [builder], because
+/// the parts stand in different places on different screens.
 ///
-/// Give it another [key] for another slot. When it leaves the screen, a running check stops and
+/// Give it another [key] for another [storage]. When it leaves the screen, a running check stops and
 /// its key is not saved.
 class KeyEditor extends StatefulWidget {
   const KeyEditor({
     super.key,
     required this.provider,
-    required this.slot,
+    required this.storage,
+    required this.check,
     required this.label,
+    this.savedError,
     required this.builder,
   });
 
-  final AiProvider provider;
-  final KeySlot slot;
+  /// The name for messages.
+  final String provider;
+
+  /// Without it the key is only checked: it has to be accepted, and the next screen saves it.
+  final KeyStorage? storage;
+
+  /// Throws an [AiException] unless the provider accepts the key.
+  final Future<void> Function(String key, Future<void> cancel) check;
 
   /// Name of the field.
   final String label;
+
+  /// What is wrong with the saved key, shown while the field has it.
+  final String? savedError;
   final Widget Function(BuildContext context, KeyEditorState editor) builder;
 
   @override
@@ -42,8 +57,6 @@ class KeyEditorState extends State<KeyEditor> {
   final _text = TextEditingController();
   final _focus = FocusNode();
   final _closed = Completer<void>();
-
-  AiKeys get _keys => AppScope.of(context).keys;
 
   bool _loaded = false;
   bool _busy = false;
@@ -60,18 +73,18 @@ class KeyEditorState extends State<KeyEditor> {
   /// Null until the storage has answered.
   bool? get hasSaved => _loaded ? _saved != null : null;
 
+  /// The key in the field, empty if there is none.
+  String get entered => _masked ?? _text.text.trim();
+
   /// Whether the field has a key that is not the saved one.
-  bool get hasNew {
-    final key = _masked ?? _text.text.trim();
-    return key.isNotEmpty && key != _saved;
-  }
+  bool get hasNew => entered.isNotEmpty && entered != _saved;
 
   @override
   void initState() {
     super.initState();
     _text.addListener(() => setState(() {}));
     _focus.addListener(_onFocus);
-    WidgetsBinding.instance.addPostFrameCallback((_) => _load());
+    WidgetsBinding.instance.addPostFrameCallback((_) => load());
   }
 
   @override
@@ -82,9 +95,11 @@ class KeyEditorState extends State<KeyEditor> {
     super.dispose();
   }
 
-  Future<void> _load() async {
-    final saved = await _keys.read(widget.slot);
+  /// To be called again if another screen may have saved a key.
+  Future<void> load() async {
     if (!mounted) return;
+    final saved = await widget.storage?.read();
+    if (!mounted || (_loaded && saved == _saved)) return;
     _loaded = true;
     _saved = saved;
     _mask(saved);
@@ -128,12 +143,14 @@ class KeyEditorState extends State<KeyEditor> {
   /// Checks the entered key, or the saved one if nothing is entered. True if it works and is
   /// saved. A key is not saved only if the provider rejects it: without internet or with the
   /// limit used up it could not be entered otherwise.
+  ///
+  /// Without a [KeyEditor.storage] true means that the key may be used: the limit does not tell
+  /// that it is wrong.
   Future<bool> check() async {
-    final key = hasNew ? _masked ?? _text.text.trim() : _saved;
+    final key = hasNew ? entered : _saved;
     if (key == null || _busy) return false;
-    final AppScopeData(:ai, :keys) = AppScope.of(context);
     final l10n = AppLocalizations.of(context);
-    final provider = widget.provider.title;
+    final KeyEditor(:provider, :storage) = widget;
     _busy = true;
     _works = false;
     _error = null;
@@ -143,12 +160,26 @@ class KeyEditorState extends State<KeyEditor> {
 
     AiFailure? failure;
     try {
-      await ai.checkKey(widget.provider, key, cancel: _closed.future);
+      await widget.check(key, _closed.future);
     } on AiException catch (error) {
       failure = error.failure;
     }
     // The answer may still come after the screen has closed.
     if (!mounted) return false;
+
+    if (storage == null) {
+      setState(() {
+        _busy = false;
+        _works = failure == null;
+        _error = switch (failure) {
+          null || AiFailure.limit => null,
+          AiFailure.wrongKey => l10n.keyRejected(provider),
+          AiFailure.noNetwork => l10n.keyNotCheckedOffline,
+          _ => l10n.keyNotCheckedNoAnswer(provider),
+        };
+      });
+      return _error == null;
+    }
 
     var error = failure == AiFailure.wrongKey
         ? l10n.keyRejected(provider)
@@ -161,7 +192,7 @@ class KeyEditorState extends State<KeyEditor> {
     };
     if (failure != AiFailure.wrongKey && key != _saved) {
       try {
-        await keys.write(widget.slot, key);
+        await storage.write(key);
         _saved = key;
       } on Exception {
         error = l10n.keyNotSaved;
@@ -178,13 +209,13 @@ class KeyEditorState extends State<KeyEditor> {
     return _works;
   }
 
-  Future<void> _delete(String text) async {
+  Future<void> _delete(String? title, String text) async {
     _focus.unfocus();
     final l10n = AppLocalizations.of(context);
-    final keys = _keys;
+    final storage = widget.storage!;
     final confirmed = await showAppAlert<bool>(
       context,
-      title: l10n.deleteKeyQuestion,
+      title: title ?? l10n.deleteKeyQuestion,
       text: text,
       buttons: (context) => [
         AppButton(
@@ -202,7 +233,7 @@ class KeyEditorState extends State<KeyEditor> {
     if (!(confirmed ?? false)) return;
     String? error;
     try {
-      await keys.delete(widget.slot);
+      await storage.delete();
       _saved = null;
     } on Exception {
       error = l10n.keyNotDeleted;
@@ -226,7 +257,15 @@ class KeyEditorState extends State<KeyEditor> {
           controller: _text,
           focusNode: _focus,
           placeholder: AppLocalizations.of(context).pasteKey,
-          error: _error,
+          error:
+              _error ??
+              (_saved != null &&
+                      _masked == _saved &&
+                      !_busy &&
+                      !_works &&
+                      _warning == null
+                  ? widget.savedError
+                  : null),
           warning: _warning,
           autocorrect: false,
           singleLine: true,
@@ -237,8 +276,8 @@ class KeyEditorState extends State<KeyEditor> {
   );
 
   /// The main button while there is a new key to save or no key at all.
-  Widget saveButton({VoidCallback? onWorks}) => AppButton(
-    AppLocalizations.of(context).checkAndSave,
+  Widget saveButton({String? label, VoidCallback? onWorks}) => AppButton(
+    label ?? AppLocalizations.of(context).checkAndSave,
     work: true,
     busy: _busy,
     onTap: !hasNew
@@ -249,7 +288,7 @@ class KeyEditorState extends State<KeyEditor> {
   );
 
   /// The buttons for a saved key. [deleteText] tells what stops working without it.
-  List<Widget> savedButtons({required String deleteText}) {
+  List<Widget> savedButtons({String? deleteTitle, required String deleteText}) {
     final l10n = AppLocalizations.of(context);
     return [
       AppButton(
@@ -262,7 +301,7 @@ class KeyEditorState extends State<KeyEditor> {
       AppButton(
         l10n.deleteKey,
         kind: AppButtonKind.danger,
-        onTap: _busy ? null : () => _delete(deleteText),
+        onTap: _busy ? null : () => _delete(deleteTitle, deleteText),
       ),
     ];
   }

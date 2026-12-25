@@ -12,6 +12,9 @@ import '../ai/ai_client.dart' show AiException, AiFailure, sendRequest;
 /// a new key and a new consent.
 const voiceProvider = 'google';
 
+/// Names for the user: of the voice and of the company behind it.
+const voiceTitle = 'Google Gemini', voiceCompany = 'Google';
+
 const _url = 'https://generativelanguage.googleapis.com/v1beta';
 
 /// Longer than anybody waits for a word: a late recording is still kept, because the request is
@@ -71,7 +74,11 @@ Future<Uint8List> requestVoice(
 }
 
 /// Completes if the provider accepts [key]. Sends nothing else and costs nothing.
-Future<void> checkVoiceKey(http.Client client, String key) async {
+Future<void> checkVoiceKey(
+  http.Client client,
+  String key, {
+  Future<void>? cancel,
+}) async {
   key = key.trim();
   await sendRequest(
     client,
@@ -80,6 +87,7 @@ Future<void> checkVoiceKey(http.Client client, String key) async {
     key: key,
     headers: {'x-goog-api-key': key},
     timeLimit: _timeLimit,
+    cancel: cancel,
   );
 }
 
