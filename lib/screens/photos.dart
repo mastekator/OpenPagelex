@@ -211,6 +211,21 @@ class _PhotosScreenState extends State<PhotosScreen> {
   late final DraftPhotos _photos = AppScope.of(context).photos;
   bool _isStarted = false;
 
+  /// The user may be back from freeing up space.
+  late final AppLifecycleListener _lifecycle;
+
+  @override
+  void initState() {
+    super.initState();
+    _lifecycle = AppLifecycleListener(onResume: _prepare);
+  }
+
+  @override
+  void dispose() {
+    _lifecycle.dispose();
+    super.dispose();
+  }
+
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
@@ -222,7 +237,13 @@ class _PhotosScreenState extends State<PhotosScreen> {
 
   Future<void> _prepare() async {
     for (final problem in await _photos.prepare(widget.draftId)) {
-      if (mounted) await _showProblem(context, problem);
+      if (!mounted) return;
+      // The first message about space may still be open, a second one would lie over it.
+      if (problem == PhotoProblem.noSpace &&
+          !ModalRoute.of(context)!.isCurrent) {
+        continue;
+      }
+      await _showProblem(context, problem);
     }
   }
 

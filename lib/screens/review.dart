@@ -24,6 +24,7 @@ import '../widgets/nav_bar.dart';
 import '../widgets/pressable.dart';
 import '../widgets/note.dart';
 import '../widgets/speak_button.dart';
+import '../widgets/try_save.dart';
 import '../widgets/typed_answer.dart';
 import 'exercise_result.dart';
 import 'exercises.dart';
@@ -218,12 +219,24 @@ class _ReviewScreenState extends State<ReviewScreen> {
     final isCorrect = result == _Result.correct || result == _Result.typo;
     StudyCard? again;
     if (widget.exercise == null) {
-      again = AppScope.of(context).store.answer(
-        _card,
-        correct: isCorrect,
-        canSpeak: _canSpeak,
-        typed: _typed,
+      final isSaved = trySave(
+        context,
+        () => again = AppScope.of(context).store.answer(
+          _card,
+          correct: isCorrect,
+          canSpeak: _canSpeak,
+          typed: _typed,
+        ),
       );
+      if (!isSaved) {
+        // The same question again, with the typed text in the field.
+        setState(() {
+          _picked = null;
+          _typed = null;
+          _typo = null;
+        });
+        return;
+      }
     } else if (isCorrect) {
       _correct++;
     } else {

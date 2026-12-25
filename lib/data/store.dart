@@ -8,6 +8,7 @@ import 'package:sqlite3/sqlite3.dart';
 import '../study/answer_check.dart';
 import '../study/options.dart';
 import '../study/schedule.dart';
+import 'disk_full.dart';
 import 'models.dart';
 import 'schema.dart';
 
@@ -502,7 +503,7 @@ class Store extends ChangeNotifier {
           ).cards.length,
       },
       done: _doneOn(day),
-      minLeft: _updateMinLeft(day, words, today),
+      minLeft: _updateMinLeft(day, words, today, isRequired: false),
       isFinished: _isFinished(words, today),
     );
   }
@@ -699,7 +700,14 @@ class Store extends ChangeNotifier {
       !today.needsMoreWords &&
       words.any((word) => word.item.translations.isNotEmpty);
 
-  double _updateMinLeft(int day, List<Word> words, _Day today) {
+  /// If the share is not [isRequired] to be saved, one that cannot be is only returned. Never so
+  /// inside a transaction: SQLite may have undone all of it.
+  double _updateMinLeft(
+    int day,
+    List<Word> words,
+    _Day today, {
+    bool isRequired = true,
+  }) {
     final saved =
         _db.select('SELECT min_left FROM day WHERE day = ?', [
               day,
@@ -714,11 +722,16 @@ class Store extends ChangeNotifier {
         ? 0.0
         : cards.length / (cards.length + _doneOn(day));
     if (left >= saved) return saved;
-    _db.execute(
-      'INSERT INTO day (day, min_left) VALUES (?, ?) '
-      'ON CONFLICT (day) DO UPDATE SET min_left = excluded.min_left',
-      [day, left],
-    );
+    try {
+      _db.execute(
+        'INSERT INTO day (day, min_left) VALUES (?, ?) '
+        'ON CONFLICT (day) DO UPDATE SET min_left = excluded.min_left',
+        [day, left],
+      );
+    } on SqliteException catch (error, stack) {
+      if (isRequired) rethrow;
+      isDiskFullFor('the share of the day', error, stack);
+    }
     return left;
   }
 

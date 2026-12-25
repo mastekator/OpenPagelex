@@ -12,6 +12,7 @@ import '../widgets/dialogs.dart';
 import '../widgets/nav_bar.dart';
 import '../widgets/row_group.dart';
 import '../widgets/speak_button.dart';
+import '../widgets/try_save.dart';
 import '../widgets/word_row.dart';
 import 'word_editor.dart';
 
@@ -48,6 +49,9 @@ class _ManualLessonScreenState extends State<ManualLessonScreen> {
   late final _title = TextEditingController(text: _opened?.title)
     ..addListener(_onTitle);
   late String _savedTitle = _opened?.title ?? '';
+
+  /// The user knows that the title is not saved: not to be told on every letter.
+  bool _isTitleLost = false;
   late List<ItemInput> _words = _opened?.words ?? const [];
 
   @override
@@ -67,11 +71,19 @@ class _ManualLessonScreenState extends State<ManualLessonScreen> {
       notify: notify,
     );
     _savedTitle = _title.text;
+    _isTitleLost = false;
   }
 
   /// The field also reports every move of the cursor.
   void _onTitle() {
-    if (_title.text != _savedTitle) _saveDraft(_words, notify: false);
+    if (_title.text == _savedTitle) return;
+    if (!trySave(
+      context,
+      () => _saveDraft(_words, notify: false),
+      tell: !_isTitleLost,
+    )) {
+      _isTitleLost = true;
+    }
   }
 
   /// The draft goes first: if it cannot be saved, the panel of the word stays open.
@@ -90,7 +102,13 @@ class _ManualLessonScreenState extends State<ManualLessonScreen> {
   void _save() {
     // A second tap while the screen is closing must not add another lesson.
     if (!ModalRoute.of(context)!.isCurrent) return;
-    _close(_store.createLesson(_title.text, _words, draftId: _draftId));
+    int? id;
+    if (trySave(
+      context,
+      () => id = _store.createLesson(_title.text, _words, draftId: _draftId),
+    )) {
+      _close(id);
+    }
   }
 
   Future<void> _leave() async {
@@ -104,11 +122,15 @@ class _ManualLessonScreenState extends State<ManualLessonScreen> {
     if (keep == null || !mounted) return;
     if (keep) {
       // Again, now for the list of lessons too.
-      _saveDraft(_words);
-    } else if (_draftId case final id?) {
-      _store.deleteDraft(id);
+      if (trySave(context, () => _saveDraft(_words))) _close();
+      return;
     }
-    _close();
+    final id = _draftId;
+    // The draft stays in the list if it cannot be deleted. The user can still leave.
+    if (id == null ||
+        trySave(context, () => _store.deleteDraft(id), onClosed: _close)) {
+      _close();
+    }
   }
 
   void _add() {

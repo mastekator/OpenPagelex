@@ -10,9 +10,11 @@ import '../widgets/dialogs.dart';
 import '../widgets/language_text.dart';
 import '../widgets/nav_bar.dart';
 import '../widgets/speak_button.dart';
+import '../widgets/try_save.dart';
 
 /// Panel to edit [word], or to enter a new one. It saves nothing itself: [onSave] and
-/// [onDelete] are called just before it closes. [notes] stand above the fields.
+/// [onDelete] are called just before it closes. If they throw, the user is told and the panel
+/// stays open. [notes] stand above the fields.
 ///
 /// As a [step] of several it has its own title and a large button to go on. The result is true
 /// after that button and after deleting, false if the user has closed the panel.
@@ -110,17 +112,17 @@ class _WordEditorState extends State<_WordEditor> {
   void _save({bool goOn = true}) {
     // A second tap while the panel is closing must not add another word.
     if (!ModalRoute.of(context)!.isCurrent) return;
-    widget.onSave(
-      ItemInput(
-        _term.text.trim(),
-        translations: {
-          for (final MapEntry(:key, :value) in _translations.entries)
-            if (value.text.trim().isNotEmpty) key: value.text.trim(),
-        },
-        note: _note.text.trim(),
-      ),
+    final word = ItemInput(
+      _term.text.trim(),
+      translations: {
+        for (final MapEntry(:key, :value) in _translations.entries)
+          if (value.text.trim().isNotEmpty) key: value.text.trim(),
+      },
+      note: _note.text.trim(),
     );
-    Navigator.pop(context, goOn);
+    if (trySave(context, () => widget.onSave(word))) {
+      Navigator.pop(context, goOn);
+    }
   }
 
   Future<void> _leave() async {
@@ -150,8 +152,7 @@ class _WordEditorState extends State<_WordEditor> {
       action: l10n.delete,
     );
     if (!confirmed || !mounted) return;
-    widget.onDelete!();
-    Navigator.pop(context, true);
+    if (trySave(context, widget.onDelete!)) Navigator.pop(context, true);
   }
 
   @override

@@ -13,6 +13,7 @@ import '../widgets/app_page_route.dart';
 import '../widgets/dialogs.dart';
 import '../widgets/note.dart';
 import '../widgets/row_group.dart';
+import '../widgets/try_save.dart';
 import 'ai_settings.dart';
 import 'backup.dart';
 import 'language_settings.dart';
@@ -109,9 +110,12 @@ class SettingsScreen extends StatelessWidget {
                   l10n.reduceMotion,
                   subtitle: l10n.reduceMotionText,
                   toggled: store.reduceMotion,
-                  onTap: () => store.setSetting(
-                    Setting.reduceMotion,
-                    store.reduceMotion ? null : '1',
+                  onTap: () => trySave(
+                    context,
+                    () => store.setSetting(
+                      Setting.reduceMotion,
+                      store.reduceMotion ? null : '1',
+                    ),
                   ),
                 ),
               ],
@@ -147,8 +151,12 @@ Future<void> _pickNewPerDay(BuildContext context, Store store) {
           l10n.done,
           work: true,
           onTap: () {
-            store.setSetting(Setting.newPerDay, '$picked');
-            Navigator.pop(context);
+            if (trySave(
+              context,
+              () => store.setSetting(Setting.newPerDay, '$picked'),
+            )) {
+              Navigator.pop(context);
+            }
           },
         ),
       ],

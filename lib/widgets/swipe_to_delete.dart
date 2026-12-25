@@ -6,7 +6,7 @@ import '../theme/theme.dart';
 import 'app_icon.dart';
 
 /// A swipe to the left deletes, after a question.
-class SwipeToDelete extends StatelessWidget {
+class SwipeToDelete extends StatefulWidget {
   const SwipeToDelete({
     required Key super.key,
     required this.radius,
@@ -23,17 +23,31 @@ class SwipeToDelete extends StatelessWidget {
   /// controls has to offer another way.
   final bool isOneButton;
   final Future<bool> Function() confirm;
-  final VoidCallback onDelete;
+
+  /// Returns whether it worked. If not, the row comes back.
+  final bool Function() onDelete;
   final Widget child;
+
+  @override
+  State<SwipeToDelete> createState() => _SwipeToDeleteState();
+}
+
+class _SwipeToDeleteState extends State<SwipeToDelete> {
+  /// A row that is swiped away can come back only as a new one.
+  int _failures = 0;
 
   @override
   Widget build(BuildContext context) {
     final c = AppTheme.of(context);
+    final SwipeToDelete(:radius, :isOneButton, :confirm, :onDelete, :child) =
+        widget;
     return Dismissible(
-      key: key!,
+      key: ValueKey(_failures),
       direction: DismissDirection.endToStart,
       confirmDismiss: (_) => confirm(),
-      onDismissed: (_) => onDelete(),
+      onDismissed: (_) {
+        if (!onDelete()) setState(() => _failures++);
+      },
       background: Container(
         alignment: AlignmentDirectional.centerEnd,
         padding: const EdgeInsets.symmetric(horizontal: Space.s24),

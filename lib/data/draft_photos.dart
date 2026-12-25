@@ -217,13 +217,18 @@ class DraftPhotos extends ChangeNotifier {
 
   /// A draft with neither photos nor words is not shown, but it would lock the learning language.
   /// One entered by hand may have only a title, `Store` itself deletes it when it is empty.
+  /// If it cannot be deleted, [restore] does it at the next launch.
   void deleteIfEmpty(int draftId) {
     final draft = _store.drafts().where((d) => d.id == draftId).firstOrNull;
     if (draft != null &&
         !draft.isManual &&
         draft.wordCount == 0 &&
         _numbers(draftId).isEmpty) {
-      _store.deleteDraft(draftId);
+      try {
+        _store.deleteDraft(draftId);
+      } on Exception catch (error, stack) {
+        isDiskFullFor('the list of drafts', error, stack);
+      }
     }
   }
 
