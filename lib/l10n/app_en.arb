@@ -679,5 +679,102 @@
   "cannotReadFileText": "The file could not be read. If it is in the cloud, download it to the phone first. Your data has not changed.",
   "chooseAnotherFile": "Choose another file",
   "newerCopy": "This copy needs a newer app",
-  "newerCopyText": "The copy was made in a newer version of OpenPagelex. Update the app and try again. Your data has not changed."
+  "newerCopyText": "The copy was made in a newer version of OpenPagelex. Update the app and try again. Your data has not changed.",
+  "lesson": "Lesson",
+  "exercises": "Exercises",
+  "practiceBeforeClass": "Practice before class",
+  "exercisesText": "{count, plural, =1{1 word.} other{All {count} words in random order.}} Review dates do not change.",
+  "@exercisesText": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "spelling": "Spelling",
+  "spellingText": "See the translation, type the word",
+  "spellingPart": "{count} of {total}: the others have no {language} translation",
+  "@spellingPart": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      },
+      "language": {
+        "type": "String"
+      }
+    }
+  },
+  "noSpelling": "No word here has a {language} translation yet. Add at least one.",
+  "@noSpelling": {
+    "placeholders": {
+      "language": {
+        "type": "String"
+      }
+    }
+  },
+  "dictation": "Dictation",
+  "dictationText": "Listen and type the word",
+  "noDictation": "Nothing can read {language} aloud yet",
+  "@noDictation": {
+    "placeholders": {
+      "language": {
+        "type": "String"
+      }
+    }
+  },
+  "typeWhatYouHear": "Type what you hear",
+  "score": "{correct} of {total} correct",
+  "@score": {
+    "placeholders": {
+      "correct": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "mistakes": "Mistakes",
+  "allCorrect": "{count, plural, =1{The word is correct} other{All {count} words correct}}",
+  "@allCorrect": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "readyForClass": "You are ready for class.",
+  "finish": "Finish",
+  "startOver": "Start over",
+  "skippedWords": "{count, plural, =1{1 word skipped} other{{count} words skipped}}",
+  "@skippedWords": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "skippedNoAnswer": "{count, plural, =1{It couldn’t be played: the voice did not answer. It is not in the score.} other{They couldn’t be played: the voice did not answer. They are not in the score.}}",
+  "@skippedNoAnswer": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "skippedNoVoice": "{count, plural, =1{It couldn’t be played: no voice on the phone. It is not in the score.} other{They couldn’t be played: no voice on the phone. They are not in the score.}}",
+  "@skippedNoVoice": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "dictationNeedsVoice": "Dictation needs a voice",
+  "nothingPlayedNoAnswer": "None of the words could be played: the voice did not answer. Try again a little later.",
+  "nothingPlayedNoVoice": "None of the words could be played: no voice on the phone.",
+  "toSpelling": "Practice spelling instead"
 }

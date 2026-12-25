@@ -1,0 +1,586 @@
+import 'dart:async';
+
+import 'package:flutter/cupertino.dart';
+import 'package:flutter/semantics.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:openpagelex/data/models.dart';
+import 'package:openpagelex/data/store.dart';
+import 'package:openpagelex/ink/ink_body.dart';
+import 'package:openpagelex/ink/ink_stage.dart';
+import 'package:openpagelex/screens/exercise_result.dart';
+import 'package:openpagelex/screens/exercises.dart';
+import 'package:openpagelex/screens/lesson.dart';
+import 'package:openpagelex/screens/no_voice.dart';
+import 'package:openpagelex/screens/review.dart';
+import 'package:openpagelex/theme/theme.dart';
+import 'package:openpagelex/widgets/app_button.dart';
+import 'package:openpagelex/widgets/empty_state.dart';
+import 'package:openpagelex/widgets/note.dart';
+import 'package:openpagelex/widgets/speak_button.dart';
+import 'package:sqlite3/sqlite3.dart';
+
+import '../helpers.dart';
+
+// All words are made up.
+void main() {
+  const words = [
+    ItemInput('lumeta', translations: {'yy': 'one', 'zz-Aaaa': 'uno'}),
+    ItemInput('sirope', translations: {'yy': 'two'}),
+    ItemInput('dolanu', translations: {'yy': 'three'}),
+  ];
+  late Database db;
+  late Store store;
+  late int lesson;
+
+  void create(
+    List<ItemInput> items, {
+    List<String> hints = const ['yy', 'zz-Aaaa'],
+    String title = 'Lesson 1',
+  }) {
+    db = sqlite3.openInMemory();
+    store = Store(db, now: testNow)
+      ..setUpLanguages(learning: 'xx', hints: hints);
+    addTearDown(store.dispose);
+    lesson = store.createLesson(title, items);
+  }
+
+  setUp(() => create(words));
+
+  final choice = find.byType(ExercisesScreen);
+  final series = find.byType(ReviewScreen);
+  final result = find.byType(ExerciseResultScreen);
+  final lessonScreen = find.byType(LessonScreen);
+  final field = find.byType(CupertinoTextField);
+  Future<void> close(WidgetTester t) =>
+      t.tap(find.bySemanticsLabel('End session'));
+  Finder shown(String text) => find.text(text).hitTestable();
+
+  /// Opens the choice of an exercise from the lesson.
+  Future<FakePhoneVoice> open(
+    WidgetTester t, {
+    FakePhoneVoice? voice,
+    double textScale = 1,
+    double width = 393,
+    double height = 852,
+    Brightness brightness = Brightness.light,
+  }) async {
+    final phone = voice ?? FakePhoneVoice();
+    await pumpApp(
+      t,
+      store: store,
+      voice: phone,
+      textScale: textScale,
+      width: width,
+      height: height,
+      brightness: brightness,
+    );
+    final l10nLessons = find.byWidgetPredicate(
+      (widget) =>
+          widget is Text &&
+          (widget.data == 'Lessons' || widget.data == 'Параграфы'),
+    );
+    await tapOn(t, l10nLessons.last);
+    await tapOn(t, find.text(store.lessons().single.title));
+    await tapOn(
+      t,
+      find.byWidgetPredicate(
+        (widget) =>
+            widget is AppButton &&
+            (widget.label == 'Exercises' || widget.label == 'Упражнения'),
+      ),
+    );
+    expect(choice, findsOneWidget);
+    return phone;
+  }
+
+  Future<void> answer(WidgetTester t, String typed) async {
+    await t.enterText(field, typed);
+    await t.pump();
+    await t.tap(find.widgetWithText(AppButton, 'Check'));
+    await t.pumpAndSettle();
+  }
+
+  Future<void> next(WidgetTester t) => tapOn(t, find.text('Next'));
+
+  /// Every word that the phone is asked to read fails.
+  Future<void> failAll(WidgetTester t, FakePhoneVoice phone) async {
+    while (series.evaluate().isNotEmpty) {
+      await phone.finished('failed');
+      await t.pumpAndSettle();
+    }
+  }
+
+  /// The word whose translation is asked.
+  ItemInput asked() => words.firstWhere(
+    (word) => find.text(word.translations['yy']!).evaluate().isNotEmpty,
+  );
+
+  List<List<Object?>> saved() => [
+    for (final table in ['card', 'answer', 'day', 'setting'])
+      for (final row in db.select('SELECT * FROM $table')) row.values,
+  ];
+
+  InkPose pose(WidgetTester t) => t
+      .widgetList<Blot>(find.byType(Blot).hitTestable())
+      .firstWhere((blot) => blot.who == Ink.blot)
+      .pose;
+
+  testWidgets('spelling: every word once, a typo is right, nothing is saved', (
+    t,
+  ) async {
+    await open(t);
+    final before = saved();
+    expect(before, isNotEmpty);
+    await tapOn(t, find.text('Spelling'));
+    expect(find.textContaining('Type it in'), findsOneWidget);
+    final seen = <String>[];
+    late ItemInput wrong, unknown;
+    for (var i = 0; i < 3; i++) {
+      expect(find.text('${i + 1} of 3'), findsOneWidget);
+      // The word may not be heard before the answer.
+      expect(find.byType(SpeakButton).hitTestable(), findsNothing);
+      final word = asked();
+      seen.add(word.term);
+      switch (i) {
+        case 0:
+          await answer(t, word.term.substring(1));
+          expect(find.text('Correct, with a typo'), findsOneWidget);
+        case 1:
+          wrong = word;
+          await answer(t, 'qqq');
+          expect(find.text('Incorrect'), findsOneWidget);
+          expect(find.textContaining('come back'), findsNothing);
+        case 2:
+          unknown = word;
+          await tapOn(t, find.text('I don’t know'));
+          expect(find.text('Here it is'), findsOneWidget);
+      }
+      expect(find.byType(SpeakButton).hitTestable(), findsOneWidget);
+      await next(t);
+    }
+    expect(seen.toSet(), hasLength(3));
+    expect(series, findsNothing);
+    expect(shown('1 of 3 correct'), findsOneWidget);
+    expect(shown('Mistakes'), findsOneWidget);
+    expect(shown(wrong.term), findsOneWidget);
+    expect(shown(unknown.term), findsOneWidget);
+    expect(shown(seen.first), findsNothing);
+    expect(find.byType(SpeakButton).hitTestable(), findsNWidgets(2));
+    expect(saved(), before);
+
+    await tapOn(t, find.text('Finish'));
+    expect(result, findsNothing);
+    expect(choice, findsNothing);
+    expect(lessonScreen, findsOneWidget);
+    expect(saved(), before);
+  });
+
+  testWidgets('all right, then once more from zero', (t) async {
+    await open(t);
+    await tapOn(t, find.text('Spelling'));
+    for (var i = 0; i < 3; i++) {
+      await answer(t, asked().term);
+      await next(t);
+    }
+    expect(find.text('All 3 words correct'), findsOneWidget);
+    expect(find.text('Mistakes'), findsNothing);
+    expect(pose(t), InkPose.good);
+    // In the middle between the bar and the buttons.
+    final picture = find.descendant(
+      of: find.byType(EmptyState),
+      matching: find.byType(Blot),
+    );
+    final place = t
+        .getRect(picture.first)
+        .expandToInclude(t.getRect(find.text('You are ready for class.')));
+    final button = t.getRect(find.widgetWithText(AppButton, 'Finish'));
+    expect(place.center.dy, closeTo((40 + Sizes.navBar + button.top) / 2, 20));
+    await tapOn(t, find.text('Start over'));
+    expect(result, findsNothing);
+    expect(find.text('1 of 3'), findsOneWidget);
+    for (var i = 0; i < 3; i++) {
+      await tapOn(t, find.text('I don’t know'));
+      await next(t);
+    }
+    expect(find.text('0 of 3 correct'), findsOneWidget);
+  });
+
+  testWidgets('another right word: a new try in spelling, wrong in dictation', (
+    t,
+  ) async {
+    create(const [
+      ItemInput('lumeta', translations: {'yy': 'one'}),
+      ItemInput('sirope', translations: {'yy': 'one'}),
+    ]);
+    // Only one of them is asked in this lesson.
+    store.deleteItem(store.items(lesson).last.id);
+    store.createLesson('Lesson 2', const [
+      ItemInput('sirope', translations: {'yy': 'one'}),
+    ]);
+    for (final exercise in ['Spelling', 'Dictation']) {
+      await t.pumpWidget(const SizedBox());
+      final phone = FakePhoneVoice();
+      await pumpApp(t, store: store, voice: phone, width: 393, height: 852);
+      await tapOn(t, find.text('Lessons').last);
+      await tapOn(t, find.text('Lesson 1'));
+      await tapOn(t, find.widgetWithText(AppButton, 'Exercises'));
+      await tapOn(t, find.text(exercise));
+      if (exercise == 'Dictation') await phone.finished('spoken');
+      await answer(t, 'sirope');
+      final isSpelling = exercise == 'Spelling';
+      expect(find.byType(Note), isSpelling ? findsOneWidget : findsNothing);
+      expect(
+        find.text('Incorrect'),
+        isSpelling ? findsNothing : findsOneWidget,
+      );
+    }
+  });
+
+  testWidgets('dictation: the word is a secret until the answer', (t) async {
+    final semantics = t.ensureSemantics();
+    final phone = await open(t);
+    final before = saved();
+    await tapOn(t, find.text('Dictation'));
+    expect(find.text('Type what you hear'), findsOneWidget);
+    final word = phone.words.single! as String;
+    final texts = StringBuffer();
+    bool visit(SemanticsNode node) {
+      texts.writeln('${node.label} ${node.value} ${node.hint}');
+      node.visitChildren(visit);
+      return true;
+    }
+
+    visit(t.getSemantics(series));
+    expect(texts.toString(), isNot(contains(word)));
+    expect(find.text(word), findsNothing);
+    await phone.finished('spoken');
+    await tapOn(t, find.bySemanticsLabel('Play again'));
+    expect(phone.words, [word, word]);
+    // It was heard before, so the failure is not a reason to skip it.
+    await phone.finished('failed');
+    await t.pumpAndSettle();
+    expect(find.text('1 of 3'), findsOneWidget);
+
+    await answer(t, word);
+    expect(find.text('Correct!'), findsOneWidget);
+    expect(find.text(word), findsNWidgets(2), reason: 'typed and right');
+    final main = words.firstWhere((w) => w.term == word).translations['yy']!;
+    expect(find.text(main), findsNWidgets(2), reason: 'question and answer');
+    expect(saved(), before);
+    semantics.dispose();
+  });
+
+  testWidgets('dictation without translations', (t) async {
+    create(const [
+      ItemInput('lumeta', translations: {'zz-Aaaa': 'uno'}),
+      ItemInput('sirope'),
+    ]);
+    final phone = await open(t);
+    await tapOn(t, find.text('Dictation'));
+    for (var i = 0; i < 2; i++) {
+      final word = phone.words.last;
+      await phone.finished('spoken');
+      await tapOn(t, find.text('I don’t know'));
+      if (word == 'lumeta') {
+        expect(find.text('uno'), findsNWidgets(2));
+        expect(find.text('lumeta'), findsOneWidget);
+      } else {
+        expect(find.text('sirope'), findsNWidgets(2));
+      }
+      await next(t);
+    }
+    expect(find.text('0 of 2 correct'), findsOneWidget);
+  });
+
+  testWidgets('a word that cannot be played is skipped', (t) async {
+    final phone = await open(t);
+    await tapOn(t, find.text('Dictation'));
+    final skipped = phone.words.single! as String;
+    await t.enterText(field, 'some');
+    await phone.finished('failed');
+    await t.pumpAndSettle();
+    expect(find.text('1 of 2'), findsOneWidget);
+    expect(find.textContaining('later'), findsNothing);
+    expect(t.widget<CupertinoTextField>(field).controller!.text, isEmpty);
+    expect(t.testTextInput.isVisible, isTrue);
+    for (var i = 0; i < 2; i++) {
+      final word = phone.words.last! as String;
+      expect(word, isNot(skipped));
+      await phone.finished('spoken');
+      await answer(t, word);
+      await next(t);
+    }
+    expect(find.text('2 of 2 correct'), findsOneWidget);
+    expect(find.text('Mistakes'), findsNothing);
+    expect(find.text('1 word skipped'), findsOneWidget);
+    expect(find.textContaining('the voice did not answer'), findsOneWidget);
+    expect(find.text(skipped), findsOneWidget);
+  });
+
+  testWidgets('the last word is skipped: the result opens', (t) async {
+    final phone = await open(t);
+    await tapOn(t, find.text('Dictation'));
+    for (var i = 0; i < 2; i++) {
+      await phone.finished('spoken');
+      await tapOn(t, find.text('I don’t know'));
+      await next(t);
+    }
+    await phone.finished('failed');
+    await t.pumpAndSettle();
+    expect(series, findsNothing);
+    expect(find.text('0 of 2 correct'), findsOneWidget);
+    expect(find.text('1 word skipped'), findsOneWidget);
+  });
+
+  testWidgets('an answer before the failure counts', (t) async {
+    final phone = await open(t);
+    await tapOn(t, find.text('Dictation'));
+    await tapOn(t, find.text('I don’t know'));
+    await phone.finished('failed');
+    await t.pumpAndSettle();
+    expect(find.text('Here it is'), findsOneWidget);
+    expect(find.text('1 of 3'), findsOneWidget);
+  });
+
+  testWidgets('a failure while closing opens nothing over the lesson', (
+    t,
+  ) async {
+    create(words.take(1).toList());
+    final phone = await open(t);
+    await tapOn(t, find.text('Dictation'));
+    // The failure is on its way when the user closes the exercise.
+    final failure = phone.finished('failed');
+    Navigator.pop(t.element(field));
+    await failure;
+    // The keyboard goes away meanwhile and builds the screen again.
+    t.view.viewInsets = const FakeViewPadding(bottom: 100);
+    await t.pump(const Duration(milliseconds: 50));
+    expect(series, findsOneWidget);
+    expect(find.textContaining('for later'), findsNothing);
+    await t.pumpAndSettle();
+    expect(series, findsNothing);
+    expect(result, findsNothing);
+    expect(lessonScreen.hitTestable(), findsOneWidget);
+    expect(t.takeException(), isNull);
+  });
+
+  testWidgets('no word was played: again, spelling or back to the choice', (
+    t,
+  ) async {
+    final phone = await open(t);
+    phone.voices = [];
+    await tapOn(t, find.text('Dictation'));
+
+    Future<void> fail() async {
+      await failAll(t, phone);
+      expect(find.text('Dictation needs a voice'), findsOneWidget);
+    }
+
+    // After the first failure the app looks for the voice again and learns that it is gone. The
+    // second word is asked for meanwhile, the third one is not.
+    await fail();
+    expect(phone.words, hasLength(2));
+    expect(find.textContaining('no voice on the phone'), findsOneWidget);
+
+    await tapOn(t, find.text('Try again'));
+    expect(find.text('Dictation needs a voice'), findsOneWidget);
+
+    for (final back in <Future<void> Function()>[
+      () => t.tap(find.bySemanticsLabel('Exercises').hitTestable()),
+      () => t.binding.handlePopRoute(),
+    ]) {
+      await back();
+      await t.pumpAndSettle();
+      expect(result, findsNothing);
+      expect(choice, findsOneWidget);
+      phone.voices = [FakePhoneVoice.xaxa];
+      for (final state in [
+        AppLifecycleState.inactive,
+        AppLifecycleState.hidden,
+        AppLifecycleState.inactive,
+        AppLifecycleState.resumed,
+      ]) {
+        t.binding.handleAppLifecycleStateChanged(state);
+      }
+      await t.pumpAndSettle();
+      phone.voices = [];
+      await tapOn(t, find.text('Dictation'));
+      await fail();
+    }
+    await tapOn(t, find.text('Practice spelling instead'));
+    expect(find.textContaining('Type it in'), findsOneWidget);
+    await close(t);
+    await t.pumpAndSettle();
+    expect(lessonScreen.hitTestable(), findsOneWidget);
+  });
+
+  testWidgets('no word was played and none can be spelled', (t) async {
+    create(const [ItemInput('lumeta')]);
+    final phone = await open(t);
+    await tapOn(t, find.text('Dictation'));
+    await phone.finished('failed');
+    await t.pumpAndSettle();
+    expect(find.text('Dictation needs a voice'), findsOneWidget);
+    expect(find.text('Practice spelling instead'), findsNothing);
+  });
+
+  group('the choice:', () {
+    testWidgets('both can be done', (t) async {
+      final semantics = t.ensureSemantics();
+      await open(t);
+      expect(
+        find.textContaining('All 3 words in random order.'),
+        findsOneWidget,
+      );
+      expect(find.textContaining(' of 3'), findsNothing);
+      expect(find.text('How to turn on audio'), findsNothing);
+      for (final name in ['Spelling', 'Dictation']) {
+        expect(
+          t.getSemantics(find.text(name)),
+          isSemantics(isButton: true, isEnabled: true),
+        );
+      }
+      semantics.dispose();
+    });
+
+    testWidgets('no voice, until it is installed', (t) async {
+      final semantics = t.ensureSemantics();
+      final phone = await open(t, voice: FakePhoneVoice(voices: []));
+      final reason = find.textContaining('Nothing can read');
+      expect(reason, findsOneWidget);
+      expect(
+        t.getSemantics(find.text('Dictation')),
+        isSemantics(isButton: true, hasEnabledState: true, isEnabled: false),
+      );
+      await tapOn(t, find.text('Dictation'));
+      expect(series, findsNothing);
+      await tapOn(t, find.text('How to turn on audio'));
+      expect(find.byType(NoVoiceScreen), findsOneWidget);
+      phone.voices = [FakePhoneVoice.xaxa];
+      for (final state in [
+        AppLifecycleState.inactive,
+        AppLifecycleState.hidden,
+        AppLifecycleState.inactive,
+        AppLifecycleState.resumed,
+      ]) {
+        t.binding.handleAppLifecycleStateChanged(state);
+      }
+      await t.pumpAndSettle();
+      await t.binding.handlePopRoute();
+      await t.pumpAndSettle();
+      expect(reason, findsNothing);
+      await tapOn(t, find.text('Dictation'));
+      expect(series, findsOneWidget);
+      await phone.started();
+      semantics.dispose();
+    });
+
+    testWidgets('the voice is not known yet', (t) async {
+      final gate = Completer<void>();
+      final phone = FakePhoneVoice()..answer = gate.future;
+      await open(t, voice: phone);
+      expect(find.textContaining('Nothing can read'), findsNothing);
+      await tapOn(t, find.text('Dictation'));
+      expect(series, findsNothing);
+      gate.complete();
+      await t.pumpAndSettle();
+      await tapOn(t, find.text('Dictation'));
+      expect(series, findsOneWidget);
+      await phone.started();
+    });
+
+    testWidgets('no main translations', (t) async {
+      create(const [
+        ItemInput('lumeta', translations: {'zz-Aaaa': 'uno'}),
+      ]);
+      await open(t);
+      expect(
+        find.text(
+          'No word here has a Yoyish translation yet. Add at least one.',
+        ),
+        findsOneWidget,
+      );
+      await tapOn(t, find.text('Spelling'));
+      expect(series, findsNothing);
+    });
+
+    testWidgets('some main translations', (t) async {
+      create([...words, const ItemInput('ubu')]);
+      await open(t);
+      expect(
+        find.textContaining('3 of 4: the others have no Yoyish translation'),
+        findsOneWidget,
+      );
+      await tapOn(t, find.text('Spelling'));
+      expect(find.text('1 of 3'), findsOneWidget);
+    });
+  });
+
+  group('no overflow with', () {
+    const hints = ['yy', 'zz-Aaaa', 'phrase', 'word'];
+    for (final (name, term) in [
+      ('80 characters', longPhrase),
+      ('40 letters', longWord),
+    ]) {
+      for (final (scale, brightness, locale) in [
+        (1.0, Brightness.light, 'en'),
+        (1.5, Brightness.dark, 'ru'),
+        (3.0, Brightness.light, 'ru'),
+      ]) {
+        testWidgets('$name, $locale, x$scale', (t) async {
+          t.platformDispatcher.localesTestValue = [Locale(locale)];
+          final isRu = locale == 'ru';
+          create(
+            [
+              for (var i = 0; i < 3; i++)
+                ItemInput(
+                  '$i${term.substring(1)}',
+                  translations: {
+                    if (i > 0)
+                      for (final code in hints) code: '$i${term.substring(1)}',
+                  },
+                ),
+            ],
+            hints: hints,
+            title: term,
+          );
+          final phone = await open(
+            t,
+            width: 320,
+            height: 568,
+            textScale: scale,
+            brightness: brightness,
+          );
+          await scrollTo(t, find.text('nothing'));
+          await tapOn(t, find.text(isRu ? 'Диктант' : 'Dictation'));
+          await phone.finished('failed');
+          await t.pumpAndSettle();
+          for (var i = 0; i < 2; i++) {
+            await phone.finished('spoken');
+            await tapOn(t, find.text(isRu ? 'Не знаю' : 'I don’t know'));
+            await scrollTo(t, find.text('nothing'));
+            await tapOn(t, find.text(isRu ? 'Дальше' : 'Next'));
+          }
+          expect(
+            find.text(isRu ? 'Верно 0 из 2' : '0 of 2 correct'),
+            findsOneWidget,
+          );
+          await scrollTo(t, find.text('nothing'));
+
+          // Nothing is played at all.
+          phone.voices = [];
+          await tapOn(t, find.text(isRu ? 'Пройти ещё раз' : 'Start over'));
+          await failAll(t, phone);
+          await scrollTo(t, find.text('nothing'));
+          await t.binding.handlePopRoute();
+          await t.pumpAndSettle();
+          // The choice without a voice and with a part of the words.
+          final part = find.textContaining(isRu ? '2 из 3' : '2 of 3');
+          await scrollTo(t, part);
+          expect(part.hitTestable(), findsOne);
+          await scrollTo(t, find.text('nothing'));
+        });
+      }
+    }
+  });
+}

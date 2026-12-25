@@ -14,6 +14,7 @@ import '../widgets/language_text.dart';
 import '../widgets/nav_bar.dart';
 import '../widgets/row_group.dart';
 import '../widgets/speak_button.dart';
+import 'exercises.dart';
 import 'photos.dart';
 import 'review.dart';
 import 'word_editor.dart';
@@ -160,6 +161,7 @@ class _LessonScreenState extends State<LessonScreen> {
         final count = hasVoice == null
             ? 0
             : store.today(canSpeak: hasVoice, lessonId: widget.id).cards.length;
+        final review = count == 0 ? l10n.startReview : l10n.reviewCount(count);
         return AppPage(
           title: lesson.title,
           leading: NavButton.back(l10n.lessons),
@@ -181,11 +183,26 @@ class _LessonScreenState extends State<LessonScreen> {
                 onTap: _addWord,
               ),
             ] else ...[
-              AppButton(
-                count == 0 ? l10n.startReview : l10n.reviewCount(count),
-                onTap: count == 0
-                    ? null
-                    : () => startReview(context, lessonId: widget.id),
+              ButtonPair(
+                labels: [review, l10n.exercises],
+                canStack: true,
+                children: [
+                  AppButton(
+                    review,
+                    onTap: count == 0
+                        ? null
+                        : () => startReview(context, lessonId: widget.id),
+                  ),
+                  AppButton(
+                    l10n.exercises,
+                    kind: AppButtonKind.secondary,
+                    onTap: () => showExercises(
+                      context,
+                      lessonId: widget.id,
+                      from: l10n.lesson,
+                    ),
+                  ),
+                ],
               ),
               const SizedBox(height: Space.s20),
             ],

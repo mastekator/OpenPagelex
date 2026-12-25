@@ -528,4 +528,35 @@ void main() {
       }
     }
   }
+
+  for (final (width, scale, isRow) in [
+    // Letters of the test font are twice as wide as real ones.
+    (600.0, 1.0, true),
+    (510.0, 1.0, true),
+    (320.0, 1.0, false),
+    (600.0, 3.0, false),
+  ]) {
+    testWidgets('both buttons of a lesson fit, $width x$scale', (t) async {
+      t.platformDispatcher.localesTestValue = const [Locale('ru')];
+      final store = readyStore();
+      store.setSetting(Setting.newPerDay, '100');
+      final id = store.createLesson('Lesson 1', [
+        for (var i = 0; i < 20; i++)
+          ItemInput('w$i', translations: {'yy': 'to w$i'}),
+      ]);
+      await pumpApp(
+        t,
+        store: store,
+        home: LessonScreen(id),
+        width: width,
+        height: 852,
+        textScale: scale,
+      );
+      final review = t.getRect(find.widgetWithText(AppButton, 'Повторять 60'));
+      final exercises = t.getRect(find.widgetWithText(AppButton, 'Упражнения'));
+      expect(review.top == exercises.top, isRow);
+      expect(exercises.top >= review.bottom, !isRow);
+      expect(review.height, exercises.height, reason: 'labels in one line');
+    });
+  }
 }

@@ -1,8 +1,11 @@
+import 'dart:math';
+
 import 'package:flutter/cupertino.dart';
 
 import '../l10n/app_localizations.dart';
 import '../theme/theme.dart';
 import 'app_icon.dart';
+import 'measure_text.dart';
 import 'pressable.dart';
 
 enum AppButtonKind { primary, secondary, quiet, danger }
@@ -123,6 +126,61 @@ class AppButton extends StatelessWidget {
     );
     return DisplayTextScale(child: button);
   }
+}
+
+/// Two raised buttons side by side. The labels get smaller only when they do not fit.
+class ButtonPair extends StatelessWidget {
+  const ButtonPair({
+    super.key,
+    required this.labels,
+    this.canStack = false,
+    required this.children,
+  });
+
+  final List<String> labels;
+
+  /// Keeps each label in one line and puts the buttons one under the other when the labels would
+  /// be too small. Otherwise only a word is never split.
+  final bool canStack;
+  final List<Widget> children;
+
+  /// The smallest size of a label that has to fit in one line.
+  static const _minScale = .8;
+
+  @override
+  Widget build(BuildContext context) => DisplayTextScale(
+    child: LayoutBuilder(
+      builder: (context, constraints) {
+        final room =
+            (constraints.maxWidth - Space.s12) / 2 - 2 * AppButton.padding;
+        final longest = [
+          for (final label in labels)
+            if (measureText(context, label, AppText.button) case final size)
+              canStack ? size.line : size.word,
+        ].reduce(max);
+        final fit = min(1.0, (room - 1) / longest);
+        if (canStack && fit < _minScale) {
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            spacing: Space.s12,
+            children: children,
+          );
+        }
+        final size = AppText.button.fontSize!;
+        final scale = MediaQuery.textScalerOf(context).scale(size) / size;
+        return MediaQuery.withClampedTextScaling(
+          maxScaleFactor: scale * fit,
+          child: IntrinsicHeight(
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              spacing: Space.s12,
+              children: [for (final child in children) Expanded(child: child)],
+            ),
+          ),
+        );
+      },
+    ),
+  );
 }
 
 /// Face with a lip below: 5 pt, or 4 pt on work screens. The main button of the

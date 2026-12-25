@@ -4,12 +4,18 @@ import '../ink/ink_body.dart';
 import '../ink/ink_stage.dart';
 import '../theme/theme.dart';
 
-/// Two calm blots and a text, above the buttons that say what to do.
+/// Two blots and a text, above the buttons that say what to do.
 class EmptyState extends StatelessWidget {
-  const EmptyState(this.title, this.text, {super.key});
+  const EmptyState(
+    this.title,
+    this.text, {
+    super.key,
+    this.pose = InkPose.calm,
+  });
 
   final String title;
   final String text;
+  final InkPose pose;
 
   @override
   Widget build(BuildContext context) => Padding(
@@ -18,15 +24,16 @@ class EmptyState extends StatelessWidget {
       vertical: Space.s24,
     ),
     child: Column(
+      mainAxisSize: MainAxisSize.min,
       children: [
-        const Stack(
+        Stack(
           clipBehavior: Clip.none,
           children: [
-            Blot(Ink.blot, pose: InkPose.calm, width: Sizes.emptyBlot),
+            Blot(Ink.blot, pose: pose, width: Sizes.emptyBlot),
             Positioned(
               right: -44,
               bottom: -6,
-              child: Blot(Ink.pink, pose: InkPose.calm, width: Sizes.emptyPink),
+              child: Blot(Ink.pink, pose: pose, width: Sizes.emptyPink),
             ),
           ],
         ),

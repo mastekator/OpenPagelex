@@ -11,9 +11,11 @@ import '../l10n/app_localizations.dart';
 import '../theme/theme.dart';
 import '../widgets/app_button.dart';
 import '../widgets/app_card.dart';
+import '../widgets/app_icon.dart';
 import '../widgets/app_page.dart';
 import '../widgets/empty_state.dart';
 import '../widgets/row_group.dart';
+import 'exercises.dart';
 import 'lesson_manual.dart';
 import 'photos.dart';
 import 'review.dart';
@@ -82,6 +84,15 @@ class TodayScreen extends StatelessWidget {
           textAlign: TextAlign.center,
           style: sub,
         ),
+        GroupTitle(l10n.practiceBeforeClass, style: AppText.card),
+        for (final lesson in lessons)
+          if (lesson.itemCount > 0)
+            _LessonCard(
+              lesson,
+              onTap: () =>
+                  showExercises(context, lessonId: lesson.id, from: l10n.today),
+              end: AppIcon('chevron_right', color: AppTheme.of(context).ink2),
+            ),
       ];
     }
     if (cards.isEmpty) {
@@ -123,22 +134,37 @@ class TodayScreen extends StatelessWidget {
         ),
       GroupTitle(l10n.reviewOneLesson, style: AppText.card),
       for (final (i, (:lesson, :count)) in toReview.indexed)
-        Padding(
-          key: ValueKey(lesson.id),
-          padding: const EdgeInsets.only(bottom: Space.s8),
-          child: AppCard(
-            onTap: () => startReview(context, lessonId: lesson.id),
-            child: Row(
-              spacing: Space.s12,
-              children: [
-                Expanded(child: Text(lesson.title, style: AppText.headline)),
-                _Badge(count, color: i),
-              ],
-            ),
-          ),
+        _LessonCard(
+          lesson,
+          onTap: () => startReview(context, lessonId: lesson.id),
+          end: _Badge(count, color: i),
         ),
     ];
   }
+}
+
+class _LessonCard extends StatelessWidget {
+  _LessonCard(this.lesson, {required this.onTap, required this.end})
+    : super(key: ValueKey(lesson.id));
+
+  final Lesson lesson;
+  final VoidCallback onTap;
+  final Widget end;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.only(bottom: Space.s8),
+    child: AppCard(
+      onTap: onTap,
+      child: Row(
+        spacing: Space.s12,
+        children: [
+          Expanded(child: Text(lesson.title, style: AppText.headline)),
+          end,
+        ],
+      ),
+    ),
+  );
 }
 
 /// The blots of the day: the big one shows how much is left and holds the number while it is
