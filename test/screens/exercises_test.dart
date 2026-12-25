@@ -479,7 +479,7 @@ void main() {
     testWidgets('no voice, until it is installed', (t) async {
       final semantics = t.ensureSemantics();
       final phone = await open(t, voice: FakePhoneVoice(voices: []));
-      final reason = find.textContaining('Nothing can read');
+      final reason = find.text('Nothing can read Xaxish aloud yet');
       expect(reason, findsOneWidget);
       expect(
         t.getSemantics(find.text('Dictation')),

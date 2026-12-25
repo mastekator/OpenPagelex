@@ -164,6 +164,12 @@ void main() {
     expect(_dump(path)['card'], isEmpty);
   });
 
+  test('the tip about audio is shown again on another phone', () async {
+    store.setSetting(Setting.noVoiceTipSeen, '1');
+    expect(latin1.decode(await saved()), isNot(contains('noVoiceTipSeen')));
+    expect(store.setting(Setting.noVoiceTipSeen), '1');
+  });
+
   test('there are no drafts and no keys in the file', () async {
     FlutterSecureStorage.setMockInitialValues({});
     await const AiKeys().write(KeySlot.google, 'made-up-key-1');

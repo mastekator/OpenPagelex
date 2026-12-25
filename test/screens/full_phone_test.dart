@@ -7,6 +7,7 @@ import 'package:openpagelex/screens/ai_request.dart';
 import 'package:openpagelex/screens/check.dart';
 import 'package:openpagelex/screens/lesson.dart';
 import 'package:openpagelex/screens/lesson_manual.dart';
+import 'package:openpagelex/screens/no_voice.dart';
 import 'package:openpagelex/screens/photos.dart';
 import 'package:openpagelex/screens/review.dart';
 import 'package:openpagelex/study/schedule.dart';
@@ -50,6 +51,21 @@ void main() {
   }
 
   final noSpace = find.text('Not enough space on the phone');
+
+  testWidgets('the tip about audio still leads to the instructions', (t) async {
+    store.createLesson('Lesson 1', words);
+    await pumpApp(
+      t,
+      store: store,
+      voice: FakePhoneVoice(voices: []),
+    );
+    await tapOn(t, find.text('Lessons').last);
+    await tapOn(t, find.text('Lesson 1'));
+    fillDatabase(db);
+    await tapOn(t, find.text('Audio is off. How to turn it on'));
+    expect(find.byType(NoVoiceScreen), findsOneWidget);
+    expect(noSpace, findsNothing);
+  });
 
   Future<void> closeMessage(WidgetTester t) async {
     expect(noSpace, findsOneWidget);

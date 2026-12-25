@@ -181,6 +181,112 @@ void main() {
     expect(find.byType(SpeakButton), findsOneWidget);
   });
 
+  group('the tip about audio', () {
+    final tip = find.text('Audio is off. How to turn it on');
+    Finder hide() => find.bySemanticsLabel('Hide this tip');
+    late Store store;
+    late FakePhoneVoice phone;
+
+    /// Starts the app with the same data and opens the lesson called [title].
+    Future<void> open(WidgetTester t, [String title = 'Lesson 1']) async {
+      await t.pumpWidget(const SizedBox());
+      await pumpApp(t, store: store, voice: phone);
+      await tapOn(t, find.text('Lessons').last);
+      await tapOn(t, find.text(title));
+    }
+
+    setUp(() {
+      store = storeWith([aba])..createLesson('Lesson 2', [aba]);
+      phone = FakePhoneVoice(voices: []);
+    });
+
+    testWidgets('is two buttons, and closing it is for good', (t) async {
+      final semantics = t.ensureSemantics();
+      await open(t);
+      for (final button in [tip, hide()]) {
+        expect(
+          t.getSemantics(button),
+          isSemantics(isButton: true, hasTapAction: true),
+        );
+      }
+      await tapOn(t, hide());
+      expect(tip, findsNothing);
+      expect(find.byType(NoVoiceScreen), findsNothing);
+      for (final title in ['Lesson 1', 'Lesson 2']) {
+        await open(t, title);
+        expect(find.text('aba'), findsOneWidget);
+        expect(tip, findsNothing);
+      }
+      semantics.dispose();
+    });
+
+    testWidgets('opens the instructions once', (t) async {
+      await open(t);
+      await tapOn(t, tip);
+      expect(find.byType(NoVoiceScreen), findsOneWidget);
+      await t.binding.handlePopRoute();
+      await t.pumpAndSettle();
+      expect(find.byType(NoVoiceScreen), findsNothing);
+      expect(tip, findsNothing);
+      await open(t, 'Lesson 2');
+      expect(tip, findsNothing);
+      await tapOn(t, find.text('Settings').last);
+      await scrollTo(t, find.text('How to turn on audio'));
+      expect(find.text('How to turn on audio'), findsOneWidget);
+    });
+
+    testWidgets('waits for the answer of the phone, leaves with a voice', (
+      t,
+    ) async {
+      final gate = Completer<void>();
+      phone.answer = gate.future;
+      await open(t);
+      expect(tip, findsNothing);
+      gate.complete();
+      await t.pumpAndSettle();
+      expect(tip, findsOneWidget);
+
+      phone.voices = [FakePhoneVoice.xaxa];
+      for (final state in [
+        AppLifecycleState.inactive,
+        AppLifecycleState.hidden,
+        AppLifecycleState.inactive,
+        AppLifecycleState.resumed,
+      ]) {
+        t.binding.handleAppLifecycleStateChanged(state);
+      }
+      await t.pumpAndSettle();
+      expect(tip, findsNothing);
+      expect(store.setting(Setting.noVoiceTipSeen), isNull);
+    });
+
+    testWidgets('is not in a lesson without words', (t) async {
+      store.createLesson('Empty', []);
+      await open(t, 'Empty');
+      expect(tip, findsNothing);
+    });
+
+    for (final locale in ['en', 'ru']) {
+      testWidgets('fits, $locale, text x3', (t) async {
+        t.platformDispatcher.localesTestValue = [Locale(locale)];
+        await pumpApp(
+          t,
+          store: store,
+          voice: phone,
+          home: LessonScreen(store.lessons().first.id),
+          textScale: 3,
+        );
+        final text = find.text(
+          locale == 'en'
+              ? 'Audio is off. How to turn it on'
+              : 'Озвучка выключена. Как включить',
+        );
+        await scrollTo(t, text);
+        expect(text.hitTestable(), findsOneWidget);
+      });
+    }
+  });
+
   group('how to turn on audio', () {
     const title = 'How to turn on audio';
     Future<Speech> open(
@@ -193,6 +299,26 @@ void main() {
       await tapOn(t, find.text(title));
       return AppScope.of(t.element(find.byType(NoVoiceScreen))).speech;
     }
+
+    testWidgets(
+      'one name of the language, in the interface language',
+      (t) async {
+        t.platformDispatcher.localesTestValue = [const Locale('ru')];
+        await pumpApp(
+          t,
+          voice: FakePhoneVoice(voices: []),
+          home: const NoVoiceScreen(),
+          height: 2000,
+        );
+        expect(find.textContaining('Изучаемый язык — ксакский.'), findsOne);
+        expect(find.textContaining('затем ксакский'), findsOne);
+        expect(find.textContaining('Xaxa'), findsNothing);
+      },
+      variant: const TargetPlatformVariant({
+        TargetPlatform.android,
+        TargetPlatform.iOS,
+      }),
+    );
 
     testWidgets('is offered only when there is surely no voice', (t) async {
       await pumpApp(t);
@@ -215,7 +341,8 @@ void main() {
           isIphone ? findsOne : findsNothing,
         );
         expect(find.textContaining('then Xaxish'), findsOne);
-        expect(find.textContaining('\u2066Xaxa\u2069'), findsOne);
+        expect(find.textContaining('has no Xaxish voice'), findsOne);
+        expect(find.textContaining('Xaxa'), findsNothing);
         final button = find.text(
           'Open text-to-speech settings',
           skipOffstage: false,

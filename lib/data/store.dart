@@ -50,14 +50,17 @@ class Store extends ChangeNotifier {
 
   // Backup
 
-  /// Writes a copy of all data except drafts to [file], which does not exist yet. Returns the
-  /// value of [Setting.exportedAt] in the copy; here it changes only when the copy is safe.
+  /// Writes a copy of all data except drafts and [Setting.noVoiceTipSeen] to [file], which does
+  /// not exist yet. Returns the value of [Setting.exportedAt] in the copy; here it changes only
+  /// when the copy is safe.
   String exportTo(File file) {
     _db.execute('VACUUM INTO ?', [file.path]);
     final copy = Store(sqlite3.open(file.path), now: _now);
     try {
       final exportedAt = '${_now().millisecondsSinceEpoch}';
       copy._db.execute('DELETE FROM draft');
+      // Another phone may have no voice either.
+      copy.setSetting(Setting.noVoiceTipSeen, null);
       copy._saveSetting(Setting.exportedAt.name, exportedAt);
       // Deleted rows stay in the file until this.
       copy._db.execute('VACUUM');

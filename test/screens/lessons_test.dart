@@ -564,7 +564,7 @@ void main() {
       ];
     }
 
-    expect(voices(find.byType(AppCard)), ['zz-Aaaa', 'yy']);
+    expect(voices(find.widgetWithText(AppCard, 'aba')), ['zz-Aaaa', 'yy']);
 
     await tapOn(t, find.text('aba'));
     expect(direction('Zuzu'), TextDirection.rtl);

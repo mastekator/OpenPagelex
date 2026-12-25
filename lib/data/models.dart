@@ -12,6 +12,9 @@ enum Setting {
   model,
   exportedAt,
   aiNoticeSeen,
+
+  /// The tip about audio in a lesson was closed or followed. Not in a backup.
+  noVoiceTipSeen,
 }
 
 class Lesson {

@@ -8,6 +8,7 @@ import '../theme/theme.dart';
 import '../widgets/app_button.dart';
 import '../widgets/app_card.dart';
 import '../widgets/app_field.dart';
+import '../widgets/app_icon.dart';
 import '../widgets/app_page.dart';
 import '../widgets/app_page_route.dart';
 import '../widgets/dialogs.dart';
@@ -20,6 +21,7 @@ import '../widgets/try_save.dart';
 import 'exercises.dart';
 import 'lesson_text.dart';
 import 'new_text.dart';
+import 'no_voice.dart';
 import 'photos.dart';
 import 'review.dart';
 import 'word_editor.dart';
@@ -168,6 +170,31 @@ class _LessonScreenState extends State<LessonScreen> {
     }
   }
 
+  /// Shown until it is closed or followed once, in any lesson.
+  Widget _noVoiceTip(Store store) {
+    final l10n = AppLocalizations.of(context);
+    void markSeen() => store.setSetting(Setting.noVoiceTipSeen, '1');
+    return AppCard(
+      onTap: () {
+        _push(const NoVoiceScreen());
+        // Without space for the mark the instructions still open.
+        trySave(context, markSeen, tell: false);
+      },
+      trailing: NavButton.icon(
+        'close',
+        l10n.hideTip,
+        onTap: () => trySave(context, markSeen),
+      ),
+      child: Row(
+        spacing: Space.s12,
+        children: [
+          AppIcon('mute', color: AppTheme.of(context).ink2),
+          Expanded(child: Text(l10n.noVoiceTip, style: AppText.body)),
+        ],
+      ),
+    );
+  }
+
   List<Widget> _wordList(bool hasVoice) {
     final l10n = AppLocalizations.of(context);
     return [
@@ -278,6 +305,11 @@ class _LessonScreenState extends State<LessonScreen> {
                 ],
               ),
               const SizedBox(height: Space.s20),
+              if (hasVoice == false &&
+                  store.setting(Setting.noVoiceTipSeen) == null) ...[
+                _noVoiceTip(store),
+                const SizedBox(height: Space.s20),
+              ],
             ],
             Segments(
               [
