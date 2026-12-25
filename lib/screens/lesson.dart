@@ -9,13 +9,17 @@ import '../widgets/app_button.dart';
 import '../widgets/app_card.dart';
 import '../widgets/app_field.dart';
 import '../widgets/app_page.dart';
+import '../widgets/app_page_route.dart';
 import '../widgets/dialogs.dart';
 import '../widgets/language_text.dart';
 import '../widgets/nav_bar.dart';
 import '../widgets/row_group.dart';
+import '../widgets/segments.dart';
 import '../widgets/speak_button.dart';
 import '../widgets/try_save.dart';
 import 'exercises.dart';
+import 'lesson_text.dart';
+import 'new_text.dart';
 import 'photos.dart';
 import 'review.dart';
 import 'word_editor.dart';
@@ -31,6 +35,7 @@ Future<bool> confirmDeleteLesson(BuildContext context, Lesson lesson) {
     title: l10n.deleteLessonQuestion('\u2068${lesson.title}\u2069'),
     text: [
       l10n.deleteLessonText(lesson.itemCount),
+      if (lesson.textCount > 0) l10n.deleteLessonTexts(lesson.textCount),
       if (hasDraft) l10n.deleteLessonDraft,
     ].join(' '),
     action: l10n.delete,
@@ -49,6 +54,8 @@ class LessonScreen extends StatefulWidget {
 class _LessonScreenState extends State<LessonScreen> {
   Lesson? _lesson;
   List<Item> _items = const [];
+  List<LessonText> _texts = const [];
+  bool _showsTexts = false;
 
   /// A deleted lesson stays as it was while its screen is closing.
   void _load(Store store) {
@@ -56,6 +63,7 @@ class _LessonScreenState extends State<LessonScreen> {
     if (found == null) return;
     _lesson = found;
     _items = store.items(widget.id);
+    _texts = store.texts(widget.id);
   }
 
   Future<void> _openMenu(Lesson lesson) async {
@@ -134,6 +142,12 @@ class _LessonScreenState extends State<LessonScreen> {
     );
   }
 
+  /// Over the tabs, like everything that is not a list of the lesson.
+  void _push(Widget screen) => Navigator.of(
+    context,
+    rootNavigator: true,
+  ).push(AppPageRoute<void>(builder: (_) => screen));
+
   void _rename(Lesson lesson) {
     final store = AppScope.of(context).store;
     showAppSheet<void>(
@@ -152,6 +166,71 @@ class _LessonScreenState extends State<LessonScreen> {
     if (trySave(context, () => store.deleteLesson(lesson.id))) {
       Navigator.pop(context);
     }
+  }
+
+  List<Widget> _wordList(bool hasVoice) {
+    final l10n = AppLocalizations.of(context);
+    return [
+      if (_items.isEmpty) ...[
+        Text(
+          l10n.emptyLesson,
+          style: AppText.sub.copyWith(color: AppTheme.of(context).ink2),
+        ),
+        AppButton(
+          l10n.addWord,
+          kind: AppButtonKind.quiet,
+          icon: 'plus',
+          onTap: _addWord,
+        ),
+      ],
+      for (final item in _items)
+        Padding(
+          key: ValueKey(item.id),
+          padding: const EdgeInsets.only(bottom: Space.s8),
+          child: AppCard(
+            onTap: () => _editWord(item),
+            trailing: hasVoice ? SpeakButton(item.term, itemId: item.id) : null,
+            child: WordSummary(item, style: AppText.wordM),
+          ),
+        ),
+    ];
+  }
+
+  List<Widget> _textList(Store store) {
+    final l10n = AppLocalizations.of(context);
+    final sub = AppText.sub.copyWith(color: AppTheme.of(context).ink2);
+    final language = AppScope.of(context).languages[store.learningLanguage!];
+    return [
+      if (_texts.isEmpty) Text(l10n.noTexts, style: sub),
+      for (final text in _texts)
+        Padding(
+          key: ValueKey(text.id),
+          padding: const EdgeInsets.only(bottom: Space.s8),
+          child: AppCard(
+            onTap: () => _push(LessonTextScreen(widget.id, text)),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                LanguageText(text.name, language, style: AppText.wordM),
+                Text(
+                  l10n.textSummary(
+                    lengthName(l10n, text.length),
+                    text.used,
+                    text.total,
+                  ),
+                  style: sub,
+                ),
+              ],
+            ),
+          ),
+        ),
+      AppButton(
+        l10n.newText,
+        kind: AppButtonKind.quiet,
+        icon: 'plus',
+        onTap: _items.isEmpty ? null : () => _push(NewTextScreen(widget.id)),
+      ),
+    ];
   }
 
   @override
@@ -176,18 +255,7 @@ class _LessonScreenState extends State<LessonScreen> {
             onTap: () => _openMenu(lesson),
           ),
           children: [
-            if (_items.isEmpty) ...[
-              Text(
-                l10n.emptyLesson,
-                style: AppText.sub.copyWith(color: AppTheme.of(context).ink2),
-              ),
-              AppButton(
-                l10n.addWord,
-                kind: AppButtonKind.quiet,
-                icon: 'plus',
-                onTap: _addWord,
-              ),
-            ] else ...[
+            if (_items.isNotEmpty) ...[
               ButtonPair(
                 labels: [review, l10n.exercises],
                 canStack: true,
@@ -211,18 +279,16 @@ class _LessonScreenState extends State<LessonScreen> {
               ),
               const SizedBox(height: Space.s20),
             ],
-            for (final item in _items)
-              Padding(
-                key: ValueKey(item.id),
-                padding: const EdgeInsets.only(bottom: Space.s8),
-                child: AppCard(
-                  onTap: () => _editWord(item),
-                  trailing: hasVoice ?? false
-                      ? SpeakButton(item.term, itemId: item.id)
-                      : null,
-                  child: WordSummary(item, style: AppText.wordM),
-                ),
-              ),
+            Segments(
+              [
+                '${l10n.words} · ${_items.length}',
+                '${l10n.texts} · ${_texts.length}',
+              ],
+              selected: _showsTexts ? 1 : 0,
+              onSelect: (i) => setState(() => _showsTexts = i == 1),
+            ),
+            const SizedBox(height: Space.s12),
+            ..._showsTexts ? _textList(store) : _wordList(hasVoice ?? false),
           ],
         );
       },

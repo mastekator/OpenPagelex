@@ -1,0 +1,768 @@
+import 'dart:async';
+import 'dart:convert';
+
+import 'package:flutter/gestures.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter/widgets.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:openpagelex/ai/ai_client.dart' show textInstruction;
+import 'package:openpagelex/data/models.dart';
+import 'package:openpagelex/data/store.dart';
+import 'package:openpagelex/screens/lesson.dart';
+import 'package:openpagelex/screens/lesson_text.dart';
+import 'package:openpagelex/screens/new_text.dart';
+import 'package:openpagelex/widgets/app_button.dart';
+import 'package:openpagelex/widgets/dialogs.dart';
+import 'package:sqlite3/sqlite3.dart';
+
+import '../helpers.dart';
+
+/// The answer of a provider.
+http.Response answer(
+  String text, {
+  String title = 'Ebe',
+  String translation = 'It rains.',
+  bool cut = false,
+}) => http.Response.bytes(
+  utf8.encode(
+    jsonEncode({
+      'choices': [
+        {
+          'finish_reason': cut ? 'length' : 'stop',
+          'message': {
+            'content': jsonEncode({
+              'title': title,
+              'text': text,
+              'translation': translation,
+            }),
+          },
+        },
+      ],
+    }),
+  ),
+  200,
+);
+
+const words = [
+  ItemInput('aba', translations: {'yy': 'one', 'zz-Aaaa': 'secret'}),
+  ItemInput('ebe obo', translations: {'yy': 'two'}, note: 'hidden note'),
+  ItemInput('ibi', translations: {'zz-Aaaa': 'three'}),
+];
+
+const saved = LessonText(
+  title: 'Old title',
+  body: 'Aba nor ebe obo.',
+  translation: 'The old translation.',
+  translationLanguage: 'yy',
+  length: TextLength.medium,
+  used: 2,
+  total: 3,
+);
+
+void main() {
+  late Store store;
+  late List<http.Request> sent;
+  late Future<http.Response> Function() respond;
+  late FakePhoneVoice phone;
+
+  setUp(() {
+    FlutterSecureStorage.setMockInitialValues({'google': 'key-1'});
+    sent = [];
+    respond = () async => answer('Aba, ebe obo! Nor aba.');
+  });
+
+  int lessonId() => store.lessons().single.id;
+  List<LessonText> texts() => store.texts(lessonId());
+
+  /// Opens the texts of a lesson with [items] and [text].
+  Future<void> open(
+    WidgetTester t, {
+    Store? into,
+    List<ItemInput> items = words,
+    LessonText? text,
+    double textScale = 1,
+    Brightness brightness = Brightness.light,
+    List<Map<String, Object?>> voices = const [FakePhoneVoice.xaxa],
+  }) async {
+    t.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+      const MethodChannel('openpagelex/screen'),
+      (call) async => null,
+    );
+    store = into ?? readyStore(hints: ['yy', 'zz-Aaaa']);
+    final id = store.createLesson('Lesson 1', items);
+    if (text != null) store.addText(id, text);
+    phone = FakePhoneVoice(voices: voices);
+    await pumpApp(
+      t,
+      store: store,
+      voice: phone,
+      textScale: textScale,
+      brightness: brightness,
+      respond: (request) {
+        sent.add(request);
+        return respond();
+      },
+    );
+    await tapOn(t, find.text('Lessons').last);
+    await tapOn(t, find.text('Lesson 1'));
+    await tapOn(t, find.textContaining('Texts · '));
+  }
+
+  Future<void> openSend(WidgetTester t) async {
+    await tapOn(t, find.text('New text'));
+    await tapOn(t, find.text('Next'));
+  }
+
+  /// Taps "Send" and waits a little: the bar never stops.
+  Future<void> send(WidgetTester t) async {
+    await scrollTo(t, find.text('Send'));
+    await t.tap(find.text('Send'));
+    await t.pump();
+    await t.pump(const Duration(milliseconds: 400));
+  }
+
+  Future<void> write(WidgetTester t) async {
+    await openSend(t);
+    await send(t);
+    await t.pumpAndSettle();
+    expect(find.byType(LessonTextScreen), findsOneWidget);
+  }
+
+  Future<void> back(WidgetTester t) async {
+    await t.binding.handlePopRoute();
+    await t.pumpAndSettle();
+  }
+
+  /// Every marked word on the open text, with its recognizer.
+  List<(String, TapGestureRecognizer)> marks(WidgetTester t) {
+    final found = <(String, TapGestureRecognizer)>[];
+    for (final text in t.widgetList<RichText>(
+      find.descendant(
+        of: find.byType(LessonTextScreen),
+        matching: find.byType(RichText),
+      ),
+    )) {
+      text.text.visitChildren((span) {
+        if (span case TextSpan(
+          :final text?,
+          :final TapGestureRecognizer recognizer,
+        )) {
+          found.add((text, recognizer));
+        }
+        return true;
+      });
+    }
+    return found;
+  }
+
+  Future<void> tapWord(WidgetTester t, String word) async {
+    marks(t).firstWhere((mark) => mark.$1 == word).$2.onTap!();
+    await t.pumpAndSettle();
+  }
+
+  final leaveQuestion = find.text('Save the text?');
+
+  testWidgets('from an empty list to a saved text', (t) async {
+    await open(t);
+    expect(find.text('Texts · 0'), findsOneWidget);
+    expect(find.textContaining('No texts yet'), findsOneWidget);
+    await write(t);
+    expect(find.text('Ebe'), findsWidgets);
+    expect(find.text('2 of 3 words used'), findsOneWidget);
+    expect([for (final (word, _) in marks(t)) word], ['Aba', 'ebe obo', 'aba']);
+    expect(find.text('It rains.'), findsNothing);
+    await tapOn(t, find.text('Translation'));
+    await scrollTo(t, find.text('It rains.'));
+    expect(find.text('It rains.'), findsOneWidget);
+    await tapOn(t, find.text('Hide translation'));
+    expect(find.text('It rains.'), findsNothing);
+    expect(texts(), isEmpty);
+
+    await tapOn(t, find.text('Save to lesson'));
+    expect(find.text('Save to lesson'), findsNothing);
+    expect(find.text('Delete'), findsOneWidget);
+    await back(t);
+    expect(leaveQuestion, findsNothing);
+    expect(find.byType(NewTextScreen), findsNothing);
+    expect(find.text('Texts · 1'), findsOneWidget);
+    expect(find.text('Short, 2 of 3 words'), findsOneWidget);
+    final text = texts().single;
+    expect((text.title, text.body), ('Ebe', 'Aba, ebe obo! Nor aba.'));
+    expect((text.translation, text.translationLanguage), ('It rains.', 'yy'));
+    expect(sent, hasLength(1));
+    await tapOn(t, find.bySemanticsLabel('Lessons').first);
+  });
+
+  testWidgets('shows everything, sends exactly that after a tap', (t) async {
+    await open(t);
+    await tapOn(t, find.text('New text'));
+    await tapOn(t, find.text('Medium'));
+    await tapOn(t, find.text('Next'));
+    final page = find.byType(SendWordsScreen);
+    Finder shown(String text) =>
+        find.descendant(of: page, matching: find.text(text));
+    // One word has no main translation, and that can be seen.
+    expect(shown('3 words'), findsOneWidget);
+    for (final text in ['aba', 'one', 'ebe obo', 'two', 'ibi']) {
+      expect(shown(text), findsOneWidget, reason: text);
+    }
+    expect(shown('no translation'), findsOneWidget);
+    for (final text in ['secret', 'three', 'hidden note']) {
+      expect(find.textContaining(text), findsNothing);
+    }
+    await scrollTo(t, find.textContaining('medium'));
+    expect(
+      find.text(
+        '${testLanguages['xx'].label} → ${testLanguages['yy'].label}, medium',
+      ),
+      findsOneWidget,
+    );
+    final instruction = textInstruction('Xaxish', 'Yoyish', TextLength.medium);
+    await tapOn(t, find.text('Show in full'));
+    expect(find.text(instruction), findsOneWidget);
+    expect(sent, isEmpty);
+
+    await send(t);
+    await t.pumpAndSettle();
+    final body = jsonDecode(sent.single.body) as Map<String, Object?>;
+    expect(body['messages'], [
+      {'role': 'system', 'content': instruction},
+      {
+        'role': 'user',
+        'content':
+            '[{"word":"aba","translation":"one"},'
+            '{"word":"ebe obo","translation":"two"},{"word":"ibi"}]',
+      },
+    ]);
+    // The notice before the first photo is still to come.
+    expect(store.setting(Setting.aiNoticeSeen), isNull);
+    expect(find.text('Before your first photo'), findsNothing);
+  });
+
+  testWidgets('a long list opens as a whole', (t) async {
+    await open(
+      t,
+      items: [
+        for (var i = 1; i <= 17; i++)
+          ItemInput('aba$i', translations: {'yy': 'one$i'}),
+      ],
+    );
+    await openSend(t);
+    expect(find.text('17 words with translations'), findsOneWidget);
+    expect(find.text('aba5', skipOffstage: false), findsOneWidget);
+    expect(find.text('aba6', skipOffstage: false), findsNothing);
+    await tapOn(t, find.text('Show all 17'));
+    await scrollTo(t, find.text('aba17'));
+    expect(find.text('one17'), findsOneWidget);
+  });
+
+  testWidgets('a lesson without words cannot have a new text', (t) async {
+    await open(t, items: const [], text: saved);
+    final button = t.widget<AppButton>(
+      find.widgetWithText(AppButton, 'New text'),
+    );
+    expect(button.onTap, isNull);
+    await tapOn(t, find.text('Old title'));
+    expect(marks(t), isEmpty);
+    expect(find.text('2 of 3 words used'), findsOneWidget);
+  });
+
+  group('a saved text', () {
+    testWidgets('is read without the network, its words have a panel', (
+      t,
+    ) async {
+      final semantics = t.ensureSemantics();
+      respond = () => throw StateError('no request is expected');
+      await open(t, text: saved);
+      await tapOn(t, find.text('Old title'));
+      expect(find.semantics.byLabel('Aba'), findsOne);
+      await tapWord(t, 'ebe obo');
+      expect(find.text('ebe obo'), findsOneWidget);
+      expect(find.text('two'), findsOneWidget);
+      await tapOn(t, find.bySemanticsLabel('Play: ebe obo'));
+      expect(phone.words, ['ebe obo']);
+      await phone.finished('spoken');
+      await tapOn(t, find.bySemanticsLabel('Close').last);
+      expect(find.text('two'), findsNothing);
+      expect(find.byType(LessonTextScreen), findsOneWidget);
+      semantics.dispose();
+    });
+
+    testWidgets('a word can be tapped in the text itself', (t) async {
+      await open(t, text: saved);
+      await tapOn(t, find.text('Old title'));
+      final body = find.textContaining('Aba nor', findRichText: true).last;
+      await t.tapAt(t.getTopLeft(body) + const Offset(10, 15));
+      await t.pumpAndSettle();
+      expect(find.text('one'), findsOneWidget);
+    });
+
+    group('of 200 words', () {
+      final long = LessonText(
+        title: 'Long',
+        body: '${'nor ' * 199}aba',
+        translation: 'it rains ' * 100,
+        translationLanguage: 'yy',
+        length: TextLength.medium,
+        used: 1,
+        total: 1,
+      );
+      final body = find.textContaining('nor nor', findRichText: true);
+      final translation = find.textContaining('it rains');
+      ScrollPosition position(WidgetTester t) =>
+          Scrollable.of(t.element(body.last)).position;
+      double footerTop(WidgetTester t) =>
+          t.getTopLeft(find.byType(ButtonPair)).dy - 8;
+
+      for (final reduced in [true, false]) {
+        testWidgets(
+          'the page moves to the translation, reduced motion: $reduced',
+          (t) async {
+            await open(t, items: const [ItemInput('aba')], text: long);
+            await tapOn(t, find.text('Long'));
+            reduceMotion(t, reduced);
+            await t.pumpAndSettle();
+            await t.tap(find.text('Translation'));
+            for (var i = 0; i < 3; i++) {
+              await t.pump();
+            }
+            await t.pump(const Duration(milliseconds: 100));
+            final offset = position(t).pixels;
+            await t.pumpAndSettle();
+            expect(position(t).pixels, reduced ? offset : greaterThan(offset));
+            expect(
+              t.getTopLeft(translation).dy,
+              closeTo((40 + 44 + footerTop(t)) / 2, 1),
+            );
+
+            final before = position(t).pixels;
+            await t.tap(find.text('Hide translation'));
+            await t.pumpAndSettle();
+            position(t).jumpTo(position(t).maxScrollExtent);
+            await t.pumpAndSettle();
+            final end = position(t).pixels;
+            await t.tap(find.text('Translation'));
+            await t.pumpAndSettle();
+            final top = t.getTopLeft(translation).dy;
+            expect(top, lessThan(footerTop(t) - 2 * 17 * 1.38 + 1));
+            expect(before, isPositive);
+            expect(end, isPositive);
+          },
+        );
+      }
+
+      testWidgets('a word in the last line stands above its panel', (t) async {
+        final into = newStore()
+          ..setUpLanguages(
+            learning: 'xx',
+            hints: ['yy', 'zz-Aaaa', 'phrase', 'word'],
+          );
+        await open(
+          t,
+          into: into,
+          items: [
+            ItemInput(
+              'aba',
+              translations: {for (final code in into.hintLanguages) code: code},
+            ),
+          ],
+          text: long,
+        );
+        await tapOn(t, find.text('Long'));
+        position(t).jumpTo(position(t).maxScrollExtent);
+        await t.pumpAndSettle();
+        final end = position(t).pixels;
+        final textBottom = t.getBottomLeft(body.last).dy;
+        await tapWord(t, 'aba');
+        final panel = t.getTopLeft(find.byType(AppSheet)).dy;
+        expect(panel, lessThan(textBottom));
+        // The line is higher than its mark.
+        expect(t.getBottomLeft(body.last).dy, closeTo(panel - 12, 8));
+        await back(t);
+        expect(position(t).pixels, closeTo(end, .01));
+        expect(position(t).maxScrollExtent, closeTo(end, .01));
+      });
+    });
+
+    testWidgets('a word above its panel does not move', (t) async {
+      await open(t, text: saved);
+      await tapOn(t, find.text('Old title'));
+      final body = find.textContaining('Aba nor', findRichText: true).last;
+      final before = t.getTopLeft(body);
+      await tapWord(t, 'Aba');
+      expect(t.getTopLeft(body), before);
+      await back(t);
+      await tapOn(t, find.text('Translation'));
+      expect(t.getTopLeft(body), before);
+    });
+
+    testWidgets('words with the same spelling are shown together', (t) async {
+      await open(
+        t,
+        items: const [
+          ItemInput('aba', translations: {'yy': 'one'}),
+          ItemInput('Aba', translations: {'yy': 'another'}),
+        ],
+        text: saved,
+      );
+      await tapOn(t, find.text('Old title'));
+      await tapWord(t, 'Aba');
+      expect(find.text('one'), findsOneWidget);
+      expect(find.text('another'), findsOneWidget);
+    });
+
+    testWidgets('is deleted after a question, the words stay', (t) async {
+      await open(t, text: saved);
+      await tapOn(t, find.text('Old title'));
+      await tapOn(t, find.text('Delete'));
+      expect(find.text('Delete this text?'), findsOneWidget);
+      await tapOn(t, find.text('Cancel'));
+      expect(texts(), hasLength(1));
+      await tapOn(t, find.text('Delete'));
+      await tapOn(t, find.text('Delete').last);
+      expect(find.byType(LessonTextScreen), findsNothing);
+      expect(texts(), isEmpty);
+      expect(store.items(lessonId()), hasLength(3));
+    });
+
+    testWidgets('stays when a full phone cannot delete it', (t) async {
+      final db = sqlite3.openInMemory();
+      final full = Store(db, now: testNow)
+        ..setUpLanguages(learning: 'xx', hints: ['yy']);
+      addTearDown(full.dispose);
+      await open(t, into: full, text: saved);
+      await tapOn(t, find.text('Old title'));
+      fillDatabase(db);
+      await tapOn(t, find.text('Delete'));
+      await tapOn(t, find.text('Delete').last);
+      expect(find.text('Not enough space on the phone'), findsOneWidget);
+      await tapOn(t, find.text('OK'));
+      expect(find.byType(LessonTextScreen), findsOneWidget);
+      expect(texts(), hasLength(1));
+
+      repair(db);
+      await tapOn(t, find.text('Delete'));
+      await tapOn(t, find.text('Delete').last);
+      expect(find.byType(LessonTextScreen), findsNothing);
+      expect(texts(), isEmpty);
+    });
+
+    testWidgets('keeps its translation after the main language is gone', (
+      t,
+    ) async {
+      final into = readyStore(hints: ['zz-Aaaa', 'yy']);
+      await open(
+        t,
+        into: into,
+        text: const LessonText(
+          title: '',
+          body: 'Aba nor.',
+          translation: 'From right to left',
+          translationLanguage: 'zz-Aaaa',
+          length: TextLength.short,
+          used: 1,
+          total: 3,
+        ),
+      );
+      store
+        ..reorderHintLanguages(['yy', 'zz-Aaaa'])
+        ..removeHintLanguage('zz-Aaaa');
+      await t.pumpAndSettle();
+      // The beginning of the text stands in for the title.
+      await tapOn(t, find.text('Aba nor.'));
+      await tapOn(t, find.text('Translation'));
+      final translation = t.widget<Text>(find.text('From right to left'));
+      expect(translation.textDirection, TextDirection.rtl);
+      expect(translation.locale, testLanguages['zz-Aaaa'].locale);
+    });
+
+    testWidgets('is counted in the list and before its lesson is deleted', (
+      t,
+    ) async {
+      await open(t, text: saved);
+      await tapOn(t, find.bySemanticsLabel('Lesson actions'));
+      await tapOn(t, find.text('Delete lesson'));
+      expect(
+        find.textContaining('Its saved text will be deleted too.'),
+        findsOneWidget,
+      );
+      await tapOn(t, find.text('Cancel'));
+      await back(t);
+      expect(find.text('3 words, 1 text'), findsOneWidget);
+    });
+  });
+
+  group('leaving an unsaved text asks:', () {
+    for (final (how, leave) in <(String, Future<void> Function(WidgetTester))>[
+      ('the button', (t) => tapOn(t, find.text('Texts').hitTestable())),
+      ('the system "back"', back),
+    ]) {
+      testWidgets(how, (t) async {
+        await open(t);
+        await write(t);
+        await leave(t);
+        expect(leaveQuestion, findsOneWidget);
+        await tapOn(t, find.text('Keep reading'));
+        expect(find.byType(LessonTextScreen), findsOneWidget);
+        await leave(t);
+        await tapOn(t, find.text('Save'));
+        expect(find.byType(LessonTextScreen), findsNothing);
+        expect(find.text('Texts · 1'), findsOneWidget);
+
+        await write(t);
+        await leave(t);
+        await tapOn(t, find.text('Don’t save'));
+        expect(find.byType(LessonTextScreen), findsNothing);
+        expect(find.byType(LessonScreen), findsOneWidget);
+        expect(texts(), hasLength(1));
+      });
+    }
+  });
+
+  testWidgets('a double tap saves one text', (t) async {
+    await open(t);
+    await write(t);
+    await t.tap(find.text('Save to lesson'));
+    await t.tap(find.text('Save to lesson'), warnIfMissed: false);
+    await t.pumpAndSettle();
+    expect(texts(), hasLength(1));
+  });
+
+  testWidgets('a full phone: the text stays and can be saved again', (t) async {
+    final db = sqlite3.openInMemory();
+    final full = Store(db, now: testNow)
+      ..setUpLanguages(learning: 'xx', hints: ['yy']);
+    addTearDown(full.dispose);
+    respond = () async => answer('Aba. ${'$longPhrase\n' * 200}');
+    await open(t, into: full);
+    await write(t);
+    final pages = db.select('PRAGMA page_count').single.values.single;
+    db.execute('PRAGMA max_page_count = $pages');
+    await tapOn(t, find.text('Save to lesson'));
+    expect(find.text('Not enough space on the phone'), findsOneWidget);
+    await tapOn(t, find.text('Try again'));
+    expect(find.text('Not enough space on the phone'), findsOneWidget);
+    await tapOn(t, find.text('Keep reading'));
+    expect(find.text('Save to lesson'), findsOneWidget);
+    expect(texts(), isEmpty);
+
+    // The same on the way out, which goes on after the text is saved.
+    await back(t);
+    await tapOn(t, find.text('Save'));
+    expect(find.text('Not enough space on the phone'), findsOneWidget);
+    db.execute('PRAGMA max_page_count = 100000');
+    await tapOn(t, find.text('Try again'));
+    expect(find.byType(LessonTextScreen), findsNothing);
+    expect(texts(), hasLength(1));
+    expect(sent, hasLength(1));
+  });
+
+  testWidgets('another error: the text stays, the error is reported', (
+    t,
+  ) async {
+    await open(t);
+    await write(t);
+    store.deleteLesson(lessonId());
+    await tapOn(t, find.text('Save to lesson'));
+    expect(t.takeException(), isA<SqliteException>());
+    expect(find.text('The text could not be saved'), findsOneWidget);
+    await tapOn(t, find.text('Keep reading'));
+    expect(find.text('Save to lesson'), findsOneWidget);
+  });
+
+  group('"Rewrite"', () {
+    testWidgets('shows what is sent and replaces the text', (t) async {
+      await open(t);
+      await write(t);
+      respond = () async => answer('Ibi.', title: 'Second');
+      await tapOn(t, find.text('Rewrite'));
+      expect(find.text('What the AI will get'), findsWidgets);
+      expect(sent, hasLength(1));
+      await send(t);
+      await t.pumpAndSettle();
+      expect(find.text('Second'), findsWidgets);
+      expect(find.text('1 of 3 words used'), findsOneWidget);
+      await back(t);
+      await tapOn(t, find.text('Don’t save'));
+      expect(find.byType(LessonTextScreen, skipOffstage: false), findsNothing);
+    });
+
+    testWidgets('the text stays after "Cancel", a failure and "Close"', (
+      t,
+    ) async {
+      await open(t);
+      await write(t);
+      respond = () async => http.Response('', 429);
+      await tapOn(t, find.text('Rewrite'));
+      await tapOn(t, find.text('Cancel'));
+      expect(find.text('Ebe'), findsWidgets);
+      for (final close in [
+        (WidgetTester t) => tapOn(t, find.text('Close')),
+        back,
+      ]) {
+        await tapOn(t, find.text('Rewrite'));
+        await send(t);
+        await t.pumpAndSettle();
+        expect(find.text('Provider limit reached'), findsOneWidget);
+        await close(t);
+        expect(find.byType(LessonTextScreen), findsOneWidget);
+        expect(find.text('Save to lesson'), findsOneWidget);
+      }
+    });
+  });
+
+  testWidgets('"Cancel" stops the request, a late answer is dropped', (
+    t,
+  ) async {
+    final wait = Completer<http.Response>();
+    respond = () => wait.future;
+    await open(t);
+    await openSend(t);
+    await send(t);
+    expect(find.text('Writing a text'), findsOneWidget);
+    expect(find.textContaining('photo'), findsNothing);
+    await t.tap(find.text('Cancel'));
+    await t.pump();
+    wait.complete(answer('Aba.'));
+    await t.pumpAndSettle();
+    expect(find.byType(NewTextScreen), findsOneWidget);
+    expect(find.byType(LessonTextScreen), findsNothing);
+  });
+
+  for (final (name, fail, title)
+      in <(String, http.Response Function(), String)>[
+        (
+          'no network',
+          () => throw http.ClientException('no network'),
+          'No internet connection',
+        ),
+        ('401', () => http.Response('', 401), 'The key was not accepted'),
+        ('429', () => http.Response('', 429), 'Provider limit reached'),
+        (
+          'a cut text',
+          () => answer('Aba.', cut: true),
+          'The provider did not answer',
+        ),
+      ]) {
+    testWidgets('$name: the reason without a word about photos', (t) async {
+      respond = () async => fail();
+      await open(t);
+      await openSend(t);
+      await send(t);
+      await t.pumpAndSettle();
+      expect(find.text(title), findsOneWidget);
+      expect(find.textContaining('photo'), findsNothing);
+      expect(find.text('Enter by hand'), findsNothing);
+      await tapOn(t, find.text('Close'));
+      expect(find.byType(LessonScreen), findsOneWidget);
+      expect(find.text('Texts · 0'), findsOneWidget);
+    });
+  }
+
+  testWidgets('without a key the user can add it', (t) async {
+    FlutterSecureStorage.setMockInitialValues({});
+    await open(t);
+    await openSend(t);
+    expect(find.text('An AI key is needed'), findsOneWidget);
+    expect(find.textContaining('will write a text'), findsOneWidget);
+    expect(find.text('Enter by hand'), findsNothing);
+    await tapOn(t, find.text('Add a key'));
+    FlutterSecureStorage.setMockInitialValues({'google': 'key-1'});
+    await back(t);
+    expect(find.text('Send'), findsOneWidget);
+  });
+
+  group('the voice', () {
+    Finder play() => find.bySemanticsLabel('Play the text');
+
+    testWidgets('reads the whole text until "Stop"', (t) async {
+      await open(t, text: saved);
+      await tapOn(t, find.text('Old title'));
+      await tapOn(t, play());
+      expect(phone.words, [saved.body]);
+      expect(play(), findsNothing);
+      await tapOn(t, find.text('Stop'));
+      expect(phone.count('stop'), greaterThan(0));
+      expect(play(), findsOneWidget);
+
+      await tapOn(t, play());
+      await phone.started();
+      await phone.finished('spoken');
+      await t.pumpAndSettle();
+      expect(play(), findsOneWidget);
+      expect(find.text('Stop'), findsNothing);
+      // Leaving the screen stops it too.
+      await tapOn(t, play());
+      final stops = phone.count('stop');
+      await back(t);
+      expect(phone.count('stop'), greaterThan(stops));
+    });
+
+    testWidgets('has no button without a voice of the phone', (t) async {
+      await open(t, text: saved, voices: const []);
+      await tapOn(t, find.text('Old title'));
+      expect(play(), findsNothing);
+      expect(find.text('Stop'), findsNothing);
+      await tapWord(t, 'Aba');
+      expect(find.bySemanticsLabel('Play: aba'), findsNothing);
+    });
+  });
+
+  for (final brightness in Brightness.values) {
+    for (final long in [longPhrase, longWord]) {
+      testWidgets(
+        'no overflow: ${long.length} characters, ${brightness.name}',
+        (t) async {
+          final into = newStore()
+            ..setUpLanguages(
+              learning: 'word',
+              hints: ['phrase', 'yy', 'zz-Aaaa'],
+            );
+          await open(
+            t,
+            into: into,
+            textScale: 3,
+            brightness: brightness,
+            items: [
+              for (var i = 0; i < 52; i++)
+                ItemInput(
+                  i == 0 ? long : '$long$i',
+                  translations: {
+                    for (final code in into.hintLanguages) code: long,
+                  },
+                ),
+            ],
+            voices: [
+              {...FakePhoneVoice.xaxa, 'language': 'word'},
+            ],
+          );
+          respond = () async => answer(
+            '$long, aba $long. ' * 3,
+            title: long,
+            translation: '$long. ' * 10,
+          );
+          await tapOn(t, find.text('New text'));
+          await tapOn(t, find.text('Medium'));
+          await tapOn(t, find.text('Next'));
+          await tapOn(t, find.text('Show all 52'));
+          await tapOn(t, find.text('Show in full'));
+          await send(t);
+          await t.pumpAndSettle();
+          await tapOn(t, find.text('Translation'));
+          await scrollTo(t, find.textContaining(', aba $long'));
+          expect(marks(t), hasLength(6));
+          await tapWord(t, long);
+          await back(t);
+          await tapOn(t, find.text('Save to lesson'));
+          await back(t);
+          expect(find.byType(LessonTextScreen), findsNothing);
+          await scrollTo(t, find.textContaining('1 of 52'));
+          expect(find.textContaining('1 of 52'), findsOneWidget);
+          expect(t.takeException(), isNull);
+        },
+      );
+    }
+  }
+}

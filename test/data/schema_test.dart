@@ -83,6 +83,32 @@ void main() {
     });
   });
 
+  test('version 2 gives old texts the main language and no title', () {
+    withFile((db) {
+      migrate(db, migrations: schemaMigrations.sublist(0, 1));
+      db.execute(
+        "INSERT INTO hint_language VALUES ('zz', 1), ('yy', 0);"
+        "INSERT INTO lesson VALUES (1, 'One', 0);"
+        "INSERT INTO lesson_text VALUES (2, 1, 'body', 'text', 'short', 1, 2, 3);",
+      );
+    });
+    withFile((db) {
+      migrate(db);
+      expect(db.select('SELECT * FROM lesson_text').single, {
+        'id': 2,
+        'lesson_id': 1,
+        'body': 'body',
+        'translation': 'text',
+        'length': 'short',
+        'used': 1,
+        'total': 2,
+        'created_at': 3,
+        'title': '',
+        'translation_lang': 'yy',
+      });
+    });
+  });
+
   test('a migration that rebuilds a table keeps the rows that refer to it', () {
     const tables =
         'CREATE TABLE tree (id INTEGER PRIMARY KEY) STRICT;'

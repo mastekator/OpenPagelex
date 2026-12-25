@@ -3,7 +3,8 @@ import 'dart:convert';
 import '../data/models.dart';
 import '../study/answer_check.dart';
 
-typedef TextAnswer = ({String text, String translation});
+/// [title] is empty if the AI did not give one.
+typedef TextAnswer = ({String title, String text, String translation});
 
 /// What the model wrote. [isCut] means that it ran out of space.
 typedef Completion = ({String content, bool isCut});
@@ -58,13 +59,19 @@ WordsAnswer? parseWords(Completion completion, Map<String, String> languages) {
   );
 }
 
-/// Returns null unless both the text and its translation are whole.
+/// Returns null unless both the text and its translation are whole. A missing title is not an
+/// error: the request has already spent the limit.
 TextAnswer? parseText(Completion completion) {
   if (completion.isCut) return null;
-  if (_decode(completion.content)
+  final json = _decode(completion.content);
+  if (json
       case {'text': final String text, 'translation': final String translation}
       when text.trim().isNotEmpty && translation.trim().isNotEmpty) {
-    return (text: text.trim(), translation: translation.trim());
+    return (
+      title: _text((json as Map<String, Object?>)['title']),
+      text: text.trim(),
+      translation: translation.trim(),
+    );
   }
   return null;
 }

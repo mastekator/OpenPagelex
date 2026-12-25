@@ -846,5 +846,97 @@
   "dictationNeedsVoice": "Dictation needs a voice",
   "nothingPlayedNoAnswer": "None of the words could be played: the voice did not answer. Try again a little later.",
   "nothingPlayedNoVoice": "None of the words could be played: no voice on the phone.",
-  "toSpelling": "Practice spelling instead"
+  "toSpelling": "Practice spelling instead",
+  "texts": "Texts",
+  "newText": "New text",
+  "noTexts": "No texts yet. The AI will write a short text with the words of this lesson.",
+  "textCount": "{count, plural, =1{1 text} other{{count} texts}}",
+  "@textCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "deleteLessonTexts": "{count, plural, =1{Its saved text will be deleted too.} other{Its {count} saved texts will be deleted too.}}",
+  "@deleteLessonTexts": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "newTextIntro": "The AI will write a text using the words from this lesson.",
+  "textLength": "Length",
+  "shortText": "Short",
+  "mediumText": "Medium",
+  "aboutWords": "About {count} words",
+  "@aboutWords": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "textSummary": "{length}, {used} of {total, plural, =1{1 word} other{{total} words}}",
+  "@textSummary": {
+    "placeholders": {
+      "length": {
+        "type": "String"
+      },
+      "used": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "wordsUsed": "{used} of {total, plural, =1{1 word} other{{total} words}} used",
+  "@wordsUsed": {
+    "placeholders": {
+      "used": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "wordsWithTranslation": "{count, plural, =1{1 word with its translation} other{{count} words with translations}}",
+  "@wordsWithTranslation": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "noTranslation": "no translation",
+  "showAll": "Show all {count}",
+  "@showAll": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "languagesAndLength": "Languages and length",
+  "textTask": "Write a text with these words, translate it and give it a title.",
+  "writingText": "Writing a text",
+  "writingTextWait": "This can take a minute.",
+  "noKeyForText": "Add a key and the AI will write a text. A free Google key is enough.",
+  "limitForText": "This happens on the free plan. Try again later.",
+  "saveToLesson": "Save to lesson",
+  "translation": "Translation",
+  "hideTranslation": "Hide translation",
+  "rewrite": "Rewrite",
+  "readText": "Play the text",
+  "stopReading": "Stop",
+  "saveTextQuestion": "Save the text?",
+  "saveTextText": "If you don’t, it will be lost.",
+  "keepReading": "Keep reading",
+  "textNotSaved": "The text could not be saved",
+  "textStaysHere": "The text is still on the screen.",
+  "deleteTextQuestion": "Delete this text?",
+  "deleteTextText": "The words of the lesson will stay."
 }

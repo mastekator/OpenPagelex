@@ -1,0 +1,221 @@
+import 'package:flutter/widgets.dart';
+
+import '../ai/ai_answer.dart';
+import '../ai/ai_client.dart';
+import '../app_scope.dart';
+import '../data/models.dart';
+import '../l10n/app_localizations.dart';
+import '../study/find_words.dart';
+import '../theme/theme.dart';
+import '../widgets/app_button.dart';
+import '../widgets/app_page.dart';
+import '../widgets/app_page_route.dart';
+import '../widgets/language_text.dart';
+import '../widgets/nav_bar.dart';
+import '../widgets/row_group.dart';
+import 'ai_request.dart';
+import 'lesson_text.dart';
+
+String lengthName(AppLocalizations l10n, TextLength length) => switch (length) {
+  TextLength.short => l10n.shortText,
+  TextLength.medium => l10n.mediumText,
+};
+
+/// The user chooses how long the new text will be.
+class NewTextScreen extends StatefulWidget {
+  const NewTextScreen(this.lessonId, {super.key});
+
+  final int lessonId;
+
+  @override
+  State<NewTextScreen> createState() => _NewTextScreenState();
+}
+
+class _NewTextScreenState extends State<NewTextScreen> {
+  var _length = TextLength.short;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    return AppPage(
+      title: l10n.newText,
+      work: true,
+      leading: NavButton(l10n.cancel, onTap: () => Navigator.maybePop(context)),
+      footer: AppButton(
+        l10n.next,
+        work: true,
+        onTap: () => Navigator.push(
+          context,
+          AppPageRoute<void>(
+            builder: (_) => SendWordsScreen(widget.lessonId, _length),
+          ),
+        ),
+      ),
+      children: [
+        Text(l10n.newTextIntro, style: AppText.body),
+        GroupTitle(l10n.textLength),
+        RowGroup(
+          children: [
+            for (final length in TextLength.values)
+              AppRow(
+                lengthName(l10n, length),
+                subtitle: l10n.aboutWords(length.words),
+                selected: length == _length,
+                onTap: () => setState(() => _length = length),
+              ),
+          ],
+        ),
+      ],
+    );
+  }
+}
+
+/// Sends the words of a lesson to the AI and opens the text it has written.
+class SendWordsScreen extends StatelessWidget {
+  const SendWordsScreen(
+    this.lessonId,
+    this.length, {
+    super.key,
+    this.isRewrite = false,
+  });
+
+  final int lessonId;
+  final TextLength length;
+
+  /// Opened over a text that is not saved. It is replaced only when there is a new one.
+  final bool isRewrite;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final AppScopeData(:store, :languages, :ai) = AppScope.of(context);
+    final items = store.items(lessonId);
+    final learning = languages[store.learningLanguage!];
+    final hint = languages[store.hintLanguages.first];
+    return AiRequestScreen<TextAnswer>(
+      data: [
+        GroupTitle(
+          items.every((item) => item.translations.containsKey(hint.code))
+              ? l10n.wordsWithTranslation(items.length)
+              : l10n.wordCount(items.length),
+        ),
+        _Words(items, hint: hint.code),
+        GroupTitle(l10n.languagesAndLength),
+        Text(
+          '${learning.label} → ${hint.label}, '
+          '${lengthName(l10n, length).toLowerCase()}',
+          style: AppText.body,
+        ),
+        GroupTitle(l10n.instructions),
+        Instruction(
+          l10n.textTask,
+          full: textInstruction(learning.englishName, hint.englishName, length),
+        ),
+      ],
+      waiting: l10n.writingText,
+      waitingText: l10n.writingTextWait,
+      noKeyText: l10n.noKeyForText,
+      limitText: l10n.limitForText,
+      closesAll: !isRewrite,
+      request: (provider, model, cancel) => ai.writeText(
+        provider: provider,
+        model: model,
+        items: items,
+        learning: learning.englishName,
+        hint: (code: hint.code, name: hint.englishName),
+        length: length,
+        cancel: cancel,
+      ),
+      next: (answer) => LessonTextScreen(
+        lessonId,
+        LessonText(
+          title: answer.title,
+          body: answer.text,
+          translation: answer.translation,
+          translationLanguage: hint.code,
+          length: length,
+          used: {
+            for (final place in findWords(answer.text, [
+              for (final item in items) item.term,
+            ]))
+              ...place.words,
+          }.length,
+          total: items.length,
+        ),
+      ),
+    );
+  }
+}
+
+/// The words with the translations that are sent, the first few until the user asks for all.
+class _Words extends StatefulWidget {
+  const _Words(this.items, {required this.hint});
+
+  final List<Item> items;
+  final String hint;
+
+  @override
+  State<_Words> createState() => _WordsState();
+}
+
+class _WordsState extends State<_Words> {
+  static const _few = 5;
+
+  bool _isOpen = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final AppScopeData(:store, :languages) = AppScope.of(context);
+    final style = AppText.sub.copyWith(color: AppTheme.of(context).ink2);
+    final items = widget.items;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        RowGroup(
+          children: [
+            for (final item in _isOpen ? items : items.take(_few))
+              Semantics(
+                container: true,
+                child: Container(
+                  constraints: const BoxConstraints(minHeight: Sizes.touch),
+                  padding: const EdgeInsets.symmetric(vertical: Space.s8),
+                  alignment: AlignmentDirectional.centerStart,
+                  // The translation goes under the word if there is no room next to it.
+                  child: SizedBox(
+                    width: double.infinity,
+                    child: Wrap(
+                      alignment: WrapAlignment.spaceBetween,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      spacing: Space.s12,
+                      children: [
+                        LanguageText(
+                          item.term,
+                          languages[store.learningLanguage!],
+                          style: AppText.answer,
+                        ),
+                        if (item.translations[widget.hint] case final text?)
+                          LanguageText(
+                            text,
+                            languages[widget.hint],
+                            style: style,
+                          )
+                        else
+                          Text(l10n.noTranslation, style: style),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+          ],
+        ),
+        if (items.length > _few)
+          AppButton(
+            _isOpen ? l10n.showLess : l10n.showAll(items.length),
+            kind: AppButtonKind.quiet,
+            onTap: () => setState(() => _isOpen = !_isOpen),
+          ),
+      ],
+    );
+  }
+}

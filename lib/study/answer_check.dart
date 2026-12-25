@@ -99,16 +99,20 @@ bool _isDroppedAtEnd(String char) =>
 
 bool _isGap(String char) => char == ' ' || char == '-';
 
+/// Every visible character of [text] without the differences that do not matter, one for one, so
+/// a place in the list is a place in the text.
+List<String> normalizeCharacters(String text) => [
+  for (final char in text.characters)
+    char
+        .replaceAll(_space, ' ')
+        .replaceAll(_apostrophe, "'")
+        .replaceAll(_quote, '"')
+        .replaceAll(_hyphen, '-')
+        .toLowerCase(),
+];
+
 _Normalized _normalize(String text) {
-  final chars = [
-    for (final char in text.characters)
-      char
-          .replaceAll(_space, ' ')
-          .replaceAll(_apostrophe, "'")
-          .replaceAll(_quote, '"')
-          .replaceAll(_hyphen, '-')
-          .toLowerCase(),
-  ];
+  final chars = normalizeCharacters(text);
   var start = 0, end = chars.length;
   while (end > 0 && _isDroppedAtEnd(chars[end - 1])) {
     end--;
