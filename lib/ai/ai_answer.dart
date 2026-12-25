@@ -89,7 +89,7 @@ class _WordBuilder {
       if (translation
           case {'lang': final String name, 'text': final String text}
           when languages.containsKey(name.trim())) {
-        _addTranslation(languages[name.trim()]!, text.trim());
+        _addTranslation(languages[name.trim()]!, _text(text));
       } else {
         isValid = false;
       }
@@ -120,7 +120,9 @@ class _WordBuilder {
   );
 }
 
-String _text(Object? value) => value is String ? value.trim() : '';
+/// A long expression often takes two lines in a book.
+String _text(Object? value) =>
+    value is String ? value.trim().replaceAll(lineBreaks, ' ') : '';
 
 Object? _decode(String text) {
   try {

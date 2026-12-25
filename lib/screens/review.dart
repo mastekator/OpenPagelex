@@ -373,6 +373,7 @@ class _ReviewScreenState extends State<ReviewScreen> {
                 controller: _field,
                 language: _field.language,
                 strong: true,
+                singleLine: true,
                 autocorrect: false,
                 autofocus: true,
                 onSubmit: _check,

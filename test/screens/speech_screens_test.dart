@@ -265,6 +265,8 @@ void main() {
         expect(phone.words, [word]);
         await phone.finished('spoken');
         await tapOn(t, find.text(word).first);
+        await t.ensureVisible(play(word).last);
+        await t.pumpAndSettle();
         expect(play(word).hitTestable(), findsOneWidget);
       });
     }

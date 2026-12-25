@@ -174,6 +174,15 @@ void main() {
       expect(field.smartQuotesType, SmartQuotesType.disabled);
     });
 
+    testWidgets('a line break inside a pasted key leaves no space', (t) async {
+      await open(t, respond: answer(200));
+      await enter(t, _key.replaceFirst('key', 'k\ney'));
+      expect(shown(t), _key);
+      expect(t.widget<CupertinoTextField>(input).maxLines, 1);
+      await tapOn(t, button('Check and save'));
+      expect(await saved(KeySlot.google), _key);
+    });
+
     testWidgets('spaces are not a key', (t) async {
       await open(t);
       await enter(t, '  ');

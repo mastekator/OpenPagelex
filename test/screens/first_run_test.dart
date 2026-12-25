@@ -199,7 +199,12 @@ void main() {
 
   testWidgets('search', (t) async {
     await start(t);
-    await t.enterText(find.byType(CupertinoTextField), 'YOY');
+    final field = find.byType(CupertinoTextField);
+    final height = t.getSize(field).height;
+    await t.enterText(field, longPhrase);
+    await t.pumpAndSettle();
+    expect(t.getSize(field).height, height, reason: 'stays one line');
+    await t.enterText(field, 'YOY');
     await t.pumpAndSettle();
     expect(findLanguage('yy'), findsOneWidget);
     expect(findLanguage('xx'), findsNothing);
