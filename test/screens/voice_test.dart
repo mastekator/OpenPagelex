@@ -363,6 +363,12 @@ void main() {
       expect(field(t).error, isNull);
       expect(find.text('The key works'), findsOneWidget);
       expect(find.textContaining('The key stopped working'), findsNothing);
+
+      respond = (_) async => Response('', 401);
+      await hear(t);
+      expect(find.text('The key works'), findsNothing);
+      await scrollTo(t, input);
+      expect(field(t).error, 'Google rejected this key. Paste it again.');
     });
   });
 

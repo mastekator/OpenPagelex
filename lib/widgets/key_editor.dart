@@ -87,6 +87,15 @@ class KeyEditorState extends State<KeyEditor> {
     WidgetsBinding.instance.addPostFrameCallback((_) => load());
   }
 
+  /// The key has stopped working since the last check.
+  @override
+  void didUpdateWidget(KeyEditor old) {
+    super.didUpdateWidget(old);
+    if (widget.savedError == null || old.savedError != null) return;
+    _works = false;
+    _warning = null;
+  }
+
   @override
   void dispose() {
     _closed.complete();
@@ -259,11 +268,7 @@ class KeyEditorState extends State<KeyEditor> {
           placeholder: AppLocalizations.of(context).pasteKey,
           error:
               _error ??
-              (_saved != null &&
-                      _masked == _saved &&
-                      !_busy &&
-                      !_works &&
-                      _warning == null
+              (_saved != null && _masked == _saved && !_busy && _warning == null
                   ? widget.savedError
                   : null),
           warning: _warning,
