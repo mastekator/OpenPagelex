@@ -9,6 +9,8 @@ class Note extends StatelessWidget {
   const Note.warning(this.text, {super.key}) : _icon = 'warn';
   const Note.calm(this.text, {super.key}) : _icon = 'calm';
 
+  const Note.book(this.text, {super.key}) : _icon = 'book';
+
   final String text;
   final String _icon;
 

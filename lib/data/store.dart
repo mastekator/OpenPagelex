@@ -21,7 +21,7 @@ int _randomId() => _random.nextInt(1 << 31) << 32 | _random.nextInt(1 << 32);
 typedef _Day = ({List<StudyCard> cards, bool needsMoreWords});
 
 /// All user data. Every change is one transaction followed by one notification; the only
-/// exception is [saveManualDraft].
+/// exceptions are [saveManualDraft] and [saveDraftWords].
 class Store extends ChangeNotifier {
   /// Takes over [db] and closes it in [dispose], or right away if the file cannot be used.
   Store(Database db, {required this._now, this._newId = _randomId})
@@ -264,24 +264,27 @@ class Store extends ChangeNotifier {
     ),
   );
 
-  /// Keeps what the AI has found until the user checks it.
-  void saveDraftWords(int id, WordsAnswer answer) => _write(() {
-    _db.execute('UPDATE draft SET title = ?, items = ? WHERE id = ?', [
-      answer.title,
-      jsonEncode({
-        'isComplete': answer.isComplete,
-        'words': [
-          for (final word in answer.words)
-            {
-              ..._wordJson(word),
-              'otherTranslations': word.otherTranslations,
-              'doubt': word.doubt,
-            },
-        ],
-      }),
-      id,
-    ]);
-  });
+  /// Keeps what the AI has found, with the edits of the user, until it is saved as a lesson.
+  /// [notify] is the same as in [saveManualDraft].
+  void saveDraftWords(int id, WordsAnswer answer, {bool notify = true}) =>
+      _write(notify: notify, () {
+        _db.execute('UPDATE draft SET title = ?, items = ? WHERE id = ?', [
+          answer.title,
+          jsonEncode({
+            'isComplete': answer.isComplete,
+            'words': [
+              for (final word in answer.words)
+                {
+                  ..._wordJson(word),
+                  'otherTranslations': word.otherTranslations,
+                  'doubt': word.doubt,
+                  'isOn': word.isOn,
+                },
+            ],
+          }),
+          id,
+        ]);
+      });
 
   Map<String, Object?> _wordJson(ItemInput word) => {
     'term': word.term,
@@ -314,6 +317,7 @@ class Store extends ChangeNotifier {
               },
               note: word['note']! as String,
               doubt: word['doubt'] as String?,
+              isOn: word['isOn'] as bool?,
             ),
         ],
       );
@@ -418,8 +422,12 @@ class Store extends ChangeNotifier {
       row['id'] as int: row['term'] as String,
   };
 
-  void addItems(int lessonId, List<ItemInput> items) =>
-      _write(() => _insertItems(lessonId, items));
+  /// The words take the place of the draft with [draftId].
+  void addItems(int lessonId, List<ItemInput> items, {int? draftId}) =>
+      _write(() {
+        _insertItems(lessonId, items);
+        if (draftId != null) _deleteDraft(draftId);
+      });
 
   /// Replaces the term, the note and all translations. The progress stays.
   void updateItem(int id, ItemInput input) => _write(() {
@@ -437,25 +445,20 @@ class Store extends ChangeNotifier {
     _db.execute('DELETE FROM item WHERE id = ?', [id]);
   });
 
-  /// The first lesson that already has each of [terms], ignoring case. New terms are left out.
+  /// The first lesson that already has each of [terms], compared as answers are. New terms are left out.
   Map<String, Lesson> lessonsWithTerms(Iterable<String> terms) {
     final byId = {for (final lesson in lessons()) lesson.id: lesson};
     final byTerm = <String, Lesson>{};
-    // Compared in Dart: lower() in SQLite only knows ASCII letters.
     for (final row in _db.select(
       'SELECT term, lesson_id FROM item JOIN lesson ON lesson.id = lesson_id ORDER BY created_at',
     )) {
       byTerm.putIfAbsent(
-        _fold(row['term'] as String),
+        normalizeAnswer(row['term'] as String),
         () => byId[row['lesson_id']]!,
       );
     }
-    return {for (final term in terms) term: ?byTerm[_fold(term)]};
+    return {for (final term in terms) term: ?byTerm[normalizeAnswer(term)]};
   }
-
-  // shortcut: a letter with a separate combining mark differs from the same single-code letter,
-  // normalize to NFC when typed answers get the same normalization.
-  static String _fold(String term) => term.trim().toLowerCase();
 
   // Review
 

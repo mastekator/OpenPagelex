@@ -324,8 +324,8 @@ void main() {
       ]);
       store.createLesson('Two', [const ItemInput('ёлмо')]);
 
-      final found = store.lessonsWithTerms([' ёЛМО', 'étû DA', 'arfa']);
-      expect(found.keys, [' ёЛМО', 'étû DA']);
+      final found = store.lessonsWithTerms([' ёЛМО!', 'étû DA', 'arfa']);
+      expect(found.keys, [' ёЛМО!', 'étû DA']);
       expect({for (final lesson in found.values) lesson.id}, {one});
     });
   });
@@ -389,6 +389,7 @@ void main() {
           },
           note: 'rare',
           doubt: 'blurred',
+          isOn: true,
         ),
         FoundWord(
           'dako',
@@ -415,12 +416,53 @@ void main() {
     for (final (i, word) in read.words.indexed) {
       final expected = found.words[i];
       expect(
-        [word.term, word.note, word.doubt],
-        [expected.term, expected.note, expected.doubt],
+        [word.term, word.note, word.doubt, word.isOn],
+        [expected.term, expected.note, expected.doubt, expected.isOn],
       );
       expect(word.translations, expected.translations);
       expect(word.otherTranslations, expected.otherTranslations);
     }
+  });
+
+  test(
+    'words are added to a lesson in place of the draft, or nothing changes',
+    () {
+      final db = sqlite3.openInMemory();
+      final store = Store(db, now: () => DateTime(2030))
+        ..setUpLanguages(learning: 'xx', hints: ['aa']);
+      addTearDown(store.dispose);
+      final lesson = store.createLesson('One', [const ItemInput('blumo')]);
+      final draft = store.createDraft(lessonId: lesson);
+      db.execute(
+        'CREATE TRIGGER fail BEFORE DELETE ON draft '
+        "BEGIN SELECT raise(ABORT, 'no'); END",
+      );
+      void add() =>
+          store.addItems(lesson, [const ItemInput('dako')], draftId: draft);
+      expect(add, throwsA(isA<SqliteException>()));
+      expect(store.items(lesson), hasLength(1));
+      expect(store.drafts(), hasLength(1));
+
+      db.execute('DROP TRIGGER fail');
+      add();
+      expect(
+        [for (final item in store.items(lesson)) item.term],
+        ['blumo', 'dako'],
+      );
+      expect(store.drafts(), isEmpty);
+    },
+  );
+
+  test('the words of a draft from an older version have no decision', () {
+    final db = sqlite3.openInMemory();
+    final store = Store(db, now: () => DateTime(2030));
+    addTearDown(store.dispose);
+    final draft = store.createDraft();
+    db.execute('UPDATE draft SET items = ?', [
+      '{"isComplete":true,"words":[{"term":"blumo","translations":{},"note":"",'
+          '"otherTranslations":{},"doubt":null}]}',
+    ]);
+    expect(store.draftWords(draft)!.words.single.isOn, isNull);
   });
 
   group('a lesson entered by hand', () {

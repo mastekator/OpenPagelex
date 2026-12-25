@@ -73,6 +73,7 @@ class FoundWord extends ItemInput {
     required super.note,
     required this.otherTranslations,
     required this.doubt,
+    this.isOn,
   });
 
   /// Hint language code to the different translations that came with repeats of the word.
@@ -80,6 +81,9 @@ class FoundWord extends ItemInput {
 
   /// Why the AI is not sure about the word, in the main hint language.
   final String? doubt;
+
+  /// Whether to add the word although it is already in a lesson, null until the user decides.
+  final bool? isOn;
 }
 
 class WordsAnswer {
