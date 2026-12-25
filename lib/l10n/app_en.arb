@@ -605,6 +605,67 @@
   "wordsStayHere": "The words are found, but not saved yet. Do not close this screen.",
   "checkWords": "Check the words",
   "notAllFound": "Not everything was recognized. Check against the textbook.",
+  "checkCount": "{count} to check",
+  "@checkCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "checkStep": "{number} of {count} to check",
+  "@checkStep": {
+    "placeholders": {
+      "number": {
+        "type": "int"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "aiNotSure": "AI is not sure",
+  "aiNotSureText": "AI is not sure it read this word correctly. Compare it with the textbook.",
+  "otherTranslation": "Another translation, {language}: {text}",
+  "@otherTranslation": {
+    "placeholders": {
+      "language": {
+        "type": "String"
+      },
+      "text": {
+        "type": "String"
+      }
+    }
+  },
+  "alreadyIn": "Already in “{title}”",
+  "@alreadyIn": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "alreadyInText": "Already in “{title}”. It will not be added again unless you turn it on in the list.",
+  "@alreadyInText": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "addAnyway": "Add anyway",
+  "removeFromList": "Remove from the list",
+  "keepWordsQuestion": "Keep the list for later?",
+  "keepWordsText": "{count, plural, =1{1 word and your edits will stay in the draft. You won’t need to send the photos again.} other{{count} words and your edits will stay in the draft. You won’t need to send the photos again.}}",
+  "@keepWordsText": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "keepPhotosText": "The photos will stay in the draft.",
+  "keepChecking": "Keep checking",
   "draftWords": "{count, plural, =1{1 word, not checked yet} other{{count} words, not checked yet}}",
   "@draftWords": {
     "placeholders": {

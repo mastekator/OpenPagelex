@@ -231,12 +231,52 @@ void main() {
     expect(screen, [true, false]);
 
     await tapOn(t, find.text('Close'));
+    await tapOn(t, find.text('Keep as a draft'));
     expect(find.byType(PhotosScreen), findsNothing);
     expect(find.byType(SendPhotosScreen), findsNothing);
     expect(photos.of(draft), hasLength(2));
+    // The list calls the draft as the AI did.
+    expect(find.text('Rain'), findsOneWidget);
     await tapOn(t, find.text('2 words, not checked yet'));
     expect(find.byType(CheckScreen), findsOneWidget);
     expect(sent, hasLength(1));
+  });
+
+  testWidgets('saving opens the new lesson, the photos are deleted', (t) async {
+    await open(t);
+    await openSend(t);
+    await send(t);
+    await t.pumpAndSettle();
+    expect(store.lessons(), isEmpty);
+    await tapOn(t, find.text('Save 2 words'));
+    expect(find.byType(CheckScreen), findsNothing);
+    expect(find.byType(LessonScreen), findsOneWidget);
+    expect(store.lessons().single.title, 'Rain');
+    expect(store.lessons().single.itemCount, 2);
+    expect(store.drafts(), isEmpty);
+    expect(photos.of(draft), isEmpty);
+    await back(t);
+    expect(find.text('2 words'), findsOneWidget);
+  });
+
+  testWidgets('without its words the draft opens with the photos', (t) async {
+    respond = () async => answer([word('aba')]);
+    await open(t);
+    await openSend(t);
+    await send(t);
+    await t.pumpAndSettle();
+    await tapOn(t, find.text('aba'));
+    await tapOn(t, find.text('Remove from the list'));
+    await tapOn(t, find.text('Delete'));
+    expect(find.text('No words'), findsOneWidget);
+    await back(t);
+    expect(find.text('The photos will stay in the draft.'), findsOneWidget);
+    expect(find.textContaining('send the photos again'), findsNothing);
+    await tapOn(t, find.text('Keep as a draft'));
+    await t.tap(find.text('Rain'));
+    await settlePhotos(t);
+    expect(find.byType(PhotosScreen), findsOneWidget);
+    expect(photos.of(draft), hasLength(2));
   });
 
   testWidgets('a cut answer keeps its words and says so', (t) async {
@@ -642,6 +682,10 @@ void main() {
           await t.pumpAndSettle();
           expect(find.byType(CheckScreen), findsOneWidget);
           await tapOn(t, find.text('Close'));
+          await t.ensureVisible(find.text('Keep as a draft'));
+          await t.pumpAndSettle();
+          await tapOn(t, find.text('Keep as a draft'));
+          await scrollTo(t, find.text('52 words, not checked yet'));
           expect(find.text('52 words, not checked yet'), findsOneWidget);
           expect(find.byType(LessonScreen), findsNothing);
           expect(t.takeException(), isNull);

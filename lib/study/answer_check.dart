@@ -80,6 +80,8 @@ AnswerCheck checkAnswer({
 
 /// Drops the differences that do not matter in an answer: case, outer spaces,
 /// punctuation at the end, the look of apostrophes, quotes and hyphens.
+// shortcut: a letter with a separate combining mark differs from the same single-code letter,
+// normalize to NFC when a language in the list needs it.
 String normalizeAnswer(String text) => _normalize(text).chars.join();
 
 /// Normalized characters and the position of the first one in the original text.

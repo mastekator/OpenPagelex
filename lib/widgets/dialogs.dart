@@ -134,12 +134,17 @@ Future<bool?> askToSave(
 
 /// Asks what to do with a draft on the way out: true is to keep it, false is to delete it, null
 /// is to go on, which [stay] is the button for.
-Future<bool?> askToKeepDraft(BuildContext context, {required String stay}) {
+Future<bool?> askToKeepDraft(
+  BuildContext context, {
+  required String title,
+  required String text,
+  required String stay,
+}) {
   final l10n = AppLocalizations.of(context);
   return showAppAlert<bool>(
     context,
-    title: l10n.keepDraftQuestion,
-    text: l10n.keepDraftText,
+    title: title,
+    text: text,
     buttons: (context) => [
       AppButton(
         l10n.keepDraft,

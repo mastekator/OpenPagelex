@@ -1,5 +1,4 @@
 import 'package:flutter/widgets.dart';
-import 'package:flutter/semantics.dart';
 
 import '../app_scope.dart';
 import '../data/models.dart';
@@ -14,6 +13,7 @@ import '../widgets/dialogs.dart';
 import '../widgets/empty_state.dart';
 import '../widgets/nav_bar.dart';
 import '../widgets/row_group.dart';
+import '../widgets/swipe_to_delete.dart';
 import 'lesson.dart';
 import 'lesson_manual.dart';
 import 'photos.dart';
@@ -29,15 +29,13 @@ class LessonsScreen extends StatelessWidget {
   void _create(BuildContext context) => choosePhotoSource(
     context,
     title: AppLocalizations.of(context).newLesson,
-    onSource: (source) => startDraft(context, source),
-    byHand: () => _openSaved(context, createLessonByHand(context)),
+    onSource: (source) =>
+        startDraft(context, source, onSaved: (id) => _open(context, id)),
+    byHand: () async {
+      final id = await createLessonByHand(context);
+      if (id != null && context.mounted) _open(context, id);
+    },
   );
-
-  /// Goes on to the lesson if [screen] closes with one.
-  Future<void> _openSaved(BuildContext context, Future<int?> screen) async {
-    final id = await screen;
-    if (id != null && context.mounted) _open(context, id);
-  }
 
   @override
   Widget build(BuildContext context) {
@@ -70,8 +68,8 @@ class LessonsScreen extends StatelessWidget {
               Padding(
                 key: ValueKey(draft.id),
                 padding: const EdgeInsets.only(bottom: Space.s12),
-                child: _SwipeToDelete(
-                  id: draft.id,
+                child: SwipeToDelete(
+                  key: ValueKey(draft.id),
                   radius: BorderRadius.circular(Radii.work),
                   confirm: () => confirmDelete(
                     context,
@@ -92,9 +90,7 @@ class LessonsScreen extends StatelessWidget {
                     children: [
                       AppRow(
                         switch (draft.lesson) {
-                          null
-                              when draft.isManual &&
-                                  draft.title.trim().isNotEmpty =>
+                          null when draft.title.trim().isNotEmpty =>
                             draft.title.trim(),
                           null => l10n.draft,
                           final lesson => l10n.draftFor(
@@ -110,8 +106,11 @@ class LessonsScreen extends StatelessWidget {
                           Draft(:final wordCount) => l10n.draftWords(wordCount),
                         },
                         icon: draft.isManual ? 'pen' : 'pic',
-                        onTap: () =>
-                            _openSaved(context, openDraft(context, draft.id)),
+                        onTap: () => openDraft(
+                          context,
+                          draft.id,
+                          onSaved: (id) => _open(context, id),
+                        ),
                       ),
                     ],
                   ),
@@ -121,8 +120,8 @@ class LessonsScreen extends StatelessWidget {
               Padding(
                 key: ValueKey(lesson.id),
                 padding: const EdgeInsets.only(bottom: Space.s8),
-                child: _SwipeToDelete(
-                  id: lesson.id,
+                child: SwipeToDelete(
+                  key: ValueKey(lesson.id),
                   radius: Radii.blobbyCard,
                   confirm: () => confirmDeleteLesson(context, lesson),
                   onDelete: () => store.deleteLesson(lesson.id),
@@ -135,54 +134,6 @@ class LessonsScreen extends StatelessWidget {
           ],
         );
       },
-    );
-  }
-}
-
-/// A swipe to the left deletes, after a question. A screen reader has an action for it.
-class _SwipeToDelete extends StatelessWidget {
-  const _SwipeToDelete({
-    required this.id,
-    required this.radius,
-    required this.confirm,
-    required this.onDelete,
-    required this.child,
-  });
-
-  final int id;
-
-  /// The same as of [child].
-  final BorderRadius radius;
-  final Future<bool> Function() confirm;
-  final VoidCallback onDelete;
-  final Widget child;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = AppTheme.of(context);
-    return Dismissible(
-      key: ValueKey(id),
-      direction: DismissDirection.endToStart,
-      confirmDismiss: (_) => confirm(),
-      onDismissed: (_) => onDelete(),
-      background: Container(
-        alignment: AlignmentDirectional.centerEnd,
-        padding: const EdgeInsets.symmetric(horizontal: Space.s24),
-        decoration: BoxDecoration(color: c.bad, borderRadius: radius),
-        child: AppIcon('bin', color: c.onBad),
-      ),
-      child: MergeSemantics(
-        child: Semantics(
-          customSemanticsActions: {
-            CustomSemanticsAction(
-              label: AppLocalizations.of(context).delete,
-            ): () async {
-              if (await confirm()) onDelete();
-            },
-          },
-          child: child,
-        ),
-      ),
     );
   }
 }

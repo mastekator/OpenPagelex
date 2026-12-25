@@ -66,28 +66,41 @@ Future<void> choosePhotoSource(
   if (context.mounted) action?.call();
 }
 
-/// Adds photos to a new draft, which may belong to a lesson, and opens it.
+/// Adds photos to a new draft, which may belong to a lesson, and opens it, see [openDraft].
 Future<void> startDraft(
   BuildContext context,
   ImageSource source, {
   int? lessonId,
+  ValueChanged<int>? onSaved,
 }) async {
   final id = await _pick(context, source, lessonId: lessonId);
-  if (id != null && context.mounted) await openDraft(context, id);
+  if (id != null && context.mounted) {
+    await openDraft(context, id, onSaved: onSaved);
+  }
 }
 
-/// Over the tabs. The words that are already found open instead of the photos. A draft that was
-/// entered by hand returns the same as [createLessonByHand].
-Future<int?> openDraft(BuildContext context, int id) {
+/// Over the tabs. The words that are already found open instead of the photos.
+///
+/// [onSaved] gets the id of the lesson when the words are saved. It is not the result of the
+/// screen: the answer of the AI closes the screen of photos long before that.
+Future<void> openDraft(
+  BuildContext context,
+  int id, {
+  ValueChanged<int>? onSaved,
+}) async {
   final store = AppScope.of(context).store;
   if (store.manualDraft(id) != null) {
-    return createLessonByHand(context, draftId: id);
+    final lessonId = await createLessonByHand(context, draftId: id);
+    if (lessonId != null && context.mounted) onSaved?.call(lessonId);
+    return;
   }
-  final hasWords = store.draftWords(id) != null;
-  return Navigator.of(context, rootNavigator: true).push(
-    AppPageRoute<int>(
+  final hasWords = store.draftWords(id)?.words.isNotEmpty ?? false;
+  await Navigator.of(context, rootNavigator: true).push(
+    AppPageRoute<void>(
       fullscreenDialog: true,
-      builder: (_) => hasWords ? CheckScreen(id) : PhotosScreen(id),
+      builder: (_) => hasWords
+          ? CheckScreen(id, onSaved: onSaved)
+          : PhotosScreen(id, onSaved: onSaved),
     ),
   );
 }
@@ -183,9 +196,12 @@ Future<void> _showProblem(BuildContext context, PhotoProblem problem) {
 
 /// The photos of a draft. Everything is saved right away, so closing asks nothing.
 class PhotosScreen extends StatefulWidget {
-  const PhotosScreen(this.draftId, {super.key});
+  const PhotosScreen(this.draftId, {super.key, this.onSaved});
 
   final int draftId;
+
+  /// See [openDraft].
+  final ValueChanged<int>? onSaved;
 
   @override
   State<PhotosScreen> createState() => _PhotosScreenState();
@@ -238,7 +254,10 @@ class _PhotosScreenState extends State<PhotosScreen> {
     if (!ModalRoute.of(context)!.isCurrent) return;
     Navigator.push(
       context,
-      AppPageRoute<void>(builder: (_) => SendPhotosScreen(widget.draftId)),
+      AppPageRoute<void>(
+        builder: (_) =>
+            SendPhotosScreen(widget.draftId, onSaved: widget.onSaved),
+      ),
     );
   }
 

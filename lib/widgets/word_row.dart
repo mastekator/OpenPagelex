@@ -1,0 +1,95 @@
+import 'package:flutter/widgets.dart';
+
+import '../data/models.dart';
+import '../theme/theme.dart';
+import 'app_icon.dart';
+import 'language_text.dart';
+import 'pressable.dart';
+
+/// A word that is not saved yet, in a `RowGroup`.
+class WordRow extends StatelessWidget {
+  const WordRow(
+    this.word, {
+    super.key,
+    this.isOff = false,
+    this.marks = const [],
+    required this.onTap,
+    this.trailing,
+  });
+
+  final ItemInput word;
+
+  /// Pale, for a word that will not be added.
+  final bool isOff;
+
+  /// What the user should know about the word, under it.
+  final List<WordMark> marks;
+  final VoidCallback onTap;
+  final Widget? trailing;
+
+  @override
+  Widget build(BuildContext context) => Row(
+    children: [
+      Expanded(
+        child: Pressable(
+          onTap: onTap,
+          child: Container(
+            constraints: const BoxConstraints(minHeight: Sizes.row),
+            padding: const EdgeInsets.symmetric(vertical: Space.s12),
+            alignment: AlignmentDirectional.centerStart,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                WordSummary(
+                  word,
+                  style: isOff
+                      ? AppText.answer.copyWith(
+                          color: AppTheme.of(context).ink2,
+                        )
+                      : AppText.answer,
+                ),
+                ...marks,
+              ],
+            ),
+          ),
+        ),
+      ),
+      ?trailing,
+    ],
+  );
+}
+
+class WordMark extends StatelessWidget {
+  /// The user has to look at the word.
+  const WordMark.doubt(this.text, {super.key}) : _icon = 'warn';
+
+  /// The word is already in a lesson.
+  const WordMark.known(this.text, {super.key}) : _icon = 'book';
+
+  final String text;
+  final String _icon;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = AppTheme.of(context);
+    final color = _icon == 'warn' ? c.warn : c.ink;
+    return Padding(
+      padding: const EdgeInsets.only(top: Space.s4),
+      child: Row(
+        spacing: Space.s4,
+        children: [
+          AppIcon(_icon, color: color),
+          Flexible(
+            child: Text(
+              text,
+              style: AppText.foot.copyWith(
+                color: color,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}

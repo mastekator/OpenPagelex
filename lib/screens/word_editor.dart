@@ -12,26 +12,54 @@ import '../widgets/nav_bar.dart';
 import '../widgets/speak_button.dart';
 
 /// Panel to edit [word], or to enter a new one. It saves nothing itself: [onSave] and
-/// [onDelete] are called just before it closes.
-Future<void> showWordEditor(
+/// [onDelete] are called just before it closes. [notes] stand above the fields.
+///
+/// As a [step] of several it has its own title and a large button to go on. The result is true
+/// after that button and after deleting, false if the user has closed the panel.
+Future<bool> showWordEditor(
   BuildContext context, {
   ItemInput? word,
+  List<Widget> notes = const [],
+  ({String title, String button})? step,
   required ValueChanged<ItemInput> onSave,
   VoidCallback? onDelete,
-}) => showAppSheet<void>(
-  context,
-  title: AppLocalizations.of(context).word,
-  builder: (_) => _WordEditor(word: word, onSave: onSave, onDelete: onDelete),
-);
+}) async {
+  ModalRoute<Object?>? panel;
+  final goOn = await showAppSheet<bool>(
+    context,
+    title: step?.title ?? AppLocalizations.of(context).word,
+    builder: (context) {
+      panel = ModalRoute.of(context);
+      return _WordEditor(
+        word: word,
+        notes: notes,
+        step: step,
+        onSave: onSave,
+        onDelete: onDelete,
+      );
+    },
+  );
+  if (step != null) {
+    // The next panel has to wait for a frame without this one: otherwise Flutter 3.47.9 breaks
+    // the tree of the screen reader when the page under both has changed.
+    await panel?.completed;
+    await WidgetsBinding.instance.endOfFrame;
+  }
+  return goOn ?? false;
+}
 
 class _WordEditor extends StatefulWidget {
   const _WordEditor({
     required this.word,
+    required this.notes,
+    required this.step,
     required this.onSave,
     required this.onDelete,
   });
 
   final ItemInput? word;
+  final List<Widget> notes;
+  final ({String title, String button})? step;
   final ValueChanged<ItemInput> onSave;
   final VoidCallback? onDelete;
 
@@ -79,7 +107,7 @@ class _WordEditorState extends State<_WordEditor> {
         (e) => e.value.text.trim() != (widget.word?.translations[e.key] ?? ''),
       );
 
-  void _save() {
+  void _save({bool goOn = true}) {
     // A second tap while the panel is closing must not add another word.
     if (!ModalRoute.of(context)!.isCurrent) return;
     widget.onSave(
@@ -92,7 +120,7 @@ class _WordEditorState extends State<_WordEditor> {
         note: _note.text.trim(),
       ),
     );
-    Navigator.pop(context);
+    Navigator.pop(context, goOn);
   }
 
   Future<void> _leave() async {
@@ -109,7 +137,7 @@ class _WordEditorState extends State<_WordEditor> {
       canSave: _canSave,
     );
     if (save == null || !mounted) return;
-    save ? _save() : Navigator.pop(context);
+    save ? _save(goOn: false) : Navigator.pop(context);
   }
 
   Future<void> _delete(ItemInput word) async {
@@ -123,13 +151,13 @@ class _WordEditorState extends State<_WordEditor> {
     );
     if (!confirmed || !mounted) return;
     widget.onDelete!();
-    Navigator.pop(context);
+    Navigator.pop(context, true);
   }
 
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    final word = widget.word;
+    final _WordEditor(:word, :step) = widget;
     final main = _translations.keys.first;
     final AppScopeData(:hasVoice, :hasSystemVoice) = AppScope.of(context);
     return ListenableBuilder(
@@ -147,18 +175,21 @@ class _WordEditorState extends State<_WordEditor> {
           child: AppSheet(
             bar: NavBar(
               leading: NavButton(
-                l10n.cancel,
+                step == null ? l10n.cancel : l10n.close,
                 onTap: () => Navigator.maybePop(context),
               ),
-              title: l10n.word,
+              title: step?.title ?? l10n.word,
               showTitle: true,
-              trailing: NavButton(
-                l10n.done,
-                strong: true,
-                onTap: _canSave ? _save : null,
-              ),
+              trailing: step == null
+                  ? NavButton(
+                      l10n.done,
+                      strong: true,
+                      onTap: _canSave ? _save : null,
+                    )
+                  : null,
             ),
             children: [
+              ...widget.notes,
               Row(
                 crossAxisAlignment: CrossAxisAlignment.end,
                 children: [
@@ -215,9 +246,15 @@ class _WordEditorState extends State<_WordEditor> {
                     color: AppTheme.of(context).ink2,
                   ),
                 ),
+              if (step != null)
+                AppButton(
+                  step.button,
+                  work: true,
+                  onTap: _canSave ? _save : null,
+                ),
               if (word != null)
                 AppButton(
-                  l10n.deleteWord,
+                  word is FoundWord ? l10n.removeFromList : l10n.deleteWord,
                   kind: AppButtonKind.danger,
                   onTap: () => _delete(word),
                 ),

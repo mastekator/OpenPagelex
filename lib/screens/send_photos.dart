@@ -11,13 +11,17 @@ import '../widgets/row_group.dart';
 import 'ai_request.dart';
 import 'check.dart';
 import 'lesson_manual.dart';
+import 'photos.dart' show openDraft;
 import 'word_editor.dart';
 
 /// Sends the photos of a draft to the AI and keeps the words it finds in the draft.
 class SendPhotosScreen extends StatelessWidget {
-  const SendPhotosScreen(this.draftId, {super.key});
+  const SendPhotosScreen(this.draftId, {super.key, this.onSaved});
 
   final int draftId;
+
+  /// See [openDraft].
+  final ValueChanged<int>? onSaved;
 
   /// The photos stay in the draft.
   Future<void> _enterByHand(BuildContext context) async {
@@ -83,7 +87,7 @@ class SendPhotosScreen extends StatelessWidget {
         return answer.words.isEmpty ? null : answer;
       },
       save: (answer) => store.saveDraftWords(draftId, answer),
-      next: (_) => CheckScreen(draftId),
+      next: (_) => CheckScreen(draftId, onSaved: onSaved),
       byHand: () => _enterByHand(context),
     );
   }

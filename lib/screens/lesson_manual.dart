@@ -9,11 +9,10 @@ import '../widgets/app_field.dart';
 import '../widgets/app_page.dart';
 import '../widgets/app_page_route.dart';
 import '../widgets/dialogs.dart';
-import '../widgets/language_text.dart';
 import '../widgets/nav_bar.dart';
-import '../widgets/pressable.dart';
 import '../widgets/row_group.dart';
 import '../widgets/speak_button.dart';
+import '../widgets/word_row.dart';
 import 'word_editor.dart';
 
 /// Opens [ManualLessonScreen] over the tabs and returns what it closes with.
@@ -95,9 +94,12 @@ class _ManualLessonScreenState extends State<ManualLessonScreen> {
   }
 
   Future<void> _leave() async {
+    final l10n = AppLocalizations.of(context);
     final keep = await askToKeepDraft(
       context,
-      stay: AppLocalizations.of(context).keepEditing,
+      title: l10n.keepDraftQuestion,
+      text: l10n.keepDraftText,
+      stay: l10n.keepEditing,
     );
     if (keep == null || !mounted) return;
     if (keep) {
@@ -166,25 +168,12 @@ class _ManualLessonScreenState extends State<ManualLessonScreen> {
               RowGroup(
                 children: [
                   for (final (i, word) in _words.indexed)
-                    Row(
-                      children: [
-                        Expanded(
-                          child: Pressable(
-                            onTap: () => _edit(i),
-                            child: Container(
-                              constraints: const BoxConstraints(
-                                minHeight: Sizes.row,
-                              ),
-                              padding: const EdgeInsets.symmetric(
-                                vertical: Space.s12,
-                              ),
-                              alignment: AlignmentDirectional.centerStart,
-                              child: WordSummary(word, style: AppText.answer),
-                            ),
-                          ),
-                        ),
-                        if (hasVoice ?? false) SpeakButton(word.term),
-                      ],
+                    WordRow(
+                      word,
+                      onTap: () => _edit(i),
+                      trailing: hasVoice ?? false
+                          ? SpeakButton(word.term)
+                          : null,
                     ),
                 ],
               ),
