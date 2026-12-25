@@ -40,10 +40,6 @@ class AppColors {
     required this.amber,
     required this.amberLo,
     required this.onBlot,
-    required this.onPink,
-    required this.onAmber,
-    required this.badge,
-    required this.onBadge,
     required this.glass,
     required this.scrim,
     required this.rim,
@@ -82,8 +78,7 @@ class AppColors {
   /// Highlighted word in a text.
   final Color mark, onMark;
   final Color blot, blotLo, pink, pinkLo, amber, amberLo;
-  final Color onBlot, onPink, onAmber;
-  final Color badge, onBadge;
+  final Color onBlot;
 
   /// Bottom menu material; dimming under sheets; light upper rim of the main button.
   final Color glass, scrim, rim;
@@ -126,10 +121,6 @@ const lightColors = AppColors(
   amber: Color(0xFFFFB52E),
   amberLo: Color(0xFFDE8B00),
   onBlot: Color(0xFFFFFFFF),
-  onPink: Color(0xFF2A0718),
-  onAmber: Color(0xFF2A1000),
-  badge: Color(0xFF2452D6),
-  onBadge: Color(0xFFFFFFFF),
   glass: Color.from(alpha: .48, red: 1, green: 1, blue: 1),
   scrim: Color.fromRGBO(12, 20, 60, .46),
   rim: Color.fromRGBO(255, 255, 255, .38),
@@ -182,10 +173,6 @@ const darkColors = AppColors(
   amber: Color(0xFFFFB52E),
   amberLo: Color(0xFFDE8B00),
   onBlot: Color(0xFFFFFFFF),
-  onPink: Color(0xFF2A0718),
-  onAmber: Color(0xFF2A1000),
-  badge: Color(0xFFC9D8FF),
-  onBadge: Color(0xFF121A4A),
   glass: Color.fromRGBO(34, 46, 120, .68),
   scrim: Color.fromRGBO(5, 8, 32, .66),
   rim: Color.fromRGBO(255, 255, 255, .38),
@@ -339,12 +326,6 @@ abstract final class Radii {
     topRight: Radius.elliptical(34, 34),
     bottomRight: Radius.elliptical(30, 30),
     bottomLeft: Radius.elliptical(36, 36),
-  );
-  static const badge = BorderRadius.only(
-    topLeft: Radius.elliptical(23, 19),
-    topRight: Radius.elliptical(19, 23),
-    bottomRight: Radius.elliptical(24, 17),
-    bottomLeft: Radius.elliptical(18, 21),
   );
 }
 

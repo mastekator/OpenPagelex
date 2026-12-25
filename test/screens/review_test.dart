@@ -389,7 +389,7 @@ void main() {
       await close(t);
       await t.pumpAndSettle();
       expect(session, findsNothing);
-      expect(find.bySemanticsLabel('3 cards'), findsWidgets);
+      expect(find.bySemanticsLabel('3 cards'), findsOneWidget);
       await tapOn(t, find.widgetWithText(AppButton, 'Review'));
       expect(progress(1, 3), findsOneWidget);
     });

@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/rendering.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:openpagelex/data/models.dart';
@@ -28,6 +29,12 @@ void main() {
   Blot blot(WidgetTester t) => t
       .widgetList<Blot>(find.byType(Blot))
       .singleWhere((blot) => blot.who == Ink.blot);
+
+  /// Also stops the voice, if the first of the shuffled cards is a listening one.
+  Future<void> closeReview(WidgetTester t) async {
+    await t.binding.handlePopRoute();
+    await t.pumpAndSettle();
+  }
 
   void answer(Store store, int count) {
     for (final card in store.today(canSpeak: true).cards.take(count)) {
@@ -203,24 +210,82 @@ void main() {
     });
   }
 
-  testWidgets('shows how much is left, in all and in each lesson', (t) async {
+  testWidgets('shows one number, how much is left in all', (t) async {
     final semantics = t.ensureSemantics();
     final store = readyStore()
       ..createLesson('Lesson 1', words(2))
       ..createLesson('Lesson 2', words(3, 'x'));
     store.setSetting(Setting.newPerDay, '8');
     await pumpApp(t, store: store, width: 393, height: 852);
-    expect(find.text('8'), findsNWidgets(2));
+    final numbers = find.textContaining(RegExp(r'^\d+$'));
+    final spoken = find.bySemanticsLabel(RegExp(r'\d+ cards?'));
+    expect(t.widget<Text>(numbers).data, '8');
+    expect(spoken, findsOneWidget);
     expect(find.bySemanticsLabel('8 cards'), findsOneWidget);
     expect(find.text('8 of them are new'), findsOneWidget);
-    expect(find.text('6'), findsOneWidget);
+    for (final title in ['Lesson 1', 'Lesson 2']) {
+      expect(
+        t.getSemantics(find.text(title)),
+        isSemantics(label: title, isButton: true, hasTapAction: true),
+      );
+    }
     expect(blot(t).pose, InkPose.day(1, numberOutside: false));
     answer(store, 6);
     await t.pumpAndSettle();
     expect(find.text('Lesson 1'), findsNothing);
-    expect(find.bySemanticsLabel('2 cards'), findsWidgets);
+    expect(find.text('Lesson 2'), findsOneWidget);
+    expect(t.widget<Text>(numbers).data, '2');
+    expect(spoken, findsOneWidget);
     expect(blot(t).pose, InkPose.day(.25, numberOutside: true));
     semantics.dispose();
+  });
+
+  testWidgets('a lesson with only new cards is hidden after the limit', (
+    t,
+  ) async {
+    var now = testNow();
+    final store = readyStore(now: () => now)
+      ..createLesson('Lesson 1', words(2))
+      ..createLesson('Lesson 2', words(3, 'x'));
+    store.setSetting(Setting.newPerDay, '6');
+    answer(store, 6);
+    now = now.add(const Duration(days: 1));
+    await pumpApp(t, store: store, now: () => now);
+    await scrollTo(t, find.text('Lesson 2'));
+    expect(find.text('Lesson 2'), findsOneWidget);
+    for (final card in store.today(canSpeak: true).cards) {
+      if (card.progress.introducedOn != null) continue;
+      store.answer(card, correct: true, canSpeak: true);
+    }
+    await t.pumpAndSettle();
+    expect(find.bySemanticsLabel('6 cards'), findsOneWidget);
+    expect(find.text('Lesson 2'), findsNothing);
+    await tapOn(t, find.text('Lesson 1'));
+    expect(find.text('1 of 6'), findsOneWidget);
+    await closeReview(t);
+  });
+
+  testWidgets('a tap on a lesson reviews only its cards', (t) async {
+    final store = readyStore()
+      ..createLesson('Lesson 1', words(2))
+      ..createLesson('Lesson 2', words(1, 'x'));
+    await pumpApp(t, store: store);
+    await tapOn(t, find.text('Lesson 2'));
+    expect(find.text('1 of 3'), findsOneWidget);
+    await closeReview(t);
+  });
+
+  testWidgets('a lesson counts its cards within the limit', (t) async {
+    final store = readyStore()
+      ..createLesson('Lesson 1', words(2))
+      ..createLesson('Lesson 2', words(3, 'x'));
+    store.setSetting(Setting.newPerDay, '4');
+    await pumpApp(t, store: store);
+    await tapOn(t, find.text('Lessons').last);
+    await tapOn(t, find.text('Lesson 2'));
+    await tapOn(t, find.widgetWithText(AppButton, 'Review 4'));
+    expect(find.text('1 of 4'), findsOneWidget);
+    await closeReview(t);
   });
 
   testWidgets('the blot does not grow after a new lesson', (t) async {
@@ -263,7 +328,7 @@ void main() {
       t.binding.handleAppLifecycleStateChanged(state);
     }
     await t.pumpAndSettle();
-    expect(find.bySemanticsLabel('6 cards'), findsWidgets);
+    expect(find.bySemanticsLabel('6 cards'), findsOneWidget);
 
     answer(store, 6);
     await t.pumpAndSettle();
@@ -352,15 +417,22 @@ void main() {
     expect(find.text(reason), findsNothing);
   });
 
-  for (final scale in [1.0, 1.2, 1.5, 3.0]) {
-    testWidgets('three digits and long titles fit, x$scale', (t) async {
+  for (final (locale, scale) in [
+    for (final locale in ['en', 'ru'])
+      for (final scale in [1.0, 1.2, 1.5, 3.0]) (locale, scale),
+  ]) {
+    testWidgets('three digits and long titles fit, $locale, x$scale', (
+      t,
+    ) async {
+      t.platformDispatcher.localesTestValue = [Locale(locale)];
+      addTearDown(t.platformDispatcher.clearLocalesTestValue);
       final store = readyStore();
       store.setSetting(Setting.newPerDay, '100');
       store
         ..createLesson(longPhrase, words(40))
         ..createLesson(longWord, words(40, 'x'));
       await pumpApp(t, store: store, textScale: scale);
-      final number = find.text('100').first;
+      final number = find.text('100');
       final place = t.getRect(find.byWidget(blot(t)));
       final rect = t.getRect(number);
       if (scale <= 1.2) {
@@ -372,12 +444,19 @@ void main() {
           (widget) => widget is Blot && widget.who == Ink.pink,
         );
         expect(
-          t.getRect(find.text('cards')).overlaps(t.getRect(pink)),
+          t
+              .getRect(find.text(locale == 'en' ? 'cards' : 'карточек'))
+              .overlaps(t.getRect(pink)),
           isFalse,
         );
       }
-      await scrollTo(t, find.text(longWord));
-      expect(find.text(longWord).hitTestable(), findsOneWidget);
+      for (final title in [longPhrase, longWord]) {
+        await scrollTo(t, find.text(title));
+        expect(find.text(title).hitTestable(), findsOneWidget);
+        final paragraph = t.renderObject<RenderParagraph>(find.text(title));
+        expect(paragraph.didExceedMaxLines, isFalse);
+        expect(paragraph.size.width, lessThan(320));
+      }
     });
   }
 
