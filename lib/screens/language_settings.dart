@@ -1,4 +1,4 @@
-import 'package:flutter/cupertino.dart';
+import 'package:flutter/widgets.dart';
 
 import '../app_scope.dart';
 import '../data/languages.dart';
@@ -7,6 +7,7 @@ import '../l10n/app_localizations.dart';
 import '../theme/theme.dart';
 import '../widgets/app_button.dart';
 import '../widgets/app_page.dart';
+import '../widgets/app_page_route.dart';
 import '../widgets/dialogs.dart';
 import '../widgets/language_list.dart';
 import '../widgets/nav_bar.dart';
@@ -111,7 +112,7 @@ class AddLanguageButton extends StatelessWidget {
       icon: 'plus',
       onTap: () => Navigator.push(
         context,
-        CupertinoPageRoute<void>(
+        AppPageRoute<void>(
           builder: (context) => AppPage(
             title: l10n.addLanguage,
             work: true,

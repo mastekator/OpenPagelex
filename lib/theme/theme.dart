@@ -241,6 +241,9 @@ abstract final class Motion {
   /// From one end of the waiting bar to the other.
   static const wait = Duration(milliseconds: 1600);
 
+  /// A switch from off to on.
+  static const toggle = Duration(milliseconds: 200);
+
   /// With reduced motion a new pose fades in over the old one.
   static const poseFade = Duration(milliseconds: 200);
 }
@@ -279,6 +282,10 @@ abstract final class Sizes {
   /// The narrowest option in two columns at the usual text size.
   static const double optionWidth = 137;
   static const double bubble = 106, playButton = 74, progress = 12, wave = 26;
+
+  /// A switch and its knob in both states.
+  static const toggle = Size(51, 31);
+  static const double knobOff = 20, knobOn = 27;
 
   /// Soft edge and blur of the translucent panels.
   static const double softEdge = 12, blur = 10;

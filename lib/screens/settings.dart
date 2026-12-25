@@ -1,4 +1,5 @@
 import 'package:flutter/cupertino.dart';
+import 'package:flutter/foundation.dart';
 
 import '../ai/providers.dart';
 import '../app_scope.dart';
@@ -8,7 +9,9 @@ import '../l10n/app_localizations.dart';
 import '../theme/theme.dart';
 import '../widgets/app_button.dart';
 import '../widgets/app_page.dart';
+import '../widgets/app_page_route.dart';
 import '../widgets/dialogs.dart';
+import '../widgets/note.dart';
 import '../widgets/row_group.dart';
 import 'ai_settings.dart';
 import 'backup.dart';
@@ -21,11 +24,10 @@ class SettingsScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    final AppScopeData(:store, :languages, :hasVoice) = AppScope.of(context);
-    void open(Widget screen) => Navigator.push(
-      context,
-      CupertinoPageRoute<void>(builder: (_) => screen),
-    );
+    final AppScopeData(:store, :languages, :hasVoice, :phoneReducesMotion) =
+        AppScope.of(context);
+    void open(Widget screen) =>
+        Navigator.push(context, AppPageRoute<void>(builder: (_) => screen));
     return ListenableBuilder(
       listenable: store,
       builder: (context, _) {
@@ -100,6 +102,28 @@ class SettingsScreen extends StatelessWidget {
                   ),
               ],
             ),
+            GroupTitle(l10n.motion),
+            RowGroup(
+              children: [
+                AppRow(
+                  l10n.reduceMotion,
+                  subtitle: l10n.reduceMotionText,
+                  toggled: store.reduceMotion,
+                  onTap: () => store.setSetting(
+                    Setting.reduceMotion,
+                    store.reduceMotion ? null : '1',
+                  ),
+                ),
+              ],
+            ),
+            if (phoneReducesMotion) ...[
+              const SizedBox(height: Space.s8),
+              Note.calm(
+                defaultTargetPlatform == TargetPlatform.iOS
+                    ? l10n.motionReducedIphone
+                    : l10n.motionReducedAndroid,
+              ),
+            ],
             const BackupSettings(),
           ],
         );

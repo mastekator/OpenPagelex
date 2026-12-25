@@ -237,12 +237,18 @@ class _BlotState extends State<Blot> {
           child: AppScope.of(context).reduceMotion
               ? AnimatedSwitcher(
                   duration: Motion.poseFade,
-                  child: CustomPaint(
+                  // The old pose keeps its own width, which may be larger than the place.
+                  child: OverflowBox(
                     key: ValueKey(widget.pose),
-                    size: Size.infinite,
-                    painter: InkPainter(
-                      InkBody(widget.who)..settle(widget.pose),
-                      colors,
+                    minWidth: widget.width,
+                    maxWidth: widget.width,
+                    minHeight: widget.width,
+                    maxHeight: widget.width,
+                    child: CustomPaint(
+                      painter: InkPainter(
+                        InkBody(widget.who)..settle(widget.pose),
+                        colors,
+                      ),
                     ),
                   ),
                 )

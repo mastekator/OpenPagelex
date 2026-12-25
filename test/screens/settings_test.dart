@@ -1,9 +1,13 @@
 import 'package:flutter/cupertino.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/semantics.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:openpagelex/data/models.dart';
 import 'package:openpagelex/data/store.dart';
+import 'package:openpagelex/screens/settings.dart';
+import 'package:openpagelex/theme/theme.dart';
 import 'package:openpagelex/widgets/app_icon.dart';
+import 'package:openpagelex/widgets/app_switch.dart';
 import 'package:openpagelex/widgets/row_group.dart';
 
 import '../helpers.dart';
@@ -283,6 +287,118 @@ void main() {
       await tapOn(t, find.text('Done'));
       expect(store.newPerDay, 25);
     });
+  });
+
+  group('reduce motion', () {
+    const onPhone = FakeAccessibilityFeatures(reduceMotion: true);
+    final note = find.textContaining('either way');
+
+    /// The knob has one color while off and another while on.
+    Color? knob(WidgetTester t) {
+      final box = find.descendant(
+        of: find.byType(AppSwitch),
+        matching: find.byType(DecoratedBox),
+      );
+      final decoration = t.widget<DecoratedBox>(box.last).decoration;
+      return (decoration as ShapeDecoration).color;
+    }
+
+    testWidgets('is off, then on at once', (t) async {
+      final semantics = t.ensureSemantics();
+      final store = readyStore();
+      await pumpApp(t, home: const SettingsScreen(), store: store);
+      await scrollTo(t, row('Reduce motion'));
+      final node = find.semantics.byLabel(RegExp('^Reduce motion'));
+      expect(node, isSemantics(hasToggledState: true, isToggled: false));
+      expect(knob(t), lightColors.line);
+      expect(note, findsNothing);
+
+      await t.tap(row('Reduce motion'));
+      await t.pump();
+      expect(store.reduceMotion, isTrue);
+      expect(node, isSemantics(hasToggledState: true, isToggled: true));
+      expect(knob(t), lightColors.onLink, reason: 'does not slide any more');
+      expect(note, findsNothing, reason: 'the phone has nothing to do with it');
+
+      await t.tap(row('Reduce motion'));
+      await t.pumpAndSettle();
+      expect(store.setting(Setting.reduceMotion), isNull);
+      expect(knob(t), lightColors.line);
+      semantics.dispose();
+    });
+
+    testWidgets('stops the knob halfway through', (t) async {
+      final value = ValueNotifier(false);
+      addTearDown(value.dispose);
+      await pumpApp(
+        t,
+        home: Center(
+          child: ValueListenableBuilder(
+            valueListenable: value,
+            builder: (_, value, _) => AppSwitch(value),
+          ),
+        ),
+      );
+      value.value = true;
+      await t.pump();
+      await t.pump(const Duration(milliseconds: 50));
+      expect(knob(t), isNot(anyOf(lightColors.line, lightColors.onLink)));
+      t.platformDispatcher.accessibilityFeaturesTestValue = onPhone;
+      await t.pump();
+      expect(knob(t), lightColors.onLink);
+    });
+
+    testWidgets(
+      'works when the phone reduces motion too, and says so',
+      (t) async {
+        final store = readyStore();
+        t.platformDispatcher.accessibilityFeaturesTestValue = onPhone;
+        await pumpApp(t, home: const SettingsScreen(), store: store);
+        await scrollTo(t, note);
+        expect(
+          find.textContaining('iPhone Settings'),
+          defaultTargetPlatform == TargetPlatform.iOS
+              ? findsOneWidget
+              : findsNothing,
+        );
+        for (final on in [true, false]) {
+          await tapOn(t, row('Reduce motion'));
+          expect(store.reduceMotion, on);
+          await scrollTo(t, note);
+          expect(note, findsOneWidget);
+        }
+      },
+      variant: const TargetPlatformVariant({
+        TargetPlatform.iOS,
+        TargetPlatform.android,
+      }),
+    );
+
+    for (final language in ['en', 'ru']) {
+      for (final scale in [1.0, 1.5, 3.0]) {
+        testWidgets('no overflow, x$scale, $language', (t) async {
+          final semantics = t.ensureSemantics();
+          t.platformDispatcher.accessibilityFeaturesTestValue = onPhone;
+          await pumpApp(
+            t,
+            home: const SettingsScreen(),
+            store: readyStore()
+              ..setSetting(Setting.interfaceLanguage, language),
+            textScale: scale,
+          );
+          for (final part in [
+            find.byType(AppSwitch),
+            find.byWidgetPredicate((w) => w is AppIcon && w.name == 'calm'),
+          ]) {
+            await scrollTo(t, part);
+            expect(part.hitTestable(), findsOneWidget);
+            await expectLater(t, meetsGuideline(iOSTapTargetGuideline));
+            await expectLater(t, meetsGuideline(labeledTapTargetGuideline));
+          }
+          semantics.dispose();
+        });
+      }
+    }
   });
 
   for (final brightness in Brightness.values) {

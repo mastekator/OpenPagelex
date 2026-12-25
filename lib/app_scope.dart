@@ -51,14 +51,25 @@ class _AppScopeState extends State<AppScope> with WidgetsBindingObserver {
 
   StreamSubscription<Object?>? _subscription;
   bool _reduceTransparency = false;
+  late bool _reduceMotion;
 
   void _rebuild() => setState(() {});
+
+  /// Not after every write: one may come while the screens below are being built or closed.
+  void _onStoreChange() {
+    final reduceMotion = widget.store.reduceMotion;
+    if (reduceMotion != _reduceMotion) {
+      setState(() => _reduceMotion = reduceMotion);
+    }
+  }
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     widget.speech.addListener(_rebuild);
+    _reduceMotion = widget.store.reduceMotion;
+    widget.store.addListener(_onStoreChange);
     // Android has no such system setting.
     if (defaultTargetPlatform == TargetPlatform.iOS) {
       _subscription = _transparency.receiveBroadcastStream().listen(
@@ -71,6 +82,7 @@ class _AppScopeState extends State<AppScope> with WidgetsBindingObserver {
   void dispose() {
     unawaited(_subscription?.cancel());
     widget.speech.removeListener(_rebuild);
+    widget.store.removeListener(_onStoreChange);
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
   }
@@ -87,6 +99,8 @@ class _AppScopeState extends State<AppScope> with WidgetsBindingObserver {
   @override
   Widget build(BuildContext context) {
     final system = View.of(context).platformDispatcher.accessibilityFeatures;
+    // iPhone sets the first flag, Android the second.
+    final phoneReducesMotion = system.reduceMotion || system.disableAnimations;
     return AppScopeData(
       now: widget.now,
       day: dayNumber(widget.now()),
@@ -100,8 +114,8 @@ class _AppScopeState extends State<AppScope> with WidgetsBindingObserver {
       hasVoice: widget.speech.hasVoice,
       speechFailed: widget.speech.hasFailed,
       hasSystemVoice: widget.speech.hasSystemVoice,
-      // iPhone sets the first flag, Android the second.
-      reduceMotion: system.reduceMotion || system.disableAnimations,
+      phoneReducesMotion: phoneReducesMotion,
+      reduceMotion: phoneReducesMotion || _reduceMotion,
       reduceTransparency: _reduceTransparency,
       child: widget.child,
     );
@@ -123,6 +137,7 @@ class AppScopeData extends InheritedWidget {
     required this.hasVoice,
     required this.speechFailed,
     required this.hasSystemVoice,
+    required this.phoneReducesMotion,
     required this.reduceMotion,
     required this.reduceTransparency,
     required super.child,
@@ -152,6 +167,9 @@ class AppScopeData extends InheritedWidget {
 
   /// See [Speech.hasSystemVoice].
   final bool? hasSystemVoice;
+  final bool phoneReducesMotion;
+
+  /// Because of the phone or of the switch in the app.
   final bool reduceMotion;
   final bool reduceTransparency;
 
@@ -169,6 +187,7 @@ class AppScopeData extends InheritedWidget {
       hasVoice != oldWidget.hasVoice ||
       speechFailed != oldWidget.speechFailed ||
       hasSystemVoice != oldWidget.hasSystemVoice ||
+      phoneReducesMotion != oldWidget.phoneReducesMotion ||
       reduceMotion != oldWidget.reduceMotion ||
       reduceTransparency != oldWidget.reduceTransparency;
 }

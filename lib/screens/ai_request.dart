@@ -1,6 +1,6 @@
 import 'dart:async';
 
-import 'package:flutter/cupertino.dart';
+import 'package:flutter/widgets.dart';
 
 import '../ai/ai_client.dart';
 import '../ai/providers.dart';
@@ -12,6 +12,7 @@ import '../l10n/app_localizations.dart';
 import '../theme/theme.dart';
 import '../widgets/app_button.dart';
 import '../widgets/app_page.dart';
+import '../widgets/app_page_route.dart';
 import '../widgets/dialogs.dart';
 import '../widgets/nav_bar.dart';
 import '../widgets/note.dart';
@@ -201,7 +202,7 @@ class _AiRequestScreenState<T extends Object>
     }
     Navigator.pushAndRemoveUntil(
       context,
-      CupertinoPageRoute<void>(builder: widget.next),
+      AppPageRoute<void>(builder: widget.next),
       (route) => route.isFirst,
     );
   }
@@ -209,7 +210,7 @@ class _AiRequestScreenState<T extends Object>
   Future<void> _openSettings() async {
     await Navigator.push(
       context,
-      CupertinoPageRoute<void>(
+      AppPageRoute<void>(
         builder: (context) =>
             AiSettingsScreen(back: AppLocalizations.of(context).back),
       ),

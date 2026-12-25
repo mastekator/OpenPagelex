@@ -1,6 +1,6 @@
 import 'dart:math';
 
-import 'package:flutter/cupertino.dart';
+import 'package:flutter/widgets.dart';
 import 'package:flutter/rendering.dart';
 
 import '../app_scope.dart';
@@ -17,6 +17,7 @@ import '../widgets/app_button.dart';
 import '../widgets/app_field.dart';
 import '../widgets/app_icon.dart';
 import '../widgets/app_page.dart';
+import '../widgets/app_page_route.dart';
 import '../widgets/language_text.dart';
 import '../widgets/measure_text.dart';
 import '../widgets/nav_bar.dart';
@@ -30,7 +31,7 @@ import 'exercises.dart';
 /// Reviews the cards of today, all or of one lesson, over the tabs.
 void startReview(BuildContext context, {int? lessonId}) =>
     Navigator.of(context, rootNavigator: true).push(
-      CupertinoPageRoute<void>(
+      AppPageRoute<void>(
         fullscreenDialog: true,
         builder: (_) => ReviewScreen(lessonId: lessonId),
       ),
@@ -259,7 +260,7 @@ class _ReviewScreenState extends State<ReviewScreen> {
     if (exercise == null) return Navigator.pop(context);
     Navigator.pushReplacement<void, void>(
       context,
-      CupertinoPageRoute(
+      AppPageRoute(
         fullscreenDialog: true,
         builder: (_) => ExerciseResultScreen(
           exercise,

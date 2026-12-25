@@ -94,6 +94,7 @@ class _Gallery extends StatelessWidget {
           hasVoice: scope.hasVoice,
           speechFailed: scope.speechFailed,
           hasSystemVoice: scope.hasSystemVoice,
+          phoneReducesMotion: scope.phoneReducesMotion,
           reduceMotion: true,
           reduceTransparency: scope.reduceTransparency,
           child: Column(

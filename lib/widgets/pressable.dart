@@ -8,6 +8,7 @@ class Pressable extends StatefulWidget {
     this.label,
     this.hint,
     this.selected,
+    this.toggled,
     required this.child,
   });
 
@@ -20,6 +21,9 @@ class Pressable extends StatefulWidget {
   /// Read aloud after the label.
   final String? hint;
   final bool? selected;
+
+  /// Not null for a switch.
+  final bool? toggled;
   final Widget child;
 
   @override
@@ -36,7 +40,8 @@ class _PressableState extends State<Pressable> {
     final enabled = widget.onTap != null;
     return Semantics(
       container: true,
-      button: true,
+      button: widget.toggled == null,
+      toggled: widget.toggled,
       enabled: enabled,
       selected: widget.selected,
       label: widget.label,

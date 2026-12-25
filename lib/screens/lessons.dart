@@ -1,4 +1,4 @@
-import 'package:flutter/cupertino.dart';
+import 'package:flutter/widgets.dart';
 import 'package:flutter/semantics.dart';
 
 import '../app_scope.dart';
@@ -9,6 +9,7 @@ import '../widgets/app_button.dart';
 import '../widgets/app_card.dart';
 import '../widgets/app_icon.dart';
 import '../widgets/app_page.dart';
+import '../widgets/app_page_route.dart';
 import '../widgets/dialogs.dart';
 import '../widgets/empty_state.dart';
 import '../widgets/nav_bar.dart';
@@ -22,7 +23,7 @@ class LessonsScreen extends StatelessWidget {
 
   void _open(BuildContext context, int id) => Navigator.push(
     context,
-    CupertinoPageRoute<void>(builder: (_) => LessonScreen(id)),
+    AppPageRoute<void>(builder: (_) => LessonScreen(id)),
   );
 
   void _create(BuildContext context) => choosePhotoSource(

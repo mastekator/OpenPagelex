@@ -348,6 +348,8 @@ void main() {
     create(words.take(1).toList());
     final phone = await open(t);
     await tapOn(t, find.text('Dictation'));
+    reduceMotion(t, false);
+    await t.pump();
     // The failure is on its way when the user closes the exercise.
     final failure = phone.finished('failed');
     Navigator.pop(t.element(field));
@@ -357,6 +359,7 @@ void main() {
     await t.pump(const Duration(milliseconds: 50));
     expect(series, findsOneWidget);
     expect(find.textContaining('for later'), findsNothing);
+    reduceMotion(t, true);
     await t.pumpAndSettle();
     expect(series, findsNothing);
     expect(result, findsNothing);

@@ -217,12 +217,15 @@ void main() {
 
       await tapOn(t, menu);
       await tapOn(t, find.text('Delete lesson'));
+      reduceMotion(t, false);
+      await t.pump();
       await t.tap(find.text('Delete'));
       // The screen outlives its lesson while it closes.
       await t.pump();
       await t.pump(const Duration(milliseconds: 100));
       expect(store.lessons(), isEmpty);
       expect(find.text('aba'), findsOneWidget);
+      reduceMotion(t, true);
       await t.pumpAndSettle();
       expect(find.byType(LessonScreen), findsNothing);
       expect(find.text('No lessons yet'), findsOneWidget);

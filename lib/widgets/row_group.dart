@@ -4,6 +4,7 @@ import 'package:flutter/widgets.dart';
 
 import '../theme/theme.dart';
 import 'app_icon.dart';
+import 'app_switch.dart';
 import 'measure_text.dart';
 import 'pressable.dart';
 
@@ -121,6 +122,7 @@ class AppRow extends StatelessWidget {
     this.icon,
     this.trailing,
     this.selected,
+    this.toggled,
     this.strong = false,
     this.onTap,
   });
@@ -138,6 +140,9 @@ class AppRow extends StatelessWidget {
 
   /// For a list of choices: the current one has a check mark, the others have nothing.
   final bool? selected;
+
+  /// For a row with a switch.
+  final bool? toggled;
 
   /// Bold title, the same as in a row with a [subtitle].
   final bool strong;
@@ -160,6 +165,8 @@ class AppRow extends StatelessWidget {
           ),
           if (trailing case final trailing?)
             trailing
+          else if (toggled case final toggled?)
+            AppSwitch(toggled)
           else if (selected ?? false)
             AppIcon('ok', color: c.link)
           else if (selected == null && onTap != null)
@@ -169,7 +176,12 @@ class AppRow extends StatelessWidget {
     );
     return onTap == null
         ? Semantics(container: true, child: row)
-        : Pressable(onTap: onTap, selected: selected, child: row);
+        : Pressable(
+            onTap: onTap,
+            selected: selected,
+            toggled: toggled,
+            child: row,
+          );
   }
 
   Widget _texts(BuildContext context, double width) {
