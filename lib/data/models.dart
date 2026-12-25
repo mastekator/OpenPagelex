@@ -39,6 +39,9 @@ class Draft {
   final int wordCount;
 }
 
+/// Names, words, translations and notes are one line: replace every match with a space.
+final lineBreaks = RegExp(r'\s*[\r\n\u2028\u2029]\s*');
+
 /// What the user enters for a word or an expression.
 class ItemInput {
   const ItemInput(this.term, {this.translations = const {}, this.note = ''});

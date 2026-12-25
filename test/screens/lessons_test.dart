@@ -444,6 +444,113 @@ void main() {
     expect(t.testTextInput.isVisible, isFalse);
   });
 
+  /// Fails if a part of the text of the field is cut off, or if the field is one line high.
+  void expectWhole(WidgetTester t, String label) {
+    final text = t.state<EditableTextState>(
+      find.descendant(of: field(label), matching: find.byType(EditableText)),
+    );
+    final render = text.renderEditable;
+    expect(render.maxScrollExtent, 0, reason: label);
+    expect(
+      render.size.height,
+      greaterThan(render.preferredLineHeight * 1.5),
+      reason: label,
+    );
+    expect(
+      t.getSize(field(label)).height,
+      greaterThan(render.size.height),
+      reason: label,
+    );
+  }
+
+  /// The keyboard takes the lowest 300 points.
+  void expectCaretVisible(WidgetTester t, String label) {
+    final render = t
+        .state<EditableTextState>(
+          find.descendant(
+            of: field(label),
+            matching: find.byType(EditableText),
+          ),
+        )
+        .renderEditable;
+    final caret = render.getLocalRectForCaret(render.selection!.extent);
+    final bottom = render.localToGlobal(caret.bottomLeft).dy;
+    expect(bottom, inInclusiveRange(0, 340), reason: label);
+  }
+
+  for (final scale in [1.0, 3.0]) {
+    for (final text in [longPhrase, longWord]) {
+      testWidgets('fields grow around ${text.length} characters, x$scale', (
+        t,
+      ) async {
+        const hints = ['yy', 'zz-Aaaa', 'phrase', 'word'];
+        final store = storeWith(const [word], hints: hints);
+        await open(t, store, lesson: 'Lesson 1', textScale: scale);
+
+        await tapOn(t, find.bySemanticsLabel('Lesson actions'));
+        await t.ensureVisible(find.text('Rename'));
+        await t.pumpAndSettle();
+        await tapOn(t, find.text('Rename'));
+        t.view.viewInsets = const FakeViewPadding(bottom: 300);
+        await type(t, 'Lesson name', text);
+        expectWhole(t, 'Lesson name');
+        expectCaretVisible(t, 'Lesson name');
+        await tapOn(t, find.text('Done'));
+        t.view.viewInsets = FakeViewPadding.zero;
+
+        await tapOn(t, find.text('aba'));
+        t.view.viewInsets = const FakeViewPadding(bottom: 300);
+        final labels = [
+          'Xaxa',
+          for (final code in hints) testLanguages[code].label,
+          'Note',
+        ];
+        for (final label in labels) {
+          await t.showKeyboard(field(label));
+          await t.pumpAndSettle();
+          final low = t.getSize(field(label)).height;
+          await type(t, label, text);
+          expect(t.getSize(field(label)).height, greaterThan(low));
+          expectWhole(t, label);
+          expectCaretVisible(t, label);
+        }
+        await tapOn(t, find.text('Done'));
+        final saved = store.items(store.lessons().single.id).single;
+        expect(saved.term, text);
+        expect(saved.translations, {for (final code in hints) code: text});
+        expect(saved.note, text);
+      });
+
+      testWidgets('the name of a new lesson grows, ${text.length} characters, '
+          'x$scale', (t) async {
+        await open(t, readyStore(), textScale: scale);
+        await tapOn(t, find.widgetWithText(AppButton, 'New lesson'));
+        await t.ensureVisible(find.text('Enter words by hand'));
+        await t.pumpAndSettle();
+        await tapOn(t, find.text('Enter words by hand'));
+        t.view.viewInsets = const FakeViewPadding(bottom: 300);
+        await t.showKeyboard(field('Lesson name'));
+        await type(t, 'Lesson name', text);
+        expectWhole(t, 'Lesson name');
+        expectCaretVisible(t, 'Lesson name');
+      });
+    }
+  }
+
+  testWidgets('pasted line breaks become spaces', (t) async {
+    final store = storeWith(const [word]);
+    await open(t, store, lesson: 'Lesson 1');
+    await tapOn(t, find.text('aba'));
+    await type(t, 'Xaxa', 'aba\nebe');
+    await type(t, 'Yoyo', 'one\r\n\n  two');
+    await type(t, 'Note', 'a\u2028b\u2029c');
+    await tapOn(t, find.text('Done'));
+    final saved = store.items(store.lessons().single.id).single;
+    expect(saved.term, 'aba ebe');
+    expect(saved.translations, {'yy': 'one two'});
+    expect(saved.note, 'a b c');
+  });
+
   testWidgets('"Cancel" of a screen is in line with the fields', (t) async {
     await open(t, readyStore());
     await tapOn(t, find.widgetWithText(AppButton, 'New lesson'));

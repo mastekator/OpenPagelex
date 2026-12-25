@@ -1,9 +1,12 @@
 import 'package:flutter/cupertino.dart';
+import 'package:flutter/services.dart';
 
 import '../data/languages.dart';
+import '../data/models.dart';
 import '../theme/theme.dart';
 
-/// Text field with a label above and an error or a warning below.
+/// Text field with a label above and an error or a warning below. It grows to show the whole
+/// text, but the text itself has no line breaks.
 class AppField extends StatelessWidget {
   const AppField({
     super.key,
@@ -17,6 +20,7 @@ class AppField extends StatelessWidget {
     this.focusNode,
     this.language,
     this.strong = false,
+    this.singleLine = false,
     this.autofocus = false,
     this.next = false,
     this.onSubmit,
@@ -42,6 +46,9 @@ class AppField extends StatelessWidget {
 
   /// For the word being learned.
   final bool strong;
+
+  /// Scrolls sideways instead of growing. Line breaks are removed, not replaced with spaces.
+  final bool singleLine;
   final bool autofocus;
 
   /// The return key goes to the next field instead of closing the keyboard.
@@ -64,6 +71,17 @@ class AppField extends StatelessWidget {
             controller: controller,
             placeholder: placeholder,
             autofocus: autofocus,
+            maxLines: singleLine ? 1 : null,
+            // Otherwise a growing field gets a return key that adds lines.
+            keyboardType: TextInputType.text,
+            textAlignVertical: TextAlignVertical.center,
+            inputFormatters: [
+              if (!singleLine)
+                FilteringTextInputFormatter.deny(
+                  lineBreaks,
+                  replacementString: ' ',
+                ),
+            ],
             textInputAction: next ? TextInputAction.next : null,
             onEditingComplete: onSubmit,
             autocorrect: autocorrect,
