@@ -16,6 +16,9 @@ const inkPoints = 48;
 const _tau = pi * 2;
 const _radius = 49.0;
 
+/// Place of [InkPose.lid] among the values of a pose.
+const _lid = 6;
+
 double _bell(double d, double w) => exp(-(d / w) * (d / w));
 double _turn(double a) => a > pi
     ? a - _tau
@@ -191,7 +194,10 @@ class InkBody {
   final _face = Float64List(11), _faceV = Float64List(11);
   final _v = Float64List(inkPoints), _target = Float64List(inkPoints);
   final _off = Float64List(inkPoints);
-  double _time = 0, _scaleV = 0;
+  double _time = 0, _scaleV = 0, _squintEnd = 0;
+
+  /// Steps of a scene that are still to come, with their time.
+  final _queue = <(double, void Function())>[];
 
   /// Distance of every point of the outline from the center.
   final ring = Float64List(inkPoints);
@@ -202,6 +208,9 @@ class InkBody {
 
   /// Hop: height (negative is up) and speed.
   double jump = 0, jumpV = 0;
+
+  /// Offset from its place while it flies there, and the speed.
+  double x = 0, y = 0, vx = 0, vy = 0;
 
   /// The face and shape at this moment.
   InkPose get now => InkPose._of(_face);
@@ -225,8 +234,22 @@ class InkBody {
     }
   }
 
+  /// Starts a scene instead of the rest of the previous one.
+  void play(void Function(InkBody body) scene) {
+    cancel();
+    scene(this);
+  }
+
+  /// Does [step] in [delay] seconds, unless another scene starts before.
+  void later(double delay, void Function() step) =>
+      _queue.add((_time + delay, step));
+
+  /// Drops the steps that are still to come.
+  void cancel() => _queue.clear();
+
   /// Jumps to the end of any movement.
   void settle(InkPose pose) {
+    cancel();
     drops.clear();
     this.pose = pose;
     for (final d in drops) {
@@ -238,7 +261,7 @@ class InkBody {
     _faceV.fillRange(0, _faceV.length, 0);
     _v.fillRange(0, inkPoints, 0);
     scale = 1;
-    _scaleV = jump = jumpV = 0;
+    _scaleV = jump = jumpV = x = y = vx = vy = _squintEnd = 0;
     final p = now;
     for (var i = 0; i < inkPoints; i++) {
       ring[i] = _outline(i, p);
@@ -250,6 +273,10 @@ class InkBody {
   void resize(double ratio) {
     scale *= ratio;
     _scaleV *= ratio;
+    x *= ratio;
+    y *= ratio;
+    vx *= ratio;
+    vy *= ratio;
     for (final d in drops) {
       d
         ..x *= ratio
@@ -261,6 +288,20 @@ class InkBody {
   }
 
   void hop(double power) => jumpV -= power;
+
+  /// Small and under its place, where it grows and rises to.
+  void sink() {
+    scale = .35;
+    y = 75;
+  }
+
+  /// A touch at [angle]: a dent, a wave and a squint. Not a scene: it changes neither the pose nor
+  /// the steps to come.
+  void poke(double angle) {
+    kick(angle, -330, .6);
+    hop(-60);
+    _squintEnd = _time + .16;
+  }
 
   /// Pushes the outline out at [angle] (0 is up, clockwise); the area stays.
   void kick(double angle, double power, [double width = .7]) {
@@ -301,6 +342,9 @@ class InkBody {
 
   /// Whether anything but the slow sway of a resting blot is going on.
   bool get busy {
+    if (_queue.isNotEmpty || _time < _squintEnd || x.abs() + y.abs() > .3) {
+      return true;
+    }
     if ((scale - 1).abs() > .003 || jump.abs() > .2 || jumpV.abs() > 2) {
       return true;
     }
@@ -321,12 +365,26 @@ class InkBody {
   void step() {
     const dt = inkStep;
     _time += dt;
+    for (int i; (i = _queue.indexWhere((s) => s.$1 <= _time)) >= 0;) {
+      _queue.removeAt(i).$2();
+    }
+    final ax = -Springs.move.k * x - Springs.move.c * vx;
+    final ay = -Springs.move.k * y - Springs.move.c * vy;
+    vx += ax * dt;
+    vy += ay * dt;
+    x += vx * dt;
+    y += vy * dt;
+    // The outline lags behind the flight.
+    final lagX = ax.clamp(-6000, 6000) * .35,
+        lagY = ay.clamp(-6000, 6000) * .35;
     _scaleV += (Springs.size.k * (1 - scale) - Springs.size.c * _scaleV) * dt;
     scale += _scaleV * dt;
     jumpV += (-Springs.jump.k * jump - Springs.jump.c * jumpV) * dt;
     jump += jumpV * dt;
     for (var k = 0; k < _face.length; k++) {
-      final pull = Springs.face.k * (_goal[k] - _face[k]);
+      final isSquint = k == _lid && _time < _squintEnd;
+      final goal = isSquint ? min(_goal[k], .45) : _goal[k];
+      final pull = Springs.face.k * (goal - _face[k]);
       _faceV[k] += (pull - Springs.face.c * _faceV[k]) * dt;
       _face[k] += _faceV[k] * dt;
     }
@@ -344,7 +402,8 @@ class InkBody {
           _off[(i + 1) % inkPoints] -
           2 * _off[i];
       final pull = Springs.ring.near * near - Springs.ring.k * _off[i];
-      _v[i] += (pull - Springs.ring.c * _v[i]) * dt;
+      final lag = lagX * inkSin[i] - lagY * inkCos[i];
+      _v[i] += (pull - Springs.ring.c * _v[i] - lag) * dt;
     }
     for (var i = 0; i < inkPoints; i++) {
       ring[i] = (_target[i] + _off[i] + _v[i] * dt).clamp(18.0, 84.0);

@@ -19,6 +19,7 @@ import 'package:openpagelex/data/draft_photos.dart';
 import 'package:openpagelex/data/languages.dart';
 import 'package:openpagelex/data/store.dart';
 import 'package:openpagelex/ink/ink_body.dart';
+import 'package:openpagelex/ink/ink_scene.dart';
 import 'package:openpagelex/ink/ink_stage.dart';
 import 'package:openpagelex/speech/speech.dart';
 import 'package:openpagelex/theme/theme.dart';
@@ -33,6 +34,16 @@ const _poses = {
   'Bad': InkPose.bad,
   'Puddle': InkPose.puddle,
   'Shut': InkPose.shut,
+};
+
+/// The scenes of a review with the poses they end in.
+final _scenes = <String, (InkScene Function(), InkPose)>{
+  'Right answer': (InkScene.good, InkPose.good),
+  'Right answer, asker': (InkScene.goodAsker, InkPose.good),
+  'Wrong answer': (InkScene.bad, InkPose.bad),
+  'Typo': (InkScene.typo, InkPose.calm),
+  'Don’t know': (InkScene.nod, InkPose.calm),
+  'Next question': (InkScene.ask, InkPose.calm),
 };
 
 InkPose _day(double left) => InkPose.day(left, numberOutside: left < .75);
@@ -140,6 +151,7 @@ class _Live extends StatefulWidget {
 
 class _LiveState extends State<_Live> {
   InkPose _pose = InkPose.calm;
+  InkScene? _scene;
   double _left = 1;
   final _timings = <FrameTiming>[];
   String _stats = '';
@@ -147,6 +159,11 @@ class _LiveState extends State<_Live> {
   late final _actions = <String, VoidCallback>{
     for (final MapEntry(:key, :value) in _poses.entries)
       key: () => setState(() => _pose = value),
+    for (final MapEntry(:key, value: (create, pose)) in _scenes.entries)
+      key: () => setState(() {
+        _scene = create();
+        _pose = pose;
+      }),
     'Splash': () => _play((b) {
       b
         ..hop(330)
@@ -218,14 +235,14 @@ class _LiveState extends State<_Live> {
         SizedBox(
           height: 318,
           child: Center(
-            child: Blot(Ink.blot, pose: _pose, width: width),
+            child: Blot(Ink.blot, pose: _pose, width: width, scene: _scene),
           ),
         ),
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceEvenly,
           children: [
-            Blot(Ink.pink, pose: _pose, width: 92),
-            Blot(Ink.amber, pose: _pose, width: 76),
+            Blot(Ink.pink, pose: _pose, width: 92, scene: _scene),
+            Blot(Ink.amber, pose: _pose, width: 76, scene: _scene),
           ],
         ),
         Wrap(

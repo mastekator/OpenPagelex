@@ -22,6 +22,7 @@ class AppPage extends StatefulWidget {
     this.footerColor,
     required this.children,
     this.bottom,
+    this.backdrop,
   }) : assert(title != null || bar != null);
 
   /// Null on a screen with its own [bar].
@@ -50,6 +51,10 @@ class AppPage extends StatefulWidget {
   /// As wide as the page and goes down to its end, even if there are few [children]. Has to leave
   /// room for the [footer], which is the bottom padding of [MediaQuery].
   final Widget? bottom;
+
+  /// A picture under the list: takes no touches and is not read aloud. A screen has it always or
+  /// never, otherwise the list would lose its state.
+  final Widget? backdrop;
 
   @override
   State<AppPage> createState() => _AppPageState();
@@ -145,6 +150,10 @@ class _AppPageState extends State<AppPage> with WidgetsBindingObserver {
         padding: EdgeInsets.only(bottom: media.viewInsets.bottom),
         child: Stack(
           children: [
+            if (widget.backdrop case final backdrop?)
+              Positioned.fill(
+                child: IgnorePointer(child: ExcludeSemantics(child: backdrop)),
+              ),
             Positioned.fill(
               child: _inOrder(
                 1,

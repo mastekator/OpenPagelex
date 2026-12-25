@@ -8,6 +8,7 @@ import '../app_scope.dart';
 import '../theme/theme.dart';
 import 'ink_body.dart';
 import 'ink_painter.dart';
+import 'ink_scene.dart';
 
 /// Owns the three characters and their only clock. Sits above the screens, so
 /// a character keeps its shape and speed when the screen changes.
@@ -43,7 +44,13 @@ class InkStageState extends State<InkStage>
   /// Plays a movement. With reduced motion there is none.
   void play(Ink who, void Function(InkBody body) scene) {
     if (_still) return;
-    scene(body(who));
+    body(who).play(scene);
+    _wake();
+  }
+
+  void _poke(InkBody body, double angle) {
+    if (_still) return;
+    body.poke(angle);
     _wake();
   }
 
@@ -54,7 +61,8 @@ class InkStageState extends State<InkStage>
     if (!_still) return;
     _stop();
     for (final c in _characters.values) {
-      c.fresh = true;
+      if (c.lead case final place?) c.body.settle(place.pose);
+      c.lead = null;
     }
   }
 
@@ -133,9 +141,38 @@ class _Place {
   _Place(this.pose);
 
   InkPose pose;
+
+  /// The last drawing: the center on the page, the width and the time of the frame.
+  Offset center = Offset.zero;
   double width = 0;
+  Duration time = Duration.zero;
   bool drawn = false;
+
+  /// The screen it is on.
+  Object? page;
+
+  /// Not played yet, and since when.
+  InkScene? _scene;
+  Duration _sceneTime = Duration.zero;
+
+  set scene(InkScene? scene) {
+    _scene = scene;
+    _sceneTime = _now;
+  }
+
+  /// The scene to start now. One that nobody could see in time is dropped.
+  InkScene? takeScene() {
+    final scene = _isOld(_sceneTime) ? null : _scene;
+    _scene = null;
+    return scene;
+  }
 }
+
+/// Time of the current frame, or of the last one between frames.
+Duration get _now => SchedulerBinding.instance.currentSystemFrameTimeStamp;
+
+/// A blot not drawn for so long is met in its final look. One slow frame is shorter.
+bool _isOld(Duration time) => _now - time > Motion.unseen;
 
 class _Character {
   _Character(Ink who) : body = InkBody(who);
@@ -144,39 +181,92 @@ class _Character {
 
   /// In the order they appeared; the last visible one sets the pose.
   final places = <_Place>[];
+
+  /// The place it was in last, maybe already gone. Null when it was not shown yet: then it starts
+  /// in the pose of its first place, without a movement.
   _Place? lead;
 
-  /// Not shown yet: starts in the pose of its first place, without a movement.
-  bool fresh = true;
+  /// Flew off to a new place in the last drawing. The page may scroll to this place only after it
+  /// has been laid out, so the start is corrected once more.
+  bool _isTakingOff = false;
 
   void follow(_Place place) {
     if (lead == place) return;
     lead = place;
-    body.pose = place.pose;
+    _isTakingOff = false;
+    body
+      ..cancel()
+      ..x = 0
+      ..y = 0
+      ..vx = 0
+      ..vy = 0
+      ..pose = place.pose;
   }
 
-  void onPaint(_Place place, double width) {
-    if (fresh) {
-      fresh = false;
+  /// Returns true when a movement has started.
+  bool onPaint(_Place place, double width, Offset center) {
+    var isMoving = false;
+    if (lead == place || place == places.last) {
+      final from = lead, isTakingOff = _isTakingOff;
+      final isSeen = from != null && !_isOld(from.time);
+      final isSamePage = from != null && from.page == place.page;
+      final scene = place.takeScene();
+      _isTakingOff = false;
+      void fly() {
+        final way = (from!.center - center) * (120 / width);
+        body
+          ..x += way.dx
+          ..y += way.dy;
+      }
+
+      if (!isSeen || from != place && !isSamePage && scene != null) {
+        body.settle(place.pose);
+        if (from != place && (scene?.fromBelow ?? false)) body.sink();
+      } else if (from == place) {
+        if (from.width != width) body.resize(from.width / width);
+        if (isTakingOff) fly();
+      } else if (isSamePage) {
+        body
+          ..cancel()
+          ..resize(from.width / width)
+          ..pose = place.pose;
+        fly();
+        _isTakingOff = isMoving = true;
+      } else {
+        follow(place);
+      }
       lead = place;
-      body.settle(place.pose);
-    } else if (lead == place && place.width > 0 && place.width != width) {
-      body.resize(place.width / width);
+      if (scene != null) {
+        body.play(scene.play);
+        isMoving = true;
+      }
     }
     place
+      ..center = center
       ..width = width
+      ..time = _now
       ..drawn = true;
+    return isMoving;
   }
 }
 
 /// A character in a square place of the given final [width]. Neighbours must
 /// leave some room: hops and drops go beyond the square.
 class Blot extends StatefulWidget {
-  const Blot(this.who, {super.key, required this.pose, required this.width});
+  const Blot(
+    this.who, {
+    super.key,
+    required this.pose,
+    required this.width,
+    this.scene,
+  });
 
   final Ink who;
   final InkPose pose;
   final double width;
+
+  /// Starts with the first drawing and ends in [pose].
+  final InkScene? scene;
 
   @override
   State<Blot> createState() => _BlotState();
@@ -184,8 +274,9 @@ class Blot extends StatefulWidget {
 
 class _BlotState extends State<Blot> {
   late final _stage = InkStage.of(context);
-  late final _place = _Place(widget.pose);
+  late final _place = _Place(widget.pose)..scene = widget.scene;
   late _Character _character;
+  ModalRoute<Object?>? _route;
 
   @override
   void initState() {
@@ -198,10 +289,7 @@ class _BlotState extends State<Blot> {
     _character.places.add(_place);
   }
 
-  void _leave() {
-    _character.places.remove(_place);
-    if (_character.lead == _place) _character.lead = null;
-  }
+  void _leave() => _character.places.remove(_place);
 
   @override
   void didUpdateWidget(Blot old) {
@@ -210,31 +298,58 @@ class _BlotState extends State<Blot> {
       _leave();
       _enter();
     }
+    if (widget.scene != old.scene) _place.scene = widget.scene;
     if (widget.pose == _place.pose) return;
     _place.pose = widget.pose;
-    if (_character.lead == _place) _character.body.pose = widget.pose;
+    if (_character.lead == _place) {
+      _character.body
+        ..cancel()
+        ..pose = widget.pose;
+    }
     _stage._wake();
   }
 
+  // Not in dispose: the new place is drawn before that.
   @override
-  void dispose() {
+  void deactivate() {
     _leave();
-    super.dispose();
+    super.deactivate();
+  }
+
+  @override
+  void activate() {
+    super.activate();
+    _enter();
   }
 
   void _onPaint(double width) {
-    _character.onPaint(_place, width);
-    if (_stage._rest == null) _stage._wake();
+    final box = context.findRenderObject()! as RenderBox;
+    // On the page and not on the phone screen: a page moves while it opens.
+    final page = _route?.subtreeContext?.findRenderObject();
+    final center = box.localToGlobal(
+      box.size.center(Offset.zero),
+      ancestor: page,
+    );
+    final isMoving = _character.onPaint(_place, width, center);
+    if (isMoving || _stage._rest == null) _stage._wake();
+  }
+
+  void _onTouch(PointerDownEvent event) {
+    final way = event.localPosition - context.size!.center(Offset.zero);
+    _stage._poke(_character.body, atan2(way.dx, -way.dy));
   }
 
   @override
   Widget build(BuildContext context) {
     final colors = inkColors(AppTheme.of(context), widget.who);
+    final isStill = AppScope.of(context).reduceMotion;
+    _place.page = _route = ModalRoute.of(context);
+    if (isStill) _place.scene = null;
     return ExcludeSemantics(
       child: RepaintBoundary(
         child: SizedBox.square(
           dimension: widget.width,
-          child: AppScope.of(context).reduceMotion
+          child: isStill
               ? AnimatedSwitcher(
                   duration: Motion.poseFade,
                   // The old pose keeps its own width, which may be larger than the place.
@@ -252,12 +367,16 @@ class _BlotState extends State<Blot> {
                     ),
                   ),
                 )
-              : CustomPaint(
-                  painter: InkPainter(
-                    _character.body,
-                    colors,
-                    onPaint: _onPaint,
-                    repaint: _stage._frame,
+              // Takes no part in gestures, so scrolling and buttons work as without it.
+              : Listener(
+                  onPointerDown: _onTouch,
+                  child: CustomPaint(
+                    painter: InkPainter(
+                      _character.body,
+                      colors,
+                      onPaint: _onPaint,
+                      repaint: _stage._frame,
+                    ),
                   ),
                 ),
         ),
