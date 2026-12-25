@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/semantics.dart';
 import 'package:flutter/services.dart';
@@ -7,6 +9,7 @@ import 'package:openpagelex/data/store.dart';
 import 'package:openpagelex/screens/crop.dart';
 import 'package:openpagelex/screens/lesson.dart';
 import 'package:openpagelex/screens/photos.dart';
+import 'package:openpagelex/theme/theme.dart';
 
 import '../helpers.dart';
 
@@ -189,6 +192,62 @@ void main() {
       expect(find.text('Open Settings'), findsNothing);
       expect(find.text('Choose from library'), findsOneWidget);
     });
+
+    testWidgets('the picker of an iPhone is not even opened', (t) async {
+      t.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        const MethodChannel('openpagelex/camera'),
+        (call) async => call.method != 'isAvailable',
+      );
+      // The app listens to it on iOS.
+      t.binding.defaultBinaryMessenger.setMockStreamHandler(
+        const EventChannel('openpagelex/reduce_transparency'),
+        MockStreamHandler.inline(onListen: (_, _) {}),
+      );
+      setUpDraft(t);
+      picker.onOpen = () => fail('The picker shows its own window.');
+      await open(t);
+      await start(t, 'Take a photo');
+      expect(find.text('No access to the camera'), findsOneWidget);
+      expect(find.text('Open Settings'), findsNothing);
+      expect(store.drafts(), isEmpty);
+    }, variant: TargetPlatformVariant.only(TargetPlatform.iOS));
+  });
+
+  group('when the phone has no space', () {
+    void expectNoSpace() {
+      expect(find.text('Not enough space on the phone'), findsOneWidget);
+      expect(find.textContaining('could not be opened'), findsNothing);
+      expect(find.text('No access to the camera'), findsNothing);
+    }
+
+    testWidgets('neither the photo nor the camera is blamed', (t) async {
+      setUpDraft(t);
+      picker.cameraError = const FileSystemException('', '', OSError('', 28));
+      await open(t);
+      await start(t, 'Take a photo');
+      expectNoSpace();
+    });
+
+    testWidgets('new photos and old crops stay in the draft', (t) async {
+      setUpDraft(t);
+      await open(t);
+      take(1);
+      await start(t, 'Take a photo');
+      fillDisk();
+
+      await tap(t, find.bySemanticsLabel('Crop photo 1'));
+      await tap(t, find.text('Done'));
+      expectNoSpace();
+      await tapOn(t, find.text('OK'));
+
+      take(1);
+      await tap(t, find.text('Add a photo'));
+      await tap(t, find.text('Choose from library'));
+      expectNoSpace();
+      await tapOn(t, find.text('OK'));
+      expect(find.bySemanticsLabel('Delete photo 2'), findsOneWidget);
+      expect(find.byType(RawImage), findsOneWidget);
+    });
   });
 
   testWidgets('a file that is not a photo is explained and dropped', (t) async {
@@ -207,6 +266,7 @@ void main() {
       WidgetTester t,
       Future<void> Function(Offset Function(String) corner) edit, {
       String button = 'Done',
+      Brightness brightness = Brightness.light,
     }) async {
       setUpDraft(t);
       take(1);
@@ -216,6 +276,7 @@ void main() {
         t,
         store: store,
         photos: photos,
+        brightness: brightness,
         home: Builder(
           builder: (context) => CupertinoButton(
             child: const Text('open'),
@@ -289,6 +350,33 @@ void main() {
       });
       expect(result!.topLeft, const Offset(.05, .05));
     });
+
+    testWidgets('has a title for a screen reader', (t) async {
+      await crop(t, (_) async {
+        expect(
+          t.getSemantics(find.bySemanticsLabel('Crop')),
+          isSemantics(label: 'Crop', isHeader: true),
+        );
+      });
+    });
+
+    for (final brightness in Brightness.values) {
+      testWidgets('is seen on white paper, ${brightness.name}', (t) async {
+        await crop(t, brightness: brightness, (_) async {
+          final frame = AppTheme.of(t.element(find.byType(CropScreen))).lip;
+          expect(
+            1.05 / (frame.computeLuminance() + .05),
+            greaterThanOrEqualTo(3),
+          );
+          expect(
+            find.byType(CropScreen),
+            paints
+              ..path()
+              ..rect(color: frame, style: PaintingStyle.stroke),
+          );
+        });
+      });
+    }
 
     testWidgets('is dropped with "Cancel"', (t) async {
       expect(await crop(t, (_) async {}, button: 'Cancel'), isNull);

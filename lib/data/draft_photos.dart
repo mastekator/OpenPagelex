@@ -4,13 +4,18 @@ import 'dart:math';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/painting.dart';
+import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
 
+import 'disk_full.dart';
 import 'prepare_photo.dart';
 import 'store.dart';
 
 /// The AI gets no more photos than this at once.
 const maxPhotos = 4;
+
+/// Why a photo was not prepared.
+enum PhotoProblem { cannotOpen, noSpace }
 
 /// A photo of a draft. The original has the place of the shot in it, so it is never given out:
 /// only [file] may leave the phone.
@@ -51,6 +56,8 @@ class DraftPhotos extends ChangeNotifier {
     : _picker = picker ?? ImagePicker() {
     _store.addListener(_deleteOrphans);
   }
+
+  static const _camera = MethodChannel('openpagelex/camera');
 
   final Directory _root;
   final Store _store;
@@ -96,6 +103,12 @@ class DraftPhotos extends ChangeNotifier {
   ///
   /// Throws a [PlatformException] if the camera or the gallery cannot be used.
   Future<int?> pick(ImageSource source, {int? draftId, int? lessonId}) async {
+    // Without a camera the picker on iOS shows its own window, always in English.
+    if (source == ImageSource.camera &&
+        defaultTargetPlatform == TargetPlatform.iOS &&
+        await _camera.invokeMethod<bool>('isAvailable') != true) {
+      throw PlatformException(code: 'no_available_camera');
+    }
     final id = draftId ?? _store.createDraft(lessonId: lessonId);
     try {
       _pending
@@ -137,21 +150,22 @@ class DraftPhotos extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Makes the prepared files that are missing. False if some photo could not be opened; it is
-  /// removed then.
-  Future<bool> prepare(int draftId) async {
+  /// Makes the prepared files that are missing. Returns what went wrong, each problem once. A photo
+  /// that cannot be opened is removed.
+  Future<Set<PhotoProblem>> prepare(int draftId) async {
     final results = await Future.wait([
       for (final photo in of(draftId))
         if (!photo.isReady) _prepare(photo),
     ]);
-    return !results.contains(false);
+    return results.nonNulls.toSet();
   }
 
-  /// Prepares the photo again from its original. False if it did not work; the old file stays.
-  Future<bool> crop(DraftPhoto photo, Rect crop) => _prepare(photo, crop);
+  /// Prepares the photo again from its original. If it did not work, the old file stays.
+  Future<PhotoProblem?> crop(DraftPhoto photo, Rect crop) =>
+      _prepare(photo, crop);
 
   /// One at a time: a photo from the camera takes a lot of memory.
-  Future<bool> _prepare(DraftPhoto photo, [Rect? crop]) {
+  Future<PhotoProblem?> _prepare(DraftPhoto photo, [Rect? crop]) {
     _busy.add(photo);
     notifyListeners();
     final result = _queue.then((_) => _run(photo, crop));
@@ -159,22 +173,24 @@ class DraftPhotos extends ChangeNotifier {
     return result;
   }
 
-  Future<bool> _run(DraftPhoto photo, Rect? crop) async {
+  Future<PhotoProblem?> _run(DraftPhoto photo, Rect? crop) async {
     try {
-      if (crop == null && photo.isReady) return true;
+      if (crop == null && photo.isReady) return null;
       final jpeg = await preparePhoto(photo._original, crop ?? wholePhoto);
       final temporary = File('${photo.file.path}.tmp');
       await temporary.writeAsBytes(jpeg, flush: true);
       // Deleted meanwhile.
       if (!photo._original.existsSync()) {
         temporary.deleteSync();
-        return true;
+        return null;
       }
       temporary.renameSync(photo.file.path);
       await photo.thumbnail.evict();
-      return true;
+      return null;
     } catch (error, stack) {
-      if (!photo._original.existsSync()) return true;
+      if (!photo._original.existsSync()) return null;
+      // Not the fault of the photo: it is prepared next time.
+      if (isDiskFull(error)) return PhotoProblem.noSpace;
       FlutterError.reportError(
         FlutterErrorDetails(
           exception: error,
@@ -183,9 +199,9 @@ class DraftPhotos extends ChangeNotifier {
           context: ErrorDescription('while preparing a photo'),
         ),
       );
-      // A full disk is not the fault of the photo: it is prepared next time.
+      // Neither is any other trouble with files.
       if (!photo.isReady && error is! FileSystemException) delete(photo);
-      return false;
+      return PhotoProblem.cannotOpen;
     } finally {
       _busy.remove(photo);
       notifyListeners();

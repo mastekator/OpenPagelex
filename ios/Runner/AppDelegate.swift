@@ -36,6 +36,13 @@ import UIKit
       UIApplication.shared.isIdleTimerDisabled = isOn
       result(nil)
     }
+    FlutterMethodChannel(
+      name: "openpagelex/camera",
+      binaryMessenger: engineBridge.applicationRegistrar.messenger()
+    ).setMethodCallHandler { call, result in
+      guard call.method == "isAvailable" else { return result(FlutterMethodNotImplemented) }
+      result(UIImagePickerController.isSourceTypeAvailable(.camera))
+    }
   }
 }
 

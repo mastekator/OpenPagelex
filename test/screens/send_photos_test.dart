@@ -12,6 +12,7 @@ import 'package:openpagelex/data/draft_photos.dart';
 import 'package:openpagelex/data/models.dart';
 import 'package:openpagelex/data/prepare_photo.dart' show wholePhoto;
 import 'package:openpagelex/data/store.dart';
+import 'package:openpagelex/l10n/app_localizations.dart';
 import 'package:openpagelex/screens/ai_settings.dart';
 import 'package:openpagelex/screens/check.dart';
 import 'package:openpagelex/screens/lesson.dart';
@@ -582,6 +583,11 @@ void main() {
       expect(find.text('No lessons yet'), findsOneWidget);
       semantics.dispose();
     });
+  });
+
+  test('the number of photos stays with its word in Russian', () {
+    final l10n = lookupAppLocalizations(const Locale('ru'));
+    expect(l10n.findingWords(3), endsWith('3\u00a0фото'));
   });
 
   for (final brightness in Brightness.values) {

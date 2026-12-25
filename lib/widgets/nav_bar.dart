@@ -12,12 +12,16 @@ class NavBar extends StatelessWidget {
     this.leading,
     required this.title,
     required this.showTitle,
+    this.isOnlyTitle = false,
     this.trailing,
   });
 
   final Widget? leading;
   final String title;
   final bool showTitle;
+
+  /// Whether the page has no large title. Then this one is read aloud.
+  final bool isOnlyTitle;
   final Widget? trailing;
 
   @override
@@ -38,18 +42,22 @@ class NavBar extends StatelessWidget {
               // stops right next to one. So the gap is the title's own padding.
               middleSpacing: 0,
               leading: leading == null ? null : side(leading!),
-              // The large title on the page is the one that is read aloud.
+              // Otherwise the large title on the page is read aloud.
               middle: ExcludeSemantics(
+                excluding: !isOnlyTitle,
                 child: AnimatedOpacity(
                   opacity: showTitle ? 1 : 0,
                   duration: const Duration(milliseconds: 200),
                   child: Padding(
                     padding: const EdgeInsets.symmetric(horizontal: Space.s8),
-                    child: Text(
-                      title,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: AppText.headline,
+                    child: Semantics(
+                      header: true,
+                      child: Text(
+                        title,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: AppText.headline,
+                      ),
                     ),
                   ),
                 ),

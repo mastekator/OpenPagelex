@@ -99,11 +99,11 @@ void main() {
 
     test('keep their photos, cropped and not, after a restart', () async {
       final id = await newDraft(2);
-      expect(await photos.prepare(id), isTrue);
+      expect(await photos.prepare(id), isEmpty);
       final [first, second] = photos.of(id);
       expect(
         await photos.crop(first, const Rect.fromLTRB(0, 0, 1, .5)),
-        isTrue,
+        isNull,
       );
 
       final reopened = reopen();
@@ -123,7 +123,7 @@ void main() {
       await reopened.restore();
       expect(half.existsSync(), isFalse);
       expect(photo.isReady, isFalse);
-      expect(await reopened.prepare(id), isTrue);
+      expect(await reopened.prepare(id), isEmpty);
       expect(photo.isReady, isTrue);
     });
 
@@ -142,10 +142,32 @@ void main() {
       final errors = <Object>[];
       final report = FlutterError.onError;
       FlutterError.onError = (details) => errors.add(details.exception);
-      expect(await photos.prepare(id), isFalse);
+      expect(await photos.prepare(id), {PhotoProblem.cannotOpen});
       FlutterError.onError = report;
       expect(errors, hasLength(1));
       expect(photos.of(id).single.isReady, isTrue);
+    });
+
+    test('lose nothing when the phone has no space', () async {
+      final id = await newDraft(1);
+      await photos.prepare(id);
+      final ready = photos.of(id).single;
+      final before = ready.file.readAsBytesSync();
+      picker.pictures.addAll([testPicture(), testPicture()]);
+      await photos.pick(ImageSource.gallery, draftId: id);
+
+      fillDisk();
+      expect(await photos.prepare(id), {PhotoProblem.noSpace});
+      expect(
+        await photos.crop(ready, const Rect.fromLTRB(0, 0, 1, .5)),
+        PhotoProblem.noSpace,
+      );
+      expect(photos.of(id), hasLength(3));
+      expect(ready.file.readAsBytesSync(), before);
+
+      IOOverrides.global = null;
+      expect(await photos.prepare(id), isEmpty);
+      expect(photos.of(id).every((p) => p.isReady), isTrue);
     });
 
     test('a photo deleted during its preparation stays deleted', () async {
@@ -153,7 +175,7 @@ void main() {
       final photo = photos.of(id).single;
       final done = photos.prepare(id);
       photos.delete(photo);
-      expect(await done, isTrue);
+      expect(await done, isEmpty);
       expect(Directory('${folder.path}/$id').listSync(), isEmpty);
       // The next one is not mistaken for it.
       picker.pictures.add(testPicture());
