@@ -259,3 +259,38 @@ ol{padding-inline-start:1.3em}ol li{margin-top:var(--s2)}
 [data-still] .op.good{animation:none}
 .phone [tabindex="-1"]:focus{outline:none}
 [data-sounds][aria-checked=false]{border-bottom:0}[data-sounds][aria-checked=false]+[role=radiogroup]{display:none}[data-tone][aria-checked=false]>svg{visibility:hidden}
+
+/* ---------- ink inside the controls: flow.js paints, here only the old picture steps aside ---------- */
+:root{--gloss:rgb(255 255 255/.34)}[data-theme=dark]{--gloss:rgb(255 255 255/.5)}
+.seg{--pill:var(--surf)}[data-theme=dark] .seg{--pill:var(--ink)}
+canvas.flow{position:absolute;pointer-events:none}
+.bar{position:relative}.bar:has(.flow){overflow:visible}.bar:not([data-wait]):has(.flow){background:none}.bar:has(.flow)>i{visibility:hidden}.bar[data-wait]{border-radius:99px}
+.wet{position:relative}.wet.busy::before{display:none}.spin i.wet{animation:none;border-color:transparent;position:relative}
+.sw.wet{box-shadow:none!important;background:none!important}.sw.wet::after{display:none}
+.seg.wet,.tabs.wet{isolation:isolate}.seg.wet>.flow,.tabs.wet>.flow{z-index:-1}.seg.wet .on,.tabs.wet .on svg{background:none!important}
+.spill{position:relative;isolation:isolate;overflow:hidden;background:var(--surf)!important}.spill>.flow{z-index:-1}
+.brim{position:relative;height:0;z-index:1}
+.op.good svg path,.op.bad svg path,.ink0 svg.ti path{stroke-dasharray:36}
+/* Reduce Motion: the ink lies still and slowly changes its brightness, like the ring always did */
+[data-still] .bar[data-wait] .flow{animation:calm95 1.6s ease-in-out infinite}@keyframes calm95{50%{opacity:.62}}
+[data-still] .wet.busy .flow,[data-still] .spin i.wet .flow{animation:breathe 1.6s ease-in-out infinite}
+@media (prefers-reduced-motion:no-preference){.op.good svg path,.op.bad svg path,.ink0 svg.ti path{animation:line .34s ease-out backwards}.tabs.wet .on svg{animation:tint .26s}.seg.wet .on{animation:tint .2s}}
+[data-still] svg path{animation:none!important}
+@keyframes line{from{stroke-dashoffset:36}to{stroke-dashoffset:0}}@keyframes tint{from{color:var(--ink)}}
+/* which buttons give way under the finger: wall = outline, low = the darker bottom */
+.btn{--btn-low:5px;--btn-wall:0px;--btn-ring:transparent}.work .btn.p{--btn-low:4px}
+.btn.s{--btn-face:var(--surf);--btn-lip:var(--track)}[data-theme=dark] .btn.s{--btn-wall:2px;--btn-ring:var(--edge)}.work .btn.s{--btn-lip:var(--surf);--btn-low:0px;--btn-wall:1.5px;--btn-ring:var(--line)}
+.op,.say{position:relative;isolation:isolate}.op{--btn-face:var(--surf);--btn-lip:var(--line);--btn-ring:var(--line);--btn-wall:2px;--btn-low:4px}.say{--btn-face:var(--link);--btn-lip:var(--link);--btn-low:0px;--btn-wall:0px}
+.op.liquid,.say.liquid{background:none!important;border-color:transparent!important;transform:none!important}.btn.liquid{transform:none!important}
+/* ---------- OPL-95: choosing a bar, the table ---------- */
+.kind{display:flex;flex-direction:column;align-items:stretch;gap:var(--s1);width:100%;padding:var(--s3) var(--s4) var(--s4)}.kind+.kind{margin-top:var(--s2)}.kind .kh{display:flex;justify-content:space-between;align-items:center;gap:var(--s2);min-height:1.5em}.kind .ti{color:var(--link)}.kind[aria-checked=false] .ti{visibility:hidden}.kind[aria-checked=true]{box-shadow:inset 0 0 0 3px var(--link)}
+.kind .kb{display:flex;align-items:center;min-height:28px;margin-top:var(--s1)}.kind .bar{flex:1;display:block}.kind .bar .wait{display:block}.kind .sub{overflow-wrap:anywhere}
+.lab .tip{min-height:3.2em;color:var(--pt)}.lab a{color:var(--pt)}.states .opts2{margin:14px 0 0}.states .cues{margin:14px 0 8px}.lab.states .cues button[aria-pressed=true]{font-weight:600}
+.page95{display:block;max-width:1080px;margin:0 auto;padding:32px 20px 64px;font:400 16px/1.45 var(--ui);color:var(--pt)}.page95 h1{font:700 28px/1.2 var(--ui)}.page95 h2{font:700 20px/1.3 var(--ui);margin:32px 0 8px}.page95 p{max-width:68ch;margin-top:8px;overflow-wrap:anywhere}.page95 ol{max-width:72ch}
+.page95 table{border-collapse:collapse;width:100%}.page95 th,.page95 td{text-align:start;vertical-align:top;padding:10px 12px 10px 0;border-bottom:1px solid var(--pb)}.page95 thead th{font-weight:600;color:var(--pt2);font-size:14px}.page95 tbody th{font-weight:600;width:26%}.page95 small{display:block;font:400 14px/1.35 var(--ui);color:var(--pt2)}.page95 a{color:var(--pt)}.two95 th{width:40%!important}
+@media (max-width:760px){.page95 thead{display:none}.page95 tr{display:block;padding:12px 0;border-bottom:1px solid var(--pb)}.page95 th,.page95 td{display:block;width:auto!important;border:0;padding:2px 0}.page95 td[data-h]::before{content:attr(data-h) ": ";color:var(--pt2)}}
+@media (max-width:860px){.lab.states{display:block;overflow:visible}.lab.states .cues{margin:0;padding:4px 12px;overflow-x:auto}.lab.states .opts2{margin:0}.lab.states p{display:none}.lab.states .tip{display:block;min-height:0;margin:2px 12px 4px;font-size:13px;line-height:1.3}.bench:has(.states) .phone{height:max(480px,calc(100svh - 160px))}}
+/* on a dark card the tube is a hollow, otherwise its empty part is lost */
+[data-theme=dark] :is(.grp,.les) .bar{--track:var(--bg)}
+.states .cues h3{flex:1 0 100%;margin:8px 0 -2px}.states .cues h3:first-child{margin-top:0}
+.sheet::before{transform:translateY(calc(var(--b,0px)*-.6))}

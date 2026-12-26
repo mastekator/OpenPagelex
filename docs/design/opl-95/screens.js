@@ -1,4 +1,4 @@
-// The viewer panel writes these: ?screen=<id> &view=all (gallery) | new (gallery of OPL-92) | motion (motion lab) &os=android|android3 (three buttons) &theme=light|dark &lang=en &scale=1.5|3.1 (Dynamic Type) &w=320 (narrow phone)
+// The viewer panel writes these: ?screen=<id> &view=all (gallery) | new (gallery of OPL-95) | table (what flows and what does not) | motion (motion lab) &os=android|android3 (three buttons) &theme=light|dark &lang=en &scale=1.5|3.1 (Dynamic Type) &w=320 (narrow phone)
 let q = new URLSearchParams(location.search); const ru = q.get('lang') !== 'en';
 const T = (en, r) => ru ? r : en;
 const OS = q.get('os') || '', DEV = (ios, android) => OS ? android : ios; // one design, only system words and system bars differ
@@ -63,10 +63,23 @@ const PROV = 'Google Gemini', REC = ['gemini-helium','gemini-3.8-flash'], VREC =
 // a model picked in the prototype stays picked while the tab is open; galleries always show the defaults
 const picked = (k, d) => !q.get('view') && sessionStorage.getItem(k) || d;
 let MODEL = picked('m', REC[0]), VMODEL = picked('vm', VREC[0]);
+// the waiting tube. variant: a key of Flow.WAIT; 'now' is the bar the app has today
+const VAR = () => sessionStorage.getItem('wait') || 'thick';
+const waitBar = (label, c = '', v = Flow.on ? VAR() : 'now') => `<div class="bar ${c}" role="progressbar" aria-label="${label}"${v === 'now' ? ' data-old' : ` data-wait="${v}"`}><i class="wait"></i></div>`;
 const cancel = to => nb(T('Cancel','Отмена'), to);
 const less = matchMedia('(prefers-reduced-motion:reduce)');
 const S = [];
 const add = (g, id, name, f) => S.push({g, id, name, f});
+
+/* ---------- OPL-95: the waiting tube, three kinds of ink beside the bar of today. Only for choosing, not a screen of the app ---------- */
+const FL = T('Fluid controls','Текучие элементы');
+const KINDS = [['now',T('Now','Сейчас'),T('A solid piece runs back and forth.','Твёрдая плашка ездит туда-сюда.')],
+  ['calm',T('A. Calm','А. Спокойная'),T('As thin as now, flows slowly.','Тонкая, как сейчас, течёт медленно.')],
+  ['thick',T('B. Thick','Б. Густая'),T('Our pick: you see the ink climb the wall and leave a trail.','Наш совет: видно, как чернила поднимаются у стенки и оставляют след.')],
+  ['wide',T('C. Sweeping','В. Размашистая'),T('Tall and fast. Fun, but it distracts.','Высокая и быстрая. Веселее, но отвлекает.')]];
+add(FL,'bars','Waiting bar: today and three kinds of ink', () => page({work:1, large:T('Waiting bar','Полоса ожидания'),
+  body:`<p class="sub end2">${T('The colour is new too: blue, like the main blot.','Цвет тоже новый: синий, как главная клякса.')}</p><div role="radiogroup" aria-label="${T('Waiting bar','Полоса ожидания')}">${KINDS.map(([v, n, d]) => `<button class="grp kind" role="radio" data-kind="${v}" aria-checked="${v === (Flow.on ? VAR() : 'now')}"><span class="kh"><span class="hl">${n}</span>${I('ok','ti')}</span><span class="sub">${d}</span><span class="kb">${waitBar(n, '', v)}</span></button>`).join('')}</div>`,
+  foot:B('p',T('See it on the screen','Показать на экране'),'reading')}));
 
 /* ---------- First run ---------- */
 const langs = [['Bahasa Indonesia','id'],['Deutsch','de'],['English','en'],['Español','es'],['Français','fr'],['ქართული','ka'],['日本語','ja'],['العربية','ar'],['Türkçe','tr']];
@@ -152,7 +165,7 @@ const LG = `<h2>${T('Languages','Языки')}</h2><p>Bahasa Indonesia → Ру�
 const send = over => page({work:1, title:T('What the AI will get','Что уйдёт в ИИ'), over, body:sendBody(`<h2>${T('3 photos','3 фото')}</h2><div class="thumbs">${[0,1,2].map(paper).join('')}</div>${LG}<h2>${T('Instructions','Инструкция')}</h2><p>${T('Find the words and phrases, translate them and suggest a lesson name.','Найти слова и выражения, перевести их и предложить название параграфа.')}</p>`), foot:sendFoot('reading','photos')});
 add(PH,'ai-first','One-time AI notice', () => send(sheet(`<p class="t">${T('Before your first photo','Перед первой отправкой')}</p><p class="gap2">${T('The provider will receive photos of your textbook pages and may keep them under its own rules.','Провайдер получит фото страниц учебника и может хранить их по своим правилам.')}</p><p class="gap2">${T('You will see what is being sent every time.','Каждый раз перед отправкой вы увидите, что именно уходит.')}</p><div class="gap">${note('w0','warn',FREE)}</div><div class="gap">${B('p',T('Got it','Понятно'),'send')}</div>`)));
 add(PH,'send','What will be sent', () => send());
-add(PH,'reading','Recognition in progress', () => page({work:1, body:`<div class="mid0"><div class="thumbs" style="justify-content:center">${[0,1,2].map(paper).join('')}</div><p class="t gap6">${T('Finding words in 3 photos','Ищем слова на 3 фото')}</p><p class="sub">${T('This can take a minute. If you leave, the photos stay in the draft.','Это может занять минуту. Если выйти, фото останутся в черновике.')}</p><div class="bar gap6" role="progressbar" aria-label="${T('Finding words','Ищем слова')}"><i class="wait"></i></div></div>`, foot:B('q',T('Cancel','Отмена'),'photos')}));
+add(PH,'reading','Recognition in progress', () => page({work:1, body:`<div class="mid0"><div class="thumbs" style="justify-content:center">${[0,1,2].map(paper).join('')}</div><p class="t gap6">${T('Finding words in 3 photos','Ищем слова на 3 фото')}</p><p class="sub">${T('This can take a minute. If you leave, the photos stay in the draft.','Это может занять минуту. Если выйти, фото останутся в черновике.')}</p>${waitBar(T('Finding words','Ищем слова'),'gap6')}</div>`, foot:B('q',T('Cancel','Отмена'),'photos')}));
 const tag = (k, ic, s) => `<span class="tagline ${k}">${I(ic)}${s}</span>`;
 const check = (top='', over) => page({work:1, over, left:nb(T('Close','Закрыть'),'check-leave'), title:T('Check the words','Проверьте слова'),
   body:top+field(T('Lesson name','Название параграфа'),L3)+`<div class="row2 gap" style="align-items:center"><span class="g hl" style="flex:1">${W.length > 40 ? T('52 words','52 слова') : T('18 words','18 слов')}</span>${nb(T('2 to check','Проверить 2'),'check-word',1)}</div><div class="grp">${wrow(W[0])}${wrow(W[6],{tag:tag('warn','warn',T('AI is not sure','ИИ не уверен'))})}${wrow(W[4],{c:'off0',tag:tag('','book',T('Already in “Lesson 1”','Уже есть в «Урок 1»')),end:`<button class="ib" role="switch" aria-checked="false" aria-label="${T('Add anyway','Всё равно добавить')}"><i class="sw"></i></button>`})}${wrow(W[1])}${wrow(W[2])}${wrow(W[3])}${W.slice(7).map(w => wrow(w)).join('')}</div>${B('q',T('Add a word','Добавить слово'),'word-edit','plus')}`, foot:B('p',W.length > 40 ? T('Save 51 words','Сохранить 51 слово') : T('Save 17 words','Сохранить 17 слов'),'lesson')});
@@ -202,7 +215,7 @@ const judge = (right, typed) => { const a = norm(right), b = norm(typed); return
 /* ---------- Review ---------- */
 const RV='Review';
 const esc = s => s.replace(/[&<>"]/g, c => `&#${c.charCodeAt()};`);
-const bar = (n, m, to) => `<div class="nav run">${IB('x',T('End session','Закончить'),to)}<div class="bar" role="progressbar" aria-label="${T('Progress','Прогресс')}" aria-valuenow="${n}" aria-valuemax="${m}"><i style="width:${n/m*100}%"></i></div><span class="cnt">${T(`${n} of ${m}`,`${n} из ${m}`)}</span></div>`;
+const bar = (n, m, to, done) => `<div class="nav run">${IB('x',T('End session','Закончить'),to)}<div class="bar" role="progressbar" aria-label="${T('Progress','Прогресс')}" aria-valuenow="${n}" aria-valuemax="${m}"><i style="width:${(Flow.on && !done ? n - 1 : n)/m*100}%"></i></div><span class="cnt">${T(`${n} of ${m}`,`${n} из ${m}`)}</span></div>`;
 const fit = s => s.length > 45 ? ' l' : s.length > 14 ? ' m' : '';
 const big = (s, html) => `<p class="wx${fit(s)}" dir="auto">${html || s}</p>`;
 const WAVE = `<svg class="wave" viewBox="0 0 786 26" preserveAspectRatio="none" aria-hidden="true"><path d="M0 27V8C30 0 60 0 95 12S165 26 205 12 290 2 320 12 370 20 393 8C423 0 453 0 488 12S558 26 598 12 683 2 713 12 763 20 786 8V27Z"/></svg>`;
@@ -227,7 +240,7 @@ const choice = (d, r, count = 4) => {
     return r ? `<div class="op ${k}">${t}</div>` : `<button class="op"${go(`${id}-${i === D.right ? 'ok' : 'bad'}`)}>${t}</button>`;
   };
   const skip = r === 'skip', n = skip && VO.n;
-  return page({bar:bar(D.n, 24, skip ? 'today-deferred' : 'today-half'), tone:skip ? 'idk' : r,
+  return page({bar:bar(D.n, 24, skip ? 'today-deferred' : 'today-half', r), tone:skip ? 'idk' : r,
     body:bubble(r === 'good' ? r : '', D.hint, D.body(w, r), D.end ? D.end(w, r) : '') + `<div class="opts${list.some(i => D.opt(W[i]).length > 24 || D.opt(W[i]).split(' ').some(x => x.length > 14)) ? ' long' : ''}">${list.map(o).join('')}</div>${r ? '' : `<div class="peek">${blob('blot','')}</div>`}`,
     res:skip ? panel_('idk', n ? T(`${n} cards for later`,`Отложим ${n} ${plural(n,'карточку','карточки','карточек')}`) : T('Let’s keep it for later','Отложим это слово'), `<p>${n ? T('These words can’t be played right now. You’ll hear them in your next review.','Эти слова сейчас не озвучить. Спросим их на слух в следующем повторении.') : T('This word can’t be played right now. You’ll hear it in your next review.','Это слово сейчас не озвучить. Спросим его на слух в следующем повторении.')}</p><p class="sub">${T('This is not a mistake.','Это не ошибка.')}</p>`) : r && panel_(r, TITLES[r], (r === 'good' ? '' : `<p>${T('This word will come back in this session.','Слово ещё вернётся в этом повторении.')}</p>`) + (D.show ? wordLine(w) : '') + TR(w[1]) + NOTES(d === 'q')),
     foot:r ? nextB(D.next) : B('s',T('I don’t know','Не знаю'),`${id}-idk`)});
@@ -277,7 +290,7 @@ const typing = (key, r, typed = '') => {
     body:body + (r === 'syn' ? `<div class="gap" role="status">${note('','ok',T(`<b>${SYN}</b> is also correct, but another word is needed here. Try again.`,`<b>${SYN}</b> — тоже верно, но здесь нужно другое слово. Попробуйте ещё раз.`))}</div>` : '') + `<label class="field"><span>${T('Your answer','Ваш ответ')}</span><input class="w" data-typed value="${esc(typed)}" lang="id" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" placeholder="${T('Word or phrase','Слово или фраза')}"></label>`,
     foot:`<div class="row2">${B('s',T('I don’t know','Не знаю'),`${key}-idk`)}<button class="btn ${typed ? 'p' : 'off'}" data-check="${key}"${typed ? '' : ' disabled'}>${T('Check','Проверить')}</button></div>`});
   const mine = shown ? `<div class="op typed ${tone}"><span><small>${T('You typed','Вы ввели')}</small><span class="w" dir="auto">${s && s.kind === 'extra' ? hit(shown, s.t, s.gap) : esc(shown)}</span></span></div>` : '';
-  return page({bar:bar(K.n, K.m, K.exit), tone, body:body + mine,
+  return page({bar:bar(K.n, K.m, K.exit, 1), tone, body:body + mine,
     res:panel_(tone, r === 'typo' ? T('Correct, with a typo','Верно, но есть опечатка') : TITLES[r], (s ? `<p>${why(s)}</p>` : r === 'bad' ? `<p>${T('Correct spelling:','Правильно пишется так:')}</p>` : '') + wordLine(w, s && s.kind !== 'extra' ? hit(w[0], s.r, s.gap) : '') + TR(w[1]) + NOTES() + (K.back && (r === 'bad' || r === 'idk') ? `<p class="sub">${K.back}</p>` : ''), r === 'typo'),
     foot:nextB(K.next)});
 };
@@ -324,9 +337,9 @@ add(EX,'dict-none','Dictation: no word could be played', () => page({title:T('Di
 
 /* ---------- Texts ---------- */
 const TX='AI texts';
-add(TX,'text-new','Length', () => page({work:1, left:cancel('lesson-texts'), title:T('New text','Новый текст'), body:`<p>${T('The AI will write a text using the words from this lesson.','ИИ напишет текст со словами этого параграфа.')}</p><h2>${T('Length','Длина')}</h2><div role="radiogroup"><button class="opt sel" role="radio" aria-checked="true"><span class="g">${two(T('Short','Короткий'),T('About 80 words','Около 80 слов'))}</span>${I('ok','ti')}</button><button class="opt" role="radio" aria-checked="false"><span class="g">${two(T('Medium','Средний'),T('About 200 words','Около 200 слов'))}</span></button></div>`, foot:B('p',T('Next','Дальше'),'text-send')}));
+add(TX,'text-new','Length', () => page({work:1, left:cancel('lesson-texts'), title:T('New text','Новый текст'), body:`<p>${T('The AI will write a text using the words from this lesson.','ИИ напишет текст со словами этого параграфа.')}</p><h2>${T('Length','Длина')}</h2><div role="radiogroup"><button class="opt sel" role="radio" data-opt aria-checked="true"><span class="g">${two(T('Short','Короткий'),T('About 80 words','Около 80 слов'))}</span>${I('ok','ti')}</button><button class="opt" role="radio" data-opt aria-checked="false"><span class="g">${two(T('Medium','Средний'),T('About 200 words','Около 200 слов'))}</span></button></div>`, foot:B('p',T('Next','Дальше'),'text-send')}));
 add(TX,'text-send','What will be sent', () => page({work:1, title:T('What the AI will get','Что уйдёт в ИИ'), body:sendBody(`<h2>${T('17 words with translations','17 слов с переводом')}</h2><div class="grp">${W.slice(0,5).map(w=>`<div class="li" style="min-height:44px;padding:8px 0"><span class="g w">${w[0]}</span><span class="v">${w[1].RU}</span></div>`).join('')}</div>${B('q',T('Show all 17','Показать все 17'))}<h2 style="margin-top:8px">${T('Languages and length','Языки и длина')}</h2><p>Bahasa Indonesia → Русский, ${T('short','короткий')}</p>`), foot:sendFoot('text-writing','lesson-texts')}));
-add(TX,'text-writing','Writing', () => page({body:empty(T('Writing a text','Пишем текст'),T('This can take a minute.','Это может занять минуту.')).replace(/<\/div>$/, `<div class="bar gap6" role="progressbar" aria-label="${T('Writing a text','Пишем текст')}"><i class="wait"></i></div></div>`), foot:B('q',T('Cancel','Отмена'),'lesson-texts')}));
+add(TX,'text-writing','Writing', () => page({body:empty(T('Writing a text','Пишем текст'),T('This can take a minute.','Это может занять минуту.')).replace(/<\/div>$/, `${waitBar(T('Writing a text','Пишем текст'),'gap6')}</div>`), foot:B('q',T('Cancel','Отмена'),'lesson-texts')}));
 const m = (w, on) => `<mark class="${on?'on':''}" role="button" tabindex="0"${go('text-word')}>${w}</mark>`;
 const story = on => `<p class="read">Pagi ini ${m(W[5][0])} gelap. Rina ${m(W[3][0])} bangun dan lupa membawa ${m(W[0][0],on)}. Ia ${m(W[2][0])} ke pasar dengan sepeda. Di jalan, ${m(W[1][0])} turun dan Rina ${m(W[6][0])}. Seorang nenek membuka ${m(W[4][0])} dan memanggilnya. “Masuk dulu,” kata nenek itu. Mereka minum teh sampai ${m(W[1][0])} berhenti.</p>`;
 const text = (o={}) => page({work:1, left:back(T('Texts','Тексты'),o.saved?'lesson-texts':'text-leave'), right:SAY(T('text','текст')), over:o.over, body:`<h1 class="wl" style="margin-bottom:8px">${TITLE}</h1><p class="sub" style="margin-bottom:16px">${T('12 of 17 words used','Использовано 12 из 17 слов')}</p>${story(o.on)}${o.tr?`<div class="gap6" style="padding-top:16px"><p>Этим утром небо тёмное. Рина проспала и забыла взять зонт. Она отправилась на рынок на велосипеде. По дороге пошёл дождь, и Рина промокла. Бабушка открыла окно и позвала её. «Зайди сначала», — сказала она. Они пили чай, пока дождь не закончился.</p></div>`:''}`,
@@ -568,31 +581,47 @@ for (const id of ['lesson','check']) add('Edge data: 52 words', `long-${id}`, S.
 /* ---------- runtime ---------- */
 const root = document.documentElement, dark = matchMedia('(prefers-color-scheme:dark)');
 const paint = () => root.dataset.theme = q.get('theme') || (dark.matches ? 'dark' : 'light');
-paint(); dark.onchange = () => { paint(); Ink.recolor(); };
+paint(); dark.onchange = () => { paint(); Ink.recolor(); Flow.recolor(); };
+Flow.on = sessionStorage.getItem('flow') !== '';
 root.lang = ru ? 'ru' : 'en';
 root.style.fontSize = 17 * (+q.get('scale') || 1) + 'px';
 if (q.get('w')) root.dataset.w = q.get('w');
-const fresh = q.get('view') === 'new', all = fresh || q.get('view') === 'all', lab = q.get('view') === 'motion';
-const find = () => S.find(s => s.id === q.get('screen')) || S.find(s => s.id === 'dl');
+const fresh = q.get('view') === 'new', all = fresh || q.get('view') === 'all', lab = q.get('view') === 'motion', tab95 = q.get('view') === 'table';
+const find = () => S.find(s => s.id === q.get('screen')) || S.find(s => s.id === 'bars');
 let one = find();
 const url = o => { const n = new URLSearchParams(q); n.delete('typed'); for (const k in o) o[k] ? n.set(k, o[k]) : n.delete(k); return '?' + n; };
 const pick = (label, key, opts) => `<div role="group" aria-label="${label}">${opts.map(([v, t]) => `<a href="${url({[key]:v})}" data-key="${key}" data-v="${v}"${(q.get(key) || '') === v ? ' aria-current="true"' : ''}>${t}</a>`).join('')}</div>`;
-// what OPL-92 added or changed. The panel beside the phone opens the same screens by name
-const STATES = [
-  [T('Lesson','Параграф'),[['dl',T('Start here: works live','Начать здесь: всё живое')],['dl-other',T('Another one is downloading','Скачивается другой')],['dl-gone',T('All recorded, no button','Всё записано, кнопки нет')],['dl-1',T('1 word','1 слово')],['dl-200',T('200 words','200 слов')]]],
-  [T('Confirmation','Подтверждение'),[['dl-ask',T('First time','Первый раз')],['dl-ask-more',T('Before Continue','Перед «Продолжить»')]]],
-  [T('Progress','Ход'),[['dl-run',T('Downloading','Скачивание')],['dl-wait',T('A minute of waiting','Минута ожидания')]]],
-  [T('Stopped','Остановка'),[['dl-stop-limit',T('Limit','Лимит')],['dl-stop-net',T('No internet','Нет сети')],['dl-stop-key',T('Key','Ключ')],['dl-stop-model',T('Model','Модель')],['dl-stop-none',T('No answer','Нет ответа')],['dl-stop-space',T('No space','Нет места')]]],
-  [T('Result','Итог'),[['dl-done',T('Everything','Скачано всё')],['dl-part',T('Not everything','Не всё')]]],
-  [T('One word again','Слово заново'),[['re',T('The action','Действие')],['re-wait',T('Waiting','Ожидание')],['re-ok',T('Ready','Готово')],['re-net',T('Failed','Сбой')]]],
-  [T('New texts','Новые тексты'),[['voice-consent',T('Consent','Согласие')],['voice-on',T('Voice settings','Настройки голоса')]]]
+// every control that flows: a button opens its screen and plays it once, then the phone is free to press. [button, what to do by hand, screen, script]
+const DEMOS = [
+  [T('Compare the bars','Сравнить полосы'), T('Four bars side by side. Tap one to choose it.','Четыре полосы рядом. Коснитесь, чтобы выбрать.'), 'bars'],
+  [T('Finding words','Ищем слова'), T('The chosen bar in its place.','Выбранная полоса на своём месте.'), 'reading'],
+  [T('Writing a text','Пишем текст'), T('The same bar beside the blots.','Та же полоса рядом с кляксами.'), 'text-writing'],
+  [T('Waiting for the voice','Ждём голос'), T('A drop runs round the ring.','Капля бежит по кольцу.'), 'listen-wait'],
+  [T('Voice in the question','Голос в вопросе'), T('The same ring, small.','То же кольцо, маленькое.'), 'review-wait'],
+  [T('Download of audio','Скачивание озвучки'), T('Runs live for 20 seconds. The edge stretches towards the next words.','Идёт само 20 секунд. Край тянется к следующим словам.'), 'dl', () => [() => { job = {from:7, t0:Date.now()}; nav({screen:'dl'}, {script:1}); }]],
+  [T('Correct answer','Верный ответ'), T('Ink runs along the bar at the top, colour spreads from the finger. Answer by hand and press Next.','Чернила пробегают по полосе вверху, цвет растекается от пальца. Ответьте сами и нажмите «Дальше».'), 'review-q', () => [900, pressIt('.op:nth-child(2)'), 170, () => Ink.release(), 50, to('review-ok')]],
+  [T('Mistake','Ошибка'), T('Two colours: pink under the finger, green on the right answer.','Два цвета: розовый под пальцем, зелёный на верном ответе.'), 'review-q', () => [900, pressIt('.op:nth-child(1)'), 170, () => Ink.release(), 50, to('review-bad')]],
+  [T('Big buttons','Большие кнопки'), T('Press and hold “Review” and “Exercises”.','Нажмите и подержите «Повторять» и «Упражнения».'), 'lesson', () => [800, pressIt('.btn.p'), 420, () => Ink.release(), 700, pressIt('.btn.s'), 420, () => Ink.release()]],
+  [T('Words / Texts','Слова / Тексты'), T('Tap the tabs.','Нажимайте на вкладки.'), 'lesson', () => [800, to('lesson-texts'), 1300, to('lesson')]],
+  [T('Bottom menu','Нижнее меню'), T('Tap the sections below.','Нажимайте на разделы внизу.'), 'today', () => [900, to('lessons'), 1100, to('settings'), 1300, to('today')]],
+  [T('Switch','Переключатель'), T('Tap the switch.','Нажимайте на переключатель.'), 'settings', () => [spotSwitch, 700, flick, 1300, flick]],
+  [T('Panel from below','Панель снизу'), T('Close the panel and open it again with the three dots.','Закройте панель и откройте снова тремя точками.'), 'lesson', () => [600, to('lesson-menu')]],
+  [T('Length of a text','Длина текста'), T('Tap the cards in turn.','Нажимайте на карточки по очереди.'), 'text-new', () => [800, pickOpt(1), 1300, pickOpt(0)]]
 ];
-const statesPanel = () => `<aside class="lab states"><h2>${T('What to look at','Что посмотреть')}</h2><p>${T('Start with the first button and press on the phone. Here a download takes 20 seconds, in the app several minutes.','Начните с первой кнопки и нажимайте на телефоне. Здесь скачивание идёт 20 секунд, в приложении — несколько минут.')}</p>${STATES.map(([t, l]) => `<h3>${t}</h3><div class="cues">${l.map(([id, n]) => `<button data-state${go(id)} aria-pressed="${one.id === id}">${n}</button>`).join('')}</div>`).join('')}</aside>`;
-const NEW = S.filter(s => s.g === DL).map(s => s.id).concat('lessons','voice-consent','voice-on');
+const PACKS = {0:T('Waiting and progress','Ожидание и ход'), 6:T('Answers and buttons','Ответы и кнопки'), 9:T('From place to place','Переходы'), 12:T('Small things','Мелочи')};
+let demoAt = -1;
+const spotSwitch = () => document.querySelector('.phone [data-calm]').scrollIntoView({block:'center'});
+const flick = () => { const b = document.querySelector('.phone [data-calm]'); b.setAttribute('aria-checked', b.getAttribute('aria-checked') !== 'true'); Flow.wake(); };
+const choose = b => { const was = b.parentElement.querySelector('.sel'); if (was === b) return; was.classList.remove('sel'); was.setAttribute('aria-checked', false); const tick = was.querySelector('.ti'); tick.classList.add('ti'); b.append(tick); b.classList.add('sel'); b.setAttribute('aria-checked', true); b.classList.toggle('ink0', Flow.on); Flow.spill(b); };
+const pickOpt = i => () => { const b = document.querySelectorAll('.phone [data-opt]')[i], r = b.getBoundingClientRect(); Flow.touch(r.left + r.width * .3, r.top + r.height / 2); choose(b); };
+const statesPanel = () => `<aside class="lab states"><h2>${T('What to look at','Что посмотреть')}</h2><p>${T('Start with the bars, choose one, then go down the list. A button plays the control once, then press on the phone yourself.','Начните с полос, выберите одну и идите по списку. Кнопка показывает элемент один раз, дальше нажимайте на телефоне сами.')}</p>
+  <div class="opts2"><div role="group" aria-label="${T('Before and after','Было и стало')}"><button data-flow="" aria-pressed="${!Flow.on}">${T('Before','Было')}</button><button data-flow="1" aria-pressed="${Flow.on}">${T('After','Стало')}</button></div><button data-slow aria-pressed="false">${T('4× slower','В 4 раза медленнее')}</button><button data-still aria-pressed="${Ink.still}">${T('Reduce Motion','Уменьшить движение')}</button><button data-lean aria-pressed="false">${T('Tilt moves the ink (an extra idea)','Наклон двигает чернила (отдельная идея)')}</button></div>
+  <div class="cues" role="group" aria-label="${T('Controls','Элементы')}">${DEMOS.map(([n], i) => `${PACKS[i] ? `<h3>${PACKS[i]}</h3>` : ''}<button data-demo="${i}" aria-pressed="${one.id === DEMOS[i][2] && !i}">${n}</button>`).join('')}</div><p class="tip" role="status"></p><p><a href="${url({view:'table'})}">${T('Table: what flows and what does not','Таблица: что течёт, а что не трогаем')}</a></p></aside>`;
+const NEW = [...new Set(DEMOS.map(d => d[2]).concat('review-ok','review-bad','dl-run','lesson-texts','lesson-menu','re-wait','send','type-ok'))];
 const LIST = fresh ? S.filter(s => NEW.includes(s.id)) : S;
 const steps = [['today',T('All ahead','Всё впереди')],['today-half',T('Half','Половина')],['today-few',T('Almost done','Почти всё')],['today-done',T('Done','Готово')]];
 const group = (label, list) => `<div role="group" aria-label="${label}">${list.map(([id, t]) => `<a href="${url({view:lab ? 'motion' : '', screen:id})}" data-step="${id}"${!all && one.id === id ? ' aria-current="true"' : ''}>${t}</a>`).join('')}</div>`;
-const viewer = () => `${pick(T('Screens','Экраны'),'view',[['',T('One screen','Один экран')],['new',T('New ones','Новые')],['all',T('All screens','Все экраны')],['motion',T('Motion','Анимации')]])}${pick(T('Theme','Тема'),'theme',[['','System'],['light','Light'],['dark','Dark']])}${pick(T('Language','Язык'),'lang',[['','RU'],['en','EN']])}${pick(T('Phone','Телефон'),'os',[['','iPhone'],['android','Android'],['android3',T('Android, 3 buttons','Android, 3 кнопки')]])}${all || !lab && one.g !== TD ? '' : `<div><button data-tilt></button></div>`}${pick(T('Text size','Размер шрифта'),'scale',[['',T('Regular text','Обычный шрифт')],['1.5',T('Large text','Крупный шрифт')],['3.1',T('Largest','Самый крупный')]])}${pick(T('Width','Ширина'),'w',[['','393'],['320','320']])}${lab || one.g === TD ? group(T('Blot on Today','Клякса на «Сегодня»'),steps) : ''}`;
+const viewer = () => `${pick(T('Screens','Экраны'),'view',[['',T('One screen','Один экран')],['new',T('New ones','Новые')],['all',T('All screens','Все экраны')],['table',T('Table','Таблица')],['motion',T('Motion','Анимации')]])}${pick(T('Theme','Тема'),'theme',[['','System'],['light','Light'],['dark','Dark']])}${pick(T('Language','Язык'),'lang',[['','RU'],['en','EN']])}${pick(T('Phone','Телефон'),'os',[['','iPhone'],['android','Android'],['android3',T('Android, 3 buttons','Android, 3 кнопки')]])}${all || tab95 || !lab && one.g !== TD ? '' : `<div><button data-tilt></button></div>`}${pick(T('Text size','Размер шрифта'),'scale',[['',T('Regular text','Обычный шрифт')],['1.5',T('Large text','Крупный шрифт')],['3.1',T('Largest','Самый крупный')]])}${pick(T('Width','Ширина'),'w',[['','393'],['320','320']])}${lab || one.g === TD ? group(T('Blot on Today','Клякса на «Сегодня»'),steps) : ''}`;
 const render = () => { const typed = q.get('typed'), key = one.id.split('-')[0]; if (!typed || !TY[key]) return one.f(); const v = judge(W[4][0], typed); return typing(key, {ok:'good', synonym:'syn'}[v] || v, v === 'synonym' ? '' : typed); };
 // bars get their material once something scrolls under them; a long answer opens with the panel in view
 const bars = root => root.querySelectorAll('.scroll').forEach(c => {
@@ -646,10 +675,11 @@ const open_ = (phone, launch) => {
 };
 // A new screen without reloading the page: the characters stay alive and flow into their new places
 const show = (o = {}) => {
-  const old = document.querySelector('body .phone'), was = one, leftBy = old && old.isConnected ? Ink.leave(old) : null, res = old && old.querySelector('.res'), box = old && old.getBoundingClientRect(), tone = res && {top:res.getBoundingClientRect().top - box.top, css:getComputedStyle(res).backgroundColor, wave:WAVE};
-  one = find(); document.querySelector('.viewer').innerHTML = viewer(); tiltButton(); document.querySelectorAll('[data-state]').forEach(b => b.setAttribute('aria-pressed', b.dataset.go === one.id));
+  Flow.leave(); const old = document.querySelector('body .phone'), had = old && old.querySelector('.sheet'), was = one, leftBy = old && old.isConnected ? Ink.leave(old) : null, res = old && old.querySelector('.res'), box = old && old.getBoundingClientRect(), tone = res && {top:res.getBoundingClientRect().top - box.top, css:getComputedStyle(res).backgroundColor, wave:WAVE};
+  one = find(); document.querySelector('.viewer').innerHTML = viewer(); tiltButton(); marks();
   const t = document.createElement('template'); t.innerHTML = render(); const phone = t.content.firstElementChild; old.replaceWith(phone); bars(phone);
   const play = !phone.matches('.work'), same = was.id.split('-')[0] === one.id.split('-')[0];
+  Flow.enter(phone, {fresh:o.cut ? 0 : had ? 'same' : 1}); if (o.launch || one.id === was.id) Flow.wake();
   open_(phone, o.launch);
   // focus: the result, or the start of the new screen; the viewer keeps its own button
   const spot = o.step ? document.querySelector(`[data-step="${o.step}"]`) : phone.querySelector('.res h2, [data-typed]') || phone.querySelector('h1, .wx, .bub p'); if (spot && !o.script) { if (!spot.matches('a,input')) spot.tabIndex = -1; spot.focus({preventScroll:true}); }
@@ -662,6 +692,8 @@ const show = (o = {}) => {
   if (panel) { move(panel, [{transform:'translateY(56px)'}, {transform:'none'}], 420); move(panel.querySelector('.wave'), [{transform:'translateX(-50%)'}, {transform:'none'}], 1100); }
   else if (play && !same) phone.querySelectorAll('.bub,.opts,.field').forEach((n, i) => move(n, [{transform:`translate(${i ? 0 : 18}px,${i ? 22 : 0}px)`, opacity:.2}, {transform:'none', opacity:1}], 300 + i * 60));
 };
+// before: the panel only slides up, as in the app today
+const marks = () => document.querySelectorAll('[data-demo]').forEach((b, i) => { const on = demoAt < 0 ? DEMOS[i][2] === one.id && DEMOS.findIndex(d => d[2] === one.id) === i : demoAt === i; b.setAttribute('aria-pressed', on); if (on) document.querySelector('.tip').textContent = DEMOS[i][1]; });
 const nav = (o, how = {}) => { history[how.script ? 'replaceState' : 'pushState'](null, '', url({view:lab ? 'motion' : '', ...o})); q = new URLSearchParams(location.search); show(how); };
 
 /* ---------- motion lab ---------- */
@@ -669,7 +701,7 @@ let run = 0; // a new button cancels the script of the previous one
 const wait = ms => new Promise(r => setTimeout(r, ms / Ink.rate));
 const script = async list => { const me = demo = ++run; for (const x of list) { if (me !== run) return; if (typeof x === 'number') await wait(x); else x(); } if (me === run) { demo = -1; Ink.letGo(); } };
 const cut = (screen, before = 1) => () => { shown = before; nav({screen}, {cut:1, script:1}); }, to = screen => () => nav({screen}, {script:1});
-const pressIt = sel => () => { const b = document.querySelector('.phone ' + sel), r = b.getBoundingClientRect(); Ink.press(b, r.left + r.width * .35, r.top + r.height * .5); };
+const pressIt = sel => () => { const b = document.querySelector('.phone ' + sel), r = b.getBoundingClientRect(); Flow.touch(r.left + r.width * .35, r.top + r.height * .5); Ink.press(b, r.left + r.width * .35, r.top + r.height * .5); };
 /* ---------- tilt: the mouse on a computer, the sensor on a phone. The app needs no permission and no button ---------- */
 const mouse = matchMedia('(hover:hover) and (pointer:fine)').matches, HOLD = 45; // degrees, the usual way to hold a phone
 let tilt = sessionStorage.getItem('tilt') ?? (mouse && lab ? 'on' : ''), demo = -1; // tilt: '' | on | no (the browser gave no sensor). demo: a scene of the lab moves the phone
@@ -714,29 +746,35 @@ const labPanel = () => `<aside class="lab"><h2>${T('Motion','Анимации')}
   <p class="meter" aria-live="off"></p></aside>`;
 const meter = () => { const m = document.querySelector('.meter'), s = Ink.stats(), f = v => v.toFixed(2).replace('.', ru ? ',' : '.'); m.textContent = T(`App work per frame, without the graphics chip: ${f(s.avg)} ms on average, 95% under ${f(s.p95)} ms, the longest is ${f(s.max)} ms. The limit for 120 fps is 8 ms. This screen shows ${Math.round(s.fps)} fps.`, `Работа программы на один кадр, без видеочипа: в среднем ${f(s.avg)} мс, 95% кадров быстрее ${f(s.p95)} мс, самый долгий ${f(s.max)} мс. Предел для 120 кадров в секунду — 8 мс. Этот экран показывает ${Math.round(s.fps)} кадров в секунду.`); };
 
+// a gallery draws the controls of a screen when it comes near
+const near = new IntersectionObserver(l => l.forEach(e => { if (e.isIntersecting) { near.unobserve(e.target); Flow.enter(e.target, {still:1}); } }), {rootMargin:'300px'});
 const soundState = () => document.querySelectorAll('.phone [data-tone]').forEach(b => b.setAttribute('aria-checked', b.dataset.tone === Sound.set));
 
 Ink.still = less.matches || own(); less.onchange = () => calm(less.matches || own());
 // switching in the middle of a movement: everything goes to its final state at once
-function calm(on) { anims.forEach(a => a.finish()); document.querySelectorAll('.num,.late1').forEach(n => n.style.opacity = ''); Ink.still = on; root.toggleAttribute('data-still', on); const b = document.querySelector('button[data-still]'); if (b) b.setAttribute('aria-pressed', on); tiltButton(); }
+// the page has to read it before a screen is drawn, so the choice lives in the tab
+const setFlow = v => { Flow.on = v; sessionStorage.setItem('flow', v ? 1 : ''); document.querySelectorAll('[data-flow]').forEach(b => b.setAttribute('aria-pressed', !!b.dataset.flow === v)); };
+// an extra idea, off by default: the ink of the waiting tube listens to the tilt
+const lean95 = async b => { const v = !Flow.tilt; if (v) await tiltOn(); else tiltOff(); Flow.tilt = Ink.listens = v && tilt === 'on'; b.setAttribute('aria-pressed', Flow.tilt); if (Flow.tilt && !document.querySelector('.phone [data-wait]')) nav({screen:'reading'}); };
+function calm(on) { anims.forEach(a => a.finish()); document.querySelectorAll('.num,.late1').forEach(n => n.style.opacity = ''); Ink.still = on; root.toggleAttribute('data-still', on); Flow.wake(); const b = document.querySelector('button[data-still]'); if (b) b.setAttribute('aria-pressed', on); tiltButton(); }
 root.toggleAttribute('data-still', Ink.still);
-document.body.innerHTML = `<nav class="viewer" aria-label="${T('Prototype viewer','Просмотр прототипа')}">${viewer()}</nav>` + (all ? `<div class="gal">${LIST.map((s,i)=>`${i&&LIST[i-1].g===s.g?'':`<h2>${s.g}</h2>`}<figure id="${s.id}"><figcaption><a href="${url({view:'',screen:s.id})}">${s.name}</a> <span>${s.id}</span></figcaption>${s.f()}</figure>`).join('')}</div>` : lab ? `<div class="bench">${render()}${labPanel()}</div>` : `<div class="bench">${render()}${statesPanel()}</div>`);
+document.body.innerHTML = `<nav class="viewer" aria-label="${T('Prototype viewer','Просмотр прототипа')}">${viewer()}</nav>` + (all ? `<div class="gal">${LIST.map((s,i)=>`${i&&LIST[i-1].g===s.g?'':`<h2>${s.g}</h2>`}<figure id="${s.id}"><figcaption><a href="${url({view:'',screen:s.id})}">${s.name}</a> <span>${s.id}</span></figcaption>${s.f()}</figure>`).join('')}</div>` : tab95 ? '<main class="page95"></main>' : lab ? `<div class="bench">${render()}${labPanel()}</div>` : `<div class="bench">${render()}${statesPanel()}</div>`);
 soundState();
 bars(document);
-if (all) { Ink.gallery(document); if (q.get('screen')) document.getElementById(one.id).scrollIntoView(); }
-else { // drops flow together when the app starts, not when the viewer panel reloads the page
+if (tab95) { /* table.js fills the page */ } else if (all) { Ink.gallery(document); document.fonts.ready.then(() => document.querySelectorAll('.gal .phone').forEach(p => near.observe(p))); if (q.get('screen')) document.getElementById(one.id).scrollIntoView(); }
+else { Flow.enter(document.querySelector('.phone')); document.fonts.ready.then(() => { Flow.leave(); document.querySelectorAll('.phone canvas.flow').forEach(c => c.remove()); Flow.enter(document.querySelector('.phone')); }); // drops flow together when the app starts, not when the viewer panel reloads the page
   const quiet = sessionStorage.getItem('quiet'); sessionStorage.removeItem('quiet'); if (DAY[one.id]) shown = share(one.id);
   open_(document.querySelector('.phone'), DAY[one.id] && !quiet && !Ink.still);
   onpopstate = () => { ++run; q = new URLSearchParams(location.search); show({cut:1}); };
 }
-tiltButton(); if (!all) { addEventListener('pointermove', overMouse); document.documentElement.addEventListener('pointerleave', () => { if (mouse && tilt === 'on' && demo !== run) Ink.hold(HOLD, 0); }); if (tilt && !mouse) tiltOn(); }
+tiltButton(); if (!all && !tab95) marks(); if (!all && !tab95) { addEventListener('pointermove', overMouse); document.documentElement.addEventListener('pointerleave', () => { if (mouse && tilt === 'on' && demo !== run) Ink.hold(HOLD, 0); }); if (tilt && !mouse) tiltOn(); }
 if (lab) setInterval(meter, 1000);
 // the card changes in place, so the list does not jump; only the end draws the whole screen, because of the blot
 if (!all) setInterval(() => {
   const slot = document.querySelector('.phone [data-dl]'); if (!job || job.end || one.id !== 'dl' || !slot) return;
   const s = jobAt(); if (s.n >= N4) return show({script:1, cut:1});
-  const kind = s.left ? 'wait' : 'run'; if (slot.dataset.kind !== kind) { slot.dataset.kind = kind; slot.querySelector('[data-live]').innerHTML = s.left ? inWait(s.n, N4, s.left) : inRun(s.n, N4); }
-  const [full, now] = slot.querySelectorAll('.bar i'), left = slot.querySelector('[data-left]'); full.style.width = s.n / N4 * 100 + '%'; now.style.width = Math.min(STEP, N4 - s.n) / N4 * 100 + '%';
+  const kind = s.left ? 'wait' : 'run'; if (slot.dataset.kind !== kind) { slot.dataset.kind = kind; slot.querySelector('[data-live]').innerHTML = s.left ? inWait(s.n, N4, s.left) : inRun(s.n, N4); Flow.leave(); Flow.enter(document.querySelector('.phone')); }
+  const [full, now] = slot.querySelectorAll('.bar i'), left = slot.querySelector('[data-left]'); full.style.width = s.n / N4 * 100 + '%'; now.style.width = Math.min(STEP, N4 - s.n) / N4 * 100 + '%'; Flow.wake();
   slot.querySelector('.bar').setAttribute('aria-valuenow', s.n); slot.querySelector('.bar').setAttribute('aria-valuetext', ofAll(s.n, N4)); slot.querySelector('[data-n]').textContent = ofAll(s.n, N4) + '.'; if (left) left.textContent = clock(s.left);
 }, 200);
 
@@ -745,7 +783,7 @@ document.addEventListener('input', e => {
   const sh = e.target.closest('.sheet'); if (sh) sh.dataset.edited = 1; if (!e.target.matches('[data-typed]')) return; const b = e.target.closest('.phone').querySelector('[data-check]'), on = !!e.target.value.trim(); b.disabled = !on; b.classList.toggle('p', on); b.classList.toggle('off', !on); });
 document.addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === ' ') && e.target.matches('mark[data-go]')) { e.preventDefault(); return e.target.click(); } if (e.key === 'Enter' && e.target.matches('[data-typed]')) e.target.closest('.phone').querySelector('[data-check]').click(); });
 document.addEventListener('pointerdown', e => {
-  if (all) return; const b = e.target.closest('.phone:not(.work) .btn.p'), c = e.target.closest('.main,.char');
+  if (all) return; Flow.touch(e.clientX, e.clientY); const b = e.target.closest(Flow.on ? '.phone :is(.btn.p,.btn.s,button.op,.say)' : '.phone:not(.work) .btn.p'), c = e.target.closest('.main,.char');
   if (b) Ink.press(b, e.clientX, e.clientY); else if (c) Ink.poke(c.matches('.char') ? c : c.querySelector('.char'), e.clientX, e.clientY);
 });
 for (const n of ['pointerup','pointercancel']) document.addEventListener(n, () => Ink.release());
@@ -760,11 +798,15 @@ document.addEventListener('click', e => {
     }
     return;
   }
+  if (e.target.closest('.phone')) demoAt = -1;
   if (e.target.closest('[data-tilt]')) return void (tilt === 'on' ? tiltOff() : tiltOn());
   const loud = e.target.closest('[data-sounds]'); // turning sounds on plays one at once
-  if (loud) { Sound.on = loud.getAttribute('aria-checked') !== 'true'; loud.setAttribute('aria-checked', Sound.on); Sound.scene(Sound.on ? 'good' : ''); return soundState(); }
+  if (loud) { Sound.on = loud.getAttribute('aria-checked') !== 'true'; loud.setAttribute('aria-checked', Sound.on); Flow.wake(); Sound.scene(Sound.on ? 'good' : ''); return soundState(); }
   const tone = e.target.closest('[data-tone]'); // the choice is heard at once, the chosen one too
-  if (tone) { Sound.set = tone.dataset.tone; Sound.scene('good'); return soundState(); }
+  if (tone) { document.querySelectorAll('.ink0').forEach(x => x.classList.remove('ink0')); if (Flow.on && tone.getAttribute('aria-checked') !== 'true') tone.classList.add('ink0'); Sound.set = tone.dataset.tone; Sound.scene('good'); return soundState(); }
+  const card95 = e.target.closest('[data-opt]'); if (card95) return choose(card95);
+  const kind = e.target.closest('[data-kind]');
+  if (kind) { if (kind.dataset.kind !== 'now') sessionStorage.setItem('wait', kind.dataset.kind); setFlow(kind.dataset.kind !== 'now'); return void kind.parentElement.querySelectorAll('[data-kind]').forEach(b => b.setAttribute('aria-checked', b === kind)); }
   const voice = e.target.closest('[data-say]'); if (voice && !all) return Sound.speak(voice.dataset.say);
   const calmer = e.target.closest('[data-calm]');
   if (calmer) { const on = calmer.getAttribute('aria-checked') !== 'true'; calmer.setAttribute('aria-checked', on); sessionStorage.setItem('calm', on ? 1 : ''); return calm(on || less.matches); }
@@ -776,14 +818,17 @@ document.addEventListener('click', e => {
   if (l) {
     if (l.dataset.lab) { Ink.reset(); if (innerWidth <= 860) document.querySelector('.bench').scrollIntoView(); return void script(LAB[l.dataset.lab][1]); }
     if (l.dataset.rate) { Ink.rate = +l.dataset.rate; anims.forEach(a => a.playbackRate = Ink.rate); document.querySelectorAll('[data-rate]').forEach(b => b.setAttribute('aria-pressed', b === l)); return; }
+    if (l.dataset.demo) { const [, , screen, play] = DEMOS[demoAt = +l.dataset.demo]; job = null; have = 7; shown = 1; if (innerWidth <= 860) document.querySelector('.bench').scrollIntoView(); return void script([() => nav({screen}, {cut:1}), ...(play ? play() : [])]); }
+    if (l.dataset.flow != null) { setFlow(!!l.dataset.flow); return show({script:1, cut:1}); }
+    if (l.matches('[data-slow]')) { Ink.rate = Ink.rate === 1 ? .25 : 1; anims.forEach(a => a.playbackRate = Ink.rate); return l.setAttribute('aria-pressed', Ink.rate !== 1); }
+    if (l.matches('[data-lean]')) return void lean95(l);
     ++run; return calm(!Ink.still);
   }
   const c = e.target.closest('[data-check]');
   if (c) return all ? document.getElementById(c.dataset.check + '-typo').scrollIntoView({behavior:'smooth'}) : (++run, nav({screen:c.dataset.check + '-q', typed:c.closest('.phone').querySelector('[data-typed]').value}));
   const b = e.target.closest('[data-go]'); if (!b) return;
   if (!all) { // the live download
-    if (b.matches('[data-state]')) { job = null; have = 7; }
-    if (b.matches('[data-dl-cancel]')) { have = job ? jobAt().n : 42; job = null; }
+        if (b.matches('[data-dl-cancel]')) { have = job ? jobAt().n : 42; job = null; }
     if (b.dataset.go === 'dl-gone') { job = null; have = N4; }
     if (b.dataset.dlStart) { job = {from:+b.dataset.dlStart, t0:Date.now()}; return nav({screen:'dl'}); }
   }

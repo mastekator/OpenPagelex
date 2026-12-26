@@ -203,7 +203,7 @@ const Ink = (() => {
       const R1 = rad('TopRight'), R2 = rad('BottomLeft');
       corner('TopLeft', 0, 0, Math.PI); pts.next = [w - R1[0], 0]; side([0, -1]); corner('TopRight', w, 0, -Math.PI / 2); corner('BottomRight', w, h, 0); pts.next = [R2[0], h]; side([0, 1]); corner('BottomLeft', 0, h, Math.PI / 2);
       this.b = pts; const n = pts.length; this.e = new Float64Array(n); this.v = new Float64Array(n); this.X = new Float64Array(n); this.Y = new Float64Array(n); this.p = this.pv = 0; this.f = new Float64Array(n);
-      const g = v => s.getPropertyValue(v).trim(); this.col = {face:g('--btn-face'), lip:g('--btn-lip')};
+      const g = v => s.getPropertyValue(v).trim(); this.col = {face:g('--btn-face'), lip:g('--btn-lip'), ring:g('--btn-ring')}; const px = v => parseFloat(g(v)) || 0; this.wall = px('--btn-wall'); this.lipH = px('--btn-low'); this.rim = btn.matches('.btn.p') && !btn.closest('.work');
       btn.prepend(c); btn.classList.add('liquid'); this.label = [...btn.childNodes].filter(x => x !== c);
     }
     press(x, y) { this.down = 1; let sum = 0; this.b.forEach((b, i) => sum += this.f[i] = bell(Math.hypot(b[0] - x, b[1] - y), 52)); sum /= this.b.length; this.b.forEach((b, i) => { this.f[i] = -3600 * (this.f[i] - sum) + 700; }); }
@@ -211,9 +211,9 @@ const Ink = (() => {
     step(dt) { spring(this, 'p', 'pv', this.down ? 1 : 0, SPRING.press, dt); ringStep(this.e, this.v, SPRING.skin, dt, i => this.down ? this.f[i] : 0); }
     get busy() { let m = 0; for (let i = 0; i < this.e.length; i++) m = Math.max(m, Math.abs(this.e[i]) + Math.abs(this.v[i]) * .02); return this.down || m > .15 || Math.abs(this.p) > .02; }
     paint() {
-      const c = this.c, lip = 5 * (1 - .75 * clampTo(this.p, 0, 1.2)), drop = 4 * this.p; c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, this.canvas.width, this.canvas.height); c.setTransform(this.d, 0, 0, this.d, this.pad * this.d, this.pad * this.d);
-      const layer = (top, bottom, color) => { this.b.forEach((b, i) => { const e = clampTo(this.e[i], -12, 12); this.X[i] = b[0] + b[2] * e; this.Y[i] = b[1] + b[3] * e + (b[3] < 0 ? -b[3] * (drop + top) : -b[3] * bottom); }); trace(c, this.X, this.Y); c.fillStyle = color; c.fill(); };
-      layer(0, 0, this.col.lip); layer(0, lip, this.col.face); if (this.btn.classList.contains('p') && !this.btn.closest('.good,.bad,.idk')) { c.globalAlpha = .38; layer(0, lip, '#fff'); c.globalAlpha = 1; layer(4, lip, this.col.face); }
+      const c = this.c, lip = this.lipH * (1 - .75 * clampTo(this.p, 0, 1.2)), drop = 4 * this.p; c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, this.canvas.width, this.canvas.height); c.setTransform(this.d, 0, 0, this.d, this.pad * this.d, this.pad * this.d);
+      const wall = this.wall, layer = (top, bottom, color, inside = 0) => { this.b.forEach((b, i) => { const e = clampTo(this.e[i], -12, 12); this.X[i] = b[0] + b[2] * (e - inside); this.Y[i] = b[1] + b[3] * (e - inside) + (b[3] < 0 ? -b[3] * (drop + top) : -b[3] * bottom); }); trace(c, this.X, this.Y); c.fillStyle = color; c.fill(); };
+      if (wall) layer(0, 0, this.col.ring); layer(0, 0, this.col.lip, wall); layer(0, lip, this.col.face, wall); if (this.rim && !this.btn.closest('.good,.bad,.idk')) { c.globalAlpha = .38; layer(0, lip, '#fff'); c.globalAlpha = 1; layer(4, lip, this.col.face); }
     }
     end() { this.canvas.remove(); this.btn.classList.remove('liquid'); }
   }
@@ -230,7 +230,7 @@ const Ink = (() => {
     for (const b of shown) { const busy = !still && b.busy; if (busy || b.hot || (!still && now - b.drawn >= 1000 / IDLE.fps - 2)) { b.paint(); b.drawn = now; b.hot = 0; worked = 1; } }
     if (skin) { for (let i = 0; i < n; i++) skin.step(STEP); skin.paint(); worked = 1; if (!skin.busy) { skin.end(); skin = null; } }
     if (worked) { cost.push(performance.now() - t0); if (cost.length > 240) cost.shift(); }
-    if ((shown.length && !still) || skin) raf = requestAnimationFrame(tick); else last = 0;
+    if ((shown.length && !still) || skin || (held && Ink.listens && !still)) raf = requestAnimationFrame(tick); else last = 0;
   };
   addEventListener('resize', () => { live.forEach(b => { if (b.slot.offsetWidth !== b.px) { b.mount(b.slot); b.hot = 1; } room(b, b.slot.closest('.phone')); }); wake(); });
   document.addEventListener('visibilitychange', () => { if (document.hidden) { cancelAnimationFrame(raf); raf = 0; } else wake(); }); // stops in the background, goes on from the same shape
@@ -247,17 +247,17 @@ const Ink = (() => {
   const rectIn = (el, box) => { const a = el.getBoundingClientRect(), b = box.getBoundingClientRect(); return {x:a.left - b.left + a.width / 2, y:a.top - b.top + a.height / 2}; };
 
   return {
-    SPRING, IDLE, TILT, POSE, day,
+    SPRING, IDLE, TILT, POSE, day, listens:false,
     // how the phone is held, degrees as in DeviceOrientationEvent: beta 0 flat, 90 upright; gamma to the right. The first sample is the zero
-    hold(beta, gamma) { if (still || beta == null) return; const b = beta * Math.PI / 180, g = gamma * Math.PI / 180; held = [Math.cos(b) * Math.sin(g), Math.sin(b), -Math.cos(b) * Math.cos(g)]; if (!zero) { zero = [...held]; grav = [...held]; anchor = [...held]; calmFor = 0; } },
-    get held() { return !!held; }, letGo() { held = zero = null; },
+    hold(beta, gamma) { if (still || beta == null) return; const b = beta * Math.PI / 180, g = gamma * Math.PI / 180; held = [Math.cos(b) * Math.sin(g), Math.sin(b), -Math.cos(b) * Math.cos(g)]; if (!zero) { zero = [...held]; grav = [...held]; anchor = [...held]; calmFor = 0; } if (Ink.listens) wake(); },
+    get held() { return !!held; }, get aim() { return aimX; }, letGo() { held = zero = null; },
     get rate() { return rate; }, set rate(v) { rate = v; },
     get still() { return still; }, set still(v) { still = v; live.forEach(b => { b.size = 1; b.set(poseOf(b.slot)); b.satellites(joyful(b.slot)); b.settle(); b.level(); }); held = zero = null; wake(); },
     stats() { const s = [...cost].sort((a, b) => a - b), g = [...gaps].sort((a, b) => a - b), at = (l, q) => l.length ? l[Math.min(l.length - 1, Math.floor(l.length * q))] : 0; return {avg:s.reduce((a, b) => a + b, 0) / (s.length || 1), p95:at(s, .95), max:at(s, 1), fps:g.length ? 1000 / at(g, .5) : 0}; },
     reset() { cost.length = gaps.length = 0; },
     recolor() { live.forEach(b => { b.colors(); b.hot = 1; }); stills.forEach(b => { b.colors(); b.paint(); }); wake(); },
     // remember where everyone is on the old screen, before it goes away
-    leave(phone) { live.forEach(b => { const p = rectIn(b.slot, phone); b.was = {x:p.x + b.x, y:p.y + b.y, px:b.px}; }); if (skin) { const c = skin.canvas, a = c.getBoundingClientRect(), b = phone.getBoundingClientRect(); skin.ghost = {c, x:a.left - b.left, y:a.top - b.top}; } const g = skin && skin.ghost; skin = null; return g; },
+    leave(phone) { live.forEach(b => { const p = rectIn(b.slot, phone); b.was = {x:p.x + b.x, y:p.y + b.y, px:b.px}; }); if (skin && skin.btn.matches('.btn')) { const c = skin.canvas, a = c.getBoundingClientRect(), b = phone.getBoundingClientRect(); skin.ghost = {c, x:a.left - b.left, y:a.top - b.top}; } const g = skin && skin.ghost; skin = null; return g; },
     // put the characters into the slots of the new screen. A character that was already on screen flows there from where it is
     enter(phone, plan = () => {}) {
       share = phone.querySelector('.ask,.res') ? TILT.ask : 1; seen.disconnect(); const slots = [...phone.querySelectorAll('.char')], next = [];
