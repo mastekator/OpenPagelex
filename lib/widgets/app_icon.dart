@@ -10,11 +10,12 @@ class AppIcon extends StatelessWidget {
   final String name;
   final Color color;
 
+  static double sizeOf(BuildContext context) =>
+      MediaQuery.textScalerOf(context).clamp(maxScaleFactor: 1.6).scale(25);
+
   @override
   Widget build(BuildContext context) {
-    final size = MediaQuery.textScalerOf(context)
-        .clamp(maxScaleFactor: 1.6)
-        .scale(25);
+    final size = sizeOf(context);
     return SvgPicture.asset(
       'assets/icons/$name.svg',
       width: size,

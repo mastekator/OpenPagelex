@@ -120,7 +120,7 @@ class AppRow extends StatelessWidget {
     this.subtitle,
     this.value,
     this.icon,
-    this.trailing,
+    this.actions = const [],
     this.selected,
     this.toggled,
     this.strong = false,
@@ -133,10 +133,13 @@ class AppRow extends StatelessWidget {
   /// Current value on the right, at most half of the row; with very large text or when
   /// it would split a word of the title it moves under the title.
   final String? value;
+
+  /// Moves above the texts with very large text or when it would split a word of them.
   final String? icon;
 
-  /// Replaces the arrow that a tappable row has by default.
-  final Widget? trailing;
+  /// Buttons [Sizes.touch] wide. They replace the arrow that a tappable row has by default
+  /// and move under the texts when [icon] moves above; the arrow is then left out.
+  final List<Widget> actions;
 
   /// For a list of choices: the current one has a check mark, the others have nothing.
   final bool? selected;
@@ -150,26 +153,11 @@ class AppRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final c = AppTheme.of(context);
     final row = Container(
       constraints: const BoxConstraints(minHeight: Sizes.row),
       padding: const EdgeInsets.symmetric(vertical: Space.s12),
-      child: Row(
-        spacing: Space.s12,
-        children: [
-          if (icon case final icon?) AppIcon(icon, color: c.link),
-          Expanded(
-            child: LayoutBuilder(
-              builder: (context, box) => _texts(context, box.maxWidth),
-            ),
-          ),
-          if (trailing case final trailing?)
-            trailing
-          else if (selected ?? false)
-            AppIcon('ok', color: c.link)
-          else if (selected == null && toggled == null && onTap != null)
-            AppIcon('chevron_right', color: c.ink2),
-        ],
+      child: LayoutBuilder(
+        builder: (context, box) => _content(context, box.maxWidth),
       ),
     );
     return onTap == null
@@ -182,14 +170,38 @@ class AppRow extends StatelessWidget {
           );
   }
 
-  Widget _texts(BuildContext context, double width) {
-    final sub = AppText.sub.copyWith(color: AppTheme.of(context).ink2);
+  Widget _content(BuildContext context, double width) {
+    final c = AppTheme.of(context);
+    final sub = AppText.sub.copyWith(color: c.ink2);
+    final subtitle = this.subtitle;
     final titleStyle = strong || subtitle != null
         ? AppText.headline
         : AppText.body;
     final value = this.value;
+    final icon = this.icon == null ? null : AppIcon(this.icon!, color: c.link);
     final toggle = toggled == null ? null : AppSwitch(toggled!);
-    // Room taken from the title by what stands on the right.
+    final buttons = actions.isEmpty
+        ? null
+        : Row(mainAxisSize: MainAxisSize.min, children: actions);
+    final hasCheck = buttons == null && (selected ?? false);
+    final hasArrow =
+        buttons == null && selected == null && toggle == null && onTap != null;
+
+    final isLarge = MediaQuery.textScalerOf(context).scale(1) > 1.6;
+    final titleWord = measureText(context, title, titleStyle).word;
+    final word = max(
+      titleWord,
+      subtitle == null ? 0.0 : measureText(context, subtitle, sub).word,
+    );
+    final iconRoom = AppIcon.sizeOf(context) + Space.s12;
+    if (hasCheck) width -= iconRoom;
+    // Room taken from the texts by what gives way to them.
+    final sides =
+        (icon == null ? 0 : iconRoom) +
+        (hasArrow ? iconRoom : 0) +
+        (buttons == null ? 0 : actions.length * Sizes.touch + Space.s12);
+    final isStacked = sides > 0 && (isLarge || word + sides > width);
+    if (!isStacked) width -= sides;
     final aside = toggle != null
         ? Sizes.toggle.width
         : value != null
@@ -197,22 +209,30 @@ class AppRow extends StatelessWidget {
         : null;
     final below =
         aside != null &&
-        (MediaQuery.textScalerOf(context).scale(1) > 1.6 ||
-            measureText(context, title, titleStyle).word + Space.s12 + aside >
-                width);
+        (isLarge || isStacked || titleWord + Space.s12 + aside > width);
+
     return Row(
       spacing: Space.s12,
       children: [
+        if (icon != null && !isStacked) icon,
         Expanded(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
+              if (icon != null && isStacked) ...[
+                icon,
+                const SizedBox(height: Space.s12),
+              ],
               Text(title, style: titleStyle),
-              if (subtitle case final subtitle?) Text(subtitle, style: sub),
+              if (subtitle != null) Text(subtitle, style: sub),
               if (value != null && below) Text(value, style: sub),
               if (toggle != null && below) ...[
                 const SizedBox(height: Space.s12),
                 toggle,
+              ],
+              if (buttons != null && isStacked) ...[
+                const SizedBox(height: Space.s12),
+                buttons,
               ],
             ],
           ),
@@ -223,6 +243,9 @@ class AppRow extends StatelessWidget {
             child: Text(value, textAlign: TextAlign.end, style: sub),
           ),
         if (toggle != null && !below) toggle,
+        if (buttons != null && !isStacked) buttons,
+        if (hasCheck) AppIcon('ok', color: c.link),
+        if (hasArrow && !isStacked) AppIcon('chevron_right', color: c.ink2),
       ],
     );
   }

@@ -3,8 +3,12 @@ import 'dart:ui' show GestureSettings;
 import 'package:flutter/widgets.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:openpagelex/data/models.dart';
+import 'package:openpagelex/screens/language_settings.dart';
+import 'package:openpagelex/theme/theme.dart';
 import 'package:openpagelex/widgets/app_icon.dart';
 import 'package:openpagelex/widgets/language_list.dart';
+import 'package:openpagelex/widgets/nav_bar.dart';
 import 'package:openpagelex/widgets/row_group.dart';
 
 import '../helpers.dart';
@@ -147,6 +151,95 @@ void main() {
         await t.pumpAndSettle();
         expect(codes(t), hints);
       });
+    });
+  }
+
+  for (final (scale, stacked) in [(1.0, false), (1.6, false), (1.7, true)]) {
+    testWidgets('the buttons give way to the words, x$scale', (t) async {
+      final store = readyStore(hints: ['yy', 'zz-Aaaa']);
+      await pumpApp(
+        t,
+        width: 430,
+        height: 900,
+        textScale: scale,
+        store: store,
+        home: const HintLanguagesScreen(),
+      );
+      final row = t.getRect(
+        find.descendant(
+          of: find.byKey(const ValueKey('zz-Aaaa')),
+          matching: find.byType(AppRow),
+        ),
+      );
+      final text = t.getRect(find.text(testLanguages['zz-Aaaa'].label));
+      final bin = t.getRect(
+        find.ancestor(of: icon('bin'), matching: find.byType(NavButton)),
+      );
+      final handle = t.getRect(
+        find.ancestor(
+          of: icon('drag'),
+          matching: find.byType(ReorderableDragStartListener),
+        ),
+      );
+      for (final button in [bin, handle]) {
+        expect(button.width, Sizes.touch);
+        expect(button.height, greaterThanOrEqualTo(Sizes.touch));
+      }
+      expect(handle.left, bin.right);
+      if (stacked) {
+        expect(bin.topLeft, text.bottomLeft + const Offset(0, Space.s12));
+        expect(bin.left, row.left);
+      } else {
+        expect(handle.right, row.right);
+        expect(bin.left, greaterThan(text.left));
+        expect(bin.top, lessThan(text.bottom));
+      }
+
+      final gesture = await drag(t, handle.center, -200, step: 10);
+      expect(
+        t.getSize(
+          find.descendant(
+            of: find.byType(LiftedRow),
+            matching: find.byType(AppRow),
+          ),
+        ),
+        row.size,
+        reason: 'the lifted row looks the same',
+      );
+      await gesture.up();
+      await t.pumpAndSettle();
+      expect(store.hintLanguages, ['zz-Aaaa', 'yy']);
+
+      await tapOn(t, icon('bin'));
+      await tapOn(t, find.text('Remove'));
+      expect(store.hintLanguages, ['yy']);
+    });
+  }
+
+  for (final language in ['en', 'ru']) {
+    testWidgets('no overflow on the narrowest phone, x3, $language', (t) async {
+      final semantics = t.ensureSemantics();
+      await pumpApp(
+        t,
+        textScale: 3,
+        store: readyStore(hints: ['word', 'phrase', 'yy'])
+          ..setSetting(Setting.interfaceLanguage, language),
+        home: const HintLanguagesScreen(),
+      );
+      for (final code in ['word', 'phrase', 'yy']) {
+        await scrollTo(
+          t,
+          find.descendant(
+            of: find.byKey(ValueKey(code)),
+            matching: find.byWidgetPredicate(
+              (w) => w is AppIcon && w.name == 'drag',
+            ),
+          ),
+        );
+        await expectLater(t, meetsGuideline(iOSTapTargetGuideline));
+        await expectLater(t, meetsGuideline(labeledTapTargetGuideline));
+      }
+      semantics.dispose();
     });
   }
 }

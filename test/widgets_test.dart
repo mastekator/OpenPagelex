@@ -11,6 +11,7 @@ import 'package:openpagelex/theme/theme.dart';
 import 'package:openpagelex/widgets/app_button.dart';
 import 'package:openpagelex/widgets/app_card.dart';
 import 'package:openpagelex/widgets/app_field.dart';
+import 'package:openpagelex/widgets/app_icon.dart';
 import 'package:openpagelex/widgets/app_page.dart';
 import 'package:openpagelex/widgets/dialogs.dart';
 import 'package:openpagelex/widgets/glass.dart';
@@ -56,7 +57,7 @@ Widget everything(String text) => TabShell(
                 AppRow(
                   text,
                   subtitle: text,
-                  trailing: NavButton.icon('book', text, onTap: () {}),
+                  actions: [NavButton.icon('book', text, onTap: () {})],
                 ),
               ],
             ),
@@ -243,6 +244,46 @@ void main() {
       });
     }
   });
+
+  // The test font is as wide as it is high, so 17 letters do not fit next to an icon.
+  for (final (title, subtitle, scale, stacked) in [
+    ('Save', null, 1.0, false),
+    ('Save', null, 1.6, false),
+    ('Save', null, 1.7, true),
+    ('Seventeenletterss', null, 1.0, true),
+    ('Save', 'Seventeenletterssandmore', 1.0, true),
+  ]) {
+    testWidgets('the icon and the arrow give way to $title, $subtitle, '
+        'x$scale', (t) async {
+      var taps = 0;
+      await pumpApp(
+        t,
+        width: 393,
+        textScale: scale,
+        home: AppPage(
+          title: 'Page',
+          children: [
+            AppRow(title, subtitle: subtitle, icon: 'up', onTap: () => taps++),
+          ],
+        ),
+      );
+      Finder icon(String name) =>
+          find.byWidgetPredicate((w) => w is AppIcon && w.name == name);
+      final row = t.getRect(find.byType(AppRow));
+      final up = t.getRect(icon('up'));
+      final text = t.getRect(find.text(title));
+      expect(up.left, row.left);
+      if (stacked) {
+        expect(icon('chevron_right'), findsNothing);
+        expect(text.topLeft, up.bottomLeft + const Offset(0, Space.s12));
+      } else {
+        expect(t.getRect(icon('chevron_right')).right, row.right);
+        expect(text.left, up.right + Space.s12);
+      }
+      await t.tapAt(row.centerRight - const Offset(2, 0));
+      expect(taps, 1, reason: 'the whole row is tapped');
+    });
+  }
 
   for (final (width, limit) in [(320.0, 1.7 * 320 / 393), (393.0, 1.7)]) {
     testWidgets('every kind of button limits its text growth, $width pt', (
@@ -461,7 +502,7 @@ void main() {
               const AppRow('Cards', value: '20'),
               AppRow(
                 'Word',
-                trailing: NavButton.icon('book', 'Play', onTap: () {}),
+                actions: [NavButton.icon('book', 'Play', onTap: () {})],
                 onTap: () {},
               ),
             ],

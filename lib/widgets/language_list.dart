@@ -128,21 +128,16 @@ class HintLanguageRows extends StatelessWidget {
                 language.label,
                 subtitle: i == 0 ? l10n.mainHint : null,
                 strong: true,
-                trailing: codes.length == 1
-                    ? null
-                    : Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          NavButton.icon(
-                            'bin',
-                            l10n.removeLanguage(
-                              language.nameIn(l10n.localeName),
-                            ),
-                            onTap: () => onRemove(language),
-                          ),
-                          _DragHandle(i),
-                        ],
-                      ),
+                actions: [
+                  if (codes.length > 1) ...[
+                    NavButton.icon(
+                      'bin',
+                      l10n.removeLanguage(language.nameIn(l10n.localeName)),
+                      onTap: () => onRemove(language),
+                    ),
+                    _DragHandle(i),
+                  ],
+                ],
               ),
             ],
           );
