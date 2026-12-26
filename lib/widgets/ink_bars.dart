@@ -1,0 +1,212 @@
+import 'package:flutter/widgets.dart';
+
+import '../app_scope.dart';
+import '../ink/ink_motion.dart';
+import '../ink/ink_tubes.dart';
+import '../theme/theme.dart';
+
+/// Ink runs to and fro in it, because nobody knows how much is left. With reduced motion it lies in
+/// the middle and changes its brightness.
+class WaitBar extends StatefulWidget {
+  const WaitBar({super.key});
+
+  @override
+  State<WaitBar> createState() => _WaitBarState();
+}
+
+class _WaitBarState extends State<WaitBar> with TickerProviderStateMixin {
+  final _ink = Slosh();
+  late final _clock = InkClock(this, (passed) {
+    _ink.advance(passed);
+    return _ink.busy;
+  });
+  late final _breath = AnimationController(
+    vsync: this,
+    duration: Motion.breathe,
+  );
+  late final _brightness = _breath.drive(
+    Tween(
+      begin: 1.0,
+      end: Motion.dimInk,
+    ).chain(CurveTween(curve: Curves.easeInOut)),
+  );
+  bool? _isStill;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final isStill = AppScope.of(context).reduceMotion;
+    if (isStill == _isStill) return;
+    _isStill = isStill;
+    if (isStill) {
+      _clock.stop();
+      _breath.repeat(reverse: true);
+    } else {
+      _breath.value = 0;
+      _clock.start();
+    }
+  }
+
+  @override
+  void dispose() {
+    _clock.dispose();
+    _breath.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => RepaintBoundary(
+    child: CustomPaint(
+      size: const Size(double.infinity, Sizes.waitBar),
+      painter: _WaitPainter(
+        _ink,
+        AppTheme.of(context),
+        isStill: _isStill!,
+        brightness: _brightness,
+        repaint: Listenable.merge([_clock, _breath]),
+      ),
+    ),
+  );
+}
+
+/// A tube with [done] parts of [of]. When one more is done, a portion of ink runs along the tube and
+/// moves the edge on; when only [of] is another, the edge just goes to its new place.
+class FillBar extends StatefulWidget {
+  const FillBar({
+    super.key,
+    required this.done,
+    required this.of,
+    required this.track,
+  });
+
+  final int done;
+  final int of;
+
+  /// The color of the empty part.
+  final Color track;
+
+  @override
+  State<FillBar> createState() => _FillBarState();
+}
+
+class _FillBarState extends State<FillBar> with SingleTickerProviderStateMixin {
+  late final _ink = Fill(widget.done / widget.of);
+  late final _clock = InkClock(this, (passed) {
+    _ink.advance(passed);
+    return _ink.busy;
+  });
+
+  void _move() {
+    if (AppScope.of(context).reduceMotion) {
+      _clock.stop();
+      _ink.settle();
+    } else if (_ink.busy) {
+      _clock.start();
+    }
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _move();
+  }
+
+  @override
+  void didUpdateWidget(FillBar old) {
+    super.didUpdateWidget(old);
+    if (widget.done == old.done && widget.of == old.of) return;
+    _ink.go(widget.done / widget.of, withPortion: widget.done > old.done);
+    _move();
+  }
+
+  @override
+  void dispose() {
+    _clock.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => RepaintBoundary(
+    child: CustomPaint(
+      size: const Size(double.infinity, Sizes.progress),
+      painter: _FillPainter(
+        _ink,
+        AppTheme.of(context),
+        track: widget.track,
+        repaint: _clock,
+      ),
+    ),
+  );
+}
+
+void _drawInk(
+  Canvas canvas,
+  (Path, Gloss?) ink,
+  AppColors c, {
+  double brightness = 1,
+}) {
+  final (path, gloss) = ink;
+  Color dim(Color color, double by) =>
+      color.withValues(alpha: color.a * by * brightness);
+  canvas.drawPath(path, Paint()..color = dim(c.link, 1));
+  if (gloss == null) return;
+  canvas.drawLine(
+    gloss.from,
+    gloss.to,
+    Paint()
+      ..color = dim(c.gloss, gloss.opacity)
+      ..strokeWidth = gloss.width
+      ..strokeCap = StrokeCap.round,
+  );
+}
+
+class _WaitPainter extends CustomPainter {
+  _WaitPainter(
+    this.ink,
+    this.c, {
+    required this.isStill,
+    required this.brightness,
+    super.repaint,
+  });
+
+  final Slosh ink;
+  final AppColors c;
+  final bool isStill;
+  final Animation<double> brightness;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    if (size.isEmpty) return;
+    ink.fit(size.width);
+    if (isStill) ink.settle();
+    final tube = RRect.fromRectAndRadius(
+      Offset.zero & size,
+      Radius.circular(size.height / 2),
+    );
+    canvas.drawRRect(tube, Paint()..color = c.track);
+    _drawInk(canvas, ink.draw(), c, brightness: brightness.value);
+  }
+
+  @override
+  bool shouldRepaint(_WaitPainter old) => c != old.c || isStill != old.isStill;
+}
+
+class _FillPainter extends CustomPainter {
+  _FillPainter(this.ink, this.c, {required this.track, super.repaint});
+
+  final Fill ink;
+  final AppColors c;
+  final Color track;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    if (size.isEmpty) return;
+    ink.fit(size.width);
+    canvas.drawPath(ink.tube, Paint()..color = track);
+    _drawInk(canvas, ink.draw(), c);
+  }
+
+  /// Also when the ink has gone to its place without the clock.
+  @override
+  bool shouldRepaint(_FillPainter old) => true;
+}

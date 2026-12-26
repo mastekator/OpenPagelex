@@ -14,6 +14,7 @@ import '../widgets/app_button.dart';
 import '../widgets/app_page.dart';
 import '../widgets/app_page_route.dart';
 import '../widgets/dialogs.dart';
+import '../widgets/ink_bars.dart';
 import '../widgets/nav_bar.dart';
 import '../widgets/note.dart';
 import '../widgets/steps.dart';
@@ -305,7 +306,7 @@ class _AiRequestScreenState<T extends Object>
         kind: AppButtonKind.quiet,
         onTap: () => Navigator.maybePop(context),
       ),
-      child: const _WaitingBar(),
+      child: const WaitBar(),
     );
   }
 
@@ -457,60 +458,6 @@ class _StatusPage extends StatelessWidget {
           ],
         ),
       ),
-    );
-  }
-}
-
-/// Runs to and fro, because nobody knows how much is left. Stands still with reduced motion.
-class _WaitingBar extends StatefulWidget {
-  const _WaitingBar();
-
-  @override
-  State<_WaitingBar> createState() => _WaitingBarState();
-}
-
-class _WaitingBarState extends State<_WaitingBar>
-    with SingleTickerProviderStateMixin {
-  late final _run = AnimationController(vsync: this, duration: Motion.wait);
-  late final _place = AlignmentTween(
-    begin: Alignment.centerLeft,
-    end: Alignment.centerRight,
-  ).animate(CurvedAnimation(parent: _run, curve: Curves.easeInOut));
-
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    if (AppScope.of(context).reduceMotion) {
-      _run.value = .5;
-    } else if (!_run.isAnimating) {
-      _run.repeat(reverse: true);
-    }
-  }
-
-  @override
-  void dispose() {
-    _run.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final c = AppTheme.of(context);
-    Widget bar(Color color) => DecoratedBox(
-      decoration: BoxDecoration(
-        color: color,
-        borderRadius: BorderRadius.circular(Radii.mark),
-      ),
-      child: const SizedBox(height: Sizes.waitBar, width: double.infinity),
-    );
-    return Stack(
-      children: [
-        bar(c.track),
-        AlignTransition(
-          alignment: _place,
-          child: FractionallySizedBox(widthFactor: .38, child: bar(c.ink)),
-        ),
-      ],
     );
   }
 }

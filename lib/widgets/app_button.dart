@@ -1,11 +1,10 @@
-import 'dart:async';
 import 'dart:math';
 
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/gestures.dart';
-import 'package:flutter/scheduler.dart';
 
 import '../app_scope.dart';
+import '../ink/ink_motion.dart';
 import '../ink/ink_skin.dart';
 import '../l10n/app_localizations.dart';
 import '../theme/theme.dart';
@@ -52,13 +51,11 @@ class AppButton extends StatefulWidget {
 
 class _AppButtonState extends State<AppButton>
     with SingleTickerProviderStateMixin {
-  late final Ticker _ticker;
-  final _frame = _Frame();
+  late final _clock = InkClock(this, _advance);
   bool _still = false;
 
   /// Null at rest.
   InkSkin? _skin;
-  Duration _last = Duration.zero;
 
   /// The finger that holds the button and where it came down.
   PointerDownEvent? _finger;
@@ -69,12 +66,6 @@ class _AppButtonState extends State<AppButton>
       !widget.busy &&
       widget.onTap != null &&
       !_still;
-
-  @override
-  void initState() {
-    super.initState();
-    _ticker = createTicker(_tick);
-  }
 
   @override
   void didChangeDependencies() {
@@ -93,38 +84,27 @@ class _AppButtonState extends State<AppButton>
   void dispose() {
     // The finger may still be down, and its events go on coming here.
     _calm();
-    _ticker.dispose();
-    _frame.dispose();
+    _clock.dispose();
     super.dispose();
   }
 
   void _calm() {
-    _ticker.stop();
+    _clock.stop();
     _finger = null;
     _skin = null;
   }
 
-  void _wake() {
-    if (_ticker.isActive) return;
-    _last = Duration.zero;
-    unawaited(_ticker.start());
-  }
-
-  void _tick(Duration now) {
-    _skin!.advance(now - _last);
-    _last = now;
-    if (!_skin!.busy) {
-      _ticker.stop();
-      if (_finger == null) _skin = null;
-    }
-    _frame.next();
+  bool _advance(Duration passed) {
+    final skin = _skin!..advance(passed);
+    if (!skin.busy && _finger == null) _skin = null;
+    return skin.busy;
   }
 
   void _onDown(PointerDownEvent event) {
     if (!_isSoft || _finger != null) return;
     _finger = event;
     (_skin ??= InkSkin(context.size!)).press(event.localPosition);
-    _wake();
+    _clock.start();
   }
 
   /// Lets go exactly when the tap is canceled: the finger went away or scrolls.
@@ -141,7 +121,7 @@ class _AppButtonState extends State<AppButton>
     if (event.pointer != _finger?.pointer) return;
     _finger = null;
     _skin!.release();
-    _wake();
+    _clock.start();
   }
 
   @override
@@ -222,7 +202,7 @@ class _AppButtonState extends State<AppButton>
               onPointerCancel: _onUp,
               child: RepaintBoundary(
                 child: ListenableBuilder(
-                  listenable: _frame,
+                  listenable: _clock,
                   child: content,
                   builder: (context, content) {
                     final depth = _skin?.depth ?? 0;
@@ -263,10 +243,6 @@ class _AppButtonState extends State<AppButton>
     );
     return DisplayTextScale(child: button);
   }
-}
-
-class _Frame extends ChangeNotifier {
-  void next() => notifyListeners();
 }
 
 /// Two raised buttons side by side. The labels get smaller only when they do not fit.

@@ -2,7 +2,8 @@
 // Not a part of the app:
 //   flutter run -t tool/ink_gallery.dart
 //   flutter run --profile -t tool/ink_gallery.dart --dart-define=AUTO=true
-// With AUTO it plays the movements for 20 seconds and prints the frame times.
+// With AUTO it plays the movements for 20 seconds, then the bars alone for 10, and prints the frame
+// times of each.
 import 'dart:async';
 import 'dart:io';
 import 'dart:math';
@@ -25,6 +26,7 @@ import 'package:openpagelex/speech/sounds.dart';
 import 'package:openpagelex/speech/speech.dart';
 import 'package:openpagelex/theme/theme.dart';
 import 'package:openpagelex/widgets/app_page.dart';
+import 'package:openpagelex/widgets/ink_bars.dart';
 import 'package:sqlite3/sqlite3.dart' show sqlite3;
 
 const _auto = bool.fromEnvironment('AUTO');
@@ -92,6 +94,8 @@ class _Gallery extends StatelessWidget {
               .push(CupertinoPageRoute<void>(builder: (_) => const _Live())),
           child: const Text('Movements'),
         ),
+        const _Bars(),
+        const SizedBox(height: Space.s24),
         // One character has one body; with reduced motion each place shows its
         // own still pose.
         AppScopeData(
@@ -145,6 +149,45 @@ class _Gallery extends StatelessWidget {
   }
 }
 
+/// The waiting bar and the progress of a session, which goes on by itself.
+class _Bars extends StatefulWidget {
+  const _Bars();
+
+  @override
+  State<_Bars> createState() => _BarsState();
+}
+
+class _BarsState extends State<_Bars> {
+  static const _all = 24;
+  int _done = 5;
+  late final Timer _timer;
+
+  @override
+  void initState() {
+    super.initState();
+    // Sooner than the ink comes to rest.
+    _timer = Timer.periodic(
+      const Duration(milliseconds: 600),
+      (_) => setState(() => _done = (_done + 1) % (_all + 1)),
+    );
+  }
+
+  @override
+  void dispose() {
+    _timer.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => Column(
+    spacing: Space.s24,
+    children: [
+      const WaitBar(),
+      FillBar(done: _done, of: _all, track: AppTheme.of(context).track),
+    ],
+  );
+}
+
 class _Live extends StatefulWidget {
   const _Live();
 
@@ -161,6 +204,9 @@ class _LiveState extends State<_Live> {
   List<InkScene>? _today;
   final _timings = <FrameTiming>[];
   String _stats = '';
+
+  /// Only the bars are on the screen.
+  bool _isBars = false;
 
   late final _actions = <String, VoidCallback>{
     for (final MapEntry(:key, :value) in _poses.entries)
@@ -240,6 +286,14 @@ class _LiveState extends State<_Live> {
     }
     _showStats();
     debugPrint('INK $_stats');
+    setState(() => _isBars = true);
+    // The times of the last frames of the blots come up to a second later.
+    await Future<void>.delayed(const Duration(seconds: 2));
+    _timings.clear();
+    await Future<void>.delayed(const Duration(seconds: 10));
+    if (!mounted) return;
+    _showStats();
+    debugPrint('BARS $_stats');
   }
 
   void _showStats() {
@@ -262,6 +316,15 @@ class _LiveState extends State<_Live> {
 
   @override
   Widget build(BuildContext context) {
+    if (_isBars) {
+      return AppPage(
+        title: 'Bars',
+        children: [
+          const _Bars(),
+          Text(_stats, style: AppText.sub),
+        ],
+      );
+    }
     final width = InkPose.dayWidth(_left, MediaQuery.widthOf(context));
     return AppPage(
       title: 'Movements',
