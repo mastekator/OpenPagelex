@@ -1,0 +1,706 @@
+import 'dart:async';
+import 'dart:io';
+
+import 'package:flutter/semantics.dart';
+import 'package:flutter/widgets.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+import 'package:openpagelex/ai/ai_keys.dart';
+import 'package:openpagelex/data/models.dart';
+import 'package:openpagelex/data/store.dart';
+import 'package:openpagelex/ink/ink_body.dart';
+import 'package:openpagelex/ink/ink_stage.dart';
+import 'package:openpagelex/screens/lesson.dart';
+import 'package:openpagelex/screens/voice.dart';
+import 'package:openpagelex/screens/voice_download_card.dart';
+import 'package:openpagelex/speech/speech.dart';
+import 'package:openpagelex/widgets/app_button.dart';
+import 'package:openpagelex/widgets/app_card.dart';
+
+import '../helpers.dart';
+import '../speech/cut_recording_test.dart' show record, wavOf;
+import '../speech/voice_download_test.dart' show wordsOf;
+
+// All words are made up, all recordings are built here.
+void main() {
+  late Store store;
+  late Directory folder;
+  late FakePhoneVoice phone;
+  late DateTime now;
+  late Speech speech;
+  late int lesson;
+  late List<List<String>> sent;
+  late MockClientHandler respond;
+
+  /// [count] words that go one by one, because of the digits.
+  List<String> numbered(int count, [String word = 'aba']) => [
+    for (var i = 1; i <= count; i++) '$word $i',
+  ];
+
+  http.Response good(http.Request request) {
+    final count = wordsOf(request).length;
+    return count == 1
+        ? voiceAnswer()
+        : voiceAnswer(
+            wavOf(
+              record([
+                30,
+                for (var i = 0; i < count; i++) ...[40, 50],
+              ], rate: 1000),
+              rate: 1000,
+            ),
+          );
+  }
+
+  setUp(() {
+    FlutterSecureStorage.setMockInitialValues({'voice': 'google key-1'});
+    folder = newFolder();
+    now = DateTime(2030, 1, 1, 12);
+    sent = [];
+    respond = (request) async => good(request);
+    store = readyStore(now: () => now);
+    phone = FakePhoneVoice();
+  });
+
+  int addLesson(String title, List<String> words) => store.createLesson(title, [
+    for (final word in words) ItemInput(word, translations: {'yy': 't $word'}),
+  ]);
+
+  /// Neither the bar nor the blot ever rests while a download runs.
+  Future<void> settle(WidgetTester t) async {
+    for (var i = 0; i < 12; i++) {
+      await t.pump(const Duration(milliseconds: 50));
+    }
+  }
+
+  Finder text(String part) => find.textContaining(part, findRichText: true);
+  Finder button(String label) =>
+      find.widgetWithText(AppButton, label).hitTestable();
+  final card = find.byType(VoiceDownloadCard);
+  final send = button('Send and download');
+
+  Future<void> tap(WidgetTester t, Finder finder) async {
+    if (finder.hitTestable().evaluate().isEmpty) {
+      await t.ensureVisible(finder);
+      await settle(t);
+    }
+    await t.tap(finder.hitTestable());
+    await settle(t);
+  }
+
+  /// Ends what the test has left: a word that sounds, a download, a request without an answer.
+  void testCard(String name, Future<void> Function(WidgetTester t) body) =>
+      testWidgets(name, (t) async {
+        await body(t);
+        speech
+          ..stop()
+          ..closeDownload();
+        await t.pump(const Duration(minutes: 2));
+      });
+
+  /// Opens the lesson of [words] in the real app. Motion is reduced there.
+  Future<void> open(
+    WidgetTester t,
+    List<String> words, {
+    bool isOn = true,
+    Widget Function(int lesson)? home,
+  }) async {
+    lesson = addLesson('Lesson 1', words);
+    speech = testSpeech(
+      store,
+      folder: folder,
+      now: () => now,
+      respond: (request) async {
+        // A check of the key has no words.
+        if (!request.body.contains('"text"')) return http.Response('{}', 200);
+        sent.add(wordsOf(request));
+        return respond(request);
+      },
+    );
+    if (isOn) await speech.setCloudOn(true);
+    await pumpApp(
+      t,
+      store: store,
+      speech: speech,
+      voice: phone,
+      now: () => now,
+      width: 393,
+      height: 852,
+      home: home?.call(lesson),
+    );
+    if (home != null) return;
+    await tap(t, find.text('Lessons').last);
+    await tap(t, find.text('Lesson 1'));
+  }
+
+  /// Agrees to send the words, from any button that asks for that.
+  Future<void> start(WidgetTester t, [String label = 'Download audio']) async {
+    await tap(t, find.text(label));
+    await tap(t, send);
+  }
+
+  /// Cutting works in an isolate, which needs real time.
+  Future<void> untilEnd(WidgetTester t) async {
+    for (var i = 0; speech.download!.isRunning; i++) {
+      expect(i, lessThan(5000), reason: 'it never ends');
+      await t.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 1)),
+      );
+      await t.pump();
+    }
+    await settle(t);
+  }
+
+  /// The next answers wait to be completed by the test.
+  List<Completer<http.Response>> hold() {
+    final answers = <Completer<http.Response>>[];
+    respond = (_) => (answers..add(Completer())).last.future;
+    return answers;
+  }
+
+  http.Response status(int code) => http.Response('', code);
+
+  /// What the screen reader is told by itself.
+  List<String> news(WidgetTester t) {
+    final found = <String>[];
+    void visit(SemanticsNode node) {
+      if (node.flagsCollection.isLiveRegion) found.add(node.label);
+      node.visitChildren((child) {
+        visit(child);
+        return true;
+      });
+    }
+
+    visit(
+      t.binding.rootPipelineOwner.semanticsOwner?.rootSemanticsNode ??
+          t.getSemantics(find.byType(View).first),
+    );
+    return found;
+  }
+
+  group('there is no card', () {
+    testCard('without Gemini', (t) async {
+      await open(t, ['aba'], isOn: false);
+      expect(text('Download audio'), findsNothing);
+      await speech.setCloudOn(true);
+      await settle(t);
+      expect(text('Download audio'), findsOneWidget);
+      await const AiKeys().delete(KeySlot.voice);
+      await speech.readCloudKey();
+      await settle(t);
+      expect(text('Download audio'), findsNothing);
+    });
+
+    testCard('without words, and it comes with the first one', (t) async {
+      await open(t, []);
+      expect(text('Download audio'), findsNothing);
+      store.addItems(lesson, const [ItemInput('aba')]);
+      await settle(t);
+      expect(text('0\u00a0of\u00a01 ready'), findsOneWidget);
+    });
+
+    testCard('when every word is recorded', (t) async {
+      await open(t, ['aba 1']);
+      await tap(t, find.bySemanticsLabel('Play: aba 1'));
+      expect(speech.recordingsOf(lesson), (recorded: 1, all: 1));
+      expect(text('Download audio'), findsNothing);
+      expect(text('Audio downloaded'), findsNothing);
+      // Another word brings it back.
+      store.addItems(lesson, const [ItemInput('aba 2')]);
+      await settle(t);
+      expect(text('1\u00a0of\u00a02 ready'), findsOneWidget);
+    });
+  });
+
+  group('nothing is sent without the consent', () {
+    testCard('to the first download', (t) async {
+      await open(t, numbered(2));
+      for (final leave in <Future<void> Function()>[
+        () => tap(t, button('Cancel')),
+        () => t.tapAt(const Offset(200, 45)),
+        () => t.binding.handlePopRoute(),
+      ]) {
+        await tap(t, find.text('Download audio'));
+        expect(send, findsOneWidget);
+        await leave();
+        await settle(t);
+        expect(send, findsNothing);
+      }
+      expect(sent, isEmpty);
+      expect(speech.download, isNull);
+      await start(t);
+      expect(sent, [
+        ['aba 1'],
+        ['aba 2'],
+      ]);
+    });
+
+    testCard('to go on, nor to the rest', (t) async {
+      await open(t, numbered(3));
+      respond = (_) async => status(500);
+      await start(t);
+      expect(text('Google does not answer'), findsOneWidget);
+      sent.clear();
+      await tap(t, button('Continue'));
+      expect(text('Send 3\u00a0words'), findsOneWidget);
+      await tap(t, button('Cancel'));
+      expect(sent, isEmpty);
+
+      respond = (request) async =>
+          wordsOf(request).single == 'aba 2' ? status(500) : good(request);
+      await start(t, 'Continue');
+      expect(text('Some audio is missing'), findsOneWidget);
+      sent.clear();
+      await tap(t, button('Download the rest'));
+      expect(text('Send 1\u00a0word '), findsOneWidget);
+      await tap(t, button('Cancel'));
+      expect(sent, isEmpty);
+    });
+  });
+
+  group('the consent', () {
+    testCard('says what goes and what does not', (t) async {
+      await open(t, numbered(21));
+      await tap(t, find.text('Download audio'));
+      expect(text('Send 21\u00a0words to\u00a0Google?'), findsOneWidget);
+      expect(
+        text('Words without a recording: 21, up to 15 at a time'),
+        findsOneWidget,
+      );
+      expect(text('Xaxa'), findsWidgets);
+      expect(text('about 1\u00a0MB'), findsOneWidget);
+      expect(text('Google processes the data'), findsOneWidget);
+      expect(text('Words that already have'), findsNothing);
+    });
+
+    testCard('names the only word', (t) async {
+      await open(t, ['aba 1']);
+      await tap(t, find.text('Download audio'));
+      expect(text('One word or phrase: \u2066aba 1'), findsOneWidget);
+      expect(text('about 50\u00a0KB'), findsOneWidget);
+    });
+
+    testCard('counts megabytes from 20 words', (t) async {
+      await open(t, numbered(20));
+      await tap(t, find.bySemanticsLabel('Play: aba 1'));
+      await tap(t, find.text('Download audio'));
+      expect(text('about 950\u00a0KB'), findsOneWidget);
+      expect(text('Words that already have a recording'), findsOneWidget);
+    });
+
+    testCard('follows the recordings that come meanwhile', (t) async {
+      final answers = hold();
+      await open(t, numbered(2));
+      await tap(t, find.bySemanticsLabel('Play: aba 1'));
+      await tap(t, find.text('Download audio'));
+      expect(text('Send 2\u00a0words'), findsOneWidget);
+      answers.single.complete(voiceAnswer());
+      await settle(t);
+      expect(text('Send 1\u00a0word '), findsOneWidget);
+      await tap(t, send);
+      expect(sent, [
+        ['aba 1'],
+        ['aba 2'],
+      ]);
+    });
+
+    testCard('closes when nothing is left to send', (t) async {
+      final answers = hold();
+      await open(t, ['aba 1']);
+      await tap(t, find.bySemanticsLabel('Play: aba 1'));
+      await tap(t, find.text('Download audio'));
+      answers.single.complete(voiceAnswer());
+      await settle(t);
+      expect(send, findsNothing);
+      expect(find.byType(LessonScreen), findsOneWidget);
+      expect(speech.download, isNull);
+    });
+  });
+
+  group('the download', () {
+    testCard('shows one number from the start to the end', (t) async {
+      final answers = hold();
+      await open(t, numbered(3));
+      await start(t);
+      expect(text('Downloading audio'), findsOneWidget);
+      for (var i = 0; i < 3; i++) {
+        expect(text('$i\u00a0of\u00a03. You can leave'), findsOneWidget);
+        expect(speech.recordingsOf(lesson), (recorded: i, all: 3));
+        answers[i].complete(voiceAnswer());
+        await settle(t);
+      }
+      expect(text('Audio downloaded'), findsOneWidget);
+      expect(text('Words one at a time: 3.'), findsOneWidget);
+      await tap(t, find.bySemanticsLabel('Close'));
+      expect(
+        find.descendant(of: card, matching: find.byType(AppCard)),
+        findsNothing,
+      );
+      expect(speech.download, isNull);
+    });
+
+    testCard('goes on without the screen', (t) async {
+      final answers = hold();
+      await open(t, numbered(2));
+      await start(t);
+      await t.binding.handlePopRoute();
+      await settle(t);
+      expect(card, findsNothing);
+      answers[0].complete(voiceAnswer());
+      await settle(t);
+      await tap(t, find.text('Lesson 1'));
+      expect(text('Downloading audio'), findsOneWidget);
+      expect(text('1\u00a0of\u00a02. You can leave'), findsOneWidget);
+      answers[1].complete(voiceAnswer());
+      await settle(t);
+      expect(text('Audio downloaded'), findsOneWidget);
+    });
+
+    testCard('is seen in another lesson, which leads to it', (t) async {
+      hold();
+      await open(t, numbered(2));
+      final other = addLesson('Lesson 2', ['ebe 1']);
+      await settle(t);
+      await start(t);
+      await t.binding.handlePopRoute();
+      await settle(t);
+      await tap(t, find.text('Lesson 2'));
+      expect(text('Another lesson is downloading'), findsOneWidget);
+      expect(text('“\u2068Lesson 1\u2069”, 0\u00a0of\u00a02.'), findsOneWidget);
+      store.renameLesson(lesson, 'Lesson one');
+      await settle(t);
+      expect(text('“\u2068Lesson one\u2069”'), findsOneWidget);
+
+      await tap(t, text('Another lesson is downloading'));
+      expect(text('Downloading audio'), findsOneWidget);
+      expect(t.widget<LessonScreen>(find.byType(LessonScreen)).id, lesson);
+      await t.binding.handlePopRoute();
+      await settle(t);
+      expect(find.byType(LessonScreen), findsNothing);
+      expect(other, isNot(lesson));
+    });
+
+    testCard('can be cancelled, the answer on its way is kept', (t) async {
+      final answers = hold();
+      await open(t, numbered(3));
+      await start(t);
+      await tap(t, find.text('Cancel'));
+      expect(text('0\u00a0of\u00a03 ready'), findsOneWidget);
+      answers.single.complete(voiceAnswer());
+      await settle(t);
+      expect(text('1\u00a0of\u00a03 ready'), findsOneWidget);
+      expect(sent, hasLength(1));
+    });
+
+    testCard('waits for the limit and counts the seconds', (t) async {
+      final answers = hold();
+      await open(t, numbered(2));
+      await start(t);
+      final height = t.getSize(card).height;
+      answers.single.complete(status(429));
+      await settle(t);
+      expect(t.getSize(card).height, height);
+      expect(text('Waiting for Google'), findsOneWidget);
+      expect(text('going on in 1:00.'), findsOneWidget);
+      now = now.add(const Duration(seconds: 12));
+      await t.pump(const Duration(seconds: 1));
+      expect(text('going on in 0:48.'), findsOneWidget);
+      respond = (request) async => good(request);
+      now = now.add(const Duration(seconds: 48));
+      await t.pump(const Duration(seconds: 60));
+      await untilEnd(t);
+      expect(text('Audio downloaded'), findsOneWidget);
+    });
+  });
+
+  group('the end', () {
+    for (final (code, title, advice) in [
+      (500, 'Google does not answer', 'Continue a little later.'),
+      (403, 'Google rejected the key', 'Paste it again in the voice settings.'),
+      (0, 'No internet', 'Continue when you are back online.'),
+    ]) {
+      testCard(title, (t) async {
+        await open(t, numbered(5));
+        respond = (request) async => wordsOf(request).single == 'aba 1'
+            ? good(request)
+            : code == 0
+            ? throw http.ClientException('no network')
+            : status(code);
+        await start(t);
+        await untilEnd(t);
+        expect(text(title), findsOneWidget);
+        expect(text('1\u00a0of\u00a05. $advice'), findsOneWidget);
+        expect(text('Words one at a time: 1.'), findsOneWidget);
+        expect(button('Continue'), findsOneWidget);
+        final settings = button('Open voice settings');
+        if (code != 403) return expect(settings, findsNothing);
+
+        expect(
+          t.getTopLeft(settings).dy,
+          lessThan(t.getTopLeft(button('Continue')).dy),
+        );
+        await tap(t, settings);
+        expect(find.byType(VoiceScreen), findsOneWidget);
+        await tap(t, find.text('Lesson').hitTestable());
+        expect(find.byType(VoiceScreen), findsNothing);
+        expect(text(title), findsOneWidget);
+      });
+    }
+
+    testCard('the limit is used up', (t) async {
+      respond = (_) async => status(429);
+      await open(t, numbered(2));
+      await start(t);
+      now = now.add(const Duration(minutes: 1));
+      await t.pump(const Duration(minutes: 1));
+      await untilEnd(t);
+      expect(text('Google limit reached'), findsOneWidget);
+      // Nothing has come.
+      expect(text('one at a time:'), findsNothing);
+      expect(text('Words one'), findsNothing);
+    });
+
+    testCard('there is no space', (t) async {
+      await open(t, numbered(3));
+      fillDisk();
+      await start(t);
+      expect(text('No space left on the phone'), findsOneWidget);
+      expect(text('Free up about 150\u00a0KB and continue.'), findsOneWidget);
+    });
+
+    testCard('some words are missing: three of them by name', (t) async {
+      final bad = {
+        for (final i in [1, 3, 5, 7, 9]) 'aba $i',
+      };
+      respond = (request) async =>
+          bad.contains(wordsOf(request).single) ? status(500) : good(request);
+      await open(t, numbered(10));
+      await start(t);
+      await untilEnd(t);
+      expect(text('Some audio is missing'), findsOneWidget);
+      expect(text('5\u00a0of\u00a010'), findsOneWidget);
+      expect(text('aba 5\u2069 and 2 more.'), findsOneWidget);
+
+      // Heard one by one, they need no download.
+      respond = (request) async => good(request);
+      for (final word in bad) {
+        speech
+            .speak(
+              word,
+              itemId: store
+                  .terms()
+                  .entries
+                  .firstWhere((e) => e.value == word)
+                  .key,
+            )
+            .ignore();
+        await settle(t);
+      }
+      expect(text('Audio downloaded'), findsOneWidget);
+    });
+
+    testCard('batches are counted', (t) async {
+      await open(t, ['aba', 'ebe', 'ibi', 'aba 1']);
+      await start(t);
+      await untilEnd(t);
+      expect(
+        text('Words in batches: 3 (1 of 1 worked), one at a time:\u00a01.'),
+        findsOneWidget,
+      );
+    });
+
+    testCard('a word added meanwhile is not missing', (t) async {
+      final answers = hold();
+      await open(t, ['aba 1']);
+      await start(t);
+      store.addItems(lesson, const [ItemInput('aba 2')]);
+      answers.single.complete(voiceAnswer());
+      await settle(t);
+      expect(speech.download!.isRunning, isFalse);
+      expect(text('1\u00a0of\u00a02 ready'), findsOneWidget);
+      expect(text('Some audio'), findsNothing);
+    });
+
+    testCard('after a stop the words were heard one by one', (t) async {
+      respond = (_) async => throw http.ClientException('no network');
+      await open(t, ['aba 1']);
+      await start(t);
+      expect(text('No internet'), findsWidgets);
+      respond = (request) async => good(request);
+      await tap(t, find.bySemanticsLabel('Play: aba 1'));
+      expect(speech.recordingsOf(lesson).recorded, 1);
+      expect(text('Audio downloaded'), findsNothing);
+      expect(text('Continue'), findsNothing);
+    });
+  });
+
+  testCard('without internet every word sounds after it', (t) async {
+    await open(t, ['aba 1', 'ebe 2']);
+    await start(t);
+    await untilEnd(t);
+    respond = (_) async => throw http.ClientException('no network');
+    sent.clear();
+    await tap(t, find.bySemanticsLabel('Close'));
+
+    await tap(t, find.bySemanticsLabel('Play: aba 1'));
+    expect(phone.played, hasLength(1));
+    await phone.finished('spoken');
+
+    await tap(t, find.text('Exercises'));
+    await tap(t, find.text('Dictation'));
+    expect(phone.played, hasLength(2));
+    await phone.finished('spoken');
+    await t.binding.handlePopRoute();
+    await settle(t);
+    while (find.byType(LessonScreen).hitTestable().evaluate().isEmpty) {
+      await t.binding.handlePopRoute();
+      await settle(t);
+    }
+
+    // Answers until a card that is heard.
+    await tap(t, text('Review '));
+    for (var i = 0; i < 12 && phone.played.length < 3; i++) {
+      final next = [
+        'I don’t know',
+        'Next',
+        'Show answer',
+      ].map((label) => button(label)).where((b) => b.evaluate().isNotEmpty);
+      if (next.isEmpty) break;
+      await tap(t, next.first);
+    }
+    expect(phone.played.length, greaterThanOrEqualTo(3));
+    expect(sent, isEmpty);
+    expect(phone.words, isEmpty);
+  });
+
+  group('read aloud', () {
+    testCard('by itself: the start, the wait, the end, once each', (t) async {
+      final semantics = t.ensureSemantics();
+      Future<void> later() => t.pump(const Duration(seconds: 3));
+      final answers = hold();
+      await open(t, numbered(2));
+      expect(news(t), isEmpty);
+      await start(t);
+      expect(news(t), ['Downloading audio']);
+      await later();
+      expect(
+        find.bySemanticsLabel(
+          RegExp('^Downloading audio\n0\u00a0of\u00a02. You can leave.*\$'),
+        ),
+        findsOneWidget,
+      );
+      expect(news(t), isEmpty);
+
+      answers[0].complete(status(429));
+      await settle(t);
+      expect(news(t), ['Waiting for Google, about a minute']);
+      await later();
+      expect(news(t), isEmpty);
+
+      now = now.add(const Duration(minutes: 1));
+      await t.pump(const Duration(minutes: 1));
+      await settle(t);
+      expect(text('Downloading audio'), findsOneWidget);
+      expect(news(t), isEmpty);
+      answers[1].complete(voiceAnswer());
+      await settle(t);
+      // The number is not news.
+      expect(news(t), isEmpty);
+      answers[2].complete(voiceAnswer());
+      await settle(t);
+      expect(news(t), ['Audio downloaded']);
+
+      // The whole card is one thing to read, and its button is another.
+      await later();
+      expect(
+        find.bySemanticsLabel(RegExp('^Audio downloaded\nEvery word.*\nWords')),
+        findsOneWidget,
+      );
+      // An old state is no news.
+      await t.binding.handlePopRoute();
+      await settle(t);
+      await tap(t, find.text('Lesson 1'));
+      expect(text('Audio downloaded'), findsOneWidget);
+      expect(news(t), isEmpty);
+      semantics.dispose();
+    });
+
+    testCard('why it has stopped, also the second time', (t) async {
+      final semantics = t.ensureSemantics();
+      respond = (_) async => throw http.ClientException('no network');
+      await open(t, ['aba 1']);
+      for (final label in ['Download audio', 'Continue']) {
+        await start(t, label);
+        expect(news(t), ['No internet']);
+        await t.pump(const Duration(seconds: 3));
+        expect(news(t), isEmpty);
+      }
+      semantics.dispose();
+    });
+  });
+
+  group('the blot', () {
+    Blot blot(WidgetTester t) =>
+        t.widget<Blot>(find.descendant(of: card, matching: find.byType(Blot)));
+
+    testCard('is the same all the way and is glad at the end', (t) async {
+      final answers = hold();
+      await open(t, ['aba 1'], home: (id) => LessonScreen(id));
+      await start(t);
+      final state = t.state(
+        find.descendant(of: card, matching: find.byType(Blot)),
+      );
+      expect((blot(t).who, blot(t).pose), (Ink.amber, InkPose.calm));
+      answers.single.complete(voiceAnswer());
+      await settle(t);
+      expect(blot(t).pose, InkPose.good);
+      expect(blot(t).scene, isNotNull);
+      expect(
+        t.state(find.descendant(of: card, matching: find.byType(Blot))),
+        same(state),
+      );
+    });
+
+    testCard('is calm if the end was not seen', (t) async {
+      final answers = hold();
+      await open(t, ['aba 1']);
+      await start(t);
+      await tap(t, find.text('Today').last);
+      answers.single.complete(voiceAnswer());
+      await settle(t);
+      await tap(t, find.text('Lessons').last);
+      expect(text('Audio downloaded'), findsOneWidget);
+      expect((blot(t).pose, blot(t).scene), (InkPose.calm, null));
+    });
+  });
+
+  testCard('200 words are looked for only when something changes', (t) async {
+    respond = (_) async => status(429);
+    await open(t, numbered(200));
+    final watch = Stopwatch()..start();
+    for (var i = 0; i < 100; i++) {
+      speech.recordingsOf(lesson);
+    }
+    debugPrint('200 words: ${watch.elapsedMicroseconds / 100} us');
+    await start(t);
+    expect(text('Waiting for Google'), findsOneWidget);
+    final looks = _Looks();
+    await IOOverrides.runWithIOOverrides(
+      () => t.pump(const Duration(seconds: 1)),
+      looks,
+    );
+    expect(looks.count, 0);
+  });
+}
+
+base class _Looks extends IOOverrides {
+  int count = 0;
+
+  @override
+  File createFile(String path) {
+    count++;
+    return super.createFile(path);
+  }
+}

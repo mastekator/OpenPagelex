@@ -266,6 +266,11 @@ abstract final class Motion {
   static const turn = Duration(milliseconds: 900);
   static const breathe = Duration(milliseconds: 800);
 
+  /// Words of a download on their way: from pale to paler, and these shades. The bar fills up.
+  static const pulse = Duration(milliseconds: 700);
+  static const double pulseFrom = .45, pulseTo = .12;
+  static const fill = Duration(milliseconds: 600);
+
   /// How long it is written at a button why its word is not heard.
   static const reason = Duration(seconds: 4);
 
@@ -330,6 +335,7 @@ abstract final class Sizes {
 
   /// The blots of an empty screen; the one that asks; the one that answers.
   static const double emptyBlot = 170, emptyPink = 64;
+  static const double downloadBlot = 52;
   static const double askBlot = 92, askBlotSmall = 64, answerBlot = 112;
 
   /// An answer option: in two columns, in one, and with a long text.

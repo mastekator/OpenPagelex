@@ -114,7 +114,7 @@ class SettingsScreen extends StatelessWidget {
                   value: speech.hasCloudVoice ?? false
                       ? voiceTitle
                       : l10n.systemVoice,
-                  onTap: () => open(const VoiceScreen()),
+                  onTap: () => open(VoiceScreen(back: l10n.settings)),
                 ),
                 if (hasVoice == false)
                   AppRow(

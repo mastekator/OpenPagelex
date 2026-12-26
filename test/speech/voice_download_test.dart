@@ -59,7 +59,7 @@ void main() {
   );
 
   http.Response good(http.Request request) {
-    final count = _wordsOf(request).length;
+    final count = wordsOf(request).length;
     return count == 1 ? voiceAnswer() : voiceAnswer(batchWav(count));
   }
 
@@ -102,7 +102,7 @@ void main() {
       folder: folder,
       now: () => now,
       respond: (request) async {
-        sent.add(_wordsOf(request));
+        sent.add(wordsOf(request));
         mostOpen = max(mostOpen, ++open);
         try {
           return await respond(request);
@@ -282,7 +282,7 @@ void main() {
       final words = plain(17);
       final speech = await on(t, words);
       // One word too few.
-      respond = (request) async => _wordsOf(request).length == 15
+      respond = (request) async => wordsOf(request).length == 15
           ? voiceAnswer(batchWav(14))
           : good(request);
       speech.downloadLesson(lesson);
@@ -304,7 +304,7 @@ void main() {
       t,
     ) async {
       final speech = await on(t, plain(33));
-      respond = (request) async => switch (_wordsOf(request).length) {
+      respond = (request) async => switch (wordsOf(request).length) {
         1 => good(request),
         // No answer at all counts too.
         _ => sent.length == 1 ? voiceAnswer() : http.Response('', 500),
@@ -900,7 +900,8 @@ void main() {
 }
 
 /// The words of a request to read them.
-List<String> _wordsOf(http.Request request) {
+/// What a request asks to read.
+List<String> wordsOf(http.Request request) {
   final text = RegExp('"text":("(?:[^"\\\\]|\\\\.)*")')
       .firstMatch(request.body);
   final words = (jsonDecode(text![1]!) as String).split(' <long pause> ');
