@@ -674,7 +674,12 @@ class _Peek extends StatelessWidget {
     child: const Align(
       alignment: Alignment.topRight,
       heightFactor: .6,
-      child: Blot(Ink.blot, pose: InkPose.calm, width: Sizes.answerBlot),
+      child: Blot(
+        Ink.blot,
+        pose: InkPose.calm,
+        width: Sizes.answerBlot,
+        tiltShare: Tilt.ask,
+      ),
     ),
   );
 }
@@ -755,6 +760,7 @@ class _Question extends StatelessWidget {
       pose: result == _Result.correct ? InkPose.good : InkPose.calm,
       width: isBelow ? Sizes.askBlotSmall : Sizes.askBlot,
       scene: scene,
+      tiltShare: Tilt.ask,
     );
     final text = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -833,7 +839,7 @@ class _Question extends StatelessWidget {
       coming,
       from: Motion.cardFrom,
       duration: Motion.card,
-      child: child,
+      child: BlotObstacle(child: child),
     );
     return isBelow
         ? Column(
@@ -1192,6 +1198,7 @@ class _AnswerPanel extends StatelessWidget {
               },
               width: blotWidth,
               scene: scene,
+              tiltShare: Tilt.ask,
             ),
           ),
           // The blot does not rise with the text: it flies right to its place.
@@ -1215,74 +1222,87 @@ class _AnswerPanel extends StatelessWidget {
                   children: [
                     Padding(
                       padding: EdgeInsets.only(right: blotWidth + Space.s12),
-                      child: Semantics(
-                        key: titleKey,
-                        container: true,
-                        header: true,
-                        child: DisplayTextScale(
-                          child: _FittingTitle(
-                            title,
-                            width:
-                                MediaQuery.widthOf(context) -
-                                2 * Space.s16 -
-                                blotWidth -
-                                Space.s12,
+                      child: BlotObstacle(
+                        child: Semantics(
+                          key: titleKey,
+                          container: true,
+                          header: true,
+                          child: DisplayTextScale(
+                            child: _FittingTitle(
+                              title,
+                              width:
+                                  MediaQuery.widthOf(context) -
+                                  2 * Space.s16 -
+                                  blotWidth -
+                                  Space.s12,
+                            ),
                           ),
                         ),
                       ),
                     ),
-                    if (result == _Result.postponed) ...[
-                      Text(l10n.postponedText(postponedCount)),
-                      Text(l10n.notMistake, style: AppText.sub),
-                    ] else ...[
-                      if (typo case final typo?)
-                        Text(
-                          typoReason(
-                            l10n,
-                            typo,
-                            right: item.term,
-                            typed: typed!,
-                          ),
-                        )
-                      else if (card.isTyped && result == _Result.wrong)
-                        Text(l10n.correctSpelling)
-                      else if (again != null && !card.isTyped)
-                        Text(l10n.comesBack),
-                      if (card.direction != Direction.recognize)
-                        Row(
-                          children: [
-                            Flexible(
-                              child: HighlightedText(
-                                item.term,
-                                language,
-                                spot: switch (typo) {
-                                  final typo? when !typo.highlightTyped =>
-                                    typo.inRight,
-                                  _ => null,
-                                },
-                                colors: colors,
-                                style: AppText.word(item.term),
+                    BlotObstacle(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        spacing: Space.s4,
+                        children: [
+                          if (result == _Result.postponed) ...[
+                            Text(l10n.postponedText(postponedCount)),
+                            Text(l10n.notMistake, style: AppText.sub),
+                          ] else ...[
+                            if (typo case final typo?)
+                              Text(
+                                typoReason(
+                                  l10n,
+                                  typo,
+                                  right: item.term,
+                                  typed: typed!,
+                                ),
+                              )
+                            else if (card.isTyped && result == _Result.wrong)
+                              Text(l10n.correctSpelling)
+                            else if (again != null && !card.isTyped)
+                              Text(l10n.comesBack),
+                            if (card.direction != Direction.recognize)
+                              Row(
+                                children: [
+                                  Flexible(
+                                    child: HighlightedText(
+                                      item.term,
+                                      language,
+                                      spot: switch (typo) {
+                                        final typo? when !typo.highlightTyped =>
+                                          typo.inRight,
+                                        _ => null,
+                                      },
+                                      colors: colors,
+                                      style: AppText.word(item.term),
+                                    ),
+                                  ),
+                                  if (hasVoice ?? false)
+                                    SpeakButton(
+                                      item.term,
+                                      itemId: item.id,
+                                      color: colors.text,
+                                    ),
+                                ],
                               ),
-                            ),
-                            if (hasVoice ?? false)
-                              SpeakButton(
-                                item.term,
-                                itemId: item.id,
-                                color: colors.text,
+                            Translations(item, color: colors.text),
+                            if (item.note.isNotEmpty)
+                              Text(
+                                l10n.noteText(item.note),
+                                style: AppText.sub,
+                              ),
+                            if (again case final again? when card.isTyped)
+                              Text(
+                                again.isTyped
+                                    ? l10n.comesBack
+                                    : l10n.comesBackWithOptions,
+                                style: AppText.sub,
                               ),
                           ],
-                        ),
-                      Translations(item, color: colors.text),
-                      if (item.note.isNotEmpty)
-                        Text(l10n.noteText(item.note), style: AppText.sub),
-                      if (again case final again? when card.isTyped)
-                        Text(
-                          again.isTyped
-                              ? l10n.comesBack
-                              : l10n.comesBackWithOptions,
-                          style: AppText.sub,
-                        ),
-                    ],
+                        ],
+                      ),
+                    ),
                   ],
                 ),
               ),

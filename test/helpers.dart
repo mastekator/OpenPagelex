@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:io';
+import 'dart:math';
 
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/services.dart';
@@ -345,6 +346,62 @@ class FakePhoneVoice {
       );
 }
 
+/// The accelerometer of the phone. It is silent until [hold].
+class FakeSensor {
+  FakeSensor({this.isMissing = false}) {
+    _messenger
+      ..setMockMethodCallHandler(_settings, (call) async {
+        period = call.arguments as int;
+        return null;
+      })
+      ..setMockMethodCallHandler(_readings, (call) async {
+        isOn = call.method == 'listen';
+        if (isOn && isMissing) {
+          _send(_readings.codec.encodeErrorEnvelope(code: 'NO_SENSOR'));
+        }
+        return null;
+      });
+    addTearDown(() {
+      _messenger
+        ..setMockMethodCallHandler(_settings, null)
+        ..setMockMethodCallHandler(_readings, null);
+    });
+  }
+
+  static const _name = 'dev.fluttercommunity.plus/sensors';
+  static const _settings = MethodChannel('$_name/method');
+  static const _readings = MethodChannel('$_name/accelerometer');
+
+  final bool isMissing;
+
+  /// Whether the app reads it now.
+  bool isOn = false;
+
+  /// Between two readings, in microseconds.
+  int? period;
+
+  TestDefaultBinaryMessenger get _messenger =>
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+
+  void _send(ByteData event) =>
+      _messenger.handlePlatformMessage(_readings.name, event, null);
+
+  /// The phone leans back by [back] degrees from upright, and its right side is [right] degrees
+  /// lower than the left one. The numbers are those of Android; the plugin gives the same on iPhone.
+  void hold({double back = 0, double right = 0}) {
+    final b = back * pi / 180, r = right * pi / 180;
+    if (!isOn) return;
+    _send(
+      _readings.codec.encodeSuccessEnvelope([
+        -9.81 * sin(r),
+        9.81 * cos(r) * cos(b),
+        9.81 * cos(r) * sin(b),
+        0.0,
+      ]),
+    );
+  }
+}
+
 /// Needs a [FakePhoneVoice] if a language is chosen in [store]. [respond] is the provider of the
 /// cloud voice, [folder] keeps its recordings.
 Speech testSpeech(
@@ -382,6 +439,7 @@ Future<void> pumpApp(
   MockClientHandler? respond,
   FakePhoneVoice? voice,
   Speech? speech,
+  FakeSensor? sensor,
   double width = 320,
   double height = 640,
   double textScale = 1,
@@ -401,6 +459,7 @@ Future<void> pumpApp(
     reduceMotion(tester, true);
   }
   addTearDown(tester.view.reset);
+  sensor ?? FakeSensor();
   addTearDown(tester.platformDispatcher.clearAllTestValues);
   if (app == null) {
     voice ?? FakePhoneVoice();

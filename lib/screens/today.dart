@@ -218,7 +218,7 @@ class _TodayScreenState extends State<TodayScreen> {
     return [
       _pool(minLeft, cards.length),
       const SizedBox(height: Space.s12),
-      AppButton(l10n.startReview, onTap: _review),
+      BlotObstacle(child: AppButton(l10n.startReview, onTap: _review)),
       for (final text in [
         if (newCount > 0) l10n.newCards(newCount),
         if (postponedBecause case final reason? when isOnlyListen)
@@ -349,6 +349,7 @@ class _Pool extends StatelessWidget {
                         count,
                         style: AppText.num,
                         color: AppTheme.of(context).onBlot,
+                        isInside: true,
                       ),
                     ),
                 ],
@@ -371,16 +372,25 @@ class _Pool extends StatelessWidget {
 
 /// Never wraps: shrinks to fit its place.
 class _Number extends StatelessWidget {
-  const _Number(this.count, {required this.style, this.color});
+  const _Number(
+    this.count, {
+    required this.style,
+    this.color,
+    this.isInside = false,
+  });
 
   final int count;
   final TextStyle style;
   final Color? color;
 
+  /// See [BlotText.isInside].
+  final bool isInside;
+
   @override
   Widget build(BuildContext context) {
     final cards = AppLocalizations.of(context).cardsUnderNumber(count);
     return BlotText(
+      isInside: isInside,
       child: Semantics(
         container: true,
         label: '$count $cards',
