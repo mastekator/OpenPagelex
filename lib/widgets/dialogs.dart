@@ -19,6 +19,10 @@ Future<T?> showAppAlert<T>(
   barrierColor: AppTheme.of(context).scrim,
   pageBuilder: (context, _, _) {
     final c = AppTheme.of(context);
+    final scale = MediaQuery.textScalerOf(context).scale(1);
+    // At the largest text sizes a long word needs all the width there is.
+    final large = scale > 1.6;
+    final side = large ? Space.s12 : Space.s16;
     return SafeArea(
       minimum: const EdgeInsets.all(Space.s12),
       child: Center(
@@ -29,19 +33,16 @@ Future<T?> showAppAlert<T>(
           explicitChildNodes: true,
           label: title,
           child: Container(
-            constraints: const BoxConstraints(maxWidth: Sizes.alert),
+            constraints: BoxConstraints(
+              maxWidth: large ? Sizes.alert * scale : Sizes.alert,
+            ),
             decoration: BoxDecoration(
               color: c.sheet,
               borderRadius: BorderRadius.circular(Radii.study),
               boxShadow: [c.shadow],
             ),
             child: SingleChildScrollView(
-              padding: const EdgeInsets.fromLTRB(
-                Space.s16,
-                Space.s24,
-                Space.s16,
-                Space.s8,
-              ),
+              padding: EdgeInsets.fromLTRB(side, Space.s24, side, Space.s8),
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.stretch,

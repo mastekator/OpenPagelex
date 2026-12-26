@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
@@ -10,6 +12,7 @@ import 'package:openpagelex/widgets/app_button.dart';
 import 'package:openpagelex/widgets/app_card.dart';
 import 'package:openpagelex/widgets/app_field.dart';
 import 'package:openpagelex/widgets/app_page.dart';
+import 'package:openpagelex/widgets/dialogs.dart';
 import 'package:openpagelex/widgets/glass.dart';
 import 'package:openpagelex/widgets/nav_bar.dart';
 import 'package:openpagelex/widgets/note.dart';
@@ -191,6 +194,55 @@ void main() {
       });
     }
   }
+
+  group('an alert', () {
+    Future<void> open(WidgetTester t, String text) async {
+      unawaited(
+        showAppAlert<void>(
+          t.element(find.text('Page')),
+          title: text,
+          text: text,
+          buttons: (context) => [AppButton('OK', onTap: () {})],
+        ),
+      );
+      await t.pumpAndSettle();
+    }
+
+    for (final (screen, scale, width, side) in [
+      (393.0, 1.0, 310.0, 16.0),
+      (393.0, 1.6, 310.0, 16.0),
+      (393.0, 1.64, 393.0 - 24, 12.0),
+      (393.0, 3.12, 393.0 - 24, 12.0),
+      (1024.0, 1.6, 310.0, 16.0),
+      (1024.0, 2.0, 620.0, 12.0),
+    ]) {
+      testWidgets('is $width pt wide on $screen pt, x$scale', (t) async {
+        await pumpApp(
+          t,
+          width: screen,
+          textScale: scale,
+          home: const Text('Page'),
+        );
+        await open(t, longPhrase);
+        final scroll = find.byType(SingleChildScrollView);
+        expect(t.getSize(scroll).width, moreOrLessEquals(width));
+        expect(
+          t.getTopLeft(find.byType(AppButton)).dx - t.getTopLeft(scroll).dx,
+          moreOrLessEquals(side),
+        );
+      });
+    }
+
+    for (final text in [longPhrase, longWord]) {
+      testWidgets('no overflow: ${text.length} characters, 320 pt, x3.12', (
+        t,
+      ) async {
+        await pumpApp(t, width: 320, textScale: 3.12, home: const Text('Page'));
+        await open(t, text);
+        expect(t.takeException(), isNull);
+      });
+    }
+  });
 
   for (final (width, limit) in [(320.0, 1.7 * 320 / 393), (393.0, 1.7)]) {
     testWidgets('every kind of button limits its text growth, $width pt', (
