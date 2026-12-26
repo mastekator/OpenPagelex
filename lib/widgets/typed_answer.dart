@@ -47,6 +47,9 @@ class TypingButtons extends StatelessWidget {
   }
 }
 
+/// The border of [answerDecoration] on the left and on the right.
+const double answerSide = 2;
+
 /// The plate of an answer, chosen or typed. A raised one stands on a thick edge.
 BoxDecoration answerDecoration({
   required Color? color,
@@ -54,7 +57,7 @@ BoxDecoration answerDecoration({
   required BorderRadius radius,
   bool isRaised = true,
 }) {
-  final side = BorderSide(color: border, width: 2);
+  final side = BorderSide(color: border, width: answerSide);
   return BoxDecoration(
     color: color,
     borderRadius: radius,
