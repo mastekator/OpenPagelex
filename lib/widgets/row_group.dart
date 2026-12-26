@@ -7,6 +7,7 @@ import 'app_icon.dart';
 import 'app_switch.dart';
 import 'measure_text.dart';
 import 'pressable.dart';
+import 'wait_ring.dart';
 
 /// Rows of the work screens on one surface, with hairlines between them.
 class RowGroup extends StatelessWidget {
@@ -124,6 +125,8 @@ class AppRow extends StatelessWidget {
     this.selected,
     this.toggled,
     this.strong = false,
+    this.isAction = false,
+    this.isWaiting = false,
     this.onTap,
   });
 
@@ -149,6 +152,12 @@ class AppRow extends StatelessWidget {
 
   /// Bold title, the same as in a row with a [subtitle].
   final bool strong;
+
+  /// Does something right here: the title has the color of a link, and there is no arrow.
+  final bool isAction;
+
+  /// The ring of waiting stands in place of [icon].
+  final bool isWaiting;
   final VoidCallback? onTap;
 
   @override
@@ -174,18 +183,31 @@ class AppRow extends StatelessWidget {
     final c = AppTheme.of(context);
     final sub = AppText.sub.copyWith(color: c.ink2);
     final subtitle = this.subtitle;
-    final titleStyle = strong || subtitle != null
-        ? AppText.headline
-        : AppText.body;
+    final titleStyle =
+        (strong || subtitle != null ? AppText.headline : AppText.body).copyWith(
+          color: isAction ? c.link : null,
+        );
     final value = this.value;
-    final icon = this.icon == null ? null : AppIcon(this.icon!, color: c.link);
+    final icon = isWaiting
+        ? WaitRing(
+            size: AppIcon.sizeOf(context),
+            color: c.link,
+            child: const SizedBox.shrink(),
+          )
+        : this.icon == null
+        ? null
+        : AppIcon(this.icon!, color: c.link);
     final toggle = toggled == null ? null : AppSwitch(toggled!);
     final buttons = actions.isEmpty
         ? null
         : Row(mainAxisSize: MainAxisSize.min, children: actions);
     final hasCheck = buttons == null && (selected ?? false);
     final hasArrow =
-        buttons == null && selected == null && toggle == null && onTap != null;
+        buttons == null &&
+        selected == null &&
+        toggle == null &&
+        !isAction &&
+        onTap != null;
 
     final isLarge = MediaQuery.textScalerOf(context).scale(1) > 1.6;
     final titleWord = measureText(context, title, titleStyle).word;

@@ -3,12 +3,15 @@ import 'package:flutter/widgets.dart';
 import '../app_scope.dart';
 import '../data/models.dart';
 import '../l10n/app_localizations.dart';
+import '../speech/speech.dart';
 import '../theme/theme.dart';
 import '../widgets/app_button.dart';
 import '../widgets/app_field.dart';
 import '../widgets/dialogs.dart';
 import '../widgets/language_text.dart';
 import '../widgets/nav_bar.dart';
+import '../widgets/note.dart';
+import '../widgets/row_group.dart';
 import '../widgets/speak_button.dart';
 import '../widgets/try_save.dart';
 
@@ -172,7 +175,12 @@ class _WordEditorState extends State<_WordEditor> {
     final main = _translations.keys.first;
     final AppScopeData(:hasVoice, :hasSystemVoice) = AppScope.of(context);
     return ListenableBuilder(
-      listenable: Listenable.merge([_term, ..._translations.values, _note]),
+      listenable: Listenable.merge([
+        _term,
+        ..._translations.values,
+        _note,
+        _scope.speech,
+      ]),
       builder: (context, _) {
         final term = _term.text.trim();
         // An edited word is not saved yet.
@@ -220,6 +228,10 @@ class _WordEditorState extends State<_WordEditor> {
                     SpeakButton(term, itemId: itemId),
                 ],
               ),
+              if (itemId != null &&
+                  (_scope.speech.hasCloudVoice ?? false) &&
+                  _scope.speech.hasRecording(itemId, term))
+                _RecordAgain(itemId, term),
               for (final MapEntry(key: code, value: controller)
                   in _translations.entries)
                 Focus(
@@ -270,6 +282,85 @@ class _WordEditorState extends State<_WordEditor> {
           ),
         );
       },
+    );
+  }
+}
+
+/// Asks for a new recording of a saved word at once, whatever happens to the panel later.
+class _RecordAgain extends StatefulWidget {
+  const _RecordAgain(this.itemId, this.term);
+
+  final int itemId;
+  final String term;
+
+  @override
+  State<_RecordAgain> createState() => _RecordAgainState();
+}
+
+class _RecordAgainState extends State<_RecordAgain> {
+  late final _speech = AppScope.of(context).speech;
+  bool _isWaiting = false, _isDone = false;
+  SpeechResult? _failure;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    // Of a panel that was closed meanwhile.
+    final running = _speech.recordingAgain(widget.itemId, widget.term);
+    if (running != null && !_isWaiting) _wait(running);
+  }
+
+  Future<void> _wait(Future<SpeechResult?> result) async {
+    setState(() => _isWaiting = true);
+    final failure = await result;
+    if (!mounted) return;
+    setState(() {
+      _isWaiting = false;
+      _isDone = failure == null;
+      _failure = failure;
+    });
+    final panel = ModalRoute.of(context)!;
+    final state = WidgetsBinding.instance.lifecycleState;
+    if (_isDone &&
+        // Neither closed nor under a question.
+        panel.isCurrent &&
+        (state == null || state == AppLifecycleState.resumed)) {
+      await _speech.speak(widget.term, itemId: widget.itemId, owner: panel);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    if (_isWaiting) {
+      return MergeSemantics(
+        child: Semantics(
+          liveRegion: true,
+          child: AppRow(
+            l10n.recordingAgain,
+            subtitle: l10n.oldRecordingPlays,
+            isWaiting: true,
+          ),
+        ),
+      );
+    }
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (_isDone) Note.good(l10n.newRecordingReady),
+        if (_failure case final failure?)
+          Note.failure(
+            '${l10n.downloadStopped(failure.name)}.',
+            l10n.oldRecordingStays,
+          ),
+        AppRow(
+          l10n.recordAgain,
+          subtitle: l10n.recordAgainText,
+          icon: 'redo',
+          isAction: true,
+          onTap: () => _wait(_speech.recordAgain(widget.itemId, widget.term)),
+        ),
+      ],
     );
   }
 }

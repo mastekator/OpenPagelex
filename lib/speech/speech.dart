@@ -130,6 +130,9 @@ class Speech extends ChangeNotifier {
   /// Requests on their way by the path of the recording.
   final _requests = <String, ({Future<_Answer> answer, bool isBatch})>{};
 
+  /// Those of [recordAgain], also by the path.
+  final _again = <String, Future<SpeechResult?>>{};
+
   /// The limit is used up or the key is wrong. The key is here so that a new one works at once.
   ({String key, CloudFailure failure})? _refusal;
 
@@ -194,6 +197,24 @@ class Speech extends ChangeNotifier {
       all: items.length,
     );
   }
+
+  /// Asks for a new recording of a word that has one. The old one plays until the new one is saved
+  /// and stays after any failure, which is the result. Null means there is a new one.
+  ///
+  /// Only when the user asks for it. While a request for the word is on its way, waits for that.
+  Future<SpeechResult?> recordAgain(int itemId, String term) {
+    final file = _recordings.fileOf(itemId, term)!;
+    return _again[file.path] ??=
+        (_requests[file.path]?.answer ?? _request({file: term}, isAgain: true))
+            .then((answer) => answer.reason)
+            .whenComplete(() {
+              _again.remove(file.path);
+            });
+  }
+
+  /// The result of [recordAgain] that is still on its way, null if there is none.
+  Future<SpeechResult?>? recordingAgain(int itemId, String term) =>
+      _again[_recordings.fileOf(itemId, term)?.path];
 
   /// The download that runs or the last one, until it is closed.
   VoiceDownload? get download => _download;
@@ -466,8 +487,12 @@ class Speech extends ChangeNotifier {
 
   /// Sends [words], one or a batch, by the files for their recordings. Whoever needs one of them
   /// meanwhile finds the answer in [_requests].
-  Future<_Answer> _request(Map<File, String> words, {VoiceDownload? download}) {
-    final answer = _ask(words, download).whenComplete(() {
+  Future<_Answer> _request(
+    Map<File, String> words, {
+    VoiceDownload? download,
+    bool isAgain = false,
+  }) {
+    final answer = _ask(words, download, isAgain).whenComplete(() {
       for (final file in words.keys) {
         _requests.remove(file.path);
       }
@@ -478,7 +503,11 @@ class Speech extends ChangeNotifier {
     return answer;
   }
 
-  Future<_Answer> _ask(Map<File, String> words, VoiceDownload? download) async {
+  Future<_Answer> _ask(
+    Map<File, String> words,
+    VoiceDownload? download,
+    bool isAgain,
+  ) async {
     const off = (reason: SpeechResult.noVoice, isVoid: false);
     final language = _languages[_language!];
     final timesHidden = _timesHidden;
@@ -493,9 +522,10 @@ class Speech extends ChangeNotifier {
     }
 
     final refusal = _refusalOf(key);
-    // After the limit the user may ask for a download anyway.
+    // After the limit the user may ask for a download or a new recording anyway.
     if (refusal != null &&
-        (download == null || refusal.reason == SpeechResult.wrongKey)) {
+        (download == null && !isAgain ||
+            refusal.reason == SpeechResult.wrongKey)) {
       _setCloudFailure(key, refusal);
       return (reason: refusal.reason, isVoid: false);
     }
@@ -503,7 +533,7 @@ class Speech extends ChangeNotifier {
     SpeechResult? reason;
     var isCutOff = false;
     try {
-      final isSaved = await _send(words, language, key);
+      final isSaved = await _send(words, language, key, isAgain);
       if (!isSaved) reason = SpeechResult.noSpace;
     } on AiException catch (error) {
       reason = switch (error.failure) {
@@ -560,6 +590,7 @@ class Speech extends ChangeNotifier {
     Map<File, String> words,
     Language language,
     String key,
+    bool isAgain,
   ) async {
     final List<Uint8List> recordings;
     if (words.length == 1) {
@@ -571,6 +602,10 @@ class Speech extends ChangeNotifier {
           language: language.englishName,
         ),
       ];
+      // It would take the place of a good one.
+      if (isAgain && !hasSound(recordings.single)) {
+        throw const AiException(AiFailure.noAnswer);
+      }
     } else {
       final terms = [...words.values];
       final wav = await requestVoices(

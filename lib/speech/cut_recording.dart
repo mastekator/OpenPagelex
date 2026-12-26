@@ -83,6 +83,10 @@ List<Uint8List>? _cut((Uint8List, List<String>) recording) {
 int _power(Int16List samples) =>
     samples.fold(0, (sum, sample) => sum + sample * sample);
 
+/// Whether [wav] is a whole file with something to hear in it.
+bool hasSound(Uint8List wav) =>
+    _read(wav)?.samples.any((sample) => sample != 0) ?? false;
+
 /// The sound of a 16-bit mono WAV file, or null if it is something else or is cut short.
 ({Int16List samples, int rate})? _read(Uint8List wav) {
   final data = ByteData.sublistView(wav);
