@@ -223,4 +223,20 @@ void main() {
     await t.pumpAndSettle();
     expect(panel, findsNothing);
   });
+
+  testWidgets('a tap above a panel closes it', (t) async {
+    await start(t, reduced: false);
+    final panel = find.byKey(const ValueKey('panel'));
+    unawaited(
+      showAppSheet<void>(
+        t.element(find.byType(SizedBox).last),
+        title: 'Panel',
+        builder: (_) => const SizedBox(key: ValueKey('panel'), height: 200),
+      ),
+    );
+    await t.pumpAndSettle();
+    await t.tapAt(const Offset(160, 100));
+    await t.pumpAndSettle();
+    expect(panel, findsNothing);
+  });
 }

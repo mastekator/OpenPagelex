@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math';
 
 import 'package:flutter/foundation.dart' show clampDouble, listEquals;
@@ -22,6 +23,9 @@ import '../widgets/speak_button.dart';
 import '../widgets/try_save.dart';
 import 'new_text.dart';
 
+/// The panel of a word and the place it shows, which changes while the panel is open.
+typedef _OpenPanel = ({GlobalKey key, ValueNotifier<FoundWords> place});
+
 /// A text of the AI to read, saved or not saved yet. An unsaved one lives only here.
 class LessonTextScreen extends StatefulWidget {
   const LessonTextScreen(this.lessonId, this.text, {super.key});
@@ -38,15 +42,17 @@ class _LessonTextScreenState extends State<LessonTextScreen> {
   bool _isTranslated = false;
   bool _isReading = false;
 
-  /// The place whose panel is open.
-  FoundWords? _open;
+  /// Null as soon as the panel starts to leave.
+  _OpenPanel? _open;
+
+  /// Whether the last touch above the panel has met the text on its way.
+  bool _metMotion = false;
 
   /// Empty space under the text, so its last lines can move above the panel.
   double _room = 0;
 
   final _body = GlobalKey<_BodyState>();
   final _translation = GlobalKey();
-  final _panel = GlobalKey();
 
   /// Where the bottom buttons start on the screen.
   double get _footerTop =>
@@ -100,49 +106,123 @@ class _LessonTextScreenState extends State<LessonTextScreen> {
       AppScope.of(context).speech.stop(owner: ModalRoute.of(context));
 
   Future<void> _openWords(FoundWords place, List<Item> items) async {
-    if (_open != null) return;
-    setState(() => _open = place);
+    if (_open case final open?) {
+      if (place.spot == open.place.value.spot) return;
+      // The observer stops the voice only when a panel opens or closes.
+      AppScope.of(context).speech.stop();
+      setState(() => open.place.value = place);
+      return _showAbovePanel(open);
+    }
+    final open = (key: GlobalKey(), place: ValueNotifier(place));
+    setState(() => _open = open);
     final closed = showAppSheet<void>(
       context,
       title: items[place.words.first].term,
-      dims: false,
-      builder: (_) =>
-          _WordPanel(key: _panel, [for (final i in place.words) items[i]]),
+      under: GestureDetector(
+        excludeFromSemantics: true,
+        onTap: _closePanel,
+        child: Listener(
+          behavior: HitTestBehavior.opaque,
+          onPointerDown: _touchPage,
+        ),
+      ),
+      builder: (context) {
+        final panel = ValueListenableBuilder(
+          key: open.key,
+          valueListenable: open.place,
+          // With the key a new word does not get the waiting or the failure of the last one.
+          builder: (_, place, _) => _WordPanel(key: ValueKey(place.spot), [
+            for (final i in place.words) items[i],
+          ]),
+        );
+        return AppScope.of(context).reduceMotion
+            ? panel
+            : AnimatedSize(
+                duration: Motion.scroll,
+                curve: Curves.easeOutCubic,
+                alignment: Alignment.topCenter,
+                child: panel,
+              );
+      },
     );
-    await WidgetsBinding.instance.endOfFrame;
-    if (mounted) await _showAbovePanel(place);
+    unawaited(_showAbovePanel(open));
     await closed;
     if (!mounted) return;
-    if (_room > 0) {
-      final position = PrimaryScrollController.of(context).position;
-      await _scrollTo(min(position.pixels, position.maxScrollExtent - _room));
-      if (!mounted) return;
-    }
-    setState(() {
-      _open = null;
-      _room = 0;
-    });
+    setState(() => _open = null);
+    if (_room == 0) return;
+    final position = PrimaryScrollController.of(context).position;
+    await _scrollTo(min(position.pixels, position.maxScrollExtent - _room));
+    // The next panel may be open already.
+    if (mounted && _open == null) setState(() => _room = 0);
   }
 
-  /// Moves the text only if the panel hides the end of [place].
-  Future<void> _showAbovePanel(FoundWords place) async {
-    final panel = _panel.currentContext?.size;
-    if (panel == null) return;
+  /// A tap above the panel that has not chosen a word. If it has stopped the text, that is all.
+  void _closePanel() {
+    if (_open == null || _metMotion) return;
+    Navigator.of(context, rootNavigator: true).maybePop();
+  }
+
+  /// Passes a touch above the panel on to the text, which scrolls and finds the word by itself.
+  /// The buttons of the page get nothing.
+  void _touchPage(PointerDownEvent event) {
+    final scrollable = Scrollable.of(_body.currentContext!);
+    final list = scrollable.context.findRenderObject();
+    final page = context.findRenderObject()! as RenderBox;
+    List<HitTestEntry> hits() {
+      final result = BoxHitTestResult();
+      result.addWithPaintTransform(
+        transform: page.getTransformTo(null),
+        position: event.position,
+        hitTest: (result, position) => page.hitTest(result, position: position),
+      );
+      final path = result.path.toList();
+      return path.any((hit) => hit.target == list) ? path : [];
+    }
+
+    void touch(Iterable<HitTestEntry> hits) {
+      for (final hit in hits) {
+        // Like GestureBinding: every target gets the touch in its own coordinates.
+        final original = event.original ?? event;
+        hit.target.handleEvent(
+          (original as PointerDownEvent).transformed(hit.transform),
+          hit,
+        );
+      }
+    }
+
+    bool isWord(HitTestEntry hit) => hit.target is TextSpan;
+    _metMotion = scrollable.position.isScrollingNotifier.value;
+    final path = hits();
+    touch(path);
+    // While the text moves, its words cannot be hit. This touch has just stopped it.
+    if (_metMotion && !path.any(isWord)) touch(hits().where(isWord));
+  }
+
+  /// Makes room to scroll the whole text above the panel, and moves the text if the panel hides
+  /// the end of the chosen place.
+  Future<void> _showAbovePanel(_OpenPanel open) async {
+    final place = open.place.value;
+    bool isCurrent() => _open == open && open.place.value == place;
+    await WidgetsBinding.instance.endOfFrame;
+    if (!mounted || !isCurrent()) return;
+    // The final height, even if the panel is still growing.
+    final height = open.key.currentContext?.size?.height;
+    if (height == null) return;
+    final footerTop = _footerTop;
+    final screen = MediaQuery.sizeOf(context).height;
+    // Never less than before: the text would jump.
+    final room = max(_room, height - (screen - footerTop));
+    if (room > _room) {
+      setState(() => _room = room);
+      await WidgetsBinding.instance.endOfFrame;
+      if (!mounted || !isCurrent()) return;
+    }
     // A low panel leaves a part of the bottom buttons above it.
-    final top = min(
-      MediaQuery.sizeOf(context).height - panel.height,
-      _footerTop,
-    );
+    final top = min(screen - height, footerTop);
     final bottom = _body.currentState!.bottomOf(place);
     if (bottom <= top) return;
     final position = PrimaryScrollController.of(context).position;
-    final offset = position.pixels + bottom - (top - Space.s12);
-    if (offset > position.maxScrollExtent) {
-      setState(() => _room = offset - position.maxScrollExtent);
-      await WidgetsBinding.instance.endOfFrame;
-      if (!mounted) return;
-    }
-    await _scrollTo(offset);
+    await _scrollTo(position.pixels + bottom - (top - Space.s12));
   }
 
   /// Returns false if the text could not be saved and the user went on reading.
@@ -295,7 +375,7 @@ class _LessonTextScreenState extends State<LessonTextScreen> {
                 places: findWords(_text.body, [
                   for (final item in items) item.term,
                 ]),
-                open: _open,
+                open: _open?.place.value,
                 onTap: (place) => _openWords(place, items),
               ),
               if (_isTranslated) ...[
