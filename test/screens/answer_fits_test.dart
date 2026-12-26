@@ -1,4 +1,5 @@
 import 'package:flutter/cupertino.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:openpagelex/data/models.dart';
@@ -32,6 +33,100 @@ void main() {
   final session = find.byType(ReviewScreen);
   Finder text(String text) =>
       find.descendant(of: session, matching: find.text(text));
+
+  for (final (width, scale) in [
+    (320.0, 1.5),
+    (320.0, 3.1),
+    (360.0, 1.0),
+    (393.0, 1.0),
+  ]) {
+    for (final locale in AppLocalizations.supportedLocales) {
+      final l10n = lookupAppLocalizations(locale);
+
+      Future<FakePhoneVoice> open(
+        WidgetTester t,
+        String exercise, {
+        int count = 1,
+      }) async {
+        t.platformDispatcher.localesTestValue = [locale];
+        final store = readyStore();
+        store.createLesson('Lesson 1', [
+          for (var i = 0; i < count; i++)
+            ItemInput('lumeta$i', translations: {'yy': '$i'}),
+        ]);
+        for (final card in store.today(canSpeak: true).cards) {
+          if (card.direction != Direction.listen) {
+            store.answer(card, correct: true, canSpeak: true);
+          }
+        }
+        final voice = FakePhoneVoice();
+        await pumpApp(
+          t,
+          store: store,
+          voice: voice,
+          width: width,
+          textScale: scale,
+        );
+        if (exercise.isEmpty) {
+          await tapOn(t, find.widgetWithText(AppButton, l10n.startReview));
+          return voice;
+        }
+        await tapOn(t, find.text(l10n.lessons).last);
+        await tapOn(t, find.text('Lesson 1'));
+        await tapOn(t, find.widgetWithText(AppButton, l10n.exercises));
+        await tapOn(t, find.text(exercise));
+        return voice;
+      }
+
+      void expectWhole(WidgetTester t, String title) {
+        final paragraph = t.renderObject<RenderParagraph>(text(title));
+        for (final word in RegExp(r'\S+').allMatches(title)) {
+          final boxes = paragraph.getBoxesForSelection(
+            TextSelection(baseOffset: word.start, extentOffset: word.end),
+          );
+          expect({for (final box in boxes) box.top}, hasLength(1));
+        }
+        if (scale == 1) expect(paragraph.textScaler.scale(30), 30);
+      }
+
+      for (final (typed, title) in [
+        ('lumeta0', l10n.correct),
+        ('lumata0', l10n.correctWithTypo),
+        ('xyz', l10n.incorrect),
+        (null, l10n.hereItIs),
+      ]) {
+        testWidgets('$width, x$scale, $locale: “$title” is not split', (
+          t,
+        ) async {
+          await open(t, l10n.spelling);
+          if (typed == null) {
+            await tapOn(t, text(l10n.dontKnow));
+          } else {
+            await t.enterText(find.byType(CupertinoTextField), typed);
+            await t.pump();
+            await tapOn(t, find.widgetWithText(AppButton, l10n.check));
+          }
+          expectWhole(t, title);
+        });
+      }
+
+      for (final count in [1, 2, 5]) {
+        final title = count == 1 ? l10n.postponed : l10n.postponedMany(count);
+        testWidgets('$width, x$scale, $locale: “$title” is not split', (
+          t,
+        ) async {
+          final voice = await open(t, '', count: count + 1);
+          // The first one goes alone, the others together: no voice is left for them.
+          voice.voices = [];
+          await voice.finished('failed');
+          await t.pumpAndSettle();
+          expectWhole(t, l10n.postponed);
+          await tapOn(t, text(l10n.next));
+          expectWhole(t, title);
+        });
+      }
+    }
+  }
 
   for (final (phone, size, top) in [
     ('iPhone 18 Pro', const Size(402, 874), 62.0),

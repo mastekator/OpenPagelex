@@ -168,8 +168,12 @@ class _Place {
   Duration time = Duration.zero;
   bool drawn = false;
 
-  /// The screen it is on.
+  /// The screen it is on, and the height of what covers the top of it.
   Object? page;
+  double covered = 0;
+
+  /// Some of it was seen under the top bar.
+  bool get isInView => center.dy + width / 2 > covered;
 
   /// Not played yet, and since when.
   InkScene? _scene;
@@ -263,7 +267,11 @@ class _Character {
     var isMoving = false;
     if (lead == place || place == places.last) {
       final from = lead, isTakingOff = _isTakingOff;
-      final isSeen = from != null && !_isOld(from.time);
+      // The one that asks does not fly in from behind the top bar over its buttons.
+      final isSeen =
+          from != null &&
+          !_isOld(from.time) &&
+          (from == place || who != Ink.pink || from.isInView);
       final isSamePage = from != null && from.page == place.page;
       final scene = place.takeScene(who), look = place.takeLook();
       _isTakingOff = false;
@@ -424,7 +432,9 @@ class _BlotState extends State<Blot> {
   Widget build(BuildContext context) {
     final colors = inkColors(AppTheme.of(context), widget.who);
     final isStill = AppScope.of(context).reduceMotion;
-    _place.page = _route = ModalRoute.of(context);
+    _place
+      ..page = _route = ModalRoute.of(context)
+      ..covered = MediaQuery.paddingOf(context).top;
     if (isStill) {
       _place
         ..takeScene(widget.who)
