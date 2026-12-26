@@ -382,7 +382,7 @@ class _PhotoTile extends StatelessWidget {
                 ? Semantics(
                     label: l10n.wait,
                     liveRegion: true,
-                    child: CupertinoActivityIndicator(color: c.ink2),
+                    child: CupertinoActivityIndicator(color: c.ink),
                   )
                 : isReady
                 ? Image(

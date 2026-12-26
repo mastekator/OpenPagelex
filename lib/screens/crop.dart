@@ -76,7 +76,7 @@ class _CropScreenState extends State<CropScreen> {
                   ? Center(
                       child: Semantics(
                         label: l10n.wait,
-                        child: CupertinoActivityIndicator(color: c.ink2),
+                        child: CupertinoActivityIndicator(color: c.ink),
                       ),
                     )
                   // Android goes back with a swipe from either edge.

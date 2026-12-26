@@ -165,17 +165,29 @@ enum _Done { saved, restored }
 /// with words that are not there any more.
 Future<T> _wait<T>(BuildContext context, Future<T> work) async {
   final navigator = Navigator.of(context, rootNavigator: true);
+  final c = AppTheme.of(context);
   final route = RawDialogRoute<void>(
     barrierDismissible: false,
-    barrierColor: AppTheme.of(context).scrim,
+    barrierColor: c.scrim,
     pageBuilder: (context, _, _) => PopScope(
       canPop: false,
       child: Center(
         child: Semantics(
           label: AppLocalizations.of(context).wait,
           liveRegion: true,
-          // White in both themes, because the scrim is dark in both.
-          child: CupertinoActivityIndicator(color: AppTheme.of(context).onBlot),
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              color: c.surf,
+              borderRadius: BorderRadius.circular(Radii.work),
+            ),
+            child: Padding(
+              padding: const EdgeInsets.all(Space.s20),
+              child: CupertinoActivityIndicator(
+                color: c.ink,
+                radius: Sizes.spinner,
+              ),
+            ),
+          ),
         ),
       ),
     ),
