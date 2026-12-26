@@ -100,8 +100,9 @@ void main() {
       await tapOn(t, find.bySemanticsLabel('End session'));
       await tapOn(t, find.widgetWithText(AppButton, 'Review'));
     }
-    if (direction == Direction.listen && isHeard)
+    if (direction == Direction.listen && isHeard) {
       await voice.finished('spoken');
+    }
     return voice;
   }
 
