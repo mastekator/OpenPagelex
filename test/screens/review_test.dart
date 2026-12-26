@@ -225,6 +225,96 @@ void main() {
     }
   });
 
+  group('on the second day', () {
+    /// Reviews [items] on the day after all of them were answered right.
+    void setUpSecondDay(List<ItemInput> items, Direction direction) {
+      var now = testNow();
+      store = readyStore(hints: ['yy', 'zz-Aaaa'], now: () => now)
+        ..createLesson('Lesson 1', items);
+      for (final card in left()) {
+        store.answer(card, correct: true, canSpeak: true);
+      }
+      now = now.add(const Duration(days: 1));
+      keep(direction);
+    }
+
+    /// The languages in which a screen reader reads [label].
+    Set<Locale> spokenIn(WidgetTester t, String label) => {
+      for (final attribute
+          in t
+              .getSemantics(text(label))
+              .getSemanticsData()
+              .attributedLabel
+              .attributes)
+        if (attribute is LocaleStringAttribute) attribute.locale,
+    };
+
+    for (final direction in [Direction.recognize, Direction.listen]) {
+      testWidgets('${direction.name} has options in the second language', (
+        t,
+      ) async {
+        final semantics = t.ensureSemantics();
+        setUpSecondDay(const [
+          ItemInput('aba', translations: {'yy': 'one', 'zz-Aaaa': 'uno'}),
+          ItemInput('ebe', translations: {'yy': 'two', 'zz-Aaaa': 'due'}),
+        ], direction);
+        final phone = await open(t);
+        if (direction == Direction.listen) await phone.finished('spoken');
+        for (final option in ['uno', 'due']) {
+          expect(text(option), findsOneWidget);
+          expect(spokenIn(t, option), {testLanguages['zz-Aaaa'].locale});
+        }
+        expect(text('one'), findsNothing);
+        expect(text('two'), findsNothing);
+
+        await tapOn(t, text('I don’t know'));
+        // The answer has both translations.
+        final isAba = text('one').evaluate().isNotEmpty;
+        expect(text(isAba ? 'one' : 'two'), findsOneWidget);
+        expect(text(isAba ? 'uno' : 'due'), findsNWidgets(2));
+        await tapOn(t, text('Next'));
+        if (direction == Direction.listen) await phone.finished('spoken');
+
+        // The other word is still asked in the second language, then this one in the main.
+        await tapOn(t, text(isAba ? 'due' : 'uno'));
+        await tapOn(t, text('Next'));
+        if (direction == Direction.listen) await phone.finished('spoken');
+        for (final option in ['one', 'two']) {
+          expect(text(option), findsOneWidget);
+          expect(spokenIn(t, option), {testLanguages['yy'].locale});
+        }
+        expect(text('uno'), findsNothing);
+        expect(text('due'), findsNothing);
+        semantics.dispose();
+      });
+
+      for (final (name, term) in [
+        ('80 characters', longPhrase),
+        ('40 letters', longWord),
+      ]) {
+        testWidgets('$name fit, ${direction.name}', (t) async {
+          setUpSecondDay([
+            for (var i = 0; i < 4; i++)
+              ItemInput(
+                '$i${term.substring(1)}',
+                translations: {
+                  'yy': 'yy$i',
+                  'zz-Aaaa': '$i${term.substring(1)}',
+                },
+              ),
+          ], direction);
+          final phone = await open(t, width: 320, height: 640, textScale: 3);
+          if (direction == Direction.listen) await phone.started();
+          expect(text('yy0'), findsNothing);
+          await scrollTo(t, find.text('nothing'));
+          await tapOn(t, text('I don’t know'));
+          expect(text('Here it is'), findsOneWidget);
+          await scrollTo(t, find.text('nothing'));
+        });
+      }
+    }
+  });
+
   group('listening:', () {
     testWidgets('the word is a secret until the answer', (t) async {
       final semantics = t.ensureSemantics();

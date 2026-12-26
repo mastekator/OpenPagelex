@@ -121,16 +121,63 @@ void main() {
     expect(_options(right, [other], language: 'bb'), hasLength(2));
   });
 
-  test('the question is in the first filled language, recall in the main', () {
-    final item = _word('veka', {'bb': 'h2', 'cc': 'h3'}).item;
-    const languages = ['aa', 'cc', 'bb'];
-    expect(questionLanguage(item, Direction.recognize, languages), 'cc');
-    expect(questionLanguage(item, Direction.listen, languages), 'cc');
-    expect(questionLanguage(item, Direction.recall, languages), isNull);
-    expect(questionLanguage(right.item, Direction.recall, languages), 'aa');
-    expect(
-      questionLanguage(_word('dora', {}).item, Direction.recognize, languages),
-      isNull,
-    );
+  group('languages to ask in', () {
+    const all = {'aa': 'h1', 'bb': 'h2', 'cc': 'h3'};
+
+    List<String> asked(
+      Map<String, String> translations,
+      List<String> languages, {
+      Direction direction = Direction.recognize,
+      int streak = 0,
+    }) => questionLanguages(
+      _word('veka', translations).item,
+      direction,
+      languages,
+      streak: streak,
+    ).toList();
+
+    /// The first language for each streak from 0 to 6.
+    List<String> firsts(List<String> languages, Direction direction) => [
+      for (var streak = 0; streak < 7; streak++)
+        asked(all, languages, direction: direction, streak: streak).first,
+    ];
+
+    test('go round in the order of the settings, recall stays', () {
+      for (final direction in [Direction.recognize, Direction.listen]) {
+        expect(firsts(['aa'], direction).toSet(), {'aa'});
+        expect(
+          firsts(['bb', 'aa'], direction).join(' '),
+          'bb aa bb aa bb aa bb',
+        );
+        expect(
+          firsts(['aa', 'cc', 'bb'], direction).join(' '),
+          'aa cc bb aa cc bb aa',
+        );
+      }
+      expect(firsts(['aa', 'cc', 'bb'], Direction.recall).toSet(), {'aa'});
+    });
+
+    test('the others follow from the main one', () {
+      expect(asked(all, ['aa', 'bb', 'cc'], streak: 2), ['cc', 'aa', 'bb']);
+    });
+
+    test('a missing translation is left out but keeps its turn', () {
+      const languages = ['aa', 'bb', 'cc'];
+      const item = {'aa': 'h1', 'cc': 'h3'};
+      expect(
+        [
+          for (var streak = 0; streak < 4; streak++)
+            asked(item, languages, streak: streak).first,
+        ],
+        ['aa', 'aa', 'cc', 'aa'],
+      );
+      expect(asked({'cc': 'h3'}, languages), ['cc']);
+      expect(
+        asked({'cc': 'h3'}, languages, direction: Direction.recall),
+        isEmpty,
+      );
+      expect(asked({}, languages), isEmpty);
+      expect(asked(all, []), isEmpty);
+    });
   });
 }

@@ -641,7 +641,7 @@ class Store extends ChangeNotifier {
     _updateMinLeft(day, words, _cardsOn(day, words, canSpeak));
     if (correct) return null;
     final word = words.firstWhere((word) => word.item.id == card.item.id);
-    return _studyCard(word, card.direction, card.language, after, words);
+    return _studyCard(word, card.direction, hintLanguages, after, words).card;
   });
 
   // Helpers
@@ -704,12 +704,15 @@ class Store extends ChangeNotifier {
         final isNew = before.introducedOn == null;
         if (isNew && newLeft <= 0) continue;
         if (direction == Direction.listen && !canSpeak) continue;
-        final language = questionLanguage(word.item, direction, languages);
-        if (language == null) continue;
-
-        final card = _studyCard(word, direction, language, before, words);
+        final (:card, :isTranslated) = _studyCard(
+          word,
+          direction,
+          languages,
+          before,
+          words,
+        );
         if (card == null) {
-          isWaiting = true;
+          isWaiting |= isTranslated;
           continue;
         }
         cards.add(card);
@@ -722,28 +725,47 @@ class Store extends ChangeNotifier {
     );
   }
 
-  /// Returns null if the card has to wait for more words: there is no wrong option for it.
-  StudyCard? _studyCard(
+  /// The card is null if it lacks the needed translation or, when it `isTranslated`, if it has to
+  /// wait for more words: there is no wrong option for it in any of [languages].
+  ({StudyCard? card, bool isTranslated}) _studyCard(
     Word word,
     Direction direction,
-    String language,
+    List<String> languages,
     Progress progress,
     List<Word> words,
   ) {
+    final asked = questionLanguages(
+      word.item,
+      direction,
+      languages,
+      streak: progress.streak,
+    );
     final isRecall = direction == Direction.recall;
     var isTyped = isRecall && progress.streak >= typingStreak;
-    if (!isTyped &&
-        !words.any((other) => isWrongOption(word, other, language))) {
-      // Typed again after a mistake, otherwise it would never be corrected.
-      if (!isRecall || !progress.lapsed) return null;
+    var language = isTyped
+        ? asked.firstOrNull
+        : asked
+              .where(
+                (code) =>
+                    words.any((other) => isWrongOption(word, other, code)),
+              )
+              .firstOrNull;
+    // Typed again after a mistake, otherwise it would never be corrected.
+    if (language == null && isRecall && progress.lapsed) {
+      language = asked.firstOrNull;
       isTyped = true;
     }
-    return StudyCard(
-      item: word.item,
-      direction: direction,
-      language: language,
-      progress: progress,
-      isTyped: isTyped,
+    return (
+      card: language == null
+          ? null
+          : StudyCard(
+              item: word.item,
+              direction: direction,
+              language: language,
+              progress: progress,
+              isTyped: isTyped,
+            ),
+      isTranslated: asked.isNotEmpty,
     );
   }
 
