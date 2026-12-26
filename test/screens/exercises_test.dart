@@ -18,6 +18,7 @@ import 'package:openpagelex/screens/review.dart';
 import 'package:openpagelex/speech/speech.dart';
 import 'package:openpagelex/theme/theme.dart';
 import 'package:openpagelex/widgets/app_button.dart';
+import 'package:openpagelex/widgets/ink_bars.dart';
 import 'package:openpagelex/widgets/empty_state.dart';
 import 'package:openpagelex/widgets/note.dart';
 import 'package:openpagelex/widgets/speak_button.dart';
@@ -412,6 +413,8 @@ void main() {
     await t.pumpAndSettle();
     expect(find.text('1 of 2'), findsOneWidget);
     expect(find.textContaining('later'), findsNothing);
+    final bar = t.widget<FillBar>(find.byType(FillBar));
+    expect((bar.done, bar.of), (0, 2), reason: 'only fewer in all');
     expect(t.widget<CupertinoTextField>(field).controller!.text, isEmpty);
     expect(t.testTextInput.isVisible, isTrue);
     for (var i = 0; i < 2; i++) {

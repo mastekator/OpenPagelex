@@ -1,0 +1,144 @@
+import 'dart:math';
+import 'dart:ui';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:openpagelex/ink/ink_motion.dart';
+import 'package:openpagelex/ink/ink_tubes.dart';
+import 'package:openpagelex/theme/theme.dart';
+
+const frame = Duration(microseconds: 16667);
+
+void play(InkMotion ink, double seconds, [void Function()? eachFrame]) {
+  for (var i = 0; i < seconds * 60; i++) {
+    ink.advance(frame);
+    eachFrame?.call();
+  }
+}
+
+void main() {
+  group('the waiting ink', () {
+    for (final width in [240.0, 360.0, 700.0]) {
+      test('is not lost in 5 minutes and stays smooth, $width pt', () {
+        final ink = Slosh()..fit(width);
+        double mass() => ink.columns.reduce((a, b) => a + b);
+        final before = mass();
+        var most = 0.0, humps = 0;
+        play(ink, 300, () {
+          final h = ink.columns;
+          expect(h.every((x) => x.isFinite && x >= 0), isTrue);
+          most = max(most, h.reduce(max));
+          final tops = [
+            for (var i = 1; i < h.length - 1; i++)
+              if (h[i] > h[i - 1] + .2 && h[i] > h[i + 1] + .2) i,
+          ];
+          humps = max(humps, tops.length);
+        });
+        expect(mass(), closeTo(before, 1e-6 * before));
+        expect(most, inExclusiveRange(Sizes.waitBar * .8, Sizes.waitBar * 1.5));
+        expect(humps, lessThanOrEqualTo(1), reason: 'no ripples');
+        final (path, _) = ink.draw();
+        expect(
+          (Offset.zero & Size(width, Sizes.waitBar))
+              .inflate(.01)
+              .expandToInclude(path.getBounds()),
+          (Offset.zero & Size(width, Sizes.waitBar)).inflate(.01),
+        );
+      });
+
+      test('goes to both walls in 3.4 seconds, $width pt', () {
+        final ink = Slosh()..fit(width);
+        play(ink, 34);
+        final sides = <bool>[];
+        play(ink, 34, () {
+          final h = ink.columns;
+          final third = h.length ~/ 3;
+          final left = h.take(third).reduce((a, b) => a + b);
+          final right = h.skip(h.length - third).reduce((a, b) => a + b);
+          if ((left - right).abs() < h.length * 2) return;
+          if (sides.isEmpty || sides.last != left > right) {
+            sides.add(left > right);
+          }
+        });
+        expect(sides.length, closeTo(20, 1));
+      });
+    }
+
+    test('fits another width on the way', () {
+      final ink = Slosh()..fit(360);
+      play(ink, 2);
+      ink.fit(240);
+      play(ink, 5);
+      expect(ink.draw().$1.getBounds().right, closeTo(240, .5));
+    });
+
+    test('with reduced motion lies in the middle and goes on from there', () {
+      final ink = Slosh()
+        ..fit(360)
+        ..settle();
+      final h = [...ink.columns];
+      expect(h.indexOf(h.reduce(max)), closeTo(h.length / 2, 1));
+      expect(h.first, closeTo(h.last, 1e-9));
+      ink.advance(frame);
+      for (final (i, x) in ink.columns.indexed) {
+        expect(x, closeTo(h[i], 1));
+      }
+    });
+  });
+
+  group('the ink that fills', () {
+    Fill fill(double share, [double width = 200]) => Fill(share)..fit(width);
+    double length(Fill ink) => ink.draw().$1.getBounds().right;
+
+    test('an empty tube has a drop, a full one is full', () {
+      expect(length(fill(0)), closeTo(Sizes.progress, .01));
+      expect(length(fill(1)), closeTo(200, .01));
+      expect(fill(0).busy, isFalse);
+    });
+
+    test('a portion runs first, then the edge moves on and stops exactly', () {
+      final ink = fill(.25)..go(.5, withPortion: true);
+      play(ink, .1);
+      expect(ink.hasPortion, isTrue);
+      expect(ink.edge, .25);
+      expect(ink.tube.getBounds().top, lessThan(-2));
+      play(ink, 4);
+      expect(ink.busy, isFalse);
+      expect(ink.edge, .5);
+      expect(ink.draw().$1.getBounds(), fill(.5).draw().$1.getBounds());
+      expect(ink.tube.getBounds().top, 0);
+    });
+
+    test('one part of a long session has its portion too', () {
+      final ink = fill(0, 180)..go(1 / 500, withPortion: true);
+      expect(ink.hasPortion, isTrue);
+      play(ink, 4);
+      expect(ink.edge, 1 / 500);
+    });
+
+    test('another way of counting moves the edge without a portion', () {
+      for (final goal in [.5, .1]) {
+        final ink = fill(.25)..go(goal, withPortion: false);
+        play(ink, 4, () => expect(ink.hasPortion, isFalse));
+        expect(ink.edge, goal);
+      }
+    });
+
+    test('a new goal and a new width on the way make no jump', () {
+      final ink = fill(.1);
+      var last = ink.edge;
+      void check() {
+        expect((ink.edge - last).abs(), lessThan(.06));
+        last = ink.edge;
+      }
+
+      for (var i = 2; i <= 8; i++) {
+        ink.go(i / 10, withPortion: true);
+        play(ink, .15, check);
+      }
+      ink.fit(190);
+      play(ink, 4, check);
+      expect(ink.edge, .8);
+      expect(ink.busy, isFalse);
+    });
+  });
+}

@@ -17,6 +17,7 @@ class AppColors {
     required this.hair,
     required this.edge,
     required this.track,
+    required this.trackCard,
     required this.off,
     required this.pri,
     required this.onPri,
@@ -43,6 +44,7 @@ class AppColors {
     required this.glass,
     required this.scrim,
     required this.rim,
+    required this.gloss,
     required this.shadow,
     required this.shadowButton,
   });
@@ -61,8 +63,8 @@ class AppColors {
   /// Field borders, group dividers, card outline (transparent in light).
   final Color line, hair, edge;
 
-  /// Progress track; disabled button.
-  final Color track, off;
+  /// Empty part of a tube with ink, on a page and on a card; disabled button.
+  final Color track, trackCard, off;
 
   /// Main button, its text and its lower lip.
   final Color pri, onPri, lip;
@@ -82,6 +84,9 @@ class AppColors {
 
   /// Bottom menu material; dimming under sheets; light upper rim of the main button.
   final Color glass, scrim, rim;
+
+  /// Soft light on the ink in a tube.
+  final Color gloss;
   final BoxShadow shadow, shadowButton;
 }
 
@@ -98,6 +103,7 @@ const lightColors = AppColors(
   hair: Color(0xFFD3DEF2),
   edge: Color(0x00000000),
   track: Color(0xFF8CC6EA),
+  trackCard: Color(0xFF8CC6EA),
   off: Color(0xFFD3DEF2),
   pri: Color(0xFFFF7B2E),
   onPri: Color(0xFF2A1000),
@@ -124,6 +130,7 @@ const lightColors = AppColors(
   glass: Color.from(alpha: .48, red: 1, green: 1, blue: 1),
   scrim: Color.fromRGBO(12, 20, 60, .46),
   rim: Color.fromRGBO(255, 255, 255, .38),
+  gloss: Color.fromRGBO(255, 255, 255, .34),
   shadow: BoxShadow(
     color: Color.fromRGBO(20, 32, 79, .22),
     offset: Offset(0, 8),
@@ -150,6 +157,7 @@ const darkColors = AppColors(
   hair: Color(0xFF5163BE),
   edge: Color(0xFF8595EA),
   track: Color(0xFF3A4AA8),
+  trackCard: Color(0xFF17215C),
   off: Color(0xFF3A4AA8),
   pri: Color(0xFFFF9149),
   onPri: Color(0xFF2A1000),
@@ -176,6 +184,7 @@ const darkColors = AppColors(
   glass: Color.fromRGBO(34, 46, 120, .68),
   scrim: Color.fromRGBO(5, 8, 32, .66),
   rim: Color.fromRGBO(255, 255, 255, .38),
+  gloss: Color.fromRGBO(255, 255, 255, .5),
   shadow: BoxShadow(
     color: Color.fromRGBO(3, 6, 30, .6),
     offset: Offset(0, 8),
@@ -223,6 +232,31 @@ abstract final class Springs {
   /// The big button, in points: how deep it is pressed and its soft edge.
   static const press = (k: 900.0, c: 42.0);
   static const skin = (k: 420.0, c: 15.0, near: 900.0);
+
+  /// The edge of a tube that fills and how it stretches.
+  static const tubeFront = (k: 70.0, c: 12.0), tubeNose = (k: 240.0, c: 15.0);
+}
+
+/// Thick ink in the bars. Lengths are in points, time in seconds.
+abstract final class Tubes {
+  /// The waiting bar: how full it is; there and back; how strongly it is tilted to each side.
+  static const double fill = .42, period = 3.4, push = 3.6;
+
+  /// Friction of the ink; how much harder a thin film flows, which makes the tail; how much
+  /// neighbours pull each other along, so there are no ripples.
+  static const double drag = 3.5, film = .09, smooth = 2500;
+
+  /// The ink is a film under this share of the height and touches the top from the second one.
+  static const double lumpFrom = .26, lumpFull = 1.1;
+
+  /// The portion of new ink in a bar that fills: how high and how wide it swells, its speed.
+  static const double swell = 3, swellWidth = 16, pace = 420;
+
+  /// It starts so far before the tube, moves the edge so far before it and ends so far past it.
+  static const double portionFrom = 20, portionReach = 14, portionPast = 24;
+
+  /// How far the edge stretches: a share of its speed, at most a share of the height.
+  static const double reach = .1, stretch = .5;
 }
 
 /// How the blots flow when the phone is tilted. Gravity is measured in shares of g, time in seconds.
@@ -259,12 +293,12 @@ abstract final class Motion {
   /// How far the outline of a resting blot sways, and how often it is redrawn.
   static const idleSway = .75, idleFrame = Duration(milliseconds: 33);
 
-  /// From one end of the waiting bar to the other.
-  static const wait = Duration(milliseconds: 1600);
-
   /// The voice is loading: one turn of the ring or, with reduced motion, from bright to dim.
   static const turn = Duration(milliseconds: 900);
   static const breathe = Duration(milliseconds: 800);
+
+  /// The same for the ink in the waiting bar: how dim it gets.
+  static const double dimInk = .62;
 
   /// Words of a download on their way: from pale to paler, and these shades. The bar fills up.
   static const pulse = Duration(milliseconds: 700);
@@ -320,7 +354,7 @@ abstract final class Sizes {
   static const double cropFrame = 3, cropDot = 20, photoTile = 3 / 4;
 
   /// Width of a small photo and height of the bar that runs while the AI is working.
-  static const double thumb = 78, waitBar = 12;
+  static const double thumb = 78, waitBar = 20;
 
   /// Radius of the spinner over the whole screen.
   static const double spinner = 14;

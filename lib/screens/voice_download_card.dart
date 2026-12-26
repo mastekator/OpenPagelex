@@ -624,7 +624,7 @@ class _BarState extends State<_Bar> with SingleTickerProviderStateMixin {
     return ClipRRect(
       borderRadius: BorderRadius.circular(Radii.mark),
       child: ColoredBox(
-        color: c.track,
+        color: c.trackCard,
         child: SizedBox(
           height: Sizes.progress,
           child: Stack(

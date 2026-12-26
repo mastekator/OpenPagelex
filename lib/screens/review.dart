@@ -21,6 +21,7 @@ import '../widgets/app_field.dart';
 import '../widgets/app_icon.dart';
 import '../widgets/app_page.dart';
 import '../widgets/app_page_route.dart';
+import '../widgets/ink_bars.dart';
 import '../widgets/language_text.dart';
 import '../widgets/measure_text.dart';
 import '../widgets/nav_bar.dart';
@@ -100,6 +101,14 @@ class _ReviewScreenState extends State<ReviewScreen>
   late StudyCard _card;
   late List<Item> _options;
   late int _number;
+
+  /// How many cards are behind, with the one on the screen when it is answered for good.
+  int get _done {
+    final isDone =
+        _result != null && _result != _Result.postponed && _again == null;
+    return _number - (isDone ? 0 : 1);
+  }
+
   _Result? _result;
   Item? _picked;
 
@@ -471,7 +480,7 @@ class _ReviewScreenState extends State<ReviewScreen>
     void dontKnow() => _answer(_Result.unknown);
     final media = MediaQuery.of(context);
     final page = AppPage(
-      bar: _Bar(number: _number, total: _total),
+      bar: _Bar(number: _number, done: _done, total: _total),
       footer: isTyping
           ? TypingButtons(_field, onDontKnow: dontKnow, onCheck: _check)
           : result == null
@@ -625,9 +634,12 @@ class _Coming extends AnimatedWidget {
 
 /// Closes the session and shows how far it is.
 class _Bar extends StatelessWidget {
-  const _Bar({required this.number, required this.total});
+  const _Bar({required this.number, required this.done, required this.total});
 
   final int number;
+
+  /// Cards that will not come back in this session.
+  final int done;
   final int total;
 
   @override
@@ -652,23 +664,7 @@ class _Bar extends StatelessWidget {
                 onTap: () => Navigator.maybePop(context),
               ),
               Expanded(
-                child: ClipRRect(
-                  borderRadius: BorderRadius.circular(Radii.mark),
-                  child: ColoredBox(
-                    color: c.track,
-                    child: FractionallySizedBox(
-                      alignment: AlignmentDirectional.centerStart,
-                      widthFactor: number / total,
-                      child: Container(
-                        height: Sizes.progress,
-                        decoration: BoxDecoration(
-                          color: c.ink,
-                          borderRadius: BorderRadius.circular(Radii.mark),
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
+                child: FillBar(done: done, of: total, track: c.track),
               ),
               Text(l10n.sessionProgress(number, total), style: AppText.sub),
             ],

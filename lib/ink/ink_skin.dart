@@ -4,12 +4,13 @@ import 'dart:ui';
 
 import '../theme/theme.dart';
 import 'ink_body.dart';
+import 'ink_motion.dart';
 
 typedef _Point = ({Offset at, Offset out});
 
 /// The soft edge of a big button while a finger holds it and until it calms
 /// down. At rest it has exactly the shape of [Radii.blobby].
-class InkSkin {
+class InkSkin extends InkMotion {
   InkSkin(Size size) {
     fit(size);
   }
@@ -33,11 +34,12 @@ class InkSkin {
 
   /// 0 at rest, 1 when pressed.
   double depth = 0;
-  double _depthV = 0, _debt = 0;
+  double _depthV = 0;
 
   /// About how far, in points, the farthest part is from where it will stop.
   double _unrest = 0;
 
+  @override
   bool get busy => _unrest > .05;
 
   /// Starts over when the button has got another size.
@@ -78,15 +80,8 @@ class InkSkin {
     _unrest = double.infinity;
   }
 
-  void advance(Duration passed) {
-    // After a long pause the movement goes on instead of jumping ahead.
-    _debt += min(.05, passed.inMicroseconds / 1e6);
-    for (; _debt >= inkStep; _debt -= inkStep) {
-      _step();
-    }
-  }
-
-  void _step() {
+  @override
+  void step() {
     const dt = inkStep, spring = Springs.skin;
     final left = (_finger == null ? 0 : 1) - depth;
     _depthV += (Springs.press.k * left - Springs.press.c * _depthV) * dt;

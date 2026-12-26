@@ -16,6 +16,7 @@ import 'package:openpagelex/screens/review.dart';
 import 'package:openpagelex/speech/speech.dart';
 import 'package:openpagelex/theme/theme.dart';
 import 'package:openpagelex/widgets/app_button.dart';
+import 'package:openpagelex/widgets/ink_bars.dart';
 import 'package:openpagelex/widgets/speak_button.dart';
 import 'package:openpagelex/widgets/voice_reason.dart';
 import 'package:openpagelex/widgets/wait_ring.dart';
@@ -42,6 +43,12 @@ void main() {
       find.descendant(of: session, matching: finder);
   Finder text(String text) => inSession(find.text(text));
   Finder progress(int number, int total) => text('$number of $total');
+
+  /// How many parts of the bar are full, and of how many.
+  (int, int) filled(WidgetTester t) {
+    final bar = t.widget<FillBar>(inSession(find.byType(FillBar)));
+    return (bar.done, bar.of);
+  }
 
   List<StudyCard> left({bool canSpeak = true}) =>
       store.today(canSpeak: canSpeak).cards;
@@ -185,10 +192,13 @@ void main() {
         expect(pose(t, Ink.blot), InkPose.bad);
         expect(pose(t, Ink.pink), InkPose.calm);
         expect(left().single.progress.lapsed, isTrue);
+        expect(filled(t), (0, 1), reason: 'the word will come back');
 
         await tapOn(t, text('Next'));
         expect(progress(1, 1), findsOneWidget);
+        expect(filled(t), (0, 1));
         await tapOn(t, text(answerOf(item)));
+        expect(filled(t), (1, 1), reason: 'the last answer');
         await tapOn(t, text('Next'));
         expect(session, findsNothing);
         expect(left(), isEmpty);
@@ -207,6 +217,19 @@ void main() {
       });
     });
   }
+
+  testWidgets('the bar grows after an answer, not with a question', (t) async {
+    keep(Direction.recognize);
+    await open(t);
+    for (var number = 1; number <= 4; number++) {
+      expect(progress(number, 4), findsOneWidget);
+      expect(filled(t), (number - 1, 4));
+      await tapOn(t, text(asked(t).translations['yy']!));
+      expect(filled(t), (number, 4));
+      await tapOn(t, text('Next'));
+    }
+    expect(session, findsNothing);
+  });
 
   testWidgets('the answer has every translation and the note', (t) async {
     keep(Direction.recall);
@@ -465,11 +488,13 @@ void main() {
           );
           expect(left(), hasLength(4));
           expect(left().every((card) => !card.progress.lapsed), isTrue);
+          expect(filled(t), (0, 4), reason: 'not an answer');
           await tapOn(t, text('Next'));
           if (isForAll) {
             expect(session, findsNothing);
           } else {
             expect(progress(1, 3), findsOneWidget);
+            expect(filled(t), (0, 3), reason: 'only fewer in all');
           }
         });
       }
