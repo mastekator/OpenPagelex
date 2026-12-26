@@ -474,6 +474,27 @@ void main() {
     }
 
     for (final locale in const [Locale('en'), Locale('ru')]) {
+      for (final scale in [1.0, 1.35]) {
+        testWidgets('the reason is seen without scrolling, $locale, x$scale', (
+          t,
+        ) async {
+          final l10n = lookupAppLocalizations(locale);
+          await open(t, count: 4, textScale: scale);
+          await openSend(t);
+          t.platformDispatcher.localesTestValue = [locale];
+          await t.pumpAndSettle();
+          respond = () async => http.Response('', 429);
+          await scrollTo(t, find.text(l10n.send));
+          await tapOn(t, find.text(l10n.send));
+          expect(
+            t.getRect(find.text(l10n.limitReached)).bottom,
+            lessThan(t.getRect(find.byType(SingleChildScrollView).last).bottom),
+          );
+        });
+      }
+    }
+
+    for (final locale in const [Locale('en'), Locale('ru')]) {
       for (final brightness in Brightness.values) {
         for (final scale in [1.0, 3.12]) {
           testWidgets('all is in reach, $locale, x$scale, ${brightness.name}', (
