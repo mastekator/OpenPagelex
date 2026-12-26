@@ -15,6 +15,7 @@ import 'package:openpagelex/widgets/app_icon.dart';
 import 'package:openpagelex/widgets/app_page.dart';
 import 'package:openpagelex/widgets/dialogs.dart';
 import 'package:openpagelex/widgets/glass.dart';
+import 'package:openpagelex/widgets/measure_text.dart';
 import 'package:openpagelex/widgets/nav_bar.dart';
 import 'package:openpagelex/widgets/note.dart';
 import 'package:openpagelex/widgets/row_group.dart';
@@ -53,7 +54,8 @@ Widget everything(String text) => TabShell(
             RowGroup(
               children: [
                 AppRow(text, value: text, icon: 'book', onTap: () {}),
-                AppRow(text, value: text, selected: true, onTap: () {}),
+                for (final selected in [true, false])
+                  AppRow(text, value: text, selected: selected, onTap: () {}),
                 AppRow(
                   text,
                   subtitle: text,
@@ -75,7 +77,7 @@ Widget everything(String text) => TabShell(
 
 void main() {
   for (final brightness in Brightness.values) {
-    for (final scale in [1.0, 1.5, 3.0]) {
+    for (final scale in [1.0, 1.5, 3.12]) {
       for (final text in [longPhrase, longWord]) {
         testWidgets('no overflow: ${text.length} characters, x$scale, '
             '${brightness.name}', (t) async {
@@ -245,6 +247,9 @@ void main() {
     }
   });
 
+  Finder icon(String name) =>
+      find.byWidgetPredicate((w) => w is AppIcon && w.name == name);
+
   // The test font is as wide as it is high, so 17 letters do not fit next to an icon.
   for (final (title, subtitle, scale, stacked) in [
     ('Save', null, 1.0, false),
@@ -267,8 +272,6 @@ void main() {
           ],
         ),
       );
-      Finder icon(String name) =>
-          find.byWidgetPredicate((w) => w is AppIcon && w.name == name);
       final row = t.getRect(find.byType(AppRow));
       final up = t.getRect(icon('up'));
       final text = t.getRect(find.text(title));
@@ -282,6 +285,140 @@ void main() {
       }
       await t.tapAt(row.centerRight - const Offset(2, 0));
       expect(taps, 1, reason: 'the whole row is tapped');
+    });
+  }
+
+  // 20 letters do not fit next to the check mark.
+  for (final (title, scale, below) in [
+    ('Save', 1.0, false),
+    ('Save', 1.6, false),
+    ('Save', 1.7, true),
+    ('Twentyletterslongabc', 1.0, true),
+  ]) {
+    testWidgets('the check mark gives way to $title, x$scale', (t) async {
+      final semantics = t.ensureSemantics();
+      await pumpApp(
+        t,
+        width: 393,
+        textScale: scale,
+        home: AppPage(
+          title: 'Page',
+          children: [
+            for (final selected in [true, false])
+              AppRow(
+                title,
+                key: ValueKey(selected),
+                subtitle: 'Sub',
+                selected: selected,
+                onTap: () {},
+              ),
+          ],
+        ),
+      );
+      final chosen = find.byKey(const ValueKey(true));
+      final row = t.getRect(chosen);
+      final check = t.getRect(icon('ok'));
+      if (below) {
+        final text = t.getRect(find.text('Sub').first);
+        expect(check.topLeft, text.bottomLeft + const Offset(0, Space.s12));
+        expect(check.left, row.left);
+      } else {
+        expect(check.right, row.right);
+        expect(check.center.dy, row.center.dy);
+      }
+      for (final selected in [true, false]) {
+        expect(
+          t.getSemantics(find.byKey(ValueKey(selected))),
+          isSemantics(
+            label: '$title\nSub',
+            isButton: true,
+            hasSelectedState: true,
+            isSelected: selected,
+          ),
+        );
+      }
+      semantics.dispose();
+    });
+  }
+
+  testWidgets('an icon, a value and a check mark together: all in one column '
+      'with very large text', (t) async {
+    final semantics = t.ensureSemantics();
+    await pumpApp(
+      t,
+      width: 393,
+      textScale: 1.7,
+      home: AppPage(
+        title: 'Page',
+        children: [
+          AppRow('Save', value: 'On', icon: 'up', selected: true, onTap: () {}),
+        ],
+      ),
+    );
+    final parts = [
+      for (final part in [
+        icon('up'),
+        find.text('Save'),
+        find.text('On'),
+        icon('ok'),
+      ])
+        t.getRect(part),
+    ];
+    for (final (i, part) in parts.indexed) {
+      expect(part.left, parts.first.left);
+      if (i > 0) expect(part.top, greaterThanOrEqualTo(parts[i - 1].bottom));
+    }
+    expect(
+      t.getSemantics(find.byType(AppRow)),
+      isSemantics(label: 'Save\nOn', isSelected: true),
+    );
+    semantics.dispose();
+  });
+
+  testWidgets('a value with a word wider than half of the row goes under the '
+      'title', (t) async {
+    await pumpApp(
+      t,
+      home: AppPage(
+        title: 'Page',
+        children: [AppRow('Set', value: 'Automatically', onTap: () {})],
+      ),
+    );
+    expect(
+      t.getTopLeft(find.text('Automatically')),
+      t.getBottomLeft(find.text('Set')),
+    );
+  });
+
+  // In a line of 285 pt; the test font is as wide as it is high.
+  for (final (name, text, scale, size) in [
+    ('a word that fits keeps its size', 'Save it', 2.0, 34.0),
+    ('a long word is smaller', 'Automatically so', 3.12, 284 / 13),
+    ('40 letters', longWord, 1.0, 11.0),
+    ('200 letters stop at the smallest size', longWord * 5, 3.12, 11.0),
+    ('small text does not grow', longWord * 5, 0.5, 8.5),
+    ('a name goes on in the next line', 'made-up-and-very-long', 3.12, 53.04),
+    ('a name does not hide a long word', 'a-b Automatically', 3.12, 284 / 13),
+  ]) {
+    testWidgets('text that fits: $name', (t) async {
+      await pumpApp(
+        t,
+        textScale: scale,
+        home: Center(
+          child: SizedBox(
+            width: 285,
+            child: FittingText(text, style: AppText.body, width: 285),
+          ),
+        ),
+      );
+      final paragraph = t.renderObject<RenderParagraph>(
+        find.descendant(of: find.text(text), matching: find.byType(RichText)),
+      );
+      expect(
+        paragraph.textScaler.scale(17),
+        moreOrLessEquals(size, epsilon: .1),
+      );
+      expect(t.takeException(), isNull);
     });
   }
 

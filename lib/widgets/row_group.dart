@@ -140,7 +140,7 @@ class AppRow extends StatelessWidget {
   final String? subtitle;
 
   /// Current value on the right, at most half of the row; with very large text or when
-  /// it would split a word of the title it moves under the title.
+  /// a word would be split there it moves under the title.
   final String? value;
 
   /// Moves above the texts with very large text or when it would split a word of them.
@@ -151,6 +151,7 @@ class AppRow extends StatelessWidget {
   final List<Widget> actions;
 
   /// For a list of choices: the current one has a check mark, the others have nothing.
+  /// The mark moves under the texts when an [icon] would move above them.
   final bool? selected;
 
   /// For a row with a switch; it moves under the texts in the same cases as [value].
@@ -216,28 +217,31 @@ class AppRow extends StatelessWidget {
         onTap != null;
 
     final isLarge = MediaQuery.textScalerOf(context).scale(1) > 1.6;
-    final titleWord = measureText(context, title, titleStyle).word;
     final word = max(
-      titleWord,
+      measureText(context, title, titleStyle).word,
       subtitle == null ? 0.0 : measureText(context, subtitle, sub).word,
     );
     final iconRoom = AppIcon.sizeOf(context) + Space.s12;
-    if (hasCheck) width -= iconRoom;
     // Room taken from the texts by what gives way to them.
     final sides =
         (icon == null ? 0 : iconRoom) +
-        (hasArrow ? iconRoom : 0) +
+        (hasArrow || hasCheck ? iconRoom : 0) +
         (buttons == null ? 0 : actions.length * Sizes.touch + Space.s12);
     final isStacked = sides > 0 && (isLarge || word + sides > width);
     if (!isStacked) width -= sides;
+    final valueSize = value == null ? null : measureText(context, value, sub);
     final aside = toggle != null
         ? Sizes.toggle.width
-        : value != null
-        ? min(measureText(context, value, sub).line, width / 2)
+        : valueSize != null
+        ? min(valueSize.line, width / 2)
         : null;
     final below =
         aside != null &&
-        (isLarge || isStacked || titleWord + Space.s12 + aside > width);
+        (isLarge ||
+            isStacked ||
+            word + Space.s12 + aside > width ||
+            (valueSize?.word ?? 0) > width / 2);
+    final check = hasCheck ? AppIcon('ok', color: c.link) : null;
 
     return Row(
       spacing: Space.s12,
@@ -251,9 +255,11 @@ class AppRow extends StatelessWidget {
                 icon,
                 const SizedBox(height: Space.s12),
               ],
-              Text(title, style: titleStyle),
-              if (subtitle != null) Text(subtitle, style: sub),
-              if (value != null && below) Text(value, style: sub),
+              FittingText(title, style: titleStyle, width: width),
+              if (subtitle != null)
+                FittingText(subtitle, style: sub, width: width),
+              if (value != null && below)
+                FittingText(value, style: sub, width: width),
               if (toggle != null && below) ...[
                 const SizedBox(height: Space.s12),
                 toggle,
@@ -261,6 +267,10 @@ class AppRow extends StatelessWidget {
               if (buttons != null && isStacked) ...[
                 const SizedBox(height: Space.s12),
                 buttons,
+              ],
+              if (check != null && isStacked) ...[
+                const SizedBox(height: Space.s12),
+                check,
               ],
             ],
           ),
@@ -272,7 +282,7 @@ class AppRow extends StatelessWidget {
           ),
         if (toggle != null && !below) toggle,
         if (buttons != null && !isStacked) buttons,
-        if (hasCheck) AppIcon('ok', color: c.link),
+        if (check != null && !isStacked) check,
         if (hasArrow && !isStacked) AppIcon('chevron_right', color: c.ink2),
       ],
     );

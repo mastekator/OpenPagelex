@@ -194,7 +194,13 @@ class _ModelScreenState extends State<ModelScreen> {
     TextStyle style,
   ) {
     if (failure == AiFailure.noKey) {
-      return [Text(l10n.modelsNeedKey(provider), style: style)];
+      return [
+        Semantics(
+          container: true,
+          liveRegion: true,
+          child: Text(l10n.modelsNeedKey(provider), style: style),
+        ),
+      ];
     }
     final (title, text) = switch (failure) {
       AiFailure.noNetwork => (l10n.modelsOffline, l10n.modelsOfflineText),

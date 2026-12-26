@@ -453,6 +453,9 @@ abstract final class AppText {
   static const _w700 = [FontVariation('wght', 700)];
   static const _shantell = 'ShantellSans';
 
+  /// Text that gets smaller to keep its words whole stops here.
+  static const double minSize = 11;
+
   static const num = TextStyle(
     fontFamily: _shantell,
     fontVariations: _w800,
