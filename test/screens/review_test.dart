@@ -331,6 +331,7 @@ void main() {
           expect(text('yy0'), findsNothing);
           await scrollTo(t, find.text('nothing'));
           await tapOn(t, text('I don’t know'));
+          await scrollTo(t, text('Here it is'));
           expect(text('Here it is'), findsOneWidget);
           await scrollTo(t, find.text('nothing'));
         });
@@ -852,9 +853,21 @@ void main() {
             if (direction == Direction.listen) await phone.started();
             await scrollTo(t, find.text('nothing'));
             await tapOn(t, text('I don’t know'));
-            // The answer is on the screen at once.
-            final top = t.getTopLeft(text('Here it is')).dy;
-            expect(top, inInclusiveRange(84, 640));
+            // The right option is on the screen at once, the panel may be below.
+            final tag = t.getRect(
+              inSession(
+                find.byWidgetPredicate(
+                  (widget) =>
+                      widget is Semantics &&
+                      widget.properties.label == 'Correct answer',
+                ),
+              ),
+            );
+            expect(tag.top, greaterThanOrEqualTo(84));
+            final button = t.getRect(find.widgetWithText(AppButton, 'Next'));
+            expect(tag.bottom, lessThan(button.top));
+            await scrollTo(t, text('Here it is'));
+            expect(text('Here it is'), findsOneWidget);
             await scrollTo(t, find.text('nothing'));
             await tapOn(t, text('Next'));
             expect(text('Here it is'), findsNothing);

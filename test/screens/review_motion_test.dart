@@ -5,6 +5,7 @@ import 'package:openpagelex/data/store.dart';
 import 'package:openpagelex/ink/ink_body.dart';
 import 'package:openpagelex/ink/ink_stage.dart';
 import 'package:openpagelex/screens/review.dart';
+import 'package:openpagelex/theme/theme.dart';
 import 'package:openpagelex/widgets/app_button.dart';
 
 import '../helpers.dart';
@@ -251,11 +252,16 @@ void main() {
       ScrollPosition position() => PrimaryScrollController.of(
         t.element(find.descendant(of: session, matching: next)),
       ).position;
+      // It may be under the button.
+      final answer = find.byWidgetPredicate(
+        (w) => w is Blot && w.who == Ink.blot && w.tiltShare == Tilt.ask,
+        skipOffstage: false,
+      );
       List<double> layout() => [
         position().maxScrollExtent,
         position().pixels,
-        t.getSize(blot(Ink.blot)).width,
-        t.getTopLeft(blot(Ink.blot)).dy,
+        t.getSize(answer).width,
+        t.getTopLeft(answer).dy,
       ];
       await t.tap(dontKnow);
       await t.pump();
@@ -353,12 +359,7 @@ void main() {
   });
 
   testWidgets('it was scrolled away: it grows from below too', (t) async {
-    store = readyStore()
-      ..createLesson('Lesson 1', [
-        for (var i = 0; i < 4; i++)
-          ItemInput('word$i', translations: {'yy': '$i $longPhrase'}),
-      ]);
-    await open(t, height: 480);
+    await open(t, height: 430);
     final scroll = PrimaryScrollController.of(t.element(dontKnow));
     scroll.jumpTo(0);
     await play(t, 500);
