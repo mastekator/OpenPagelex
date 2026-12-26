@@ -790,6 +790,18 @@
   },
   "addAnyway": "Add anyway",
   "removeFromList": "Remove from the list",
+  "removeFromListQuestion": "Remove “{word}” from the list?",
+  "@removeFromListQuestion": {
+    "placeholders": {
+      "word": {
+        "type": "String"
+      }
+    }
+  },
+  "removeFound": "Remove",
+  "@removeFound": {
+    "description": "Button that removes a found word from the list, it is not saved yet"
+  },
   "keepWordsQuestion": "Keep the list for later?",
   "keepWordsText": "{count, plural, =1{1 word and your edits will stay in the draft. You won’t need to send the photos again.} other{{count} words and your edits will stay in the draft. You won’t need to send the photos again.}}",
   "@keepWordsText": {

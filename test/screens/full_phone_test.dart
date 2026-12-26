@@ -307,7 +307,7 @@ void main() {
       await scrollTo(t, find.text('ibi'));
       await failAndRepeat(t, () async {
         await scrollTo(t, find.text('ibi'));
-        await swipe(t, 'ibi', 'Delete');
+        await swipe(t, 'ibi', 'Remove');
       });
       expect(find.text('ibi'), findsNothing);
 

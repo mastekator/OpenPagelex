@@ -111,6 +111,7 @@ class NavButton extends StatelessWidget {
     this.label, {
     super.key,
     this.strong = false,
+    this.wraps = false,
     required this.onTap,
   }) : icon = null,
        color = null,
@@ -126,6 +127,7 @@ class NavButton extends StatelessWidget {
     this.isWaiting = false,
     required this.onTap,
   }) : strong = false,
+       wraps = false,
        _back = false;
 
   /// Closes the screen. [label] is the title of the previous one.
@@ -133,6 +135,7 @@ class NavButton extends StatelessWidget {
     : icon = 'chevron_left',
       color = null,
       strong = false,
+      wraps = false,
       isWaiting = false,
       onTap = null,
       _back = true;
@@ -148,6 +151,10 @@ class NavButton extends StatelessWidget {
 
   /// Bold, for the button that saves.
   final bool strong;
+
+  /// Whether a long label goes to the next line instead of being cut. Not for a [NavBar],
+  /// which has one line.
+  final bool wraps;
   final VoidCallback? onTap;
   final bool _back;
 
@@ -198,8 +205,8 @@ class NavButton extends StatelessWidget {
               Flexible(
                 child: Text(
                   label,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
+                  maxLines: wraps ? null : 1,
+                  overflow: wraps ? null : TextOverflow.ellipsis,
                   style: _style.copyWith(color: color),
                 ),
               ),

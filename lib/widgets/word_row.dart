@@ -76,15 +76,21 @@ class WordMark extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.only(top: Space.s4),
       child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
         spacing: Space.s4,
         children: [
           AppIcon(_icon, color: color),
           Flexible(
-            child: Text(
-              text,
-              style: AppText.foot.copyWith(
-                color: color,
-                fontWeight: FontWeight.w600,
+            child: Container(
+              // A single line may be lower than the icon and stands in the middle of it.
+              constraints: BoxConstraints(minHeight: AppIcon.sizeOf(context)),
+              alignment: AlignmentDirectional.centerStart,
+              child: Text(
+                text,
+                style: AppText.foot.copyWith(
+                  color: color,
+                  fontWeight: FontWeight.w600,
+                ),
               ),
             ),
           ),
