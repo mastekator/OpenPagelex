@@ -427,7 +427,7 @@ void main() {
       for (final (scale, brightness) in [
         (1.0, Brightness.light),
         (1.5, Brightness.dark),
-        (3.0, Brightness.light),
+        (3.1, Brightness.light),
       ]) {
         testWidgets('$name, x$scale', (t) async {
           final translations = {for (final code in hints) code: term};
@@ -457,6 +457,10 @@ void main() {
             expect(line.bottom, lessThanOrEqualTo(buttons.top));
           }
 
+          expectVisible();
+          // The first letter takes the place of a hint of several lines.
+          await t.enterText(field, 'l');
+          await t.pumpAndSettle();
           expectVisible();
           await answer(t, another);
           expect(find.byType(Note), findsOneWidget);
