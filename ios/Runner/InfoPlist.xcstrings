@@ -17,6 +17,22 @@
         }
       }
     },
+    "NSMotionUsageDescription": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "To let the blots flow when you tilt the phone."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Чтобы кляксы перетекали, когда вы наклоняете телефон."
+          }
+        }
+      }
+    },
     "NSPhotoLibraryUsageDescription": {
       "localizations": {
         "en": {

@@ -225,6 +225,36 @@ abstract final class Springs {
   static const skin = (k: 420.0, c: 15.0, near: 900.0);
 }
 
+/// How the blots flow when the phone is tilted. Gravity is measured in shares of g, time in seconds.
+abstract final class Tilt {
+  /// How often the sensor is read. Smoothing takes the tremor of hands out.
+  static const sample = Duration(microseconds: 16667);
+  static const double smooth = .12;
+
+  /// A smaller change is ignored; how soon the pull comes near to its limit.
+  static const double dead = .015, full = .25;
+
+  /// The phone that has not moved more than that for [rest] is held in a new way, which becomes the
+  /// zero in about [settle]. While it moves, the zero follows in about [drift].
+  static const double move = .05, rest = 5, settle = 3, drift = 30;
+
+  /// The share of the movement on questions and answers.
+  static const double ask = .4;
+
+  /// The farthest shift of a blot in points and its spring.
+  static const blot = (way: 5.0, k: 60.0, c: 13.0);
+  static const pink = (way: 7.0, k: 110.0, c: 15.0);
+  static const amber = (way: 3.0, k: 35.0, c: 11.0);
+
+  /// The outline and the drops go further than the body, in 1/120 of its width; the pupils, in
+  /// radii of the eye, go first.
+  static const double sag = 1.8, drops = 3, gaze = .24;
+  static const eyes = (k: 160.0, c: 20.0);
+
+  /// How far a tilted blot stays from texts, buttons and the edge, in points.
+  static const double margin = 2;
+}
+
 abstract final class Motion {
   /// How far the outline of a resting blot sways, and how often it is redrawn.
   static const idleSway = .75, idleFrame = Duration(milliseconds: 33);

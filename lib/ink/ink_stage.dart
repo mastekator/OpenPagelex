@@ -4,12 +4,14 @@ import 'dart:math';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/widgets.dart';
+import 'package:sensors_plus/sensors_plus.dart';
 
 import '../app_scope.dart';
 import '../theme/theme.dart';
 import 'ink_body.dart';
 import 'ink_painter.dart';
 import 'ink_scene.dart';
+import 'ink_tilt.dart';
 
 /// Owns the three characters and their only clock. Sits above the screens, so
 /// a character keeps its shape and speed when the screen changes.
@@ -17,7 +19,7 @@ import 'ink_scene.dart';
 /// While something moves, the clock runs at the full frame rate; at rest a timer
 /// redraws about 30 times a second. When no blot was drawn since the last step
 /// (scrolled away, hidden tab, covered screen, background), the clock stops, and
-/// the next drawing starts it again.
+/// the next drawing starts it again. The tilt of the phone is read only while the clock runs.
 class InkStage extends StatefulWidget {
   const InkStage({super.key, required this.child});
 
@@ -36,6 +38,11 @@ class InkStageState extends State<InkStage>
   final _frame = _Frame();
   late final Ticker _ticker = createTicker(_tick);
   Timer? _rest;
+  final _tilt = InkTilt();
+  StreamSubscription<AccelerometerEvent>? _sensor;
+  Timer? _sensorEnd;
+  late final AppLifecycleListener _lifecycle;
+  final _obstacles = <_RenderObstacle>{};
   Duration _last = Duration.zero;
   double _debt = 0;
   bool _still = false;
@@ -68,11 +75,26 @@ class InkStageState extends State<InkStage>
   }
 
   @override
+  void initState() {
+    super.initState();
+    _lifecycle = AppLifecycleListener(onHide: _onHide);
+  }
+
+  /// A running Ticker would wait for a frame, which never comes in the background.
+  void _onHide() {
+    _stop();
+    _letGo();
+    // The blots are drawn once more after the return, and that starts the clock.
+    _frame.next();
+  }
+
+  @override
   void didChangeDependencies() {
     super.didChangeDependencies();
     _still = AppScope.of(context).reduceMotion;
     if (!_still) return;
     _stop();
+    _letGo();
     for (final c in _characters.values) {
       if (c.lead case final place?) c.body.settle(place.pose);
       c.lead = null;
@@ -81,6 +103,8 @@ class InkStageState extends State<InkStage>
 
   @override
   void dispose() {
+    _lifecycle.dispose();
+    _letGo();
     _rest?.cancel();
     _ticker.dispose();
     _frame.dispose();
@@ -93,12 +117,33 @@ class InkStageState extends State<InkStage>
     _rest = null;
     _last = Duration.zero;
     unawaited(_ticker.start());
+    _sensorEnd?.cancel();
+    _sensorEnd = null;
+    // Without the sensor there is no tilt, and the rest goes on.
+    _sensor ??= accelerometerEventStream(samplingPeriod: Tilt.sample).listen(
+      (event) => _tilt.hold(event.x, event.y, event.z),
+      onError: (_) => _tilt.letGo(),
+    );
   }
 
   void _stop() {
     _ticker.stop();
     _rest?.cancel();
     _rest = null;
+    // One slow frame also stops the clock, and must not change the zero.
+    if (_sensor != null) _sensorEnd ??= Timer(Motion.unseen, _letGo);
+  }
+
+  /// The next reading will be the zero.
+  void _letGo() {
+    _sensorEnd?.cancel();
+    _sensorEnd = null;
+    unawaited(_sensor?.cancel());
+    _sensor = null;
+    _tilt.letGo();
+    for (final c in _characters.values) {
+      c.body.lean = inkUpright;
+    }
   }
 
   bool get _busy => _characters.values.any(
@@ -138,9 +183,19 @@ class InkStageState extends State<InkStage>
     _debt -= steps * inkStep;
     for (final c in shown) {
       c.follow(c.places.lastWhere((p) => p.drawn));
-      for (var i = 0; i < steps; i++) {
-        c.body.step();
+    }
+    for (var i = 0; i < steps; i++) {
+      _tilt.step();
+      for (final c in shown) {
+        final share = c.lead!.tiltShare;
+        c.body
+          ..pullX = _tilt.x * share
+          ..pullY = _tilt.y * share
+          ..room = c.lead!.room
+          ..step();
       }
+    }
+    for (final c in shown) {
       for (final p in c.places) {
         p.drawn = false;
       }
@@ -167,6 +222,11 @@ class _Place {
   double width = 0;
   Duration time = Duration.zero;
   bool drawn = false;
+  InkLean lean = inkUpright;
+  InkRoom room = (left: 0, top: 0, right: 0, bottom: 0);
+
+  /// See [Blot.tiltShare].
+  double tiltShare = 1;
 
   /// The screen it is on, and the height of what covers the top of it.
   Object? page;
@@ -195,8 +255,9 @@ class _Place {
   /// How it looks while it is held, and until the first drawing after that.
   _Look? _look;
 
-  void hold(InkPose pose) =>
-      _look = width == 0 ? null : (pose: pose, width: width, center: center);
+  void hold(InkPose pose) => _look = width == 0
+      ? null
+      : (pose: pose, width: width, center: center, lean: lean);
 
   void release() => _sceneTime = _now;
 
@@ -208,7 +269,7 @@ class _Place {
 }
 
 /// How a blot was drawn on its page.
-typedef _Look = ({InkPose pose, double width, Offset center});
+typedef _Look = ({InkPose pose, double width, Offset center, InkLean lean});
 
 /// Time of the current frame, or of the last one between frames.
 Duration get _now => SchedulerBinding.instance.currentSystemFrameTimeStamp;
@@ -283,6 +344,7 @@ class _Character {
       }
 
       if (look != null) {
+        body.lean = look.lean;
         body.settle(scene == null ? place.pose : look.pose);
         if (scene != null) body.stand(look, width, center);
       } else if (!isSeen || from != place && !isSamePage && scene != null) {
@@ -311,6 +373,7 @@ class _Character {
       ..center = center
       ..width = width
       ..time = _now
+      ..lean = body.lean
       ..drawn = true;
     return isMoving;
   }
@@ -326,6 +389,7 @@ class Blot extends StatefulWidget {
     required this.width,
     this.scene,
     this.isHeld = false,
+    this.tiltShare = 1,
   });
 
   final Ink who;
@@ -340,6 +404,9 @@ class Blot extends StatefulWidget {
   /// there at once.
   final bool isHeld;
 
+  /// How much of the movement a tilt of the phone gives it here.
+  final double tiltShare;
+
   @override
   State<Blot> createState() => _BlotState();
 }
@@ -349,6 +416,7 @@ class _BlotState extends State<Blot> {
   late final _place = _Place(widget.pose)..scene = widget.scene;
   late _Character _character;
   ModalRoute<Object?>? _route;
+  Size _screen = Size.zero;
 
   @override
   void initState() {
@@ -410,15 +478,45 @@ class _BlotState extends State<Blot> {
     _enter();
   }
 
+  /// Places are measured on it and not on the phone screen: a page moves while it opens.
+  RenderObject? get _page => _route?.subtreeContext?.findRenderObject();
+
   Offset get _center {
     final box = context.findRenderObject()! as RenderBox;
-    // On the page and not on the phone screen: a page moves while it opens.
-    final page = _route?.subtreeContext?.findRenderObject();
-    return box.localToGlobal(box.size.center(Offset.zero), ancestor: page);
+    return box.localToGlobal(box.size.center(Offset.zero), ancestor: _page);
+  }
+
+  /// Not only after a layout: the page scrolls, and the parts of a question come to their places.
+  InkRoom _roomAt(Offset center, double width) {
+    final isJoyful = widget.pose.joyful;
+    // The drops hover on the sides and above.
+    final side = width * (isJoyful ? .76 : .48);
+    final page = _page;
+    return inkRoom(
+      Rect.fromLTRB(
+        center.dx - side,
+        center.dy - side,
+        center.dx + side,
+        center.dy + width / 2,
+      ),
+      _screen,
+      [
+        for (final o in _stage._obstacles)
+          if (o.page == _route && o.isInWay)
+            MatrixUtils.transformRect(
+              o.getTransformTo(page),
+              Offset.zero & o.size,
+            ),
+      ],
+      full:
+          _character.body.tilt.way +
+          (2 * Tilt.sag + (isJoyful ? Tilt.drops : 0)) * width / 120,
+    );
   }
 
   void _onPaint(double width) {
     final center = _center;
+    _place.room = _roomAt(center, width);
     final isMoving = _character.onPaint(_place, width, center);
     if (isMoving || _stage._rest == null) _stage._wake();
   }
@@ -434,7 +532,9 @@ class _BlotState extends State<Blot> {
     final isStill = AppScope.of(context).reduceMotion;
     _place
       ..page = _route = ModalRoute.of(context)
-      ..covered = MediaQuery.paddingOf(context).top;
+      ..covered = MediaQuery.paddingOf(context).top
+      ..tiltShare = widget.tiltShare;
+    _screen = MediaQuery.sizeOf(context);
     if (isStill) {
       _place
         ..takeScene(widget.who)
@@ -442,7 +542,9 @@ class _BlotState extends State<Blot> {
     }
     // Its own body: the character is busy on another screen.
     final held = widget.isHeld
-        ? (InkBody(widget.who)..settle(_place._look?.pose ?? widget.pose))
+        ? (InkBody(widget.who)
+            ..lean = _place._look?.lean ?? inkUpright
+            ..settle(_place._look?.pose ?? widget.pose))
         : null;
     return ExcludeSemantics(
       child: RepaintBoundary(
@@ -504,25 +606,71 @@ extension on InkBody {
   }
 }
 
-/// A text that the main blot may cover in a scene. It keeps its place and is read aloud at once, but
-/// is seen only when the blot has left. Touches go through it.
-class BlotText extends SingleChildRenderObjectWidget {
-  const BlotText({super.key, required Widget super.child});
+/// A text or a button that the blots of its screen do not flow into when the phone is tilted.
+class BlotObstacle extends SingleChildRenderObjectWidget {
+  const BlotObstacle({super.key, required Widget super.child});
 
   @override
   RenderObject createRenderObject(BuildContext context) =>
-      _RenderBlotText(InkStage.of(context));
+      _RenderObstacle(InkStage.of(context))..page = ModalRoute.of(context);
 
   @override
   void updateRenderObject(BuildContext context, RenderObject renderObject) =>
-      renderObject.markNeedsPaint();
+      (renderObject as _RenderObstacle).page = ModalRoute.of(context);
+}
+
+class _RenderObstacle extends RenderProxyBox {
+  _RenderObstacle(this._stage);
+
+  final InkStageState _stage;
+
+  /// The screen it is on: the tabs that are not seen have their own.
+  Object? page;
+  bool isInWay = true;
+
+  @override
+  void attach(PipelineOwner owner) {
+    super.attach(owner);
+    _stage._obstacles.add(this);
+  }
+
+  @override
+  void detach() {
+    _stage._obstacles.remove(this);
+    super.detach();
+  }
+}
+
+/// A text that the main blot may cover in a scene. It keeps its place and is read aloud at once, but
+/// is seen only when the blot has left. Touches go through it. A tilt does not take a blot into it,
+/// unless it [isInside] the blot.
+class BlotText extends SingleChildRenderObjectWidget {
+  const BlotText({
+    super.key,
+    this.isInside = false,
+    required Widget super.child,
+  });
+
+  final bool isInside;
+
+  @override
+  RenderObject createRenderObject(BuildContext context) =>
+      _RenderBlotText(InkStage.of(context))
+        ..page = ModalRoute.of(context)
+        ..isInWay = !isInside;
+
+  @override
+  void updateRenderObject(BuildContext context, RenderObject renderObject) =>
+      (renderObject as _RenderBlotText)
+        ..page = ModalRoute.of(context)
+        ..isInWay = !isInside
+        ..markNeedsPaint();
 }
 
 /// Looks at the blot while painting and not while building: a scene starts with a drawing.
-class _RenderBlotText extends RenderProxyBox {
-  _RenderBlotText(this._stage);
+class _RenderBlotText extends _RenderObstacle {
+  _RenderBlotText(super.stage);
 
-  final InkStageState _stage;
   double _shown = 1;
 
   @override

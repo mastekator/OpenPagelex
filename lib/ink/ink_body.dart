@@ -221,6 +221,23 @@ const _homes = [
   (-82.0, 8.0, 3.5),
 ];
 
+/// How much of the full way of a blot is free on each side, 0..1.
+typedef InkRoom = ({double left, double top, double right, double bottom});
+
+/// Where the tilt has moved the body and the pupils, to the right and down, -1..1.
+typedef InkLean = ({double x, double y, double eyesX, double eyesY});
+
+const inkUpright = (x: 0.0, y: 0.0, eyesX: 0.0, eyesY: 0.0);
+
+class _Spring {
+  double at = 0, v = 0;
+
+  void step(double goal, double k, double c) {
+    v += (k * (goal - at) - c * v) * inkStep;
+    at += v * inkStep;
+  }
+}
+
 /// A character: a closed ring of points on springs, a face and loose drops.
 /// It outlives screens. A screen changes only the goal, so every movement starts
 /// from the current shape and speed. Lengths are in 1/120 of the width.
@@ -230,11 +247,21 @@ class InkBody {
         Ink.blot => 0,
         Ink.pink => 2.1,
         Ink.amber => 4.2,
+      },
+      tilt = switch (who) {
+        Ink.blot => Tilt.blot,
+        Ink.pink => Tilt.pink,
+        Ink.amber => Tilt.amber,
       } {
     settle(InkPose.calm);
   }
 
   final double _phase;
+
+  /// The farthest shift in points when the phone is tilted, and the spring.
+  final ({double way, double k, double c}) tilt;
+  final _leanX = _Spring(), _leanY = _Spring();
+  final _eyesX = _Spring(), _eyesY = _Spring();
   InkPose _pose = InkPose.calm;
   List<double> _goal = InkPose.calm._values;
   final _face = Float64List(11), _faceV = Float64List(11);
@@ -267,6 +294,27 @@ class InkBody {
 
   /// Offset from its place while it flies there, and the speed.
   double x = 0, y = 0, vx = 0, vy = 0;
+
+  /// Where the tilt pulls it, to the right and down, and how far it may go.
+  double pullX = 0, pullY = 0;
+  InkRoom room = (left: 1, top: 1, right: 1, bottom: 1);
+
+  /// Apart from [x] and [y], so it adds to any scene, and [settle] keeps it.
+  InkLean get lean =>
+      (x: _leanX.at, y: _leanY.at, eyesX: _eyesX.at, eyesY: _eyesY.at);
+
+  set lean(InkLean lean) {
+    for (final (spring, at) in [
+      (_leanX, lean.x),
+      (_leanY, lean.y),
+      (_eyesX, lean.eyesX),
+      (_eyesY, lean.eyesY),
+    ]) {
+      spring
+        ..at = at
+        ..v = 0;
+    }
+  }
 
   /// The face and shape at this moment.
   InkPose get now => InkPose._of(_face);
@@ -327,8 +375,8 @@ class InkBody {
     this.pose = pose;
     for (final d in drops) {
       d
-        ..x = d.home!.$1
-        ..y = d.home!.$2;
+        ..x = d.home!.$1 + _leanX.at * Tilt.drops
+        ..y = d.home!.$2 + _leanY.at * Tilt.drops;
     }
     _face.setAll(0, _goal);
     _faceV.fillRange(0, _faceV.length, 0);
@@ -511,6 +559,10 @@ class InkBody {
     for (var k = 0; k < _goal.length; k++) {
       if (_faceV[k].abs() > 1 || (_goal[k] - _face[k]).abs() > .02) return true;
     }
+    if ((pullX - _eyesX.at).abs() + (pullY - _eyesY.at).abs() > .03 ||
+        _leanX.v.abs() + _leanY.v.abs() > .05) {
+      return true;
+    }
     var sum = 0.0;
     for (final v in _v) {
       sum += v.abs();
@@ -535,6 +587,10 @@ class InkBody {
     vy += ay * dt;
     x += vx * dt;
     y += vy * dt;
+    _leanX.step(pullX.clamp(-room.left, room.right), tilt.k, tilt.c);
+    _leanY.step(pullY.clamp(-room.top, room.bottom), tilt.k, tilt.c);
+    _eyesX.step(pullX, Tilt.eyes.k, Tilt.eyes.c);
+    _eyesY.step(pullY, Tilt.eyes.k, Tilt.eyes.c);
     // The outline lags behind the flight.
     final lagX = ax.clamp(-6000, 6000) * .35,
         lagY = ay.clamp(-6000, 6000) * .35;
@@ -596,8 +652,10 @@ class InkBody {
       final k = Springs.move.k * .7, c = Springs.move.c * .8;
       final sway = sin(_time * 1.6 + home.$1) * 1.5;
       d
-        ..vx += (k * (home.$1 - d.x) - c * d.vx) * dt
-        ..vy += (k * (home.$2 + sway - d.y) - c * d.vy) * dt
+        ..vx += (k * (home.$1 + _leanX.at * Tilt.drops - d.x) - c * d.vx) * dt
+        ..vy +=
+            (k * (home.$2 + _leanY.at * Tilt.drops + sway - d.y) - c * d.vy) *
+            dt
         ..x += d.vx * dt
         ..y += d.vy * dt
         // Back to its own size after the place has changed its width.
@@ -644,6 +702,8 @@ class InkBody {
         r = _lerp(r, min(r, _radius * h / -inkCos[i]), min(1, m * 2));
       }
     }
-    return r;
+    // It stretches to where it leans and gets thinner across.
+    final x = _leanX.at, y = _leanY.at, q = x * inkSin[i] - y * inkCos[i];
+    return r + Tilt.sag * (q + 2 * q * q - x * x - y * y);
   }
 }

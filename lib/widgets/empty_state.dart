@@ -41,18 +41,22 @@ class EmptyState extends StatelessWidget {
             ],
           ),
           const SizedBox(height: Space.s20),
-          DisplayTextScale(
-            child: Text(
-              title,
-              textAlign: TextAlign.center,
-              style: AppText.title,
+          BlotObstacle(
+            child: DisplayTextScale(
+              child: Text(
+                title,
+                textAlign: TextAlign.center,
+                style: AppText.title,
+              ),
             ),
           ),
           const SizedBox(height: Space.s8),
-          Text(
-            text,
-            textAlign: TextAlign.center,
-            style: AppText.sub.copyWith(color: AppTheme.of(context).ink2),
+          BlotObstacle(
+            child: Text(
+              text,
+              textAlign: TextAlign.center,
+              style: AppText.sub.copyWith(color: AppTheme.of(context).ink2),
+            ),
           ),
         ],
       ),
