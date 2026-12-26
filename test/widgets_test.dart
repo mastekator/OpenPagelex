@@ -422,6 +422,32 @@ void main() {
     });
   }
 
+  // The test font is as wide as it is high. Next to the text is the icon until x1.6.
+  for (final (name, failure, text, scale, size) in [
+    ('that fits keeps its size', 'Not saved.', 'Try it', 1.0, 15.0),
+    ('of the text', 'Not saved.', 'Automatically', 3.12, (296 - 1) / 13),
+    ('of the failure', 'Automatically', 'Try it', 3.12, (296 - 1) / 13),
+    ('next to the icon', 'Automatically', '', 1.5, (296 - 37.5 - 8 - 1) / 13),
+  ]) {
+    testWidgets('both parts of a note have the size for the longest word: '
+        '$name', (t) async {
+      await pumpApp(
+        t,
+        textScale: scale,
+        home: Center(child: Note.failure(failure, text)),
+      );
+      final paragraph = t.renderObject<RenderParagraph>(
+        find.descendant(of: find.byType(Note), matching: find.byType(RichText)),
+      );
+      expect(paragraph.text.toPlainText(), '$failure $text');
+      expect(
+        paragraph.textScaler.scale(AppText.sub.fontSize!),
+        moreOrLessEquals(size, epsilon: .1),
+      );
+      expect(t.takeException(), isNull);
+    });
+  }
+
   for (final (width, limit) in [(320.0, 1.7 * 320 / 393), (393.0, 1.7)]) {
     testWidgets('every kind of button limits its text growth, $width pt', (
       t,

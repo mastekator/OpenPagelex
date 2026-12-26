@@ -39,10 +39,13 @@ class FittingText extends StatelessWidget {
   const FittingText(
     this.text, {
     super.key,
+    this.lead,
     required this.style,
     required this.width,
   });
 
+  /// In bold before the [text], in the same size.
+  final String? lead;
   final String text;
   final TextStyle style;
   final double width;
@@ -51,15 +54,31 @@ class FittingText extends StatelessWidget {
   // between hyphens when such a word appears in the app.
   static final _names = RegExp(r'\S*[-\d_/]\S*');
 
+  static const _bold = TextStyle(fontWeight: FontWeight.w600);
+
   @override
   Widget build(BuildContext context) {
     final size = style.fontSize!;
     final scale = MediaQuery.textScalerOf(context).scale(size) / size;
-    final words = text.replaceAll(_names, '');
-    final fit = min(1.0, (width - 1) / measureText(context, words, style).word);
+    double wordOf(String text, TextStyle style) =>
+        measureText(context, text.replaceAll(_names, ''), style).word;
+    final lead = this.lead;
+    final word = max(
+      wordOf(text, style),
+      lead == null ? 0.0 : wordOf(lead, style.merge(_bold)),
+    );
+    final fit = min(1.0, (width - 1) / word);
     return MediaQuery.withClampedTextScaling(
       maxScaleFactor: max(scale * fit, min(scale, AppText.minSize / size)),
-      child: Text(text, style: style),
+      child: Text.rich(
+        TextSpan(
+          children: [
+            if (lead != null) TextSpan(text: '$lead ', style: _bold),
+            TextSpan(text: text),
+          ],
+        ),
+        style: style,
+      ),
     );
   }
 }
