@@ -16,16 +16,24 @@ class Word {
   };
 }
 
-/// The hint language to ask [item] in, or null if it lacks the needed translation.
+/// The hint languages to try for a question about [item], best first; empty if it lacks the
+/// needed translation.
 ///
-/// [languages] are the hint languages in the user's order.
-String? questionLanguage(
+/// [languages] are the hint languages in the user's order. Each right answer of [streak] moves
+/// the options to the next one. Recall is asked in the main one only.
+Iterable<String> questionLanguages(
   Item item,
   Direction direction,
-  List<String> languages,
-) => (direction == Direction.recall ? languages.take(1) : languages)
-    .where(item.translations.containsKey)
-    .firstOrNull;
+  List<String> languages, {
+  required int streak,
+}) => {
+  if (direction == Direction.recall)
+    ...languages.take(1)
+  else if (languages.isNotEmpty) ...[
+    languages[streak % languages.length],
+    ...languages,
+  ],
+}.where(item.translations.containsKey);
 
 /// Whether [other] is certainly a wrong answer to a question about [right] in [language].
 ///
