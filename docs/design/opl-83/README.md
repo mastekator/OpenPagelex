@@ -9,9 +9,7 @@ Two sounds to choose from, with the same eight files each: `sounds/drops` (Drops
 (Notes: a soft mallet on wooden bars). The choice is in Settings, under the Sounds switch, and is hidden while the switch is off.
 A tap on Drops or Notes plays `correct` at once, a tap on the chosen one too. The choice is kept when sounds are turned off and on.
 
-`sounds/drops-thicker` is the same drop, about 1.5 times lower and slower. It is only in the panel, to compare: the app gets one of the two as Drops.
-
-How a drop is built: a dull smack and a heavy bubble (about 400 to 480 Hz) that opens slowly, climbs, then closes at once; 105 ms later the thread
+How a drop is built: a dull smack and a heavy bubble (about 270 to 330 Hz) that opens slowly, climbs, then closes at once; 105 ms later the thread
 behind it snaps. Two overtones carry the weight on a phone speaker, which cannot play the low tone itself. The ink is thicker than water, so there
 is no click, no ring above 1.2 kHz and no echo. Pitches are not from a scale, or it becomes a melody.
 A mistake is a lower lump that sinks: the only one that goes down.

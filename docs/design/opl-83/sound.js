@@ -1,6 +1,6 @@
 // Sounds of the scenes. Files are made by sounds/make.py. When each one starts is in PLAN, milliseconds from the first frame of the scene.
 const Sound = (() => {
-  const SETS = ['drops', 'drops-thicker', 'notes'], FILES = ['correct-1', 'correct-2', 'correct-3', 'typo', 'mistake', 'skip', 'drops', 'finish'];
+  const SETS = ['drops', 'notes'], FILES = ['correct-1', 'correct-2', 'correct-3', 'typo', 'mistake', 'skip', 'drops', 'finish'];
   const PLAN = {
     good:[['correct', 20]],               // with the hop and the splash
     typo:[['typo', 20]],                  // its second, small drop is at 280: the drop that jumps out

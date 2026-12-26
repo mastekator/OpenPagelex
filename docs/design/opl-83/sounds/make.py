@@ -87,10 +87,12 @@ def glob(f, rise=0.6, fade=0.06, attack=0.009, wet=0.5, seed=1):
     return out
 
 
-def drops_set(thick=1.0):
-    """thick: how much lower and slower than the base."""
+THICK = 1.45  # how much lower and slower than the pitches written below. Two densities were compared by ear, this one was chosen
+
+
+def drops_set():
     def lump(f, rise=0.6, fade=0.06, **more):
-        return glob(f / thick, rise, fade * thick ** 0.8, **more)
+        return glob(f / THICK, rise, fade * THICK ** 0.8, **more)
 
     def correct(f, seed):  # "glop!": a lump comes off, the thread behind it snaps
         out = lump(f, 0.75, 0.062, seed=seed)
@@ -217,7 +219,7 @@ def save(path, x):
         f.writeframes(array.array('h', (round(v * 32767) for v in x)).tobytes())
 
 
-SETS = {'drops': drops_set, 'drops-thicker': lambda: drops_set(1.45), 'notes': notes_set}
+SETS = {'drops': drops_set, 'notes': notes_set}
 
 
 def render(name):
