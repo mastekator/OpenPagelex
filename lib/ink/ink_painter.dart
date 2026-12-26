@@ -44,9 +44,10 @@ class InkPainter extends CustomPainter {
     final xy = 1.5 * stretch * dx * dy;
     final yy = (1 + stretch * (dy * dy - dx * dx / 2)) * (1 - squash);
     final y = 3 + min(0.0, body.jump) + squash * 49 + pose.melt * 15;
+    final lean = body.lean, way = body.tilt.way;
     canvas
       ..save()
-      ..translate(size.width / 2, size.height / 2)
+      ..translate(size.width / 2 + lean.x * way, size.height / 2 + lean.y * way)
       ..scale(size.width / 120)
       ..translate(body.x, body.y + y * s);
     final fill = Paint()..color = colors.body;
@@ -212,7 +213,8 @@ class InkPainter extends CustomPainter {
       FaceColors.shine,
       5.5,
     );
-    final r = p.eyeR, lid = p.lid.clamp(0.0, 1.15);
+    final r = p.eyeR, lid = p.lid.clamp(0.0, 1.15), height = min(1.0, lid);
+    final lean = body.lean, gaze = r * Tilt.gaze;
     for (final side in const [-1, 1]) {
       if (p.blush > .02) {
         oval(
@@ -227,7 +229,13 @@ class InkPainter extends CustomPainter {
       if (lid > .22) {
         final pupil = r * .55;
         oval(x, p.eyeY, r, r * lid, FaceColors.shine);
-        oval(x + r * .2, p.eyeY, pupil, pupil * min(1, lid), FaceColors.ink);
+        oval(
+          x + r * .2 + gaze * lean.eyesX,
+          p.eyeY + gaze * lean.eyesY * height,
+          pupil,
+          pupil * height,
+          FaceColors.ink,
+        );
       } else {
         final up = r * 1.5 * (1 - lid / .22), y = p.eyeY + up * .3;
         stroke(
