@@ -248,6 +248,7 @@ const Ink = (() => {
 
   return {
     SPRING, IDLE, TILT, POSE, day,
+    outline:(p, phase = 0) => ANG.map((_, i) => { const r = radius(i, p, phase); return [r * SIN[i], -r * COS[i]]; }), // the same contour for still pictures: icon, banner
     // how the phone is held, degrees as in DeviceOrientationEvent: beta 0 flat, 90 upright; gamma to the right. The first sample is the zero
     hold(beta, gamma) { if (still || beta == null) return; const b = beta * Math.PI / 180, g = gamma * Math.PI / 180; held = [Math.cos(b) * Math.sin(g), Math.sin(b), -Math.cos(b) * Math.cos(g)]; if (!zero) { zero = [...held]; grav = [...held]; anchor = [...held]; calmFor = 0; } },
     get held() { return !!held; }, letGo() { held = zero = null; },

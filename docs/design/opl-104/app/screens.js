@@ -1,5 +1,5 @@
 // The viewer panel writes these: ?screen=<id> &view=all (gallery) | new (gallery of OPL-95) | table (what flows and what does not) | motion (motion lab) &os=android|android3 (three buttons) &theme=light|dark &lang=en &scale=1.5|3.1 (Dynamic Type) &w=320 (narrow phone)
-let q = new URLSearchParams(location.search); const ru = q.get('lang') !== 'en';
+let q = new URLSearchParams(location.search); const SHOT = q.get('shot'); const ru = q.get('lang') !== 'en';
 const T = (en, r) => ru ? r : en;
 const OS = q.get('os') || '', DEV = (ios, android) => OS ? android : ios; // one design, only system words and system bars differ
 const P = {
@@ -51,11 +51,16 @@ const page = o => `<div class="phone ${o.work?'work':''} ${OS?'and':''} ${OS==='
 const sheet = s => `<div class="ov"><div class="sheet" role="dialog" aria-modal="true" aria-label="${(s.match(/<(?:p class="t"|h1)>([^<]+)/) || [])[1] || ''}">${s}</div></div>`;
 const alert_ = (t, s, b) => `<div class="ov mid"><div class="alert" role="alertdialog" aria-modal="true" aria-label="${t}"><p class="hl">${t}</p><p class="sub gap2">${s}</p><div class="gap2">${b}</div></div></div>`;
 const empty = (t, s, art = duo()) => `<div class="mid0">${art}<p class="t">${t}</p><p class="sub">${s}</p></div>`;
-const paper = n => `<div class="paper"><b>${['Hujan di pasar','Kosakata','Latihan','Percakapan'][n]}</b><hr><hr><hr>payung — umbrella<br>jendela — window<br>terlambat — late<hr><hr><hr><hr>berangkat — to leave<br>langit — sky<hr><hr><hr></div>`;
+// invented pages without translations: finding those is the job of the AI
+const PIC = '<svg viewBox="0 0 120 46" style="display:block;width:100%;margin:4px 0"><rect width="120" height="46" rx="5" fill="#CFE6EE"/><path d="M60 38V22M42 24a18 15 0 0136 0zM60 38q0 4 5 3" fill="#D9705A" stroke="#7A3B30" stroke-width="2"/><path d="M14 8l-3 7M28 20l-3 7M96 8l-3 7M108 22l-3 7M30 4l-2 5" stroke="#5C93A8" stroke-width="2" stroke-linecap="round"/></svg>';
+const PAGE = [`<b>Hujan di pasar</b>${PIC}Hujan turun di pasar.<br>Rina lupa membawa payung.<hr><hr>Langit gelap.<hr><hr>`, '<b>Kosakata</b>1. payung<br>2. jendela<br>3. terlambat<br>4. berangkat<br>5. langit<br>6. kehujanan<hr><hr>', '<b>Latihan</b>1. Rina lupa …<hr>2. … turun di pasar.<hr>3. Dia … ke kota.<hr><hr>'];
+const paper = n => SHOT ? `<div class="paper">${PAGE[n]}</div>` : `<div class="paper"><b>${['Hujan di pasar','Kosakata','Latihan','Percakapan'][n]}</b><hr><hr><hr>payung — umbrella<br>jendela — window<br>terlambat — late<hr><hr><hr><hr>berangkat — to leave<br>langit — sky<hr><hr><hr></div>`;
 let L3 = T('Lesson 3. Weather','Урок 3. Погода'), TITLE = 'Payung di dekat jendela', NOTE0 = T('only about people','только о людях'), NOTE = NOTE0;
 const L30 = L3, L4 = T('Lesson 4. On the road','Урок 4. В дороге');
 const L2 = T('Lesson 2. At the market','Урок 2. На рынке'), L1 = T('Lesson 1. My home','Урок 1. Мой дом');
 let W = [['payung',{RU:'зонт',EN:'umbrella'}],['hujan',{RU:'дождь',EN:'rain'}],['berangkat',{RU:'отправляться',EN:'to depart'}],['terlambat',{RU:'опаздывать',EN:'late'}],['jendela',{RU:'окно',EN:'window'}],['langit',{RU:'небо',EN:'sky'}],['kehujanan',{RU:'попасть под дождь',EN:'to get caught in the rain'}]];
+// ?shot=1: only the phone, for the pictures of the README. Hint languages an English-speaking reader understands
+const DE = ['Regenschirm','Regen','abfahren','spät','Fenster','Himmel','in den Regen kommen']; if (SHOT) W = W.map(([w, t], i) => [w, {EN:t.EN, DE:DE[i]}]);
 const wrow = (w, o={}) => `<div class="li ${o.c||''}"><button class="g"${go(o.to||'word-edit')}><span class="w" dir="auto">${w[0]}</span>${TR(w[1])}${o.tag||''}</button>${o.end||SAY(w[0])}</div>`;
 const card = (main, o={}) => `<button class="les"${go(o.to)}><span class="g">${main}</span>${I('r')}</button>`;
 const wcard = (w, o={}) => `<div class="les"><span class="g"><button${go(o.to||'word-edit')}><span class="w" dir="auto">${w[0]}</span>${TR(w[1])}</button></span>${SAY(w[0])}</div>`;
@@ -218,7 +223,7 @@ const wordLine = (w, html) => `<div class="ans">${big(w[0], html)}${SAY(w[0])}</
 
 const DIR = {
   q: {n:6, right:6, wrong:[3,2,1], next:'recall-q', hint:T('What does this mean?','Что это значит?'), body:w => big(w[0]), end:w => SAY(w[0]), opt:w => Object.values(w[1])[0]},
-  recall: {n:7, right:0, wrong:[2,4,3], next:'listen-q', hint:T('How do you say this?','Как это сказать?'), body:w => big(w[1].RU) + `<p class="sub">${Object.values(w[1]).slice(1).map(v => `<span dir="auto">${v}</span>`).join('<br>')}</p>`, opt:w => w[0], show:1},
+  recall: {n:7, right:0, wrong:[2,4,3], next:'listen-q', hint:T('How do you say this?','Как это сказать?'), body:w => big(Object.values(w[1])[0]) + `<p class="sub">${Object.values(w[1]).slice(1).map(v => `<span dir="auto">${v}</span>`).join('<br>')}</p>`, opt:w => w[0], show:1},
   listen: {n:8, right:5, wrong:[1,3,2], next:'type-q', hint:T('What does this word mean?','Что значит это слово?'), body:(w, r) => r === 'skip' ? `<p class="silent">${I('mute')}${WHY[VO.st]}</p>` : r ? big(w[0]) : playBtn(w[0]), end:(w, r) => r && r !== 'skip' ? SAY(w[0]) : '', opt:w => Object.values(w[1])[0]}
 };
 const choice = (d, r, count = 4) => {
@@ -273,7 +278,7 @@ const why = s => {
 const typing = (key, r, typed = '') => {
   const K = TY[key], w = W[4], done = r && r !== 'syn', tone = r === 'typo' ? 'good' : r, s = r === 'typo' && slip(norm(w[0]), norm(typed));
   const mood = r === 'good' ? r : '', shown = typed.trim();
-  const q = K.ear && !done ? playBtn(w[0]) : big(w[1].RU) + `<p class="sub">${Object.values(w[1]).slice(1).map(v => `<span dir="auto">${v}</span>`).join('<br>')}</p>`;
+  const q = K.ear && !done ? playBtn(w[0]) : big(Object.values(w[1])[0]) + `<p class="sub">${Object.values(w[1]).slice(1).map(v => `<span dir="auto">${v}</span>`).join('<br>')}</p>`;
   const body = bubble(mood, K.ear ? T('Type what you hear','Введите, что услышали') : T('Type it in Bahasa Indonesia','Введите на Bahasa Indonesia'), q);
   if (!done) return page({bar:bar(K.n, K.m, K.exit), kbd:1,
     body:body + (r === 'syn' ? `<div class="gap" role="status">${note('','ok',T(`<b>${SYN}</b> is also correct, but another word is needed here. Try again.`,`<b>${SYN}</b> — тоже верно, но здесь нужно другое слово. Попробуйте ещё раз.`))}</div>` : '') + `<label class="field"><span>${T('Your answer','Ваш ответ')}</span><input class="w" data-typed value="${esc(typed)}" lang="id" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" placeholder="${T('Word or phrase','Слово или фраза')}"></label>`,
@@ -738,13 +743,14 @@ const meter = () => { const m = document.querySelector('.meter'), s = Ink.stats(
 const near = new IntersectionObserver(l => l.forEach(e => { if (e.isIntersecting) { near.unobserve(e.target); Flow.enter(e.target, {still:1}); } }), {rootMargin:'300px'});
 const soundState = () => document.querySelectorAll('.phone [data-tone]').forEach(b => b.setAttribute('aria-checked', b.dataset.tone === Sound.set));
 
-Ink.still = less.matches || own(); less.onchange = () => calm(less.matches || own());
+Ink.still = !!SHOT || less.matches || own(); less.onchange = () => calm(less.matches || own());
 // switching in the middle of a movement: everything goes to its final state at once
 // the page has to read it before a screen is drawn, so the choice lives in the tab
 const setFlow = v => { Flow.on = v; sessionStorage.setItem('flow', v ? 1 : ''); document.querySelectorAll('[data-flow]').forEach(b => b.setAttribute('aria-pressed', !!b.dataset.flow === v)); };
 function calm(on) { anims.forEach(a => a.finish()); document.querySelectorAll('.num,.late1').forEach(n => n.style.opacity = ''); Ink.still = on; root.toggleAttribute('data-still', on); Flow.wake(); const b = document.querySelector('button[data-still]'); if (b) b.setAttribute('aria-pressed', on); tiltButton(); }
 root.toggleAttribute('data-still', Ink.still);
 document.body.innerHTML = `<nav class="viewer" aria-label="${T('Prototype viewer','Просмотр прототипа')}">${viewer()}</nav>` + (all ? `<div class="gal">${LIST.map((s,i)=>`${i&&LIST[i-1].g===s.g?'':`<h2>${s.g}</h2>`}<figure id="${s.id}"><figcaption><a href="${url({view:'',screen:s.id})}">${s.name}</a> <span>${s.id}</span></figcaption>${s.f()}</figure>`).join('')}</div>` : tab95 ? '<main class="page95"></main>' : lab ? `<div class="bench">${render()}${labPanel()}</div>` : `<div class="bench">${render()}${statesPanel()}</div>`);
+if (SHOT) root.dataset.shot = 1;
 soundState();
 bars(document);
 if (tab95) { /* table.js fills the page */ } else if (all) { Ink.gallery(document); document.fonts.ready.then(() => document.querySelectorAll('.gal .phone').forEach(p => near.observe(p))); if (q.get('screen')) document.getElementById(one.id).scrollIntoView(); }
