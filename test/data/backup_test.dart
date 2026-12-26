@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:openpagelex/ai/ai_keys.dart';
+import 'package:openpagelex/ai/providers.dart';
 import 'package:openpagelex/data/backup.dart';
 import 'package:openpagelex/data/models.dart';
 import 'package:openpagelex/data/schema.dart';
@@ -194,6 +195,23 @@ void main() {
     store.setSetting(Setting.noVoiceTipSeen, '1');
     expect(latin1.decode(await saved()), isNot(contains('noVoiceTipSeen')));
     expect(store.setting(Setting.noVoiceTipSeen), '1');
+  });
+
+  test('a model of any name survives a restart and a backup', () async {
+    const choice = (provider: AiProvider.openai, model: 'ft:gpt-6-luna:a:b');
+    store
+      ..setSetting(Setting.provider, choice.provider.name)
+      ..setSetting(Setting.model, choice.model);
+    final again = Store(sqlite3.open(path), now: testNow);
+    expect(chosenAi(again), choice);
+    again.dispose();
+
+    files.toOpen = await saved();
+    store
+      ..setSetting(Setting.model, null)
+      ..setSetting(Setting.provider, 'google');
+    backup.restore((await backup.choose())!);
+    expect(chosenAi(store), choice);
   });
 
   test('there are no drafts and no keys in the file', () async {

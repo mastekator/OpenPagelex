@@ -739,7 +739,8 @@ void main() {
             ..setUpLanguages(
               learning: 'xx',
               hints: ['yy', 'zz-Aaaa', 'phrase', 'word'],
-            );
+            )
+            ..setSetting(Setting.model, long);
           respond = () async => http.Response('', 429);
           await open(
             t,

@@ -1256,7 +1256,8 @@ void main() {
             ..setUpLanguages(
               learning: 'word',
               hints: ['phrase', 'yy', 'zz-Aaaa'],
-            );
+            )
+            ..setSetting(Setting.model, long);
           await open(
             t,
             into: into,

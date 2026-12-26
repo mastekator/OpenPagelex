@@ -11,7 +11,7 @@ typedef Completion = ({String content, bool isCut});
 
 /// Takes the model's words out of a Chat Completions response, null if there are none.
 Completion? parseCompletion(String body) {
-  if (_decode(body) case {
+  if (decodeJson(body) case {
     'choices': [final Map<String, Object?> choice, ...],
   }) {
     final isCut = choice['finish_reason'] == 'length';
@@ -32,7 +32,7 @@ WordsAnswer? parseWords(Completion completion, Map<String, String> languages) {
   if (!isCut && !content.trimLeft().startsWith('{')) return null;
 
   var isComplete = !isCut;
-  var json = _decode(content);
+  var json = decodeJson(content);
   if (json == null) {
     isComplete = false;
     json = _decodeWholeItems(content) ?? {'items': <Object?>[]};
@@ -63,7 +63,7 @@ WordsAnswer? parseWords(Completion completion, Map<String, String> languages) {
 /// error: the request has already spent the limit.
 TextAnswer? parseText(Completion completion) {
   if (completion.isCut) return null;
-  final json = _decode(completion.content);
+  final json = decodeJson(completion.content);
   if (json
       case {'text': final String text, 'translation': final String translation}
       when text.trim().isNotEmpty && translation.trim().isNotEmpty) {
@@ -141,7 +141,8 @@ final _separators = RegExp(
   unicode: true,
 );
 
-Object? _decode(String text) {
+/// Null if [text] is not JSON.
+Object? decodeJson(String text) {
   try {
     return jsonDecode(text);
   } on FormatException {
@@ -173,7 +174,7 @@ Object? _decodeWholeItems(String text) {
     }
   }
   for (final end in ends.reversed) {
-    final json = _decode('${text.substring(0, end)}]}');
+    final json = decodeJson('${text.substring(0, end)}]}');
     if (json != null) return json;
   }
   return null;
