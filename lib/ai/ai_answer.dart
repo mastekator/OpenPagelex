@@ -135,8 +135,9 @@ String _text(Object? value) =>
 String _expression(Object? value) => _text(value).replaceFirst(_separators, '');
 
 /// In every script. After a Greek letter “;” is a question mark, a part of the expression.
+/// Looks back only from a “;”: before every character it takes minutes on a long run of spaces.
 final _separators = RegExp(
-  r'(?:[\s,:،؛、，；：､፣-፦၊]|(?<!\p{Script=Greek}[\p{M}\s]*);)+$',
+  r'(?:[\s,:،؛、，；：､፣-፦၊]|;(?<!\p{Script=Greek}[\p{M}\s]*;))+$',
   unicode: true,
 );
 
