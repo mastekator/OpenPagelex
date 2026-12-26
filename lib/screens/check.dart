@@ -216,17 +216,6 @@ class _CheckScreenState extends State<CheckScreen> {
     }
   }
 
-  Future<bool> _confirmRemoval(FoundWord word) {
-    final l10n = AppLocalizations.of(context);
-    final AppScopeData(:languages, :store) = AppScope.of(context);
-    final learning = languages[store.learningLanguage!];
-    return confirmDelete(
-      context,
-      title: l10n.deleteWordQuestion(learning.isolate(word.term)),
-      action: l10n.delete,
-    );
-  }
-
   void _save() {
     // A second tap while the screen is closing must not save the words again.
     if (!ModalRoute.of(context)!.isCurrent) return;
@@ -300,7 +289,7 @@ class _CheckScreenState extends State<CheckScreen> {
       radius: BorderRadius.circular(Radii.mark),
       // The panel of the word has a button for it.
       isOneButton: false,
-      confirm: () => _confirmRemoval(word),
+      confirm: () => confirmWordRemoval(context, word),
       onDelete: () => trySave(context, () => _remove(row)),
       child: WordRow(
         word,
@@ -383,6 +372,7 @@ class _CheckScreenState extends State<CheckScreen> {
                 NavButton(
                   l10n.checkCount(toCheck),
                   strong: true,
+                  wraps: true,
                   onTap: _checkDoubtful,
                 ),
             ],
