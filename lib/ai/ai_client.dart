@@ -7,6 +7,7 @@ import 'package:http/http.dart' as http;
 import '../data/models.dart';
 import 'ai_answer.dart';
 import 'ai_keys.dart';
+import 'model_list.dart';
 import 'providers.dart';
 
 enum AiFailure {
@@ -45,6 +46,8 @@ class AiClient {
 
   /// Reading several photos may take the AI longer than [timeLimit].
   static const photosTimeLimit = Duration(minutes: 5);
+
+  static const listTimeLimit = Duration(seconds: 30);
 
   final http.Client _http;
   final AiKeys _keys;
@@ -135,6 +138,39 @@ class AiClient {
     await _send('GET', provider, '/models', key.trim(), cancel: cancel);
   }
 
+  /// Asks for the names of all models. Sends nothing but the key and costs nothing.
+  Future<ModelList> listModels(
+    AiProvider provider, {
+    Future<void>? cancel,
+  }) async {
+    final key = await _keyOf(provider);
+    final body = await sendRequest(
+      _http,
+      'GET',
+      Uri.parse(provider.listUrl),
+      key: key,
+      headers: switch (provider.listKeyHeader) {
+        final header? => {header: key},
+        null => _headers(provider, key),
+      },
+      timeLimit: listTimeLimit,
+      cancel: cancel,
+    );
+    return parseModelList(provider, body) ??
+        (throw const AiException(AiFailure.noAnswer));
+  }
+
+  Future<String> _keyOf(AiProvider provider) async {
+    final key = await _keys.read(provider.keySlot);
+    if (key == null || key.isEmpty) throw const AiException(AiFailure.noKey);
+    return key;
+  }
+
+  Map<String, String> _headers(AiProvider provider, String key) => {
+    'authorization': 'Bearer $key',
+    ...provider.headers,
+  };
+
   Future<Completion> _complete(
     AiProvider provider,
     String model, {
@@ -144,8 +180,7 @@ class AiClient {
     Duration timeLimit = AiClient.timeLimit,
     required Future<void>? cancel,
   }) async {
-    final key = await _keys.read(provider.keySlot);
-    if (key == null || key.isEmpty) throw const AiException(AiFailure.noKey);
+    final key = await _keyOf(provider);
     final body = await _send(
       'POST',
       provider,
@@ -186,7 +221,7 @@ class AiClient {
     method,
     Uri.parse('${provider.url}$path'),
     key: key,
-    headers: {'authorization': 'Bearer $key', ...provider.headers},
+    headers: _headers(provider, key),
     body: body,
     timeLimit: timeLimit,
     cancel: cancel,

@@ -17,6 +17,7 @@ import '../widgets/note.dart';
 import '../widgets/row_group.dart';
 import '../widgets/steps.dart';
 import '../widgets/try_save.dart';
+import 'model.dart';
 
 class AiSettingsScreen extends StatelessWidget {
   const AiSettingsScreen({super.key, this.back});
@@ -100,7 +101,7 @@ class AiForm extends StatelessWidget {
                 AppRow(
                   l10n.model,
                   value: model,
-                  onTap: () => open(const _ModelScreen()),
+                  onTap: () => open(const ModelScreen()),
                 ),
               ],
             ),
@@ -127,87 +128,52 @@ class AiForm extends StatelessWidget {
   }
 }
 
+/// A tap saves the choice and closes the screen.
 class _ProviderScreen extends StatelessWidget {
   const _ProviderScreen();
+
+  void _choose(BuildContext context, AiProvider provider) {
+    // A second tap while the screen is closing must not close another one.
+    if (!ModalRoute.of(context)!.isCurrent) return;
+    final store = AppScope.of(context).store;
+    final now = chosenAi(store);
+    final isSaved = trySave(context, () {
+      // A model belongs to one provider. It goes first: if the second change fails, the old
+      // provider is left with a model of its own.
+      if (provider != now.provider ||
+          store.setting(Setting.model) != now.model) {
+        store.setSetting(Setting.model, null);
+      }
+      store.setSetting(Setting.provider, provider.name);
+    });
+    if (isSaved) Navigator.pop(context);
+  }
 
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    return _ChoiceScreen(
+    final selected = chosenAi(AppScope.of(context).store).provider;
+    return AppPage(
       title: l10n.provider,
-      setting: Setting.provider,
-      selected: chosenAi(AppScope.of(context).store).provider.name,
-      choices: {
-        for (final provider in AiProvider.values)
-          provider.name: (
-            title: provider.title,
-            subtitle: provider == AiProvider.google
-                ? l10n.freeKeyEnough
-                : l10n.needsKey(provider.title),
-          ),
-      },
+      work: true,
+      leading: NavButton.back(l10n.back),
+      children: [
+        RowGroup(
+          children: [
+            for (final provider in AiProvider.values)
+              AppRow(
+                provider.title,
+                subtitle: provider == AiProvider.google
+                    ? l10n.freeKeyEnough
+                    : l10n.needsKey(provider.title),
+                selected: provider == selected,
+                onTap: () => _choose(context, provider),
+              ),
+          ],
+        ),
+      ],
     );
   }
-}
-
-class _ModelScreen extends StatelessWidget {
-  const _ModelScreen();
-
-  @override
-  Widget build(BuildContext context) {
-    final (:provider, :model) = chosenAi(AppScope.of(context).store);
-    return _ChoiceScreen(
-      title: AppLocalizations.of(context).model,
-      setting: Setting.model,
-      selected: model,
-      choices: {
-        for (final model in provider.models)
-          model: (title: model, subtitle: null),
-      },
-    );
-  }
-}
-
-/// A tap saves the choice and closes the screen.
-class _ChoiceScreen extends StatelessWidget {
-  const _ChoiceScreen({
-    required this.title,
-    required this.setting,
-    required this.selected,
-    required this.choices,
-  });
-
-  final String title;
-  final Setting setting;
-  final String selected;
-  final Map<String, ({String title, String? subtitle})> choices;
-
-  @override
-  Widget build(BuildContext context) => AppPage(
-    title: title,
-    work: true,
-    leading: NavButton.back(AppLocalizations.of(context).back),
-    children: [
-      RowGroup(
-        children: [
-          for (final MapEntry(key: value, value: choice) in choices.entries)
-            AppRow(
-              choice.title,
-              subtitle: choice.subtitle,
-              selected: value == selected,
-              onTap: () {
-                // A second tap while the screen is closing must not close another one.
-                if (!ModalRoute.of(context)!.isCurrent) return;
-                final store = AppScope.of(context).store;
-                if (trySave(context, () => store.setSetting(setting, value))) {
-                  Navigator.pop(context);
-                }
-              },
-            ),
-        ],
-      ),
-    ],
-  );
 }
 
 class FreeKeyScreen extends StatelessWidget {

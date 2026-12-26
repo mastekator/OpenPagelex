@@ -3,7 +3,7 @@ import 'package:flutter/widgets.dart';
 import '../theme/theme.dart';
 import 'app_icon.dart';
 
-/// Colored plate with an icon. Good news and failures are read aloud as soon as they appear.
+/// Colored plate with an icon, which moves above the text with very large text. Good news and failures are read aloud as soon as they appear.
 class Note extends StatelessWidget {
   const Note.good(this.text, {super.key}) : _icon = 'ok', failure = null;
   const Note.warning(this.text, {super.key}) : _icon = 'warn', failure = null;
@@ -26,6 +26,20 @@ class Note extends StatelessWidget {
       'warn' => (c.warn, c.warnSoft),
       _ => (c.ink, c.linkSoft),
     };
+    final icon = AppIcon(_icon, color: color);
+    final content = Text.rich(
+      TextSpan(
+        children: [
+          if (failure case final failure?)
+            TextSpan(
+              text: '$failure ',
+              style: const TextStyle(fontWeight: FontWeight.w600),
+            ),
+          TextSpan(text: text),
+        ],
+      ),
+      style: AppText.sub.copyWith(color: color),
+    );
     return Semantics(
       container: true,
       liveRegion: _icon == 'ok' || failure != null,
@@ -35,28 +49,20 @@ class Note extends StatelessWidget {
           color: background,
           borderRadius: BorderRadius.circular(Radii.work),
         ),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          spacing: Space.s8,
-          children: [
-            AppIcon(_icon, color: color),
-            Expanded(
-              child: Text.rich(
-                TextSpan(
-                  children: [
-                    if (failure case final failure?)
-                      TextSpan(
-                        text: '$failure ',
-                        style: const TextStyle(fontWeight: FontWeight.w600),
-                      ),
-                    TextSpan(text: text),
-                  ],
-                ),
-                style: AppText.sub.copyWith(color: color),
+        child: MediaQuery.textScalerOf(context).scale(1) > 1.6
+            ? Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                spacing: Space.s8,
+                children: [icon, content],
+              )
+            : Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                spacing: Space.s8,
+                children: [
+                  icon,
+                  Expanded(child: content),
+                ],
               ),
-            ),
-          ],
-        ),
       ),
     );
   }

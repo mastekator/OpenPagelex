@@ -92,7 +92,7 @@ class Hairline extends StatelessWidget {
       SizedBox(height: 1, child: ColoredBox(color: AppTheme.of(context).hair));
 }
 
-/// Title of the [RowGroup] below it.
+/// Title of the [RowGroup] below it. Smaller where a word of it would be split.
 class GroupTitle extends StatelessWidget {
   const GroupTitle(
     this.text, {
@@ -110,7 +110,13 @@ class GroupTitle extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Padding(
     padding: EdgeInsets.only(top: top, bottom: Space.s8),
-    child: Semantics(header: true, child: Text(text, style: style)),
+    child: Semantics(
+      header: true,
+      child: LayoutBuilder(
+        builder: (context, box) =>
+            FittingText(text, style: style, width: box.maxWidth),
+      ),
+    ),
   );
 }
 

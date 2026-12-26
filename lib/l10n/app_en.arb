@@ -78,6 +78,59 @@
   "aiTitle": "AI for photos and texts",
   "provider": "Provider",
   "model": "Model",
+  "recommended": "Recommended",
+  "allModels": "All models",
+  "defaultModel": "Default",
+  "modelRemoved": "Removed",
+  "modelsFrom": "This list comes from {provider}. A model may be paid or may not work here.",
+  "@modelsFrom": {
+    "placeholders": {
+      "provider": {
+        "type": "String"
+      }
+    }
+  },
+  "noOtherModels": "There are no other suitable models in it.",
+  "searchModels": "Search models",
+  "modelName": "Model name",
+  "loadingModels": "Loading the list",
+  "modelsNeedKey": "Add a {provider} key to see all models.",
+  "@modelsNeedKey": {
+    "placeholders": {
+      "provider": {
+        "type": "String"
+      }
+    }
+  },
+  "modelsOffline": "No internet.",
+  "modelsOfflineText": "You can still choose a model above.",
+  "modelsMissing": "The list did not arrive.",
+  "modelsMissingText": "Try again in a minute. You can still choose a model above.",
+  "modelsWrongKey": "{provider} rejected the key.",
+  "@modelsWrongKey": {
+    "placeholders": {
+      "provider": {
+        "type": "String"
+      }
+    }
+  },
+  "modelsWrongKeyText": "Check it in settings. You can still choose a model above.",
+  "modelGone": "{model} is no longer offered.",
+  "@modelGone": {
+    "placeholders": {
+      "model": {
+        "type": "String"
+      }
+    }
+  },
+  "modelGoneText": "{provider} has removed it from its list. Choose another one.",
+  "@modelGoneText": {
+    "placeholders": {
+      "provider": {
+        "type": "String"
+      }
+    }
+  },
   "freeKeyEnough": "A free key is enough",
   "needsKey": "Needs an {provider} key",
   "@needsKey": {

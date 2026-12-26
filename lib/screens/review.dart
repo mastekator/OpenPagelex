@@ -1261,8 +1261,9 @@ class _AnswerPanel extends StatelessWidget {
                           container: true,
                           header: true,
                           child: DisplayTextScale(
-                            child: _FittingTitle(
+                            child: FittingText(
                               title,
+                              style: AppText.largeTitle,
                               width:
                                   MediaQuery.widthOf(context) -
                                   2 * Space.s16 -
@@ -1343,27 +1344,6 @@ class _AnswerPanel extends StatelessWidget {
           ),
         ],
       ),
-    );
-  }
-}
-
-/// Smaller only when its longest word is wider than [width], so that no word is split. The width is
-/// not taken from a [LayoutBuilder]: the page asks the panel for its own height.
-class _FittingTitle extends StatelessWidget {
-  const _FittingTitle(this.text, {required this.width});
-
-  final String text;
-  final double width;
-
-  @override
-  Widget build(BuildContext context) {
-    const style = AppText.largeTitle;
-    final size = style.fontSize!;
-    final scale = MediaQuery.textScalerOf(context).scale(size) / size;
-    final fit = min(1.0, (width - 1) / measureText(context, text, style).word);
-    return MediaQuery.withClampedTextScaling(
-      maxScaleFactor: scale * fit,
-      child: Text(text, style: style),
     );
   }
 }

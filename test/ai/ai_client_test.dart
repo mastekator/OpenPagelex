@@ -22,6 +22,13 @@ const _urls = {
   AiProvider.openai: 'https://api.openai.com/v1',
 };
 
+const _listUrls = {
+  AiProvider.google:
+      'https://generativelanguage.googleapis.com/v1beta/models?pageSize=1000',
+  AiProvider.anthropic: 'https://api.anthropic.com/v1/models?limit=1000',
+  AiProvider.openai: 'https://api.openai.com/v1/models',
+};
+
 const _hints = [(code: 'aa', name: 'Hintish'), (code: 'bb', name: 'Otherish')];
 
 String _keyOf(AiProvider provider) => 'key-of-${provider.name}';
@@ -248,8 +255,33 @@ void main() {
         expect(request.body, isEmpty);
       });
 
+      test(
+        'the list of models is asked for with nothing but the key',
+        () async {
+          await AiClient(
+            answering('{"data":[{"id":"some-model"}]}'),
+            const AiKeys(),
+          ).listModels(provider);
+
+          final request = sent.single;
+          expect(request.method, 'GET');
+          expect('${request.url}', _listUrls[provider]);
+          expect(
+            request.headers,
+            provider == AiProvider.google
+                ? {'x-goog-api-key': _keyOf(provider)}
+                : headers(provider, hasBody: false),
+          );
+          expect(request.body, isEmpty);
+        },
+      );
+
       test('without its own key nothing is sent', () async {
         await const AiKeys().delete(provider.keySlot);
+        await expectLater(
+          AiClient(answering('{}'), const AiKeys()).listModels(provider),
+          _fails(AiFailure.noKey),
+        );
         await expectLater(
           _read(answering(_words), provider: provider),
           _fails(AiFailure.noKey),
@@ -324,6 +356,12 @@ void main() {
             client,
             const AiKeys(),
           ).checkKey(AiProvider.google, 'key-1'),
+        ),
+        (
+          'a list of models',
+          const Duration(seconds: 30),
+          (client) =>
+              AiClient(client, const AiKeys()).listModels(AiProvider.google),
         ),
       ]) {
     testWidgets('$name: waits for ${limit.inSeconds} seconds and no longer', (
