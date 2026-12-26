@@ -803,7 +803,7 @@ const open_ = (phone, launch) => {
 const show = (o = {}) => {
   Flow.leave(); const old = document.querySelector('body .phone'), had = old && old.querySelector('.sheet'), was = one, leftBy = old && old.isConnected ? Ink.leave(old) : null, res = old && old.querySelector('.res'), box = old && old.getBoundingClientRect(), tone = res && {top:res.getBoundingClientRect().top - box.top, css:getComputedStyle(res).backgroundColor, wave:WAVE};
   one = find(); document.querySelector('.viewer').innerHTML = viewer(); tiltButton(); marks();
-  const t = document.createElement('template'); t.innerHTML = render(); const phone = t.content.firstElementChild, kept = textOf(old) && textOf(old) === textOf(phone) ? old.querySelector('.scroll').scrollTop : 0; old.replaceWith(phone); bars(phone); if (kept) { phone.querySelector('.scroll').scrollTop = kept; }
+  const t = document.createElement('template'); t.innerHTML = render(); const phone = t.content.firstElementChild, kept = textOf(old) && textOf(old) === textOf(phone) ? old.querySelector('.scroll').scrollTop : 0; old.replaceWith(phone); bars(phone); if (kept) { phone.querySelector('.scroll').scrollTop = kept; } const openWord = old.querySelector('.ov[data-live]'); if (openWord && textOf(old) === textOf(phone)) { const w = old.querySelector('mark.on'), i = [...old.querySelectorAll('mark')].indexOf(w); phone.querySelectorAll('mark')[i].classList.add('on'); phone.append(openWord); }
   const play = !phone.matches('.work'), same = was.id.split('-')[0] === one.id.split('-')[0];
   Flow.enter(phone, {fresh:o.cut ? 0 : had ? 'same' : 1}); if (o.launch || one.id === was.id) Flow.wake();
   open_(phone, o.launch); aloud(phone);
