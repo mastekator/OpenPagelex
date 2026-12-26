@@ -9,7 +9,17 @@ import 'ai_answer.dart';
 import 'ai_keys.dart';
 import 'providers.dart';
 
-enum AiFailure { noKey, wrongKey, noNetwork, limit, noAnswer, cancelled }
+enum AiFailure {
+  noKey,
+  wrongKey,
+  noNetwork,
+  limit,
+  noAnswer,
+
+  /// The answer took longer than the app or the provider waits.
+  timedOut,
+  cancelled,
+}
 
 /// Carries only the kind of a failure: a provider may repeat the key in its error text.
 class AiException implements Exception {
@@ -32,6 +42,9 @@ class AiClient {
   const AiClient(this._http, this._keys);
 
   static const timeLimit = Duration(seconds: 120);
+
+  /// Reading several photos may take the AI longer than [timeLimit].
+  static const photosTimeLimit = Duration(minutes: 5);
 
   final http.Client _http;
   final AiKeys _keys;
@@ -79,6 +92,7 @@ class AiClient {
           }),
         },
       },
+      timeLimit: photosTimeLimit,
       cancel: cancel,
     );
     return parseWords(completion, {
@@ -127,6 +141,7 @@ class AiClient {
     required String instruction,
     required Object content,
     required Map<String, Object> answer,
+    Duration timeLimit = AiClient.timeLimit,
     required Future<void>? cancel,
   }) async {
     final key = await _keys.read(provider.keySlot);
@@ -151,6 +166,7 @@ class AiClient {
           },
         },
       },
+      timeLimit: timeLimit,
       cancel: cancel,
     );
     return parseCompletion(body) ??
@@ -163,6 +179,7 @@ class AiClient {
     String path,
     String key, {
     Map<String, Object>? body,
+    Duration timeLimit = AiClient.timeLimit,
     required Future<void>? cancel,
   }) => sendRequest(
     _http,
@@ -216,7 +233,7 @@ Future<String> sendRequest(
       ..bodyBytes = utf8.encode(jsonEncode(body));
   }
 
-  final timer = Timer(timeLimit, () => stop(AiFailure.noAnswer));
+  final timer = Timer(timeLimit, () => stop(AiFailure.timedOut));
   final http.Response response;
   try {
     response = await Future.any([
@@ -237,6 +254,7 @@ Future<String> sendRequest(
     // Google answers this way to a wrong key.
     400 when text.toLowerCase().contains('api key') => AiFailure.wrongKey,
     402 || 429 => AiFailure.limit,
+    504 => AiFailure.timedOut,
     _ => AiFailure.noAnswer,
   };
   if (failure != null) throw AiException(failure);

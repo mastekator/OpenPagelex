@@ -706,7 +706,14 @@
       }
     }
   },
-  "findingWordsText": "This can take a minute. If you leave, the photos stay in the draft.",
+  "findingWordsText": "{count, plural, =1{This can take a minute.} other{This can take a few minutes.}} If you leave, the photos stay in the draft.",
+  "@findingWordsText": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "photosKept": "Your photos are saved in the draft.",
   "tryAgain": "Try again",
   "byHand": "Enter by hand",
@@ -729,6 +736,10 @@
   "limitReachedText": "This happens on the free plan. Try again later or enter the words by hand.",
   "noAnswer": "The provider did not answer",
   "noAnswerText": "Try again in a minute.",
+  "timedOut": "The AI ran out of time",
+  "timedOutText": "Try again later.",
+  "sendFewerPhotos": "Send fewer photos at a time.",
+  "toPhotos": "Back to photos",
   "noKey": "An AI key is needed",
   "noKeyText": "Add a key and the AI will read the words from your photos. A free Google key is enough.",
   "addKey": "Add a key",

@@ -275,6 +275,7 @@ void main() {
       (404, '', AiFailure.noAnswer),
       (500, '', AiFailure.noAnswer),
       (529, '', AiFailure.noAnswer),
+      (504, '', AiFailure.timedOut),
       (200, '<html>', AiFailure.noAnswer),
       (200, _completion('no'), AiFailure.noAnswer),
     ]) {
@@ -301,16 +302,67 @@ void main() {
     }
   });
 
-  testWidgets('waits for 120 seconds and no longer', (tester) async {
+  for (final (name, limit, request)
+      in <(String, Duration, Future<void> Function(http.Client))>[
+        ('words of photos', const Duration(minutes: 5), _read),
+        (
+          'a text',
+          const Duration(seconds: 120),
+          (client) => AiClient(client, const AiKeys()).writeText(
+            provider: AiProvider.google,
+            model: AiProvider.google.models.first,
+            items: const [],
+            learning: 'Learnish',
+            hint: _hints.first,
+            length: TextLength.values.first,
+          ),
+        ),
+        (
+          'a check of a key',
+          const Duration(seconds: 120),
+          (client) => AiClient(
+            client,
+            const AiKeys(),
+          ).checkKey(AiProvider.google, 'key-1'),
+        ),
+      ]) {
+    testWidgets('$name: waits for ${limit.inSeconds} seconds and no longer', (
+      tester,
+    ) async {
+      Object? error;
+      var requests = 0;
+      unawaited(
+        request(
+          MockClient((_) {
+            requests++;
+            return Completer<http.Response>().future;
+          }),
+        ).then((_) {}, onError: (Object e) => error = e),
+      );
+      await tester.pump(limit - const Duration(seconds: 1));
+      expect(error, isNull);
+      await tester.pump(const Duration(seconds: 1));
+      expect((error! as AiException).failure, AiFailure.timedOut);
+      expect(requests, 1);
+    });
+  }
+
+  testWidgets('a cancel works at once in the third minute', (tester) async {
     Object? error;
+    final cancel = Completer<void>();
     unawaited(
-      _read(MockClient((_) => Completer<http.Response>().future))
-          .catchError((Object e) => error = e),
+      _read(
+        MockClient((_) => Completer<http.Response>().future),
+        cancel: cancel.future,
+      ).catchError((Object e) {
+        error = e;
+      }),
     );
-    await tester.pump(const Duration(seconds: 119));
+    await tester.pump(const Duration(seconds: 150));
     expect(error, isNull);
-    await tester.pump(const Duration(seconds: 1));
-    expect((error! as AiException).failure, AiFailure.noAnswer);
+    cancel.complete();
+    await tester.pump();
+    expect((error! as AiException).failure, AiFailure.cancelled);
   });
 
   test('a request cancelled in advance is not sent', () async {
