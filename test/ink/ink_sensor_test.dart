@@ -136,6 +136,9 @@ void main() {
       expect(sensor.isOn, isTrue);
       go(t, leave.sublist(1));
       expect(sensor.isOn, isFalse);
+      // A frame that was asked for before the app was hidden may still come.
+      await t.pump(frame);
+      expect(sensor.isOn, isFalse, reason: 'late frame');
       await t.binding.delayed(const Duration(seconds: 5));
       expect(sensor.isOn, isFalse);
 

@@ -77,15 +77,14 @@ class InkStageState extends State<InkStage>
   @override
   void initState() {
     super.initState();
-    _lifecycle = AppLifecycleListener(onHide: _onHide);
+    // The blots are drawn once more after the return, and that starts the clock.
+    _lifecycle = AppLifecycleListener(onHide: _onHide, onShow: _frame.next);
   }
 
   /// A running Ticker would wait for a frame, which never comes in the background.
   void _onHide() {
     _stop();
     _letGo();
-    // The blots are drawn once more after the return, and that starts the clock.
-    _frame.next();
   }
 
   @override
@@ -113,6 +112,8 @@ class InkStageState extends State<InkStage>
 
   void _wake() {
     if (_still || _ticker.isActive) return;
+    // A frame asked for before the app was hidden may still come after that.
+    if (!SchedulerBinding.instance.framesEnabled) return;
     _rest?.cancel();
     _rest = null;
     _last = Duration.zero;
