@@ -616,6 +616,7 @@ void main() {
   for (final (how, close) in <(String, Future<void> Function(WidgetTester))>[
     ('the cross', (t) => t.tap(find.bySemanticsLabel('End session'))),
     ('the system "back"', (t) => t.binding.handlePopRoute()),
+    ('a swipe', swipeBack),
   ]) {
     testWidgets('closing with $how keeps the answers', (t) async {
       keep(Direction.recognize);

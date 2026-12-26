@@ -510,6 +510,27 @@ Future<void> scrollTo(WidgetTester t, Finder finder) async {
   }
 }
 
+/// Swipes from the left edge over [share] of the screen at [y], fast or with a stop at the end.
+Future<void> swipeBack(
+  WidgetTester t, {
+  double share = 0.8,
+  double y = 300,
+  bool isFast = false,
+}) async {
+  final width = t.view.physicalSize.width / t.view.devicePixelRatio;
+  final finger = await t.startGesture(Offset(5, y));
+  for (var step = 1; step <= 10; step++) {
+    await finger.moveBy(
+      Offset(width * share / 10, 0),
+      timeStamp: Duration(milliseconds: 10 * step),
+    );
+  }
+  final end = Duration(milliseconds: isFast ? 100 : 1100);
+  if (!isFast) await finger.moveBy(Offset.zero, timeStamp: end);
+  await finger.up(timeStamp: end);
+  await t.pumpAndSettle();
+}
+
 /// Labels in the order in which a screen reader goes through the screen.
 List<String> readingOrder(WidgetTester t) => [
   for (final node in t.semantics.simulatedAccessibilityTraversal()) node.label,

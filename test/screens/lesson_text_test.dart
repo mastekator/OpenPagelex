@@ -498,6 +498,7 @@ void main() {
     for (final (how, leave) in <(String, Future<void> Function(WidgetTester))>[
       ('the button', (t) => tapOn(t, find.text('Texts').hitTestable())),
       ('the system "back"', back),
+      ('a swipe', swipeBack),
     ]) {
       testWidgets(how, (t) async {
         await open(t);

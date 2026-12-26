@@ -162,6 +162,7 @@ void main() {
       await open(t, store);
       for (final leave in [
         back,
+        swipeBack,
         (WidgetTester t) => tapOn(t, find.text('Cancel')),
       ]) {
         await start(t);
