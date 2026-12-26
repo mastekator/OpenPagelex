@@ -9,8 +9,11 @@ import '../ai/ai_client.dart' show AiException, AiFailure;
 import '../ai/ai_keys.dart';
 import '../data/languages.dart';
 import '../data/store.dart';
+import '../keep_screen_on.dart';
 import 'choose_voice.dart';
+import 'cut_recording.dart';
 import 'recordings.dart';
+import 'voice_download.dart';
 import 'voice_request.dart';
 
 enum SpeechResult {
@@ -26,10 +29,17 @@ enum SpeechResult {
   limit,
   wrongKey,
   noAnswer,
+
+  /// Only stops a download: a recording could not be written to the phone.
+  noSpace,
 }
 
 /// Why the cloud voice has not read a word, and when it was.
 typedef CloudFailure = ({SpeechResult reason, DateTime at});
+
+/// Of one request. No [reason] means the words are saved, or were edited meanwhile. With
+/// [isVoid] the reason says nothing about the words or the provider, so they are to be sent again.
+typedef _Answer = ({SpeechResult? reason, bool isVoid});
 
 /// Reads words of the learning language aloud. One word at a time: a new one interrupts the
 /// previous one.
@@ -49,10 +59,16 @@ class Speech extends ChangeNotifier {
     _channel.setMethodCallHandler(_onEvent);
     // The user may install a voice while the app is in the background.
     _lifecycle = AppLifecycleListener(
-      onHide: stop,
+      onHide: () {
+        _isHidden = true;
+        _timesHidden++;
+        stop();
+      },
       onShow: () {
+        _isHidden = false;
         _refresh();
         readCloudKey();
+        _wake();
       },
     );
     _store.addListener(_onStore);
@@ -64,6 +80,9 @@ class Speech extends ChangeNotifier {
 
   /// How long the provider is left alone after it has said the limit is used up.
   static const limitPause = Duration(minutes: 15);
+
+  /// How long a download waits before its only second try: the limit may be one per minute.
+  static const _limitWait = Duration(minutes: 1);
 
   final Store _store;
   final Languages _languages;
@@ -78,6 +97,9 @@ class Speech extends ChangeNotifier {
   int _lastRequest = 0;
   int _lastId = 0;
   _Phrase? _phrase;
+  bool _isHidden = false;
+  int _timesHidden = 0;
+  bool _isDisposed = false;
 
   /// Whether words of lessons can be read aloud. Null means it is not known yet: do not count
   /// the cards of the day until it is.
@@ -105,7 +127,7 @@ class Speech extends ChangeNotifier {
   CloudFailure? _cloudFailure;
 
   /// Requests on their way by the path of the recording.
-  final _requests = <String, Future<SpeechResult?>>{};
+  final _requests = <String, ({Future<_Answer> answer, bool isBatch})>{};
 
   /// The limit is used up or the key is wrong. The key is here so that a new one works at once.
   ({String key, CloudFailure failure})? _refusal;
@@ -133,9 +155,15 @@ class Speech extends ChangeNotifier {
 
   void _setCloudKey(String? key) => _update(() {
     _hasCloudVoice = key != null;
-    if (key == null || key == _cloudKey) return;
+    if (key == null) return closeDownload();
+    if (key == _cloudKey) return;
     _cloudKey = key;
     _cloudFailure = null;
+    // The limit was of the old key.
+    if (_download?.waitsUntil != null) {
+      _download!.waitsUntil = null;
+      _wake();
+    }
   });
 
   /// Completes if the provider accepts [key], throws an [AiException] otherwise.
@@ -156,6 +184,180 @@ class Speech extends ChangeNotifier {
   /// Whether a word of a lesson can be played without asking the cloud voice.
   bool hasRecording(int itemId, String term) =>
       _recordings.fileOf(itemId, term)?.existsSync() ?? false;
+
+  /// How many words of a lesson have a recording, and how many there are.
+  ({int recorded, int all}) recordingsOf(int lessonId) {
+    final items = _store.items(lessonId);
+    return (
+      recorded: items.where((item) => hasRecording(item.id, item.term)).length,
+      all: items.length,
+    );
+  }
+
+  /// The download that runs or the last one, until it is closed.
+  VoiceDownload? get download => _download;
+  VoiceDownload? _download;
+
+  /// The replacements of the [Store] when the download began: ids of another copy mean other words.
+  int _replacements = 0;
+
+  /// Ends [_sleep] of the download.
+  Completer<bool>? _woken;
+
+  /// The words [download] could not get. Not those that were recorded, edited or deleted later.
+  List<String> get failedWords => switch (_download) {
+    final download? => [
+      for (final MapEntry(:key, :value) in _missing(download).entries)
+        if (download.failed.contains(key)) value,
+    ],
+    null => const [],
+  };
+
+  /// Requests the words of a lesson that have no recording. Also goes on after a stop. Only after
+  /// the user has agreed. Does nothing while another download runs.
+  void downloadLesson(int lessonId) {
+    if (_hasCloudVoice != true || (_download?.isRunning ?? false)) return;
+    final download = _download = VoiceDownload(lessonId, {
+      for (final item in _store.items(lessonId))
+        if (!hasRecording(item.id, item.term)) item.id: item.term,
+    });
+    _replacements = _store.replacements;
+    keepScreenOn(true);
+    notifyListeners();
+    unawaited(_run(download));
+  }
+
+  /// Cancels the download or forgets how it has ended. An answer on its way is still saved: the
+  /// request is already spent.
+  void closeDownload() {
+    if (_download == null) return;
+    _endDownload();
+    _download = null;
+    notifyListeners();
+  }
+
+  void _endDownload([SpeechResult? reason]) {
+    final download = _download!;
+    if (!download.isRunning) return;
+    download
+      ..isRunning = false
+      ..requested = const {}
+      ..waitsUntil = null
+      ..stoppedBy = reason;
+    keepScreenOn(false);
+    _wake();
+    notifyListeners();
+  }
+
+  bool _isRunning(VoiceDownload download) =>
+      download == _download && download.isRunning;
+
+  /// The words of [download] that still have no recording. Without those edited or deleted.
+  Map<int, String> _missing(VoiceDownload download) => {
+    for (final MapEntry(:key, :value) in download.words.entries)
+      if (_recordings.fileOf(key, value)?.existsSync() == false) key: value,
+  };
+
+  /// One request after another. What to send is decided anew each time: meanwhile words may be
+  /// edited, deleted or recorded by a tap.
+  Future<void> _run(VoiceDownload download) async {
+    // Of batches that have failed.
+    final alone = <int>{};
+    var failedBatches = 0, failedInRow = 0;
+    // Has already waited for the limit of this key.
+    String? limitedKey;
+
+    while (_isRunning(download)) {
+      if (download.waitsUntil case final end?) {
+        final left = end.difference(_now());
+        // The clock of the phone may have gone back.
+        final wait = left < _limitWait ? left : _limitWait;
+        if (wait > Duration.zero && !await _sleep(wait)) continue;
+        download.waitsUntil = null;
+        notifyListeners();
+        continue;
+      }
+      if (_isHidden) {
+        await _sleep();
+        continue;
+      }
+      final missing = _missing(download)
+        ..removeWhere((id, _) => download.failed.contains(id));
+      if (_requests.isNotEmpty) {
+        // Of a download that was cancelled, or of a tap on a word.
+        download.requested = {
+          for (final MapEntry(:key, :value) in missing.entries)
+            if (_requests.containsKey(_recordings.fileOf(key, value)!.path))
+              key,
+        };
+        notifyListeners();
+        await Future.wait([
+          for (final request in _requests.values) request.answer,
+        ]);
+        continue;
+      }
+      if (missing.isEmpty) return _endDownload();
+
+      final fresh = {...missing}..removeWhere((id, _) => alone.contains(id));
+      final words = failedBatches == 2 || fresh.isEmpty
+          ? {missing.keys.first: missing.values.first}
+          : voiceBatches(fresh).first;
+      download.requested = words.keys.toSet();
+      notifyListeners();
+      final (:reason, :isVoid) = await _request({
+        for (final MapEntry(:key, :value) in words.entries)
+          _recordings.fileOf(key, value)!: value,
+      }, download: download);
+      if (!_isRunning(download)) return;
+      if (isVoid) continue;
+
+      final isBatch = words.length > 1;
+      switch (reason) {
+        case null || SpeechResult.noSpace:
+          final saved = words.entries
+              .where((word) => hasRecording(word.key, word.value))
+              .length;
+          if (isBatch) {
+            download
+              ..batches += 1
+              ..goodBatches += 1
+              ..fromBatches += saved;
+            failedBatches = 0;
+          } else {
+            download.oneByOne += saved;
+          }
+          failedInRow = 0;
+          if (reason != null) return _endDownload(reason);
+        case SpeechResult.noAnswer when isBatch:
+          download.batches++;
+          failedBatches++;
+          alone.addAll(words.keys);
+        case SpeechResult.noAnswer:
+          download.failed.addAll(words.keys);
+          if (++failedInRow == 3) return _endDownload(reason);
+        case SpeechResult.limit when limitedKey != _cloudKey:
+          limitedKey = _cloudKey;
+          download.waitsUntil = _now().add(_limitWait);
+          notifyListeners();
+          continue;
+        case _:
+          return _endDownload(reason);
+      }
+      limitedKey = null;
+    }
+  }
+
+  /// Until [_wake] or for [time]. Returns whether the time is over.
+  Future<bool> _sleep([Duration? time]) {
+    final woken = _woken = Completer<bool>();
+    final timer = time == null ? null : Timer(time, () => _wake(true));
+    return woken.future.whenComplete(() => timer?.cancel());
+  }
+
+  void _wake([bool isTimeOver = false]) {
+    _woken?.complete(isTimeOver);
+    _woken = null;
+  }
 
   /// Why the last review put off cards that are only heard. Null if it did not.
   SpeechResult? get postponedBecause => _postponedBecause;
@@ -203,19 +405,36 @@ class Speech extends ChangeNotifier {
       // The previous word would go on sounding while this one is requested.
       _channel.invokeMethod<void>('stop').ignore();
       final key = _cloudKey;
+      final pending = _requests[recording.path];
       // Nothing is requested after a refusal, so there is nothing to wait for.
-      if (key != null && _refusalOf(key) == null) phrase.startWaiting();
-      final failure = await _requestOnce(recording, phrase.text).timeout(
-        const Duration(seconds: 4),
-        onTimeout: () {
-          _setCloudFailure(key, (reason: SpeechResult.noAnswer, at: _now()));
-          return SpeechResult.noAnswer;
-        },
-      );
+      if (pending != null || key != null && _refusalOf(key) == null) {
+        phrase.startWaiting();
+      }
+      final answer = pending?.answer ?? _request({recording: phrase.text});
+      final failure = await answer
+          .then((answer) => answer.reason)
+          .timeout(
+            const Duration(seconds: 4),
+            onTimeout: () {
+              // A batch takes longer, that is no failure.
+              if (!(pending?.isBatch ?? false)) {
+                _setCloudFailure(key, (
+                  reason: SpeechResult.noAnswer,
+                  at: _now(),
+                ));
+              }
+              return SpeechResult.noAnswer;
+            },
+          );
       if (phrase != _phrase) return;
-      // Without a failure too: the word was edited meanwhile, or the disk is full.
+      // Without a failure too: the word was edited meanwhile.
       if (!recording.existsSync()) {
-        return _speak(phrase, otherwise: failure ?? SpeechResult.failed);
+        return _speak(
+          phrase,
+          otherwise: failure == null || failure == SpeechResult.noSpace
+              ? SpeechResult.failed
+              : failure,
+        );
       }
     }
     phrase.recording = recording;
@@ -244,35 +463,84 @@ class Speech extends ChangeNotifier {
   void _fail(_Phrase phrase) =>
       phrase.recording == null ? _end(SpeechResult.failed) : _speak(phrase);
 
-  /// One request for a word, no matter how many times it is asked for meanwhile.
-  Future<SpeechResult?> _requestOnce(File recording, String word) =>
-      _requests[recording.path] ??= _request(recording, word).whenComplete(() {
-        _requests.remove(recording.path);
-      });
+  /// Sends [words], one or a batch, by the files for their recordings. Whoever needs one of them
+  /// meanwhile finds the answer in [_requests].
+  Future<_Answer> _request(Map<File, String> words, {VoiceDownload? download}) {
+    final answer = _ask(words, download).whenComplete(() {
+      for (final file in words.keys) {
+        _requests.remove(file.path);
+      }
+    });
+    for (final file in words.keys) {
+      _requests[file.path] = (answer: answer, isBatch: words.length > 1);
+    }
+    return answer;
+  }
 
-  /// Returns null if the word is saved.
-  Future<SpeechResult?> _request(File recording, String word) async {
+  Future<_Answer> _ask(Map<File, String> words, VoiceDownload? download) async {
+    const off = (reason: SpeechResult.noVoice, isVoid: false);
     final language = _languages[_language!];
+    final timesHidden = _timesHidden;
     final key = await _keys.readVoice(voiceProvider);
     // Turned off meanwhile.
-    if (_hasCloudVoice != true) return SpeechResult.noVoice;
+    if (_hasCloudVoice != true) return off;
     _setCloudKey(key);
     // Deleted.
-    if (key == null) return SpeechResult.noVoice;
+    if (key == null) return off;
+    if (download != null && (_isHidden || !_isRunning(download))) {
+      return (reason: SpeechResult.failed, isVoid: true);
+    }
 
-    if (_refusalOf(key) case final failure?) {
-      _setCloudFailure(key, failure);
-      return failure.reason;
+    final refusal = _refusalOf(key);
+    // After the limit the user may ask for a download anyway.
+    if (refusal != null &&
+        (download == null || refusal.reason == SpeechResult.wrongKey)) {
+      _setCloudFailure(key, refusal);
+      return (reason: refusal.reason, isVoid: false);
     }
-    final reason = await _send(recording, word, language, key);
-    final failure = reason == null ? null : (reason: reason, at: _now());
-    if (failure != null &&
-        key == _cloudKey &&
-        (reason == SpeechResult.limit || reason == SpeechResult.wrongKey)) {
+
+    SpeechResult? reason;
+    var isCutOff = false;
+    try {
+      final isSaved = await _send(words, language, key);
+      if (!isSaved) reason = SpeechResult.noSpace;
+    } on AiException catch (error) {
+      reason = switch (error.failure) {
+        AiFailure.noNetwork => SpeechResult.noNetwork,
+        AiFailure.limit => SpeechResult.limit,
+        AiFailure.wrongKey => SpeechResult.wrongKey,
+        AiFailure.noAnswer ||
+        AiFailure.timedOut ||
+        AiFailure.noKey ||
+        AiFailure.cancelled => SpeechResult.noAnswer,
+      };
+      // The phone closes connections of an app in the background.
+      isCutOff =
+          download != null &&
+          timesHidden != _timesHidden &&
+          (error.failure == AiFailure.noNetwork ||
+              error.failure == AiFailure.timedOut);
+    }
+
+    final isRefused =
+        reason == SpeechResult.limit || reason == SpeechResult.wrongKey;
+    // The provider has done its part even if there is no space.
+    final failure = reason == null || reason == SpeechResult.noSpace
+        ? null
+        : (reason: reason, at: _now());
+    if (failure != null && isRefused && key == _cloudKey) {
       _refusal = (key: key, failure: failure);
+    } else if (failure == null &&
+        refusal != null &&
+        refusal == _refusalOf(key)) {
+      // The limit is not used up after all.
+      _refusal = null;
     }
-    _setCloudFailure(key, failure);
-    return reason;
+    // After a batch without an answer its words are sent one by one, that will tell.
+    if (!isCutOff && !(words.length > 1 && reason == SpeechResult.noAnswer)) {
+      _setCloudFailure(key, failure);
+    }
+    return (reason: reason, isVoid: isCutOff || isRefused && key != _cloudKey);
   }
 
   /// Why [key] is not to be used now.
@@ -286,32 +554,40 @@ class Speech extends ChangeNotifier {
     _ => null,
   };
 
-  Future<SpeechResult?> _send(
-    File recording,
-    String word,
+  /// Returns false if the phone could not save the answer. Throws an [AiException].
+  Future<bool> _send(
+    Map<File, String> words,
     Language language,
     String key,
   ) async {
-    try {
-      final wav = await requestVoice(
+    final List<Uint8List> recordings;
+    if (words.length == 1) {
+      recordings = [
+        await requestVoice(
+          _client,
+          key: key,
+          word: words.values.single,
+          language: language.englishName,
+        ),
+      ];
+    } else {
+      final terms = [...words.values];
+      final wav = await requestVoices(
         _client,
         key: key,
-        word: word,
+        words: terms,
         language: language.englishName,
       );
-      _recordings.save(recording, wav);
-      return null;
-    } on AiException catch (error) {
-      return switch (error.failure) {
-        AiFailure.noNetwork => SpeechResult.noNetwork,
-        AiFailure.limit => SpeechResult.limit,
-        AiFailure.wrongKey => SpeechResult.wrongKey,
-        AiFailure.noAnswer ||
-        AiFailure.timedOut ||
-        AiFailure.noKey ||
-        AiFailure.cancelled => SpeechResult.noAnswer,
-      };
+      recordings =
+          await cutRecording(wav, terms) ??
+          (throw const AiException(AiFailure.noAnswer));
     }
+    var isSaved = true;
+    for (final (i, file) in words.keys.indexed) {
+      isSaved = isSaved && _recordings.save(file, recordings[i]);
+    }
+    notifyListeners();
+    return isSaved;
   }
 
   /// An answer to an old [key] says nothing about the new one.
@@ -333,6 +609,8 @@ class Speech extends ChangeNotifier {
 
   @override
   void dispose() {
+    _isDisposed = true;
+    closeDownload();
     _lastRequest++;
     _lastCloudRead++;
     _end(SpeechResult.interrupted);
@@ -343,7 +621,18 @@ class Speech extends ChangeNotifier {
     super.dispose();
   }
 
+  /// An answer may come after [dispose].
+  @override
+  void notifyListeners() {
+    if (!_isDisposed) super.notifyListeners();
+  }
+
   void _onStore() {
+    if (_download case final download?
+        when _replacements != _store.replacements ||
+            !_store.lessons().any((lesson) => lesson.id == download.lessonId)) {
+      closeDownload();
+    }
     if (_store.learningLanguage == _language) return;
     _language = _store.learningLanguage;
     stop();

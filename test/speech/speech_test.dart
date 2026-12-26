@@ -833,9 +833,9 @@ void main() {
 
     testWidgets('turned off: no requests, the recordings stay', (t) async {
       final (phone, speech) = await on(t);
+      await hear(t, phone, speech, 'aba');
       var changes = 0;
       speech.addListener(() => changes++);
-      await hear(t, phone, speech, 'aba');
       final recording = phone.played.single;
       await speech.setCloudOn(false);
       expect((speech.hasCloudVoice, changes), (false, 1));
