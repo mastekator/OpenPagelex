@@ -6,6 +6,7 @@ import '../app_scope.dart';
 import '../data/models.dart';
 import '../l10n/app_localizations.dart';
 import '../study/find_words.dart';
+import '../study/words_for_text.dart';
 import '../theme/theme.dart';
 import '../widgets/app_button.dart';
 import '../widgets/app_page.dart';
@@ -90,16 +91,32 @@ class SendWordsScreen extends StatelessWidget {
     final l10n = AppLocalizations.of(context);
     final AppScopeData(:store, :languages, :ai) = AppScope.of(context);
     final items = store.items(lessonId);
+    final (:main, :other, :isRepeat) = wordsForText(
+      items,
+      store.texts(lessonId),
+    );
     final learning = languages[store.learningLanguage!];
     final hint = languages[store.hintLanguages.first];
     return AiRequestScreen<TextAnswer>(
       data: [
         GroupTitle(
-          items.every((item) => item.translations.containsKey(hint.code))
+          other.isNotEmpty
+              ? isRepeat
+                    ? l10n.lessOftenInTexts(main.length)
+                    : l10n.notInTextsYet(main.length)
+              : items.every((item) => item.translations.containsKey(hint.code))
               ? l10n.wordsWithTranslation(items.length)
               : l10n.wordCount(items.length),
         ),
-        _Words(items, hint: hint.code),
+        _Words(main, hint: hint.code),
+        if (other.isNotEmpty) ...[
+          GroupTitle(
+            isRepeat
+                ? l10n.moreOftenInTexts(other.length)
+                : l10n.alreadyInTexts(other.length),
+          ),
+          _Words(other, hint: hint.code),
+        ],
         GroupTitle(l10n.languagesAndLength),
         Text(
           '${learning.label} → ${hint.label}, '
@@ -108,8 +125,13 @@ class SendWordsScreen extends StatelessWidget {
         ),
         GroupTitle(l10n.instructions),
         Instruction(
-          l10n.textTask,
-          full: textInstruction(learning.englishName, hint.englishName, length),
+          other.isEmpty ? l10n.textTask : l10n.textTaskTwoLists,
+          full: textInstruction(
+            learning.englishName,
+            hint.englishName,
+            length,
+            twoLists: other.isNotEmpty,
+          ),
         ),
       ],
       waiting: l10n.writingText,
@@ -120,7 +142,8 @@ class SendWordsScreen extends StatelessWidget {
       request: (provider, model, cancel) => ai.writeText(
         provider: provider,
         model: model,
-        items: items,
+        items: main,
+        other: other,
         learning: learning.englishName,
         hint: (code: hint.code, name: hint.englishName),
         length: length,

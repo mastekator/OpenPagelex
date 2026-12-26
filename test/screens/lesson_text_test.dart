@@ -241,6 +241,147 @@ void main() {
     expect(find.text('Before your first photo'), findsNothing);
   });
 
+  group('words that are already in saved texts', () {
+    /// The instruction and the words of the last request.
+    List<Object?> lastSent() {
+      final body = jsonDecode(sent.last.body) as Map<String, Object?>;
+      final [system as Map, user as Map] = body['messages']! as List;
+      return [system['content'], jsonDecode(user['content'] as String)];
+    }
+
+    const aba = {'word': 'aba', 'translation': 'one'};
+    const ebe = {'word': 'ebe obo', 'translation': 'two'};
+    const ibi = {'word': 'ibi'};
+    final twoLists = textInstruction(
+      'Xaxish',
+      'Yoyish',
+      TextLength.short,
+      twoLists: true,
+    );
+    final oneList = textInstruction('Xaxish', 'Yoyish', TextLength.short);
+
+    testWidgets('are shown and sent apart, without the texts', (t) async {
+      await open(t, text: saved);
+      respond = () async => answer('Ibi nor aba.');
+      await openSend(t);
+      expect(find.text('3 words'), findsNothing);
+      final tops = [
+        for (final text in [
+          'Not in texts yet: 1',
+          'ibi',
+          'Already in texts: 2',
+          'aba',
+          'ebe obo',
+        ])
+          t.getTopLeft(find.text(text, skipOffstage: false)).dy,
+      ];
+      expect(tops, [...tops]..sort());
+      await scrollTo(t, find.textContaining('from the first list'));
+      expect(find.textContaining('from the first list'), findsOneWidget);
+      await tapOn(t, find.text('Show in full'));
+      expect(find.text(twoLists), findsOneWidget);
+      await send(t);
+      await t.pumpAndSettle();
+      expect(lastSent(), [
+        twoLists,
+        {
+          'main': [ibi],
+          'other': [aba, ebe],
+        },
+      ]);
+      for (final text in [saved.title, saved.body, saved.translation]) {
+        expect(sent.single.body, isNot(contains(text)));
+      }
+      // Words of both lists are counted.
+      expect(find.text('2 of 3 words used'), findsOneWidget);
+    });
+
+    testWidgets('are new again after the text is deleted', (t) async {
+      await open(t, text: saved);
+      await tapOn(t, find.text('Old title'));
+      await tapOn(t, find.text('Delete'));
+      await tapOn(t, find.text('Delete').last);
+      await openSend(t);
+      expect(find.text('3 words'), findsOneWidget);
+      expect(find.textContaining('in texts'), findsNothing);
+      await send(t);
+      await t.pumpAndSettle();
+      expect(lastSent(), [
+        oneList,
+        [aba, ebe, ibi],
+      ]);
+    });
+
+    testWidgets('"Rewrite" does not count the text that is not saved', (
+      t,
+    ) async {
+      await open(t, text: saved);
+      respond = () async => answer('Ibi.');
+      await write(t);
+      await tapOn(t, find.text('Rewrite'));
+      expect(find.text('Not in texts yet: 1'), findsOneWidget);
+      await send(t);
+      await t.pumpAndSettle();
+      expect(sent, hasLength(2));
+      expect(lastSent().last, {
+        'main': [ibi],
+        'other': [aba, ebe],
+      });
+    });
+
+    testWidgets('if these are all the words, the rarer come first', (t) async {
+      await open(t, text: saved);
+      respond = () async => answer('Ibi, aba.');
+      await write(t);
+      await tapOn(t, find.text('Save to lesson'));
+      await back(t);
+      await openSend(t);
+      expect(find.text('Less often in texts: 2'), findsOneWidget);
+      expect(
+        find.text('More often in texts: 1', skipOffstage: false),
+        findsOneWidget,
+      );
+      await send(t);
+      await t.pumpAndSettle();
+      expect(lastSent(), [
+        twoLists,
+        {
+          'main': [ebe, ibi],
+          'other': [aba],
+        },
+      ]);
+    });
+
+    for (final long in [longPhrase, longWord]) {
+      testWidgets('no overflow: ${long.length} characters', (t) async {
+        await open(
+          t,
+          textScale: 3,
+          items: [
+            for (var i = 0; i < 12; i++)
+              ItemInput('$long$i', translations: {'yy': long}),
+          ],
+          text: LessonText(
+            title: 'Old title',
+            body: [for (var i = 0; i < 6; i++) '$long$i.'].join(' '),
+            translation: long,
+            translationLanguage: 'yy',
+            length: TextLength.short,
+            used: 6,
+            total: 12,
+          ),
+        );
+        await openSend(t);
+        await tapOn(t, find.text('Show all 6'));
+        await tapOn(t, find.text('Show all 6'));
+        await scrollTo(t, find.text('Already in texts: 6'));
+        expect(find.text('Already in texts: 6'), findsOneWidget);
+        await tapOn(t, find.text('Show in full'));
+        await scrollTo(t, find.text('Send'));
+      });
+    }
+  });
+
   testWidgets('a long list opens as a whole', (t) async {
     await open(
       t,
