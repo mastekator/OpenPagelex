@@ -13,6 +13,7 @@ import 'package:openpagelex/data/models.dart';
 import 'package:openpagelex/data/store.dart';
 import 'package:openpagelex/screens/lesson.dart';
 import 'package:openpagelex/screens/lesson_text.dart';
+import 'package:openpagelex/screens/model.dart';
 import 'package:openpagelex/screens/new_text.dart';
 import 'package:openpagelex/theme/theme.dart';
 import 'package:openpagelex/widgets/app_button.dart';
@@ -1196,6 +1197,62 @@ void main() {
       expect(find.byType(LessonScreen), findsOneWidget);
       expect(find.text('Texts · 0'), findsOneWidget);
     });
+  }
+
+  for (final scale in [1.0, 3.12]) {
+    for (final (status, title, text) in [
+      (
+        400,
+        'This model doesn’t work here',
+        '$longWord can’t write this text or is no longer available. Choose '
+            'another one.',
+      ),
+      (
+        429,
+        'Provider limit reached',
+        'This happens on the free plan. Try again later or choose another '
+            'model: it may have its own limit.',
+      ),
+    ]) {
+      testWidgets('another model after $status, x$scale', (t) async {
+        respond = () async => http.Response('secret details', status);
+        await open(
+          t,
+          textScale: scale,
+          into: readyStore(hints: ['yy', 'zz-Aaaa'])
+            ..setSetting(Setting.model, longWord),
+        );
+        await tapOn(t, find.text('New text'));
+        await scrollTo(t, find.text('Medium'));
+        await tapOn(t, find.text('Medium'));
+        await tapOn(t, find.text('Next'));
+        await send(t);
+        await t.pumpAndSettle();
+        expect(find.text(title), findsOneWidget);
+        expect(find.text(text), findsOneWidget);
+        expect(find.text('Enter by hand'), findsNothing);
+        await tapOn(t, find.text('Choose a model'));
+        expect(find.byType(ModelScreen), findsOneWidget);
+        await back(t);
+        expect(find.text(text), findsOneWidget);
+        await tapOn(t, find.text('Choose a model'));
+        await scrollTo(t, find.text('gemini-3.8-flash'));
+        await tapOn(t, find.text('gemini-3.8-flash'));
+        expect(find.textContaining('model gemini-3.8-flash'), findsOneWidget);
+        expect(sent.where((request) => request.method == 'POST'), hasLength(1));
+
+        final first = jsonDecode(sent.first.body) as Map<String, Object?>;
+        respond = () async => answer('Aba.');
+        await send(t);
+        await t.pumpAndSettle();
+        // The length and the words are the same, only the model is another one.
+        expect(jsonDecode(sent.last.body), {
+          ...first,
+          'model': 'gemini-3.8-flash',
+        });
+        expect(find.byType(LessonTextScreen), findsOneWidget);
+      });
+    }
   }
 
   testWidgets('without a key the user can add it', (t) async {

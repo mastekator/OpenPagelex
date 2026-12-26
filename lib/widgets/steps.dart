@@ -2,21 +2,30 @@ import 'package:flutter/widgets.dart';
 
 import '../theme/theme.dart';
 
-/// Text where the parts between asterisks are bold.
+/// Text where the parts between asterisks are bold. With a [style] they keep its size and color.
 class MarkedText extends StatelessWidget {
-  const MarkedText(this.text, {super.key});
+  const MarkedText(this.text, {super.key, this.style, this.textAlign});
 
   final String text;
+  final TextStyle? style;
+  final TextAlign? textAlign;
 
   @override
   Widget build(BuildContext context) => Text.rich(
     TextSpan(
       children: [
         for (final (i, part) in text.split('*').indexed)
-          TextSpan(text: part, style: i.isOdd ? AppText.headline : null),
+          TextSpan(
+            text: part,
+            style: i.isEven
+                ? null
+                : style?.copyWith(fontWeight: AppText.headline.fontWeight) ??
+                      AppText.headline,
+          ),
       ],
     ),
-    style: AppText.body,
+    style: style ?? AppText.body,
+    textAlign: textAlign,
   );
 }
 

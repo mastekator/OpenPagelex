@@ -379,6 +379,12 @@ void main() {
             (_) async => http.Response('', 403),
             SpeechResult.wrongKey,
           ),
+          (
+            'no money',
+            (_) async => http.Response('Your credit balance is too low', 400),
+            SpeechResult.limit,
+          ),
+          ('404', (_) async => http.Response('', 404), SpeechResult.noAnswer),
           ('504', (_) async => http.Response('', 504), SpeechResult.noAnswer),
           (
             'nonsense instead of a sound',
@@ -525,27 +531,32 @@ void main() {
       expect(speech.hasRecording(idOf('ebe'), 'ebe'), isFalse);
     });
 
-    testWidgets('no request for 15 minutes after 429', (t) async {
-      respond = (_) async => http.Response('', 429);
-      final (phone, speech) = await on(t);
-      Future<void> say(String word) async {
-        sayWord(speech, word);
-        await t.pump();
-        await phone.finished('spoken');
-      }
+    for (final (status, body) in [
+      (429, ''),
+      (400, 'Your credit balance is too low'),
+    ]) {
+      testWidgets('no request for 15 minutes after $status', (t) async {
+        respond = (_) async => http.Response(body, status);
+        final (phone, speech) = await on(t);
+        Future<void> say(String word) async {
+          sayWord(speech, word);
+          await t.pump();
+          await phone.finished('spoken');
+        }
 
-      await say('aba');
-      now = now.add(const Duration(minutes: 14, seconds: 59));
-      await say('ebe');
-      expect(
-        (sent.length, speech.cloudFailure?.reason),
-        (1, SpeechResult.limit),
-      );
-      now = now.add(const Duration(seconds: 1));
-      respond = (_) async => voiceAnswer();
-      await say('ebe');
-      expect((sent.length, speech.cloudFailure?.reason), (2, null));
-    });
+        await say('aba');
+        now = now.add(const Duration(minutes: 14, seconds: 59));
+        await say('ebe');
+        expect(
+          (sent.length, speech.cloudFailure?.reason),
+          (1, SpeechResult.limit),
+        );
+        now = now.add(const Duration(seconds: 1));
+        respond = (_) async => voiceAnswer();
+        await say('ebe');
+        expect((sent.length, speech.cloudFailure?.reason), (2, null));
+      });
+    }
 
     testWidgets('a rejected key is not sent again, a new one works at once', (
       t,

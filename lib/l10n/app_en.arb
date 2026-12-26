@@ -785,7 +785,25 @@
   },
   "openAiSettings": "Open AI settings",
   "limitReached": "Provider limit reached",
-  "limitReachedText": "This happens on the free plan. Try again later or enter the words by hand.",
+  "limitReachedText": "This happens on the free plan. Try again later or choose another model: it may have its own limit.",
+  "unfitModel": "This model doesn’t work here",
+  "unfitModelForPhotos": "*{model}* can’t handle these photos or is no longer available. Choose another one.",
+  "@unfitModelForPhotos": {
+    "placeholders": {
+      "model": {
+        "type": "String"
+      }
+    }
+  },
+  "unfitModelForText": "*{model}* can’t write this text or is no longer available. Choose another one.",
+  "@unfitModelForText": {
+    "placeholders": {
+      "model": {
+        "type": "String"
+      }
+    }
+  },
+  "chooseModel": "Choose a model",
   "noAnswer": "The provider did not answer",
   "noAnswerText": "Try again in a minute.",
   "timedOut": "The AI ran out of time",
@@ -1191,7 +1209,6 @@
   "writingText": "Writing a text",
   "writingTextWait": "This can take a minute.",
   "noKeyForText": "Add a key and the AI will write a text. A free Google key is enough.",
-  "limitForText": "This happens on the free plan. Try again later.",
   "saveToLesson": "Save to lesson",
   "translation": "Translation",
   "hideTranslation": "Hide translation",

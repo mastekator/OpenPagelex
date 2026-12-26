@@ -17,6 +17,9 @@ enum AiFailure {
   limit,
   noAnswer,
 
+  /// The model cannot do this or does not exist.
+  unfitModel,
+
   /// The answer took longer than the app or the provider waits.
   timedOut,
   cancelled,
@@ -297,18 +300,38 @@ Future<String> sendRequest(
   }
 
   final text = utf8.decode(response.bodyBytes, allowMalformed: true);
-  final failure = switch (response.statusCode) {
-    200 => null,
-    401 || 403 => AiFailure.wrongKey,
-    // Google answers this way to a wrong key.
-    400 when text.toLowerCase().contains('api key') => AiFailure.wrongKey,
-    402 || 429 => AiFailure.limit,
-    504 => AiFailure.timedOut,
-    _ => AiFailure.noAnswer,
-  };
+  final failure = _failureOf(
+    response.statusCode,
+    text.toLowerCase(),
+    // The key and the list are asked for without a body.
+    namesModel: body != null,
+  );
   if (failure != null) throw AiException(failure);
   return text;
 }
+
+/// The order matters: the first line that fits wins. [text] is in lower case.
+AiFailure? _failureOf(int status, String text, {required bool namesModel}) =>
+    switch (status) {
+      200 => null,
+      404 when namesModel => AiFailure.unfitModel,
+      >= 400 && < 500 when namesModel && text.contains('model_not_found') =>
+        AiFailure.unfitModel,
+      401 || 403 => AiFailure.wrongKey,
+      // Google answers this way to a wrong key.
+      400 when text.contains('api key') => AiFailure.wrongKey,
+      402 || 429 => AiFailure.limit,
+      400
+          when text.contains('credit balance') ||
+              text.contains('spend limit') =>
+        AiFailure.limit,
+      // The account or the country: another model would not help.
+      400 when text.contains('failed_precondition') => AiFailure.noAnswer,
+      // Only the model changes in what the app sends.
+      400 when namesModel => AiFailure.unfitModel,
+      504 => AiFailure.timedOut,
+      _ => AiFailure.noAnswer,
+    };
 
 final _keyPattern = RegExp(r'^[\x21-\x7E]+$');
 

@@ -368,19 +368,30 @@ translation: the translation of the whole text into Hintish.''');
 
   test('a failure is told apart by the answer and never repeated', () async {
     for (final (status, body, failure) in [
+      (404, '', AiFailure.unfitModel),
+      (400, '{"error":{"code":"model_not_found"}}', AiFailure.unfitModel),
+      (401, '{"error":{"code":"model_not_found"}}', AiFailure.unfitModel),
+      (429, '{"error":{"code":"model_not_found"}}', AiFailure.unfitModel),
+      (500, '{"error":{"code":"model_not_found"}}', AiFailure.noAnswer),
       (401, '', AiFailure.wrongKey),
       (403, '', AiFailure.wrongKey),
       (
         400,
-        '[{"error":{"message":"Please pass a valid API key"}}]',
+        '[{"error":{"message":"Please pass a valid API key",'
+            '"status":"FAILED_PRECONDITION"}}]',
         AiFailure.wrongKey,
       ),
-      (400, '{"error":{"message":"Bad image"}}', AiFailure.noAnswer),
       (402, '', AiFailure.limit),
       (429, '', AiFailure.limit),
+      (400, 'Your Credit Balance is too low', AiFailure.limit),
+      (400, 'You have reached your spend limit', AiFailure.limit),
+      (400, '{"status":"FAILED_PRECONDITION"}', AiFailure.noAnswer),
+      (400, '{"error":{"message":"Bad image"}}', AiFailure.unfitModel),
+      (400, '', AiFailure.unfitModel),
       (302, '', AiFailure.noAnswer),
-      (404, '', AiFailure.noAnswer),
+      (409, '', AiFailure.noAnswer),
       (500, '', AiFailure.noAnswer),
+      (503, '', AiFailure.noAnswer),
       (529, '', AiFailure.noAnswer),
       (504, '', AiFailure.timedOut),
       (200, '<html>', AiFailure.noAnswer),
@@ -393,6 +404,25 @@ translation: the translation of the whole text into Hintish.''');
         reason: '$status $body',
       );
       expect(sent, hasLength(1), reason: '$status $body');
+    }
+  });
+
+  test('without a model in the request the model is never to blame', () async {
+    for (final (status, body, failure) in [
+      (404, '', AiFailure.noAnswer),
+      (400, '', AiFailure.noAnswer),
+      (400, 'model_not_found', AiFailure.noAnswer),
+      (401, 'model_not_found', AiFailure.wrongKey),
+      (400, 'API key not valid', AiFailure.wrongKey),
+      (400, 'Your credit balance is too low', AiFailure.limit),
+    ]) {
+      final client = AiClient(answering(body, status), const AiKeys());
+      for (final request in [
+        () => client.checkKey(AiProvider.google, 'key-1'),
+        () => client.listModels(AiProvider.google),
+      ]) {
+        await expectLater(request(), _fails(failure), reason: '$status $body');
+      }
     }
   });
 
