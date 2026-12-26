@@ -10,6 +10,7 @@ import 'data/backup.dart';
 import 'data/draft_photos.dart';
 import 'data/languages.dart';
 import 'data/store.dart';
+import 'speech/sounds.dart';
 import 'speech/speech.dart';
 import 'study/schedule.dart';
 
@@ -25,6 +26,7 @@ class AppScope extends StatefulWidget {
     required this.keys,
     required this.ai,
     required this.speech,
+    required this.sounds,
     required this.child,
   });
 
@@ -37,6 +39,7 @@ class AppScope extends StatefulWidget {
   final AiKeys keys;
   final AiClient ai;
   final Speech speech;
+  final Sounds sounds;
   final Widget child;
 
   static AppScopeData of(BuildContext context) =>
@@ -82,6 +85,7 @@ class _AppScopeState extends State<AppScope> with WidgetsBindingObserver {
   void dispose() {
     unawaited(_subscription?.cancel());
     widget.speech.removeListener(_rebuild);
+    widget.sounds.cancel();
     widget.store.removeListener(_onStoreChange);
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
@@ -111,6 +115,7 @@ class _AppScopeState extends State<AppScope> with WidgetsBindingObserver {
       keys: widget.keys,
       ai: widget.ai,
       speech: widget.speech,
+      sounds: widget.sounds,
       hasVoice: widget.speech.hasVoice,
       postponedBecause: widget.speech.postponedBecause,
       hasSystemVoice: widget.speech.hasSystemVoice,
@@ -134,6 +139,7 @@ class AppScopeData extends InheritedWidget {
     required this.keys,
     required this.ai,
     required this.speech,
+    required this.sounds,
     required this.hasVoice,
     required this.postponedBecause,
     required this.hasSystemVoice,
@@ -158,6 +164,7 @@ class AppScopeData extends InheritedWidget {
   final AiKeys keys;
   final AiClient ai;
   final Speech speech;
+  final Sounds sounds;
 
   /// See [Speech.hasVoice].
   final bool? hasVoice;
@@ -184,6 +191,7 @@ class AppScopeData extends InheritedWidget {
       keys != oldWidget.keys ||
       ai != oldWidget.ai ||
       speech != oldWidget.speech ||
+      sounds != oldWidget.sounds ||
       hasVoice != oldWidget.hasVoice ||
       postponedBecause != oldWidget.postponedBecause ||
       hasSystemVoice != oldWidget.hasSystemVoice ||

@@ -20,6 +20,7 @@ void main() {
     keys: const AiKeys(),
     ai: testAi(),
     speech: testSpeech(s),
+    sounds: testSounds(s),
     now: () => DateTime(2030),
     child: Builder(
       builder: (context) {

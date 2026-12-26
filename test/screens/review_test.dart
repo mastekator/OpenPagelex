@@ -125,7 +125,7 @@ void main() {
     group('${direction.name}:', () {
       testWidgets('a right answer', (t) async {
         keep(direction);
-        await open(t);
+        final phone = await open(t);
         expect(text(hint), findsOneWidget);
         expect(progress(1, 4), findsOneWidget);
         // The word may not be heard before the answer when it is the answer.
@@ -135,6 +135,7 @@ void main() {
         );
         final item = asked(t);
         await tapOn(t, text(answerOf(item)));
+        expect(phone.sounds, ['drops/correct-1']);
         expect(text('Correct!'), findsOneWidget);
         expect(text('Correct answer'), findsNothing);
         expect(text('This word will come back in this session.'), findsNothing);
@@ -261,6 +262,7 @@ void main() {
       await phone.finished('failed');
       await t.pumpAndSettle();
       expect(text('Let’s keep it for later'), findsOneWidget);
+      expect(phone.sounds, isEmpty);
       expect(text('This is not a mistake.'), findsOneWidget);
       expect(text('The voice did not answer'), findsOneWidget);
       // It will be asked again.

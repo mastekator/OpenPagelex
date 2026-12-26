@@ -21,6 +21,7 @@ import 'package:openpagelex/data/store.dart';
 import 'package:openpagelex/ink/ink_body.dart';
 import 'package:openpagelex/ink/ink_painter.dart';
 import 'package:openpagelex/ink/ink_stage.dart';
+import 'package:openpagelex/speech/sounds.dart';
 import 'package:openpagelex/speech/speech.dart';
 import 'package:openpagelex/theme/theme.dart';
 import 'package:sqlite3/sqlite3.dart';
@@ -306,6 +307,7 @@ class FakePhoneVoice {
   FakePhoneVoice({this.voices = const [xaxa]}) {
     _messenger.setMockMethodCallHandler(channel, (call) async {
       calls.add(call);
+      if (call.method == 'prepareSounds') await loading;
       if (call.method != 'voices') return null;
       await answer;
       return {'voices': voices, 'preferred': preferred};
@@ -323,6 +325,9 @@ class FakePhoneVoice {
 
   /// What [voices] waits for before it answers.
   Future<void>? answer;
+
+  /// What the loading of sounds waits for.
+  Future<void>? loading;
   List<Map<String, Object?>> voices;
   String? preferred;
   final calls = <MethodCall>[];
@@ -348,6 +353,15 @@ class FakePhoneVoice {
   List<Object?> get words => [
     for (final call in calls)
       if (call.method == 'speak') (call.arguments as Map)['text'],
+  ];
+
+  /// The sounds of answers the app asked to play, in order, such as `drops/typo`.
+  List<String> get sounds => [
+    for (final call in calls)
+      if (call.method == 'playSound')
+        (call.arguments as String)
+            .replaceFirst('assets/sounds/', '')
+            .replaceFirst('.wav', ''),
   ];
 
   Future<void> started([int? id]) => _send('started', [id ?? this.id]);
@@ -438,6 +452,12 @@ Speech testSpeech(
   return speech;
 }
 
+Sounds testSounds(Store store) {
+  final sounds = Sounds(store);
+  addTearDown(sounds.dispose);
+  return sounds;
+}
+
 /// As the phone does it.
 void reduceMotion(WidgetTester t, bool on) =>
     t.platformDispatcher.accessibilityFeaturesTestValue =
@@ -492,6 +512,7 @@ Future<void> pumpApp(
           keys: keys,
           ai: testAi(respond),
           speech: speech ?? testSpeech(store),
+          sounds: testSounds(store),
           child: home == null
               ? const OpenPagelexApp()
               : OpenPagelexApp(home: home),

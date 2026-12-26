@@ -16,6 +16,7 @@ import 'data/languages.dart';
 import 'data/schema.dart';
 import 'data/store.dart';
 import 'screens/data_error.dart';
+import 'speech/sounds.dart';
 import 'speech/speech.dart';
 
 Future<void> main() async {
@@ -85,6 +86,7 @@ Future<Widget> startApp(
       client: client,
       folder: Directory('${folder.path}/voice'),
     ),
+    sounds: Sounds(store),
     child: OpenPagelexApp(home: home),
   );
 }

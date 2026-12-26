@@ -135,10 +135,15 @@ void main() {
 
   testWidgets('an answer can be given again', (t) async {
     store.createLesson('Lesson 1', words);
-    await open(t);
+    final phone = FakePhoneVoice();
+    await pumpApp(t, store: store, voice: phone, now: () => now);
     await tapOn(t, find.widgetWithText(AppButton, 'Review'));
     final first = store.today(canSpeak: true).cards.length;
-    await failAndRepeat(t, () => tapOn(t, find.text('I don’t know')));
+    await failAndRepeat(t, () {
+      expect(phone.sounds, isEmpty, reason: 'nothing was saved');
+      return tapOn(t, find.text('I don’t know'));
+    });
+    expect(phone.sounds, ['drops/skip']);
     expect(find.byType(ReviewScreen), findsOneWidget);
     expect(db.select('SELECT * FROM answer'), hasLength(1));
     expect(store.today(canSpeak: true).cards, hasLength(first));

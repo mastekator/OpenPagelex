@@ -600,6 +600,7 @@ void main() {
             keys: const AiKeys(),
             ai: testAi(),
             speech: testSpeech(store),
+            sounds: testSounds(store),
             hasVoice: true,
             postponedBecause: null,
             hasSystemVoice: true,

@@ -15,7 +15,16 @@ enum Setting {
 
   /// The tip about audio in a lesson was closed or followed. Not in a backup.
   noVoiceTipSeen,
+
+  /// '0' when the user has turned the sounds of answers off.
+  sounds,
+
+  /// A name of [SoundSet].
+  soundSet,
 }
+
+/// Folders of `assets/sounds`. The names are also stored in the database: do not rename them.
+enum SoundSet { drops, notes }
 
 class Lesson {
   const Lesson({

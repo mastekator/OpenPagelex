@@ -41,10 +41,11 @@ class TabShell extends StatefulWidget {
 class _TabShellState extends State<TabShell> {
   int _current = 0;
   late final _speech = AppScope.of(context).speech;
+  late final _sounds = AppScope.of(context).sounds;
   late final _observers = [for (final _ in widget.tabs) _newObservers()];
   late final _epochs = [for (final _ in widget.tabs) widget.epoch];
 
-  List<NavigatorObserver> _newObservers() => [SpeechObserver(_speech)];
+  List<NavigatorObserver> _newObservers() => [SpeechObserver(_speech, _sounds)];
 
   @override
   void didUpdateWidget(TabShell old) {
@@ -59,7 +60,10 @@ class _TabShellState extends State<TabShell> {
   }
 
   void _show(int tab) {
-    if (tab != _current) _speech.stop();
+    if (tab != _current) {
+      _speech.stop();
+      _sounds.cancel();
+    }
     setState(() => _current = tab);
   }
 

@@ -846,7 +846,18 @@
   "keepDraftText": "Everything you entered will stay in the draft.",
   "keepDraft": "Keep as a draft",
   "deleteDraft": "Delete draft",
-  "motion": "Motion",
+  "soundAndMotion": "Sound and motion",
+  "sounds": "Sounds",
+  "soundsText": "After answers and at the end of a session",
+  "soundSet": "{set, select, notes{Notes} other{Drops}}",
+  "@soundSet": {
+    "placeholders": {
+      "set": {
+        "type": "String"
+      }
+    }
+  },
+  "soundsInSilentMode": "In silent mode there are no sounds, but words are still read aloud.",
   "reduceMotion": "Reduce motion",
   "reduceMotionText": "Simple animations, no reaction to tilt",
   "motionReducedIphone": "Motion is already reduced in iPhone Settings, so animations stay simple either way.",

@@ -7,12 +7,14 @@ import android.icu.util.ULocale
 import android.media.AudioAttributes
 import android.media.AudioManager
 import android.media.MediaPlayer
+import android.media.SoundPool
 import android.os.Handler
 import android.os.Looper
 import android.provider.Settings
 import android.speech.tts.TextToSpeech
 import android.speech.tts.UtteranceProgressListener
 import android.speech.tts.Voice
+import io.flutter.FlutterInjector
 import io.flutter.plugin.common.BinaryMessenger
 import io.flutter.plugin.common.MethodCall
 import io.flutter.plugin.common.MethodChannel
@@ -29,6 +31,8 @@ internal fun voiceTag(locale: Locale): String =
 /**
  * Reads words aloud with the voices of the phone and plays recorded ones, also without a speech
  * engine. Every phrase has a number, and the app gets "started" and "finished" with it.
+ *
+ * Also plays the short sounds of answers. They give way to words, and nobody waits for their end.
  */
 class SystemVoice(private val context: Context, messenger: BinaryMessenger) {
     private val channel = MethodChannel(messenger, "openpagelex/speech")
@@ -43,6 +47,13 @@ class SystemVoice(private val context: Context, messenger: BinaryMessenger) {
         .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
         .build()
 
+    /** Null when the app wants no sounds of answers. */
+    private var pool: SoundPool? = null
+    private var sounds = emptyMap<String, Int>()
+
+    /** The stream of the last sound. */
+    private var ringing = 0
+
     // The second one marks an alias of the Google engine, such as "en-US-language". It says it
     // needs no network, but the voice behind it may be the one on a server.
     private val notOffline = setOf(TextToSpeech.Engine.KEY_FEATURE_NOT_INSTALLED, "legacySetLanguageVoice")
@@ -56,6 +67,8 @@ class SystemVoice(private val context: Context, messenger: BinaryMessenger) {
         end("interrupted")
         engine?.shutdown()
         engine = null
+        pool?.release()
+        pool = null
     }
 
     private fun handle(call: MethodCall, result: MethodChannel.Result) {
@@ -68,6 +81,11 @@ class SystemVoice(private val context: Context, messenger: BinaryMessenger) {
             "play" -> {
                 result.success(null)
                 play(call.argument("id")!!, call.argument("path")!!)
+            }
+            "prepareSounds" -> prepareSounds(call.arguments(), result)
+            "playSound" -> {
+                result.success(null)
+                playSound(call.arguments()!!)
             }
             "stop" -> {
                 result.success(null)
@@ -155,11 +173,67 @@ class SystemVoice(private val context: Context, messenger: BinaryMessenger) {
         }
     }
 
+    /** Loads the sounds, in place of the previous ones, and answers when they are ready. */
+    private fun prepareSounds(assets: List<String>?, result: MethodChannel.Result) {
+        hush(40)
+        pool?.let { old -> main.postDelayed({ old.release() }, 50) }
+        pool = null
+        if (assets.isNullOrEmpty()) return result.success(null)
+        // The second stream is for the sound that is fading out.
+        val new = SoundPool.Builder()
+            .setMaxStreams(2)
+            .setAudioAttributes(
+                AudioAttributes.Builder()
+                    .setUsage(AudioAttributes.USAGE_MEDIA)
+                    .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                    .build()
+            )
+            .build()
+        var left = assets.size
+        new.setOnLoadCompleteListener { _, _, _ -> if (--left == 0) result.success(null) }
+        val loader = FlutterInjector.instance().flutterLoader()
+        try {
+            sounds = assets.associateWith {
+                context.assets.openFd(loader.getLookupKeyForAsset(it)).use { file -> new.load(file, 1) }
+            }
+            pool = new
+        } catch (e: IOException) {
+            new.release()
+            result.error("no_sounds", e.message, null)
+        }
+    }
+
+    private fun playSound(asset: String) {
+        val pool = pool ?: return
+        // The word is more important, and later the sound would be out of place. The volume of
+        // media knows nothing of the silent mode.
+        if (current != null || audio.ringerMode != AudioManager.RINGER_MODE_NORMAL) return
+        hush(40)
+        ringing = pool.play(sounds[asset] ?: return, 1f, 1f, 0, 0, 1f)
+    }
+
+    /** Fades out the sound that is heard now, if it has not ended. */
+    private fun hush(millis: Long) {
+        val pool = pool ?: return
+        val stream = ringing
+        ringing = 0
+        if (stream == 0) return
+        val steps = 8
+        for (step in 1..steps) {
+            main.postDelayed({
+                val volume = 1 - step.toFloat() / steps
+                pool.setVolume(stream, volume, volume)
+                if (step == steps) pool.stop(stream)
+            }, millis * step / steps)
+        }
+    }
+
     /** Interrupts the previous phrase and takes the sound. */
     // The new way to ask for audio focus needs Android 8.
     @Suppress("DEPRECATION")
     private fun begin(id: Int): Boolean {
         silence()
+        hush(80)
         current = id
         val focus = audio.requestAudioFocus(
             onFocus, AudioManager.STREAM_MUSIC, AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK

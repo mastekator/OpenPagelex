@@ -9,6 +9,7 @@ import 'package:openpagelex/data/store.dart';
 import 'package:openpagelex/ink/ink_body.dart';
 import 'package:openpagelex/ink/ink_painter.dart';
 import 'package:openpagelex/ink/ink_stage.dart';
+import 'package:openpagelex/screens/exercises.dart';
 import 'package:openpagelex/screens/review.dart';
 import 'package:openpagelex/widgets/app_button.dart';
 
@@ -440,6 +441,89 @@ void main() {
       await untilClosed(t);
       await t.pump(frame);
       expectFinal(t);
+    });
+  });
+
+  group('the sound after a review:', () {
+    /// Goes on for longer than any sound waits.
+    Future<List<String>> heard(WidgetTester t, FakePhoneVoice phone) async {
+      await play(t, 1000);
+      return phone.sounds;
+    }
+
+    for (final (count, isStill, sounds) in [
+      (0, false, <String>[]),
+      (6, false, ['drops/drops']),
+      (6, true, ['drops/drops']),
+      (12, false, ['drops/drops', 'drops/finish']),
+      (12, true, ['drops/finish']),
+    ]) {
+      testWidgets('$count of 12 cards${isStill ? ', reduced motion' : ''}', (
+        t,
+      ) async {
+        final phone = FakePhoneVoice();
+        await start(t, voice: phone);
+        reduceMotion(t, isStill);
+        await play(t, 2600);
+        await reviewSome(t, count);
+        while (session.evaluate().isNotEmpty) {
+          expect(phone.sounds, isEmpty, reason: 'not before the scene');
+          await t.pump(frame);
+        }
+        expect(await heard(t, phone), sounds);
+        // A new build of the page is not a new scene.
+        store.setSetting(Setting.newPerDay, '30');
+        expect(await heard(t, phone), sounds);
+      });
+    }
+
+    testWidgets('none when the review was begun in a lesson', (t) async {
+      final phone = FakePhoneVoice();
+      await start(t, voice: phone);
+      await play(t, 2600);
+      await t.tap(find.text('Lessons').last);
+      await play(t, 100);
+      await t.tap(find.text('Lesson 1').last);
+      await play(t, 700);
+      await reviewSome(
+        t,
+        6,
+        tap: find.widgetWithText(AppButton, 'Review 12').hitTestable(),
+      );
+      await untilClosed(t);
+      await t.tap(find.text('Today').last);
+      expect(await heard(t, phone), isEmpty);
+    });
+
+    for (final isClosed in [false, true]) {
+      testWidgets('none when the user left for a tab '
+          '${isClosed ? 'before the sound' : 'before the scene'}', (t) async {
+        final phone = FakePhoneVoice();
+        await start(t, voice: phone);
+        await play(t, 2600);
+        await reviewSome(t, 6);
+        if (isClosed) await untilClosed(t);
+        await play(t, 250);
+        expect(session, isClosed ? findsNothing : findsOneWidget);
+        await t.tap(find.text('Settings').last);
+        await t.pump();
+        await untilClosed(t);
+        expect(await heard(t, phone), isEmpty);
+      });
+    }
+
+    testWidgets('none when exercises have opened over the tabs', (t) async {
+      final phone = FakePhoneVoice();
+      await start(t, voice: phone);
+      await play(t, 2600);
+      await reviewSome(t, 12);
+      await play(t, 250);
+      expect(session, findsOneWidget);
+      await t.tap(find.text('Lesson 1'));
+      await t.pump();
+      await untilClosed(t);
+      expect(await heard(t, phone), isEmpty);
+      expect(find.byType(ExercisesScreen), findsOneWidget);
     });
   });
 

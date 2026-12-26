@@ -9,6 +9,7 @@ import '../ink/ink_body.dart';
 import '../ink/ink_scene.dart';
 import '../ink/ink_stage.dart';
 import '../l10n/app_localizations.dart';
+import '../speech/sounds.dart';
 import '../theme/theme.dart';
 import '../widgets/app_button.dart';
 import '../widgets/app_card.dart';
@@ -50,8 +51,22 @@ class _TodayScreenState extends State<TodayScreen> {
     });
     final session = _session = startReview(context, lessonId: lessonId);
     await session;
-    if (mounted && session == _session) setState(() => _before = null);
+    if (!mounted || session != _session) return;
+    setState(() => _before = null);
+    // The user may already be on the way to another screen.
+    if (_scenes == null || !_isOnTop) return;
+    final AppScopeData(:sounds, :reduceMotion) = AppScope.of(context);
+    sounds.play(
+      _left == 0 ? Moment.day : Moment.session,
+      reduceMotion: reduceMotion,
+    );
   }
+
+  /// Neither another tab nor a screen over all tabs hides it.
+  bool get _isOnTop =>
+      TickerMode.valuesOf(context).enabled &&
+      ModalRoute.of(context)!.isCurrent &&
+      (ModalRoute.of(Navigator.of(context).context)?.isCurrent ?? true);
 
   /// The blots of the day with the movement that has to be seen now.
   Widget _pool(double left, int count) {

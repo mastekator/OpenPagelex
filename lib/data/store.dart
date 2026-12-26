@@ -124,6 +124,12 @@ class Store extends ChangeNotifier {
   /// The switch in the app; the phone may reduce motion too, see `AppScopeData.reduceMotion`.
   bool get reduceMotion => setting(Setting.reduceMotion) == '1';
 
+  bool get hasSounds => setting(Setting.sounds) != '0';
+
+  /// Stays the same while the sounds are off.
+  SoundSet get soundSet =>
+      SoundSet.values.asNameMap()[setting(Setting.soundSet)] ?? SoundSet.drops;
+
   String? get learningLanguage => _setting(_learningLanguage);
 
   /// A draft counts as data too: it may already hold words in the current language.

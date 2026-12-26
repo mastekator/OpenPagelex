@@ -290,14 +290,54 @@ void main() {
     });
   });
 
+  testWidgets('sounds: off hides the choice, on brings it back', (t) async {
+    final semantics = t.ensureSemantics();
+    final store = readyStore();
+    final phone = FakePhoneVoice();
+    await pumpApp(t, home: const SettingsScreen(), store: store, voice: phone);
+    await scrollTo(t, row('Notes'));
+    final node = find.semantics.byLabel(RegExp('^Sounds'));
+    bool? isChosen(String set) => t.widget<AppRow>(row(set)).selected;
+    Future<void> tap(String title) async {
+      await tapOn(t, row(title));
+      await t.pump(const Duration(milliseconds: 20));
+    }
+
+    expect(node, isSemantics(hasToggledState: true, isToggled: true));
+    expect((isChosen('Drops'), isChosen('Notes')), (true, false));
+    expect(phone.sounds, isEmpty);
+
+    await tap('Notes');
+    expect((isChosen('Drops'), isChosen('Notes')), (false, true));
+    expect(phone.sounds, ['notes/correct-1']);
+    await tap('Notes');
+    expect(phone.sounds, ['notes/correct-1', 'notes/correct-2']);
+
+    await tap('Sounds');
+    expect(node, isSemantics(hasToggledState: true, isToggled: false));
+    expect(row('Drops'), findsNothing);
+    expect(row('Notes'), findsNothing);
+    expect(store.hasSounds, isFalse);
+    expect(phone.sounds, hasLength(2));
+
+    await tap('Sounds');
+    expect(isChosen('Notes'), isTrue);
+    expect(phone.sounds.skip(2), ['notes/correct-3']);
+    semantics.dispose();
+  });
+
   group('reduce motion', () {
     const onPhone = FakeAccessibilityFeatures(reduceMotion: true);
     final note = find.textContaining('either way');
 
+    /// The switch in a row with this title.
+    Finder toggleOf(String title) =>
+        find.descendant(of: row(title), matching: find.byType(AppSwitch));
+
     /// The knob has one color while off and another while on.
     Color? knob(WidgetTester t) {
       final box = find.descendant(
-        of: find.byType(AppSwitch),
+        of: find.byType(AppSwitch).last,
         matching: find.byType(DecoratedBox),
       );
       final decoration = t.widget<DecoratedBox>(box.last).decoration;
@@ -393,11 +433,12 @@ void main() {
             store: store,
             textScale: scale,
           );
-          await scrollTo(t, find.byType(AppSwitch));
-          final toggle = t.getRect(find.byType(AppSwitch));
-          final title = find.text(
-            language == 'ru' ? 'Уменьшить движение' : 'Reduce motion',
-          );
+          final name = language == 'ru'
+              ? 'Уменьшить движение'
+              : 'Reduce motion';
+          await scrollTo(t, toggleOf(name));
+          final toggle = t.getRect(toggleOf(name));
+          final title = find.text(name);
           final text = t.getRect(
             find.textContaining(
               language == 'ru' ? 'Простые анимации' : 'Simple animations',
@@ -440,7 +481,9 @@ void main() {
             textScale: scale,
           );
           for (final part in [
-            find.byType(AppSwitch),
+            toggleOf(language == 'ru' ? 'Звуки' : 'Sounds'),
+            row(language == 'ru' ? 'Нотки' : 'Notes'),
+            toggleOf(language == 'ru' ? 'Уменьшить движение' : 'Reduce motion'),
             find.byWidgetPredicate((w) => w is AppIcon && w.name == 'calm'),
           ]) {
             await scrollTo(t, part);
