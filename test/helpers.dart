@@ -463,6 +463,18 @@ Future<void> tapOn(WidgetTester t, Finder finder) async {
   await t.pumpAndSettle();
 }
 
+/// The spinner on the screen stands out from [back] by 3 to 1. Its brightest line is not opaque.
+void expectSpinnerIsSeen(WidgetTester t, Color back, {double radius = 10}) {
+  final spinner = t.widget<CupertinoActivityIndicator>(
+    find.byType(CupertinoActivityIndicator),
+  );
+  expect(spinner.radius, radius);
+  final line = Color.alphaBlend(spinner.color!.withAlpha(147), back);
+  final [dark, light] = [line.computeLuminance(), back.computeLuminance()]
+    ..sort();
+  expect((light + .05) / (dark + .05), greaterThanOrEqualTo(3));
+}
+
 /// Photos are prepared and decoded in real time, which stands still in a widget
 /// test: waits until no photo is loading and every picture is there.
 Future<void> settlePhotos(WidgetTester t) async {

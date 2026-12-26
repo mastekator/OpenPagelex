@@ -287,6 +287,9 @@ abstract final class Sizes {
   /// Width of a small photo and height of the bar that runs while the AI is working.
   static const double thumb = 78, waitBar = 12;
 
+  /// Radius of the spinner over the whole screen.
+  static const double spinner = 14;
+
   /// The Today blot at the start of the day: points and share of the screen width.
   static const double blot = 286, blotShare = .73;
 
