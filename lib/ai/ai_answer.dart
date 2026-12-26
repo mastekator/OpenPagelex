@@ -43,7 +43,7 @@ WordsAnswer? parseWords(Completion completion, Map<String, String> languages) {
 
   final words = <String, _WordBuilder>{};
   for (final item in items) {
-    final term = item is Map<String, Object?> ? _text(item['term']) : '';
+    final term = item is Map<String, Object?> ? _expression(item['term']) : '';
     final key = normalizeAnswer(term);
     if (item is! Map<String, Object?> || key.isEmpty) {
       isComplete = false;
@@ -96,7 +96,7 @@ class _WordBuilder {
       if (translation
           case {'lang': final String name, 'text': final String text}
           when languages.containsKey(name.trim())) {
-        _addTranslation(languages[name.trim()]!, _text(text));
+        _addTranslation(languages[name.trim()]!, _expression(text));
       } else {
         isValid = false;
       }
@@ -130,6 +130,16 @@ class _WordBuilder {
 /// A long expression often takes two lines in a book.
 String _text(Object? value) =>
     value is String ? value.trim().replaceAll(lineBreaks, ' ') : '';
+
+/// A word or a translation without the comma, semicolon or colon that follows it in the book.
+String _expression(Object? value) => _text(value).replaceFirst(_separators, '');
+
+/// In every script. After a Greek letter “;” is a question mark, a part of the expression.
+/// Looks back only from a “;”: before every character it takes minutes on a long run of spaces.
+final _separators = RegExp(
+  r'(?:[\s,:،؛、，；：､፣-፦၊]|;(?<!\p{Script=Greek}[\p{M}\s]*;))+$',
+  unicode: true,
+);
 
 Object? _decode(String text) {
   try {

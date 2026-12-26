@@ -494,10 +494,8 @@ class _ReviewScreenState extends State<ReviewScreen>
               colors: colors,
               isNarrow: isNarrow,
             )
-          : isTyping
+          : isTyping || isNarrow
           ? null
-          : isNarrow
-          ? const SizedBox()
           : const _Peek(),
       children: [
         // One child: the list builds only what is near the screen, and the field has to open the
@@ -1019,10 +1017,16 @@ class _Options extends StatelessWidget {
         languages[isRecall ? store.learningLanguage! : card.language];
     String textOf(Item item) =>
         isRecall ? item.term : item.translations[card.language]!;
+    final room =
+        (MediaQuery.widthOf(context) - 2 * Space.s16 - Space.s12) / 2 -
+        _Option._padding.horizontal -
+        2 * answerSide;
+    // A word is not split while it fits in one column.
     final isLong = items.any(
       (item) =>
           textOf(item).characters.length > 24 ||
-          textOf(item).split(' ').any((word) => word.characters.length > 14),
+          !isNarrow &&
+              measureText(context, textOf(item), AppText.answer).word > room,
     );
     final options = [
       for (final (i, item) in items.indexed)
@@ -1096,6 +1100,11 @@ class _Option extends StatelessWidget {
   final double minHeight;
   final VoidCallback onTap;
 
+  static const _padding = EdgeInsets.symmetric(
+    horizontal: Space.s16,
+    vertical: Space.s12,
+  );
+
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
@@ -1113,10 +1122,7 @@ class _Option extends StatelessWidget {
     };
     final card = Container(
       constraints: BoxConstraints(minHeight: minHeight),
-      padding: const EdgeInsets.symmetric(
-        horizontal: Space.s16,
-        vertical: Space.s12,
-      ),
+      padding: _padding,
       decoration: answerDecoration(
         color: back,
         border: border,

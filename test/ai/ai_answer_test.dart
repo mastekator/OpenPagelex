@@ -77,6 +77,63 @@ void main() {
     expect(word.note, 'a b');
   });
 
+  test(
+    'drops a comma, semicolon or colon after a word and its translations',
+    () {
+      String clean(String text) {
+        final word = parseItems([
+          {
+            'term': text,
+            'translations': [
+              {'lang': 'Hintish', 'text': text},
+              {'lang': 'Hintish', 'text': 'other $text'},
+            ],
+          },
+        ]).words.single;
+        expect(word.translations, {'aa': word.term});
+        expect(word.otherTranslations, {
+          'aa': ['other ${word.term}'],
+        });
+        return word.term;
+      }
+
+      for (final end in [
+        ...[',', ';', ':', ' ,', ',,', ' ; ', ',:'],
+        ...['،', '؛', '、', '，', '；', '：', '､', '፣', '፤', '፥', '၊'],
+      ]) {
+        expect(clean('мирело$end'), 'мирело', reason: end);
+      }
+      expect(clean('mirelo!,'), 'mirelo!');
+      for (final whole in [
+        ...['mirelo?', 'mirelo!', 'mirelo.', 'mirelo…', 'mirelo...'],
+        ...['mirelo, sota: ibi; obo', 'μιρελο;', 'μιρελό;', 'μιρελο\u0301;'],
+      ]) {
+        expect(clean(whole), whole);
+      }
+      expect(clean('μιρελο;,'), 'μιρελο;');
+      expect(clean('μιρελο,'), 'μιρελο');
+    },
+  );
+
+  test('a word or a translation of separators alone is empty', () {
+    final answer = parseItems([item(' ,;'), item('sota', hintish: ':')]);
+    expect(terms(answer), ['sota']);
+    expect(answer.words.single.translations, isEmpty);
+    expect(answer.isComplete, isFalse);
+  });
+
+  test('keeps the ends of the title, the note and the doubt', () {
+    final answer = parse(
+      jsonEncode({
+        'title': 'Lesson 3:',
+        'items': [item('mirelo', note: 'formal;', doubt: 'blurred,')],
+      }),
+    )!;
+    expect(answer.title, 'Lesson 3:');
+    expect(answer.words.single.note, 'formal;');
+    expect(answer.words.single.doubt, 'blurred,');
+  });
+
   test('an answer cut at any place gives its whole items', () {
     final first = item('mi"re}lo', note: r'a \ b ] {');
     final whole = jsonEncode({
