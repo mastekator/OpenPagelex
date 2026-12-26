@@ -1,12 +1,17 @@
 # OPL-83: sounds of answers and of the end of a session
 
-A continuation of the OPL-79 prototype: all earlier screens plus sounds. The page opens a question. Choose a set in the panel
+A continuation of the OPL-79 prototype: all earlier screens plus sounds. The page opens a question. Choose a sound in the panel
 beside the phone and answer the cards, or play a scene. "New ones" in the viewer panel shows the screens this task touches.
 
 ## Sounds
 
-Three sets with the same eight files each: `sounds/drops` (water), `sounds/notes` (soft wooden bars), `sounds/voices` (the blots speak).
-One set will be chosen, the app has no choice of a set.
+Two sounds to choose from, with the same eight files each: `sounds/drops` (Drops: a drop falls into water, the default) and `sounds/notes`
+(Notes: a soft mallet on wooden bars). The choice is in Settings, under the Sounds switch, and is hidden while the switch is off.
+A tap on Drops or Notes plays `correct` at once, a tap on the chosen one too. The choice is kept when sounds are turned off and on.
+
+How a drop is built: a click of the surface, 14 ms later one pure tone of the air bubble (about 1 to 1.2 kHz, climbs less than an octave, gone in
+a tenth of a second), then a small droplet and a hollow space around. Pitches are not from a scale, or it becomes a melody.
+A mistake is a big bubble deep under water, more than an octave lower and without the click.
 
 | File | Scene | Starts at, ms | Inside the file |
 |---|---|---|---|

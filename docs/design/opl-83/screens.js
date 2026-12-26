@@ -342,11 +342,13 @@ add(TX,'text-translation','Translation', () => text({saved:1,tr:1}));
 /* ---------- Settings ---------- */
 const ST='Settings';
 // o.calm: the switch, o.phone: the phone itself reduces motion, o.last: the last backup, o.voice: the chosen voice
+const TONES = [['drops',T('Drops','Капли')],['notes',T('Notes','Нотки')]];
 const own = () => sessionStorage.getItem('calm') === '1';
 const settings = (over, o = {}) => page({work:1, nav:false, tab:2, over, large:T('Settings','Настройки'), body:`<div class="grp">${li(T('Learning','Изучаемый язык'),{v:'Bahasa Indonesia',to:'locked'})}${li(T('Translations','Языки перевода'),{v:'Русский, English',to:'hints'})}${li(T('App language','Язык приложения'),{v:T('System','Как в системе'),to:'settings'})}</div>
   <h2>${T('Review','Повторение')}</h2><div class="grp">${li(T('New cards per day','Новых карточек в день'),{v:20,to:'settings'})}</div>
   <h2>${T('AI and voice','ИИ и голос')}</h2><div class="grp">${li(T('Photos and texts','Фото и тексты'),{v:PROV,to:'ai'})}${li(T('Voice','Голос'),{v:o.voice||T('System','Системный'),to:o.voice?'voice-on':'voice'})}</div>
-  <h2>${T('Sound and motion','Звук и движение')}</h2><div class="grp"${o.calm != null || o.sounds != null ? ' data-spot' : ''}><button class="li" role="switch" aria-checked="${o.sounds ?? Sound.on}" data-sounds><span class="g">${two(T('Sounds','Звуки'),T('After answers and at the end of a session','После ответа и в конце занятия'))}</span><i class="sw"></i></button><button class="li" role="switch" aria-checked="${o.calm ?? own()}" data-calm><span class="g">${two(T('Reduce motion','Уменьшить движение'),T('Simple animations, no reaction to tilt','Простые анимации, без реакции на наклон'))}</span><i class="sw"></i></button></div><p class="foot gap2">${T('In silent mode there are no sounds, but words are still read aloud.','В беззвучном режиме звуков нет, а слова озвучиваются как обычно.')}</p>${o.phone || !over && less.matches ? `<div class="gap2" data-phone-calm>${note('','calm',DEV(T('Motion is already reduced in iPhone Settings, so animations stay simple either way.','Движение уже уменьшено в Настройках iPhone. Анимации простые, даже если переключатель выключен.'),T('Animations are already off in the phone’s settings, so they stay simple either way.','Анимация уже отключена в настройках телефона. Она простая, даже если переключатель выключен.')))}</div>` : ''}
+  <h2>${T('Sound and motion','Звук и движение')}</h2><div class="grp"${o.sounds != null ? ' data-spot' : ''}><button class="li" role="switch" aria-checked="${o.sounds ?? Sound.on}" data-sounds><span class="g">${two(T('Sounds','Звуки'),T('After answers and at the end of a session','После ответа и в конце занятия'))}</span><i class="sw"></i></button><div role="radiogroup" aria-label="${T('Which sound','Какой звук')}">${TONES.map(([id, n]) => `<button class="li" role="radio" aria-checked="${Sound.set === id}" data-tone="${id}"><span class="g">${n}</span>${I('ok','ti')}</button>`).join('')}</div></div><p class="foot gap2">${T('In silent mode there are no sounds, but words are still read aloud.','В беззвучном режиме звуков нет, а слова озвучиваются как обычно.')}</p>
+  <div class="grp gap"${o.calm != null ? ' data-spot' : ''}><button class="li" role="switch" aria-checked="${o.calm ?? own()}" data-calm><span class="g">${two(T('Reduce motion','Уменьшить движение'),T('Simple animations, no reaction to tilt','Простые анимации, без реакции на наклон'))}</span><i class="sw"></i></button></div>${o.phone || !over && less.matches ? `<div class="gap2" data-phone-calm>${note('','calm',DEV(T('Motion is already reduced in iPhone Settings, so animations stay simple either way.','Движение уже уменьшено в Настройках iPhone. Анимации простые, даже если переключатель выключен.'),T('Animations are already off in the phone’s settings, so they stay simple either way.','Анимация уже отключена в настройках телефона. Она простая, даже если переключатель выключен.')))}</div>` : ''}
   <h2>${T('Backup','Резервная копия')}</h2><div class="grp">${li(T('Save a copy','Сохранить копию'),{ic:'up',to:'export'})}${li(T('Restore from a file','Восстановить из файла'),{ic:'down',to:'import'})}</div>${o.done ? `<div class="gap2" role="status">${note('g0','ok',T('Copy saved','Копия сохранена'))}</div>` : ''}<p class="foot gap2"${o.last ? ' data-spot' : ''}>${o.last || T('Last copy: December 20.','Последняя копия: 20 декабря.')}</p>`});
 add(ST,'settings','Settings', () => settings());
 add(ST,'locked','Learning language is locked', () => settings(alert_(T('This language can’t be changed yet','Сейчас этот язык нельзя сменить'),T('You already have lessons in Bahasa Indonesia. The language can only be changed while there are no lessons.','У вас есть параграфы на Bahasa Indonesia. Сменить язык можно, только пока параграфов нет.'),B('q',T('OK','Понятно'),'settings'))));
@@ -627,7 +629,7 @@ const labPanel = () => `<aside class="lab"><h2>${T('Motion','Анимации')}
   <p class="meter" aria-live="off"></p></aside>`;
 const meter = () => { const m = document.querySelector('.meter'), s = Ink.stats(), f = v => v.toFixed(2).replace('.', ru ? ',' : '.'); m.textContent = T(`App work per frame, without the graphics chip: ${f(s.avg)} ms on average, 95% under ${f(s.p95)} ms, the longest is ${f(s.max)} ms. The limit for 120 fps is 8 ms. This screen shows ${Math.round(s.fps)} fps.`, `Работа программы на один кадр, без видеочипа: в среднем ${f(s.avg)} мс, 95% кадров быстрее ${f(s.p95)} мс, самый долгий ${f(s.max)} мс. Предел для 120 кадров в секунду — 8 мс. Этот экран показывает ${Math.round(s.fps)} кадров в секунду.`); };
 
-/* ---------- the listening panel: a set of sounds and the scenes to hear it with ---------- */
+/* ---------- the listening panel: the sound of answers and the scenes to hear it with ---------- */
 const say = () => Sound.speak(document.querySelector('.phone [data-say]').dataset.say);
 const SCENES = [
   [T('Correct','Верно'), [cut('review-q'), 500, to('review-ok')]],
@@ -641,12 +643,12 @@ const SCENES = [
   [T('Word right after an answer','Слово сразу после ответа'), [cut('review-q'), 500, to('review-ok'), 150, say]],
   [T('Answer while a word is read','Ответ, пока звучит слово'), [cut('listen-q'), 350, to('listen-ok')]]
 ];
-const SETS = [['drops',T('Drops','Капли'),T('Water: drops and bubbles.','Вода: капли и пузыри.')],['notes',T('Notes','Нотки'),T('Soft wooden tones, a quick roll.','Мягкие деревянные тона, короткий перебор.')],['voices',T('Voices','Голоса'),T('The blots answer themselves: “oo-ee!”, “mm”.','Кляксы отвечают сами: «у-и!», «мм».')]];
+const ABOUT = {drops:T('A drop falls into water.','Капля падает в воду.'), notes:T('A soft mallet on wood.','Мягкий молоточек по дереву.')};
 let lastScene = 0;
-const soundPanel = () => `<aside class="lab hear"><h2>${T('Sounds','Звуки')}</h2><p>${T('Choose a set and answer the cards on the phone. Or play a scene.','Выберите набор и отвечайте на карточки прямо на телефоне. Или включите сцену.')}</p>
-  <div class="sets" role="group" aria-label="${T('Set of sounds','Набор звуков')}">${SETS.map(([id, n, about], i) => `<button data-set="${id}" aria-pressed="${Sound.set === id}"><b>${i + 1}. ${n}</b><span>${about}</span></button>`).join('')}</div>
+const soundPanel = () => `<aside class="lab hear"><h2>${T('Sounds','Звуки')}</h2><p>${T('Choose a sound and answer the cards on the phone. Or play a scene.','Выберите звук и отвечайте на карточки прямо на телефоне. Или включите сцену.')}</p>
+  <div class="sets" role="group" aria-label="${T('Sound','Звук')}">${TONES.map(([id, n], i) => `<button data-set="${id}" aria-pressed="${Sound.set === id}"><b>${n}</b><span>${ABOUT[id]}</span></button>`).join('')}</div>
   <div class="cues" role="group" aria-label="${T('Scenes','Сцены')}">${SCENES.map(([n], i) => `<button data-scene="${i}" aria-pressed="false">${n}</button>`).join('')}</div><p class="meter" role="status"></p></aside>`;
-const soundState = () => { const m = document.querySelector('.hear .meter'); if (m) { m.textContent = Sound.on ? '' : T('Sounds are off in the app’s Settings. Choose a set to turn them on.','Звуки выключены в «Настройках» приложения. Выберите набор, и они включатся.'); document.querySelectorAll('[data-set]').forEach(b => b.setAttribute('aria-pressed', Sound.on && b.dataset.set === Sound.set)); } };
+const soundState = () => { const m = document.querySelector('.hear .meter'); if (m) { m.textContent = Sound.on ? '' : T('Sounds are off in the app’s Settings. Choose a sound to turn them on.','Звуки выключены в «Настройках» приложения. Выберите «Капли» или «Нотки», и они включатся.'); document.querySelectorAll('[data-set]').forEach(b => b.setAttribute('aria-pressed', Sound.on && b.dataset.set === Sound.set)); } document.querySelectorAll('.phone [data-tone]').forEach(b => b.setAttribute('aria-checked', b.dataset.tone === Sound.set)); };
 
 Ink.still = less.matches || own(); less.onchange = () => calm(less.matches || own());
 // switching in the middle of a movement: everything goes to its final state at once
@@ -687,6 +689,8 @@ document.addEventListener('click', e => {
   if (e.target.closest('[data-tilt]')) return void (tilt === 'on' ? tiltOff() : tiltOn());
   const loud = e.target.closest('[data-sounds]'); // turning sounds on plays one at once
   if (loud) { Sound.on = loud.getAttribute('aria-checked') !== 'true'; loud.setAttribute('aria-checked', Sound.on); Sound.scene(Sound.on ? 'good' : ''); return soundState(); }
+  const tone = e.target.closest('[data-tone]'); // the choice is heard at once, the chosen one too
+  if (tone) { Sound.set = tone.dataset.tone; Sound.scene('good'); return soundState(); }
   const voice = e.target.closest('[data-say]'); if (voice && !all) return Sound.speak(voice.dataset.say);
   const kit = e.target.closest('[data-set]'), scene = e.target.closest('[data-scene]');
   if (kit || scene) {

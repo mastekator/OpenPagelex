@@ -29,144 +29,140 @@ def add(out, start, sound, gain=1.0):
         out[i + n] += v * gain
 
 
-def bend(points, t):
-    """A value that goes smoothly through (time, value) points."""
-    if t <= points[0][0]:
-        return points[0][1]
-    for (a, x), (b, y) in zip(points, points[1:]):
-        if t < b:
-            k = (t - a) / (b - a)
-            return x + (y - x) * k * k * (3 - 2 * k)
-    return points[-1][1]
-
-
 def note(semitones, base=587.33):
     return base * 2 ** (semitones / 12)
 
 
-# --- Set 1, "drops": water. A bubble under water is a sine that slides up while it fades
-
-
-def bubble(f, slide=0.5, fade=0.05, length=0.26, attack=0.003, splash=0.05, seed=1):
-    rnd, out, phase, low = random.Random(seed), [], 0.0, 0.0
+def noise(length, fade, low, high, seed=1):
+    """A short hiss between two frequencies: a drop hits the water, a mallet touches the wood."""
+    rnd, out, a, b = random.Random(seed), [], 0.0, 0.0
+    ka, kb = 1 - math.exp(-TAU * high / RATE), 1 - math.exp(-TAU * low / RATE)
     for n in range(int(length * RATE)):
         t = n / RATE
-        phase += TAU * f * (1 + slide * (1 - math.exp(-t / 0.045))) / RATE
-        low += (rnd.uniform(-1, 1) - low) * 0.25  # a soft tick where the drop meets the surface
-        env = min(1, t / attack) * math.exp(-max(0, t - attack) / fade)
-        out.append((math.sin(phase) + 0.12 * math.sin(2 * phase)) * env + low * splash * math.exp(-t / 0.006) * min(1, t / 0.001))
+        a += (rnd.uniform(-1, 1) - a) * ka
+        b += (a - b) * kb
+        out.append((a - b) * min(1, t / 0.0006) * math.exp(-t / fade))
     return out
+
+
+def room(x, wet, ring, dull):
+    """A small space around the sound: echoes that follow each other too fast to be heard one by one. ring: seconds to -60 dB."""
+    x = x + silence(ring)
+    total = [0.0] * len(x)
+    for ms in (13.1, 16.7, 19.9, 23.3):
+        size = int(ms / 1000 * RATE)
+        line, back, low = [0.0] * size, 10 ** (-3 * ms / 1000 / ring), 0.0
+        for n, v in enumerate(x):
+            y = line[n % size]
+            low += (y - low) * dull
+            line[n % size] = v + low * back
+            total[n] += y / 4
+    for ms in (4.7, 1.9):  # blurs the echoes
+        size = int(ms / 1000 * RATE)
+        line = [0.0] * size
+        for n, v in enumerate(total):
+            y = line[n % size]
+            line[n % size] = v + y * 0.6
+            total[n] = y - line[n % size] * 0.6
+    return [a + b * wet for a, b in zip(x, total)]
+
+
+# --- Set 1, "drops": water. A falling drop is heard twice: a tiny click when it touches the water, then, a moment later,
+# the air bubble it dragged under. The bubble rings with one pure tone that climbs and is gone in a tenth of
+# a second. Pitches are not from a scale: with a scale it turns into a melody and stops being water.
+# Recordings of real drops (measured, not used) ring at 1200 to 1600 Hz, in a hollow space.
+
+
+def bubble(f, rise=0.8, fade=0.024, attack=0.002):
+    out, phase = [], 0.0
+    for n in range(int(fade * 9 * RATE)):
+        t = n / RATE
+        phase += TAU * f * (1 + rise * min(1.1, t / (fade * 2.6)) ** 1.4) / RATE
+        out.append(math.sin(phase) * min(1, t / attack) * math.exp(-max(0, t - attack) / fade))
+    return out
+
+
+def drop(f, rise=0.8, fade=0.024, click=1.3, gap=0.014, seed=1):
+    out = noise(0.02, 0.0025, 1800, 7000, seed)
+    out = [v * click for v in out]
+    add(out, gap, bubble(f, rise, fade))
+    return out
+
+
+def glug(f, rise, fade, attack=0.012):
+    """A big bubble deep under water: low, round, without a click. Its skin trembles, so the tone does too."""
+    return [v * (1 - 0.35 * math.sin(TAU * 21 * n / RATE) ** 2) for n, v in enumerate(bubble(f, rise, fade, attack))]
 
 
 def drops_set():
-    def correct(step):  # a small drop and a bigger answer from the surface
-        out = silence(0.01)
-        add(out, 0, bubble(note(-3 + step), 0.35, 0.035), 0.7)
-        add(out, 0.075, bubble(note(2 + step), 0.6, 0.06, 0.34))
-        return out
+    water = lambda x, wet=0.5, ring=0.32: room(x, wet, ring, 0.55)
 
-    typo = silence(0.01)
-    add(typo, 0, bubble(note(-3), 0.3, 0.05))
-    add(typo, 0.26, bubble(note(7), 0.35, 0.03, seed=2), 0.3)  # the drop that jumped out
+    def correct(f, seed):  # "plip!": one clear drop and the droplet it throws up
+        out = drop(f, 0.7, 0.026, seed=seed)
+        add(out, 0.088, drop(f * 1.62, 0.6, 0.013, 0.7, 0.008, seed + 1), 0.34)
+        return water(out)
 
-    mistake = silence(0.01)  # a big slow bubble that sinks, then a small one comes back
-    add(mistake, 0, bubble(note(-7), -0.28, 0.09, 0.42, 0.012, 0.02))
-    add(mistake, 0.40, bubble(note(-10), 0.3, 0.05, attack=0.008, splash=0.02), 0.45)
+    typo = drop(820, 0.55, 0.026, 0.6, seed=5)
+    add(typo, 0.26, drop(1750, 0.5, 0.011, 0.8, 0.006, 6), 0.32)  # the drop that jumped out
+
+    mistake = glug(430, 0.34, 0.062)  # "glub": a big bubble deep down, then a smaller one comes up
+    add(mistake, 0.40, glug(560, 0.45, 0.036, 0.008), 0.42)
 
     drops = silence(0.01)
-    for i, s in enumerate((-5, -3, 0, 4)):
-        add(drops, i * 0.13, bubble(note(s), 0.4, 0.045, seed=i), 0.8 + 0.07 * i)
+    for i, f in enumerate((930, 1240, 1060, 1480)):
+        add(drops, i * 0.13, drop(f, 0.7, 0.022, seed=10 + i), 0.8 + 0.07 * i)
 
-    finish = silence(0.01)  # a splash: many drops upwards, the last ones ring
-    for i, (at, s) in enumerate(((0, -5), (0.05, 0), (0.10, 4), (0.16, 2), (0.21, 7), (0.29, 9), (0.40, 12), (0.52, 7), (0.60, 16))):
-        add(finish, at, bubble(note(s), 0.35, 0.05 + 0.012 * i, 0.55, seed=i), (0.9, 0.9, 0.9, 0.6, 0.9, 0.6, 1, 0.35, 0.3)[i])
-    return {'correct-1': correct(0), 'correct-2': correct(2), 'correct-3': correct(-1), 'typo': typo, 'mistake': mistake,
-            'skip': bubble(note(-8), 0.12, 0.05, attack=0.01, splash=0.01), 'drops': drops, 'finish': finish}
+    finish = [v * 0.30 for v in noise(0.5, 0.11, 900, 5200, 20)]  # a splash, a rain of droplets climbing up, three clear drops at the end
+    rnd = random.Random(8)
+    for i in range(17):
+        k = i / 16
+        add(finish, 0.02 + 0.52 * k ** 1.15 + rnd.uniform(0, 0.018), drop((620 + 1150 * k) * rnd.uniform(0.82, 1.22), 0.7, rnd.uniform(0.013, 0.026), 0.9, 0.010, 30 + i), rnd.uniform(0.45, 0.85))
+    for at, f, g in ((0.60, 1050, 0.9), (0.73, 1390, 1.0), (0.89, 1850, 0.6)):
+        add(finish, at, drop(f, 0.7, 0.030, seed=int(f)), g)
+    return {'correct-1': correct(1080, 1), 'correct-2': correct(1230, 2), 'correct-3': correct(960, 3), 'typo': water(typo), 'mistake': water(mistake, 0.4, 0.28),
+            'skip': water(glug(640, 0.22, 0.026, 0.006), 0.3, 0.2), 'drops': water(drops), 'finish': water(finish, 0.6, 0.5)}
 
 
-# --- Set 2, "notes": wooden bars under water. Tones of one chord, rolled, with a wet slide at the start
+# --- Set 2, "notes": wooden bars struck with a soft mallet. Tones of one chord, rolled
 
 
-def bar(f, fade=0.16, length=0.7, scoop=-0.06, attack=0.004, soft=1.0):
-    out, phase = [], 0.0
-    for n in range(int(length * RATE)):
+def bar(f, fade=0.16, hit=1.0, seed=1):
+    """hit: how hard. A harder hit is brighter, not only louder. Overtones of a tuned wooden bar are 4 and 9.9 times higher and die first."""
+    out, tones = [], ((1, 1.0, fade), (1.0035, 0.35, fade * 1.2), (3.98, 0.26 * hit, fade * 0.24), (9.9, 0.09 * hit * hit, fade * 0.07))
+    for n in range(int(fade * 7 * RATE)):
         t = n / RATE
-        phase += TAU * f * (1 + scoop * math.exp(-t / 0.018)) / RATE
-        out.append(min(1, t / attack) * (math.sin(phase) * math.exp(-t / fade)
-                   + 0.22 * soft * math.sin(2 * phase) * math.exp(-t / (fade * 0.45))
-                   + 0.10 * soft * math.sin(3.93 * phase) * math.exp(-t / 0.03)))
-    return out
+        out.append(min(1, t / 0.0025) * sum(g * math.sin(TAU * f * k * t) * math.exp(-t / d) for k, g, d in tones if f * k < 12000))
+    add(out, 0, noise(0.03, 0.005, 500, 2600, seed), 0.55 * hit)  # the mallet
+    return [v * hit for v in out]
 
 
 def notes_set():
-    def correct(order):  # the chord D F# A in a quick roll, not a two-note chime
+    wood = lambda x, wet=0.32, ring=0.38: room(x, wet, ring, 0.35)
+
+    def correct(order, seed):  # the chord D F# A in a quick roll: two light touches lead to the third note
         out = silence(0.01)
-        for i, s in enumerate(order):
-            add(out, i * 0.045, bar(note(s), 0.09 + 0.03 * i, 0.5), 0.7 + 0.15 * i)
-        return out
+        for i, (at, s, hit) in enumerate(zip((0, 0.041, 0.093), order, (0.42, 0.55, 1))):
+            add(out, at, bar(note(s), (0.06, 0.07, 0.15)[i], hit, seed + i))
+        return wood(out)
 
     typo = silence(0.01)
-    add(typo, 0, bar(note(-5), 0.13, 0.5))
-    add(typo, 0.26, bar(note(7), 0.05, 0.25, 0.08), 0.28)
+    add(typo, 0, bar(note(-5), 0.13, 0.6))
+    add(typo, 0.26, bar(note(7), 0.05, 0.3, 2))
 
-    mistake = silence(0.01)  # one damped low bar that bends down a little, then the same one, quieter and straight
-    add(mistake, 0, bar(note(-8), 0.13, 0.5, 0.07, 0.012, 0.6))
-    add(mistake, 0.40, bar(note(-5), 0.10, 0.4, -0.05, 0.010, 0.4), 0.4)
+    mistake = silence(0.01)  # one low bar, muffled by a hand, then the next one up, barely touched
+    add(mistake, 0, bar(note(-8), 0.10, 0.5))
+    add(mistake, 0.40, bar(note(-5), 0.08, 0.26, 2))
 
     drops = silence(0.01)
     for i, s in enumerate((-8, -5, -3, 2)):
-        add(drops, i * 0.13, bar(note(s), 0.10, 0.45), 0.8 + 0.07 * i)
+        add(drops, i * 0.13, bar(note(s), 0.09, 0.62 + 0.1 * i, i))
 
     finish = silence(0.01)  # the roll goes up twice and opens into the whole chord
-    for at, s, g, fade in ((0, -5, .7, .1), (.05, 0, .75, .1), (.10, 4, .8, .12), (.22, 2, .7, .1), (.27, 7, .8, .12), (.32, 9, .8, .14), (.46, 0, .7, .2), (.475, 7, .7, .2), (.49, 12, .9, .22), (.505, 16, .4, .18)):
-        add(finish, at, bar(note(s), fade, 1.1), g)
-    return {'correct-1': correct((-5, 0, 4)), 'correct-2': correct((-3, 2, 5)), 'correct-3': correct((0, -5, 4)), 'typo': typo, 'mistake': mistake,
-            'skip': bar(note(-8), 0.06, 0.3, 0, 0.010, 0.3), 'drops': drops, 'finish': finish}
-
-
-# --- Set 3, "voices": the blots themselves. A tiny throat: harmonics shaped by two resonances, like vowels
-
-VOWEL = {'m': (300, 900, 0.10), 'u': (420, 950, 0.55), 'o': (600, 1050, 0.8), 'a': (950, 1500, 1.0), 'i': (430, 2500, 0.75)}
-
-
-def blot(pitch, vowels, length, wobble=0.0, breath=0.0, attack=0.015, release=0.07, seed=1):
-    """pitch: (time, Hz) points. vowels: (time, letter) points."""
-    rnd, out, phase, low = random.Random(seed), [], 0.0, 0.0
-    f1, f2, open_ = ([(t, VOWEL[v][i]) for t, v in vowels] for i in range(3))
-    gains = []
-    for n in range(int(length * RATE)):
-        t = n / RATE
-        f = bend(pitch, t) * (1 + wobble * math.sin(TAU * 7.5 * t) * min(1, t / 0.12))
-        phase += TAU * f / RATE
-        if n % 64 == 0:  # the mouth moves slowly, no need to follow it every sample
-            a, b, o = bend(f1, t), bend(f2, t), bend(open_, t)
-            target = [(1 / h) * (1 / (1 + ((h * f - a) / 160) ** 2) + 0.55 * o / (1 + ((h * f - b) / 220) ** 2) + 0.05) for h in range(1, 13) if h * f < 6500]
-            gains = target if not gains else [x + (y - x) * 0.35 for x, y in zip(gains + [0.0] * (len(target) - len(gains)), target)]
-        low += (rnd.uniform(-1, 1) - low) * 0.3
-        env = min(1, t / attack) * min(1, max(0, (length - t) / release))
-        out.append(env * env * (3 - 2 * env) * (sum(g * math.sin((h + 1) * phase) for h, g in enumerate(gains)) + low * breath))
-    return out
-
-
-def voices_set():
-    def correct(k):  # "oo-ee!"
-        return blot([(0, 400 * k), (0.07, 430 * k), (0.17, 660 * k), (0.27, 620 * k)], [(0, 'u'), (0.08, 'u'), (0.17, 'i')], 0.29, 0.012)
-
-    typo = blot([(0, 420), (0.10, 470), (0.2, 455)], [(0, 'm'), (0.07, 'o'), (0.2, 'm')], 0.22)  # "mm-o", content, mouth nearly shut
-    add(typo, 0.26, blot([(0, 760), (0.07, 940)], [(0, 'u'), (0.07, 'i')], 0.09, release=0.05), 0.3)
-
-    mistake = blot([(0, 430), (0.12, 400), (0.3, 320)], [(0, 'o'), (0.12, 'o'), (0.3, 'u')], 0.34, 0.01, attack=0.03, release=0.14)  # "o-oo", a sigh
-    add(mistake, 0.40, blot([(0, 350), (0.14, 420)], [(0, 'm'), (0.14, 'm')], 0.18, attack=0.03), 0.6)  # "mm", never mind
-
-    drops = silence(0.01)
-    for i, f in enumerate((440, 494, 587, 740)):  # "poo poo poo pee"
-        add(drops, i * 0.13, blot([(0, f * 0.82), (0.04, f), (0.1, f * 1.04)], [(0, 'm'), (0.03, 'u'), (0.1, 'i' if i == 3 else 'u')], 0.115, attack=0.006, release=0.06), 0.85 + 0.05 * i)
-
-    finish = silence(0.01)  # all three cheer: blue, pink, yellow
-    for at, k, g, s in ((0, 1, 1, 1), (0.09, 1.26, 0.75, 2), (0.17, 1.5, 0.65, 3)):
-        add(finish, at, blot([(0, 420 * k), (0.12, 470 * k), (0.26, 700 * k), (0.42, 587 * k), (0.8, 587 * k)], [(0, 'u'), (0.12, 'u'), (0.26, 'i'), (0.42, 'a'), (0.7, 'a')], 0.78 - at * 0.5, 0.018, release=0.3, seed=s), g)
-    return {'correct-1': correct(1), 'correct-2': correct(1.12), 'correct-3': correct(0.94), 'typo': typo, 'mistake': mistake,
-            'skip': blot([(0, 390), (0.12, 370)], [(0, 'm'), (0.12, 'm')], 0.17, attack=0.03), 'drops': drops, 'finish': finish}
+    for i, (at, s, hit, fade) in enumerate(((0, -5, .5, .08), (.052, 0, .55, .08), (.108, 4, .75, .11), (.226, 2, .5, .08), (.274, 7, .6, .09), (.33, 9, .8, .12),
+                                            (.462, 0, .6, .2), (.478, 4, .5, .2), (.497, 7, .65, .22), (.52, 12, 1, .24), (.66, 16, .42, .14))):
+        add(finish, at, bar(note(s), fade, hit, i))
+    return {'correct-1': correct((-5, 0, 4), 1), 'correct-2': correct((-3, 2, 5), 4), 'correct-3': correct((0, -5, 4), 7), 'typo': wood(typo), 'mistake': wood(mistake, 0.25, 0.3),
+            'skip': wood(bar(note(-8), 0.045, 0.35), 0.2, 0.2), 'drops': wood(drops), 'finish': wood(finish, 0.4, 0.55)}
 
 
 # --- Loudness, checks and files
@@ -228,7 +224,7 @@ def save(path, x):
 
 def render(name):
     lines = []
-    for sound, x in {'drops': drops_set, 'notes': notes_set, 'voices': voices_set}[name]().items():
+    for sound, x in {'drops': drops_set, 'notes': notes_set}[name]().items():
         x, path = finish_file(x, LEVEL[sound]), os.path.join(HERE, name, sound + '.wav')
         peak = max(map(abs, x))
         start = next(n for n, v in enumerate(x) if abs(v) > peak * 0.3) / RATE * 1000
@@ -240,8 +236,8 @@ def render(name):
 
 if __name__ == '__main__':
     print(f'{"":20}{"ms":>6}{"peak":>8}{"loud":>8}{"start ms":>10}{"kB":>6}')
-    with multiprocessing.Pool(3) as pool:
-        for lines in pool.map(render, ('drops', 'notes', 'voices')):
+    with multiprocessing.Pool(2) as pool:
+        for lines in pool.map(render, ('drops', 'notes')):
             print(*lines, sep='\n')
     for path in sys.argv[1:]:
         with wave.open(path) as f:

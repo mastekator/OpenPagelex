@@ -244,3 +244,4 @@ ol{padding-inline-start:1.3em}ol li{margin-top:var(--s2)}
   .cues,.opts2{flex-wrap:nowrap;overflow-x:auto;margin:0;padding:4px 12px;scrollbar-width:none}.opts2 div{flex-wrap:nowrap;flex:none}.viewer:has(+.bench){position:static}.lab button{flex:none}.meter{margin:4px 12px 0;font-size:12px}}
 [data-still] .op.good{animation:none}
 .phone [tabindex="-1"]:focus{outline:none}
+[data-sounds][aria-checked=false]{border-bottom:0}[data-sounds][aria-checked=false]+[role=radiogroup]{display:none}[data-tone][aria-checked=false]>svg{visibility:hidden}
