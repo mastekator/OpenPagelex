@@ -36,6 +36,7 @@ BATCHES = [
      'besar', 'kecil', 'selamat malam', 'apa kabar', 'sampai jumpa'],
 ]
 
+# shortcut: a copy of the cutting rules, change them here too once the app cuts recordings itself.
 FRAME = 0.01      # s, the step of measuring loudness
 QUIET = 0.01      # of the loudest frame: anything below is silence (-40 dB)
 MIN_PAUSE = 0.35  # s of silence between two words

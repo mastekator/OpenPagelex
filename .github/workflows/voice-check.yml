@@ -1,7 +1,7 @@
 name: Voice check
 
-# Two recordings by the live Google voice, cut into words. Not a required
-# check. Every run spends the small free limit, so it runs only by hand and before a release.
+# Two recordings by the live Google voice, cut into words. Not a required check.
+# Every run spends the small free limit, so it runs only by hand and before a release.
 on:
   workflow_dispatch:
   push:
