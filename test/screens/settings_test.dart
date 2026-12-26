@@ -204,6 +204,7 @@ void main() {
       }
       await tapOn(t, findLanguage('word'));
       expect(store.hintLanguages, ['yy', 'zz-Aaaa', 'word']);
+      await scrollTo(t, find.text('Add a language'));
       expect(find.text('Add a language'), findsOneWidget);
     });
   });
