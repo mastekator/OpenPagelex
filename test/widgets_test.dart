@@ -318,8 +318,8 @@ void main() {
     Future<RenderParagraph> pumpBar(
       WidgetTester t,
       String title, {
-      Widget? leading,
-      Widget? trailing,
+      NavButton? leading,
+      NavButton? trailing,
       double width = 320,
     }) async {
       await pumpApp(
@@ -401,21 +401,20 @@ void main() {
 
   testWidgets('a page is read from its bar to its bottom buttons', (t) async {
     final semantics = t.ensureSemantics();
-    Future<void> open({Widget? leading, Widget? trailing, Widget? footer}) =>
-        pumpApp(
-          t,
-          home: AppPage(
-            title: 'Page',
-            leading: leading,
-            trailing: trailing,
-            footer: footer,
-            children: const [
-              Text('First'),
-              SizedBox(height: 1000),
-              Text('Last'),
-            ],
-          ),
-        );
+    Future<void> open({
+      NavButton? leading,
+      NavButton? trailing,
+      Widget? footer,
+    }) => pumpApp(
+      t,
+      home: AppPage(
+        title: 'Page',
+        leading: leading,
+        trailing: trailing,
+        footer: footer,
+        children: const [Text('First'), SizedBox(height: 1000), Text('Last')],
+      ),
+    );
     const back = NavButton.back('Lessons');
     final edit = NavButton('Edit', onTap: () {});
     final save = AppButton('Save', onTap: () {});
