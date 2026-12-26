@@ -681,14 +681,18 @@ class _Peek extends StatelessWidget {
       bottom: max(0, MediaQuery.paddingOf(context).bottom - Space.s8),
     ),
     // Most of the lower half is behind the button. The part over it gets touches down to its edge.
-    child: const Align(
-      alignment: Alignment.topRight,
-      heightFactor: .6 + Space.s8 / Sizes.answerBlot,
-      child: Blot(
-        Ink.blot,
-        pose: InkPose.calm,
-        width: Sizes.answerBlot,
-        tiltShare: Tilt.ask,
+    child: const SizedBox(
+      width: Sizes.answerBlot,
+      height: .6 * Sizes.answerBlot + Space.s8,
+      child: OverflowBox(
+        alignment: Alignment.topCenter,
+        maxHeight: Sizes.answerBlot,
+        child: Blot(
+          Ink.blot,
+          pose: InkPose.calm,
+          width: Sizes.answerBlot,
+          tiltShare: Tilt.ask,
+        ),
       ),
     ),
   );

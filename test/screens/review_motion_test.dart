@@ -296,6 +296,33 @@ void main() {
     expect(seen.keys, unorderedEquals([null, Ink.blot, Ink.pink]));
   });
 
+  testWidgets('a touch goes to the blot under a question that does not fit', (
+    t,
+  ) async {
+    const term = 'mirelo sato dolanu vire';
+    store = readyStore()
+      ..createLesson('Lesson 1', [
+        const ItemInput(term, translations: {'yy': 'five'}),
+        ...words.skip(1),
+      ]);
+    for (final card in store.today(canSpeak: true).cards) {
+      if (card.item.term != term) {
+        store.answer(card, correct: true, canSpeak: true);
+      }
+    }
+    await open(t, width: 360, height: 640);
+    final page = t
+        .state<ScrollableState>(
+          find.descendant(of: session, matching: find.byType(Scrollable)).first,
+        )
+        .position;
+    expect(page.maxScrollExtent, greaterThan(0));
+    page.jumpTo(page.maxScrollExtent);
+    await play(t, 1500);
+    final seen = await expectTouchesAsSeen(t, blot(Ink.blot));
+    expect(seen.keys, contains(Ink.blot));
+  });
+
   testWidgets('a touch of the blot over the panel', (t) async {
     await open(t);
     await t.tap(dontKnow);
