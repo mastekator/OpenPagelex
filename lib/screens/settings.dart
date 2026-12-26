@@ -6,6 +6,7 @@ import '../app_scope.dart';
 import '../data/models.dart';
 import '../data/store.dart';
 import '../l10n/app_localizations.dart';
+import '../speech/sounds.dart';
 import '../speech/voice_request.dart' show voiceTitle;
 import '../theme/theme.dart';
 import '../widgets/app_button.dart';
@@ -31,13 +32,16 @@ class SettingsScreen extends StatelessWidget {
       :store,
       :languages,
       :speech,
+      :sounds,
       :hasVoice,
       :phoneReducesMotion,
+      :reduceMotion,
     ) = AppScope.of(
       context,
     );
     void open(Widget screen) =>
         Navigator.push(context, AppPageRoute<void>(builder: (_) => screen));
+    void sample() => sounds.play(Moment.correct, reduceMotion: reduceMotion);
     return ListenableBuilder(
       listenable: Listenable.merge([store, speech]),
       builder: (context, _) {
@@ -119,7 +123,51 @@ class SettingsScreen extends StatelessWidget {
                   ),
               ],
             ),
-            GroupTitle(l10n.motion),
+            GroupTitle(l10n.soundAndMotion),
+            RowGroup(
+              children: [
+                AppRow(
+                  l10n.sounds,
+                  subtitle: l10n.soundsText,
+                  toggled: store.hasSounds,
+                  onTap: () {
+                    final isOn = !store.hasSounds;
+                    if (trySave(
+                          context,
+                          () => store.setSetting(
+                            Setting.sounds,
+                            isOn ? null : '0',
+                          ),
+                        ) &&
+                        isOn) {
+                      sample();
+                    }
+                  },
+                ),
+                if (store.hasSounds)
+                  for (final set in SoundSet.values)
+                    AppRow(
+                      l10n.soundSet(set.name),
+                      selected: set == store.soundSet,
+                      onTap: () {
+                        if (set == store.soundSet ||
+                            trySave(
+                              context,
+                              () =>
+                                  store.setSetting(Setting.soundSet, set.name),
+                            )) {
+                          sample();
+                        }
+                      },
+                    ),
+              ],
+            ),
+            const SizedBox(height: Space.s8),
+            Text(
+              l10n.soundsInSilentMode,
+              style: AppText.foot.copyWith(color: AppTheme.of(context).ink2),
+            ),
+            const SizedBox(height: Space.s16),
             RowGroup(
               children: [
                 AppRow(

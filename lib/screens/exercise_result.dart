@@ -3,7 +3,9 @@ import 'package:flutter/widgets.dart';
 import '../app_scope.dart';
 import '../data/models.dart';
 import '../ink/ink_body.dart';
+import '../ink/ink_scene.dart';
 import '../l10n/app_localizations.dart';
+import '../speech/sounds.dart';
 import '../speech/speech.dart';
 import '../study/exercise.dart';
 import '../theme/theme.dart';
@@ -22,8 +24,10 @@ import 'exercises.dart';
 typedef SkippedWord = ({Item item, SpeechResult reason});
 
 /// What came out of an exercise. Nothing of it is saved.
+///
+/// Not to be created while building: the blots would move once more.
 class ExerciseResultScreen extends StatelessWidget {
-  const ExerciseResultScreen(
+  ExerciseResultScreen(
     this.exercise, {
     super.key,
     required this.exercises,
@@ -41,6 +45,18 @@ class ExerciseResultScreen extends StatelessWidget {
 
   /// Not in the score.
   final List<SkippedWord> skipped;
+
+  final _scenes = (blot: InkScene.good(), pink: InkScene.goodAsker());
+
+  int get _total => correct + mistakes.length;
+  bool get _isPerfect => correct == _total && skipped.isEmpty;
+
+  /// Null when no word was played.
+  Moment? get moment => _total == 0
+      ? null
+      : _isPerfect
+      ? Moment.perfect
+      : Moment.result;
 
   /// [skipped] by the reason.
   Map<SpeechResult, List<Item>> get _groups {
@@ -61,27 +77,24 @@ class ExerciseResultScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    final total = correct + mistakes.length;
-    return total == 0
-        ? _nothingPlayed(context, l10n)
-        : _score(context, l10n, total);
+    return _total == 0 ? _nothingPlayed(context, l10n) : _score(context, l10n);
   }
 
-  Widget _score(BuildContext context, AppLocalizations l10n, int total) {
-    final isPerfect = correct == total && skipped.isEmpty;
+  Widget _score(BuildContext context, AppLocalizations l10n) {
     return AppPage(
       bar: NavBar(
         title: exerciseName(l10n, exercise),
         showTitle: true,
         readAloud: true,
       ),
-      title: isPerfect ? null : l10n.score(correct, total),
-      bottom: isPerfect
+      title: _isPerfect ? null : l10n.score(correct, _total),
+      bottom: _isPerfect
           ? _Centered(
               EmptyState(
-                l10n.allCorrect(total),
+                l10n.allCorrect(_total),
                 l10n.readyForClass,
                 pose: InkPose.good,
+                scenes: _scenes,
               ),
             )
           : null,

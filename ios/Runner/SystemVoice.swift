@@ -3,11 +3,21 @@ import Flutter
 
 /// Reads words aloud with the voices of the iPhone and plays recorded ones. Every phrase has a
 /// number, and the app gets "started" and "finished" with it.
+///
+/// Also plays the short sounds of answers. They give way to words, and nobody waits for their end.
 class SystemVoice: NSObject, AVSpeechSynthesizerDelegate, AVAudioPlayerDelegate {
   private let channel: FlutterMethodChannel
   private let synthesizer = AVSpeechSynthesizer()
   /// The source is an AVSpeechUtterance or an AVAudioPlayer, nil if there is nothing to play.
   private var current: (id: Int, source: AnyObject?)?
+
+  /// Whether the app wants sounds of answers.
+  private var hasSounds = false
+  /// The players of these sounds are used only here: the main thread draws the animations, and
+  /// loading would stop them.
+  private let soundQueue = DispatchQueue(label: "openpagelex.sounds", qos: .userInitiated)
+  private var sounds: [String: AVAudioPlayer] = [:]
+  private var ringing: AVAudioPlayer?
 
   init(messenger: FlutterBinaryMessenger) {
     channel = FlutterMethodChannel(name: "openpagelex/speech", binaryMessenger: messenger)
@@ -45,6 +55,14 @@ class SystemVoice: NSObject, AVSpeechSynthesizerDelegate, AVAudioPlayerDelegate 
       else { return result(FlutterMethodNotImplemented) }
       result(nil)
       play(id, path)
+    case "prepareSounds":
+      guard let assets = call.arguments as? [String] else { return result(FlutterMethodNotImplemented) }
+      prepareSounds(assets, result)
+    case "playSound":
+      guard let asset = call.arguments as? String else { return result(FlutterMethodNotImplemented) }
+      result(nil)
+      // The word is more important, and later the sound would be out of place.
+      if current == nil { soundQueue.async { self.playSound(asset) } }
     case "stop":
       result(nil)
       end("interrupted")
@@ -71,9 +89,56 @@ class SystemVoice: NSObject, AVSpeechSynthesizerDelegate, AVAudioPlayerDelegate 
     channel.invokeMethod("started", arguments: [id])
   }
 
+  /// Loads the sounds, in place of the previous ones, and answers when they are ready.
+  private func prepareSounds(_ assets: [String], _ result: @escaping FlutterResult) {
+    hasSounds = !assets.isEmpty
+    // Before the first player: with the default category it would stop the music of other apps.
+    // A word keeps its own category, and its end sets this one.
+    if hasSounds && current == nil { useSoundCategory() }
+    soundQueue.async {
+      self.hush(0.04)
+      self.sounds = [:]
+      for asset in assets {
+        let key = FlutterDartProject.lookupKey(forAsset: asset)
+        guard let url = Bundle.main.url(forResource: key, withExtension: nil),
+          let player = try? AVAudioPlayer(contentsOf: url)
+        else { continue }
+        player.prepareToPlay()
+        self.sounds[asset] = player
+      }
+      DispatchQueue.main.async { result(nil) }
+    }
+  }
+
+  /// Not heard with the ringer switched off; the music of other apps plays on as loud as before.
+  private func useSoundCategory() {
+    try? AVAudioSession.sharedInstance().setCategory(.ambient, mode: .default)
+  }
+
+  private func playSound(_ asset: String) {
+    guard let player = sounds[asset] else { return }
+    hush(0.04)
+    player.setVolume(1, fadeDuration: 0)
+    player.currentTime = 0
+    player.play()
+    ringing = player
+  }
+
+  /// Fades out the sound that is heard now.
+  private func hush(_ seconds: TimeInterval) {
+    guard let player = ringing else { return }
+    ringing = nil
+    player.setVolume(0, fadeDuration: seconds)
+    soundQueue.asyncAfter(deadline: .now() + seconds) {
+      // The same sound may have begun again.
+      if self.ringing !== player { player.stop() }
+    }
+  }
+
   /// Interrupts the previous phrase and takes the sound.
   private func begin(_ id: Int, _ source: AnyObject?) -> Bool {
     silence()
+    soundQueue.async { self.hush(0.08) }
     current = (id, source)
     let session = AVAudioSession.sharedInstance()
     do {
@@ -98,6 +163,11 @@ class SystemVoice: NSObject, AVSpeechSynthesizerDelegate, AVAudioPlayerDelegate 
     silence()
     // Gives the music its volume back.
     try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
+    if hasSounds {
+      useSoundCategory()
+      // Giving the sound away has undone this, and the next answer must not wait for it.
+      soundQueue.async { self.sounds.values.forEach { $0.prepareToPlay() } }
+    }
     channel.invokeMethod("finished", arguments: [id, result])
   }
 

@@ -13,6 +13,7 @@ import '../keep_screen_on.dart';
 import 'choose_voice.dart';
 import 'cut_recording.dart';
 import 'recordings.dart';
+import 'sounds.dart';
 import 'voice_download.dart';
 import 'voice_request.dart';
 
@@ -763,26 +764,32 @@ class _Phrase {
   }
 }
 
-/// Stops the voice when its screen is closed or covered by another one. Every navigator needs
-/// its own.
+/// Stops the voice when its screen is closed or covered by another one, and cancels the sounds
+/// that have not started. Every navigator needs its own.
 class SpeechObserver extends NavigatorObserver {
-  SpeechObserver(this._speech);
+  SpeechObserver(this._speech, this._sounds);
 
   final Speech _speech;
+  final Sounds _sounds;
+
+  void _stop({Object? owner}) {
+    _speech.stop(owner: owner);
+    _sounds.cancel();
+  }
 
   // The new screen has had no time to speak yet.
   @override
-  void didPush(Route<void> route, Route<void>? previousRoute) => _speech.stop();
+  void didPush(Route<void> route, Route<void>? previousRoute) => _stop();
 
   @override
   void didPop(Route<void> route, Route<void>? previousRoute) =>
-      _speech.stop(owner: route);
+      _stop(owner: route);
 
   @override
   void didRemove(Route<void> route, Route<void>? previousRoute) =>
-      _speech.stop(owner: route);
+      _stop(owner: route);
 
   @override
   void didReplace({Route<void>? newRoute, Route<void>? oldRoute}) =>
-      _speech.stop(owner: oldRoute);
+      _stop(owner: oldRoute);
 }

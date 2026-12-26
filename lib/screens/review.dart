@@ -10,6 +10,7 @@ import '../ink/ink_body.dart';
 import '../ink/ink_scene.dart';
 import '../ink/ink_stage.dart';
 import '../l10n/app_localizations.dart';
+import '../speech/sounds.dart';
 import '../speech/speech.dart';
 import '../study/answer_check.dart';
 import '../study/exercise.dart';
@@ -358,6 +359,13 @@ class _ReviewScreenState extends State<ReviewScreen>
         pink: result == _Result.correct ? InkScene.goodAsker() : null,
       );
     });
+    final AppScopeData(:sounds, :reduceMotion) = AppScope.of(context);
+    sounds.play(switch (result) {
+      _Result.correct => Moment.correct,
+      _Result.typo => Moment.typo,
+      _Result.wrong => Moment.mistake,
+      _Result.unknown || _Result.postponed => Moment.skip,
+    }, reduceMotion: reduceMotion);
     _onAnswerShown();
   }
 
@@ -387,19 +395,22 @@ class _ReviewScreenState extends State<ReviewScreen>
   void _finish() {
     final exercise = widget.exercise;
     if (exercise == null) return Navigator.pop(context);
+    final AppScopeData(:sounds, :reduceMotion) = AppScope.of(context);
+    final result = ExerciseResultScreen(
+      exercise,
+      exercises: widget.exercises!,
+      correct: _correct,
+      mistakes: _mistakes,
+      skipped: _skipped,
+    );
     Navigator.pushReplacement<void, void>(
       context,
-      AppPageRoute(
-        fullscreenDialog: true,
-        builder: (_) => ExerciseResultScreen(
-          exercise,
-          exercises: widget.exercises!,
-          correct: _correct,
-          mistakes: _mistakes,
-          skipped: _skipped,
-        ),
-      ),
+      AppPageRoute(fullscreenDialog: true, builder: (_) => result),
     );
+    // After that: a new screen cancels the sounds of the previous one.
+    if (result.moment case final moment?) {
+      sounds.play(moment, reduceMotion: reduceMotion);
+    }
   }
 
   void _onAnswerShown() {

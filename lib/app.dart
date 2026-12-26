@@ -23,8 +23,8 @@ class OpenPagelexApp extends StatelessWidget {
     final dark = MediaQuery.platformBrightnessOf(context) == Brightness.dark;
     final colors = dark ? darkColors : lightColors;
     final bars = dark ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark;
-    final AppScopeData(:store, :speech) = AppScope.of(context);
-    final observers = <NavigatorObserver>[SpeechObserver(speech)];
+    final AppScopeData(:store, :speech, :sounds) = AppScope.of(context);
+    final observers = <NavigatorObserver>[SpeechObserver(speech, sounds)];
     return ListenableBuilder(
       listenable: store,
       builder: (context, _) => CupertinoApp(

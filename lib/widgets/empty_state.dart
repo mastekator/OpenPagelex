@@ -1,6 +1,7 @@
 import 'package:flutter/widgets.dart';
 
 import '../ink/ink_body.dart';
+import '../ink/ink_scene.dart';
 import '../ink/ink_stage.dart';
 import '../theme/theme.dart';
 
@@ -11,11 +12,15 @@ class EmptyState extends StatelessWidget {
     this.text, {
     super.key,
     this.pose = InkPose.calm,
+    this.scenes,
   });
 
   final String title;
   final String text;
   final InkPose pose;
+
+  /// A movement of each blot. See [InkScene]: not to be created while building.
+  final ({InkScene blot, InkScene pink})? scenes;
 
   @override
   Widget build(BuildContext context) => Semantics(
@@ -34,12 +39,22 @@ class EmptyState extends StatelessWidget {
               // Room for the pink one: outside of the stack it would get no touches.
               Padding(
                 padding: const EdgeInsets.fromLTRB(44, 0, 44, 6),
-                child: Blot(Ink.blot, pose: pose, width: Sizes.emptyBlot),
+                child: Blot(
+                  Ink.blot,
+                  pose: pose,
+                  width: Sizes.emptyBlot,
+                  scene: scenes?.blot,
+                ),
               ),
               Positioned(
                 right: 0,
                 bottom: 0,
-                child: Blot(Ink.pink, pose: pose, width: Sizes.emptyPink),
+                child: Blot(
+                  Ink.pink,
+                  pose: pose,
+                  width: Sizes.emptyPink,
+                  scene: scenes?.pink,
+                ),
               ),
             ],
           ),

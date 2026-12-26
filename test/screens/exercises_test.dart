@@ -140,7 +140,7 @@ void main() {
   testWidgets('spelling: every word once, a typo is right, nothing is saved', (
     t,
   ) async {
-    await open(t);
+    final phone = await open(t);
     final before = saved();
     expect(before, isNotEmpty);
     await tapOn(t, find.text('Spelling'));
@@ -171,6 +171,12 @@ void main() {
       await next(t);
     }
     expect(seen.toSet(), hasLength(3));
+    expect(phone.sounds, [
+      'drops/typo',
+      'drops/mistake',
+      'drops/skip',
+      'drops/drops',
+    ]);
     expect(series, findsNothing);
     expect(shown('1 of 3 correct'), findsOneWidget);
     expect(shown('Mistakes'), findsOneWidget);
@@ -188,7 +194,7 @@ void main() {
   });
 
   testWidgets('all right, then once more from zero', (t) async {
-    await open(t);
+    final phone = await open(t);
     await tapOn(t, find.text('Spelling'));
     for (var i = 0; i < 3; i++) {
       await answer(t, asked().term);
@@ -196,6 +202,10 @@ void main() {
     }
     expect(find.text('All 3 words correct'), findsOneWidget);
     expect(find.text('Mistakes'), findsNothing);
+    expect(phone.sounds, [
+      for (var i = 1; i <= 3; i++) 'drops/correct-$i',
+      'drops/finish',
+    ]);
     expect(pose(t), InkPose.good);
     // In the middle between the bar and the buttons.
     final picture = find.descendant(
@@ -215,6 +225,34 @@ void main() {
       await next(t);
     }
     expect(find.text('0 of 3 correct'), findsOneWidget);
+  });
+
+  testWidgets('the blots of a perfect result hop once', (t) async {
+    create(words.take(1).toList());
+    await open(t);
+    await tapOn(t, find.text('Spelling'));
+    await answer(t, asked().term);
+    reduceMotion(t, false);
+    await t.pump();
+    await t.tap(find.text('Next'));
+
+    /// How high the blot that asks jumps.
+    Future<double> highest() async {
+      final body = t.state<InkStageState>(find.byType(InkStage)).body(Ink.pink);
+      var top = 0.0;
+      for (var i = 0; i < 90; i++) {
+        await t.pump(const Duration(milliseconds: 16));
+        top = min(top, body.jump);
+      }
+      return top;
+    }
+
+    expect(await highest(), lessThan(-5));
+    expect(result, findsOneWidget);
+    // Builds the screen again.
+    t.platformDispatcher.textScaleFactorTestValue = 1.2;
+    t.view.viewInsets = const FakeViewPadding(bottom: 100);
+    expect(await highest(), greaterThan(-1));
   });
 
   testWidgets('another right word: a new try in spelling, wrong in dictation', (
@@ -384,6 +422,7 @@ void main() {
       await next(t);
     }
     expect(find.text('2 of 2 correct'), findsOneWidget);
+    expect(phone.sounds.last, 'drops/drops', reason: 'not all were heard');
     expect(find.text('Mistakes'), findsNothing);
     expect(find.text('1 word skipped'), findsOneWidget);
     expect(find.textContaining('the voice did not answer'), findsOneWidget);
@@ -451,7 +490,8 @@ void main() {
 
     testWidgets('no word was played, for one reason', (t) async {
       codes = [0, 0, 0];
-      await dictate(t);
+      final phone = await dictate(t);
+      expect(phone.sounds, isEmpty);
       expect(
         find.textContaining('played: no internet. Try again when you are'),
         findsOneWidget,
