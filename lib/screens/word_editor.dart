@@ -181,6 +181,7 @@ class _WordEditorState extends State<_WordEditor> {
               ),
               title: step?.title ?? l10n.word,
               showTitle: true,
+              readAloud: true,
               trailing: step == null
                   ? NavButton(
                       l10n.done,

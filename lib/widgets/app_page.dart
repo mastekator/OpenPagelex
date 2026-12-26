@@ -36,10 +36,10 @@ class AppPage extends StatefulWidget {
   final bool work;
   final bool navBar;
 
-  /// Replaces the navigation line and has the same height.
+  /// Replaces the navigation line. Only [Sizes.navBar] is left for it.
   final Widget? bar;
-  final Widget? leading;
-  final Widget? trailing;
+  final NavButton? leading;
+  final NavButton? trailing;
 
   /// Buttons fixed at the bottom.
   final Widget? footer;
