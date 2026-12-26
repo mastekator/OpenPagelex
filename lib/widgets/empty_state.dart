@@ -30,17 +30,20 @@ class EmptyState extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         children: [
           Stack(
-            clipBehavior: Clip.none,
             children: [
-              Blot(Ink.blot, pose: pose, width: Sizes.emptyBlot),
+              // Room for the pink one: outside of the stack it would get no touches.
+              Padding(
+                padding: const EdgeInsets.fromLTRB(44, 0, 44, 6),
+                child: Blot(Ink.blot, pose: pose, width: Sizes.emptyBlot),
+              ),
               Positioned(
-                right: -44,
-                bottom: -6,
+                right: 0,
+                bottom: 0,
                 child: Blot(Ink.pink, pose: pose, width: Sizes.emptyPink),
               ),
             ],
           ),
-          const SizedBox(height: Space.s20),
+          const SizedBox(height: Space.s20 - 6),
           BlotObstacle(
             child: DisplayTextScale(
               child: Text(
