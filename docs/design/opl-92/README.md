@@ -1,9 +1,45 @@
-# OPL-83: sounds of answers and of the end of a session
+# OPL-92: download the audio of a whole lesson
 
-A continuation of the OPL-79 prototype: all earlier screens plus sounds. The page opens a question. Choose a sound in the panel
-beside the phone and answer the cards, or play a scene. "New ones" in the viewer panel shows the screens this task touches.
+A continuation of the OPL-83 prototype. The page opens a lesson where 7 of 120 words have a recording. Press "Download audio": the download
+runs live, you can leave the lesson and come back. The panel beside the phone opens every state by name. "New ones" in the viewer panel shows them together.
 
-## Sounds
+## Download the audio of a lesson
+
+One card (`AppCard`) between the two buttons and the Words / Texts switch. It changes in place; nothing opens a window by itself.
+
+| State | Screen | The card |
+|---|---|---|
+| Some words have no recording | `dl` | "Download audio", "7 of 120 words recorded". The whole card is a button |
+| Another lesson is downloading | `dl-other` | says which one and how far, a tap opens that lesson |
+| In progress | `dl-run` | bar, "42 of 120", Cancel |
+| The minute after the limit per minute | `dl-wait` | the same card, a countdown instead of the hint |
+| Stopped | `dl-stop-*` | the reason as a title, "42 of 120", what to do, Continue. Key and model: Open voice settings first, Continue under it |
+| Some words failed | `dl-part` | names up to three words, then "and 4 more"; Download the rest |
+| Everything is recorded | `dl-done`, then `dl-gone` | the amber blot is glad once; closed or after a restart there is no card |
+
+Rules:
+
+1. The number is always words with a recording out of all words of the lesson, so it never jumps between states.
+2. `dl-ask` comes before every download, also before Continue and Download the rest. Only the number, the size and the last line of "What is not sent"
+   change. One word: the word itself instead of the number. The buttons come after the text and scroll with it.
+3. Size: 50 KB a word. Under 1 MB in KB, from 1 MB rounded to whole megabytes.
+4. The bar: a solid part is what is saved, the pale part is the batch that is being asked for now (up to 15 words, or one word). It breathes while a
+   request is on its way and stands still during the minute of waiting. A batch may take two minutes: this is the sign that nothing hangs.
+5. Cancel asks nothing and shows `dl` at once. An answer already on its way is saved, the number grows by itself.
+6. Gemini turned off or its key deleted: no card at all. An empty lesson: no card.
+7. The last line (batches matched, words in batches, one at a time) is shown in the result and after a stop, only for the last download,
+   until the app restarts. Nothing arrived: no line. No batch was tried: only the words one at a time.
+8. VoiceOver and TalkBack: the card is one group. Announced politely: the start, the minute of waiting, the reason of a stop, the result. The number and
+   the countdown are never announced by themselves, they are read when the card gets focus. The start and the wait are announced without the countdown:
+   "Google asked us to wait, about a minute".
+
+## Record again
+
+In the word panel, right under the word, only for a word with a recording while Gemini is on and the spelling is not edited (`re`).
+It acts at once and does not wait for Done; Cancel in the panel does not undo it. Waiting: `re-wait`, the speaker plays the old recording. Ready: `re-ok`, the
+new one plays at once if the panel is still open. Failed: `re-net` and others, the old recording stays.
+
+## Sounds (OPL-83)
 
 Two sounds to choose from, with the same eight files each: `sounds/drops` (Drops: a drop falls into water, the default) and `sounds/notes`
 (Notes: a soft mallet on wooden bars). The choice is in Settings, under the Sounds switch, and is hidden while the switch is off.
@@ -53,7 +89,7 @@ The words in the prototype are read by the voice of the browser or the phone, no
 ## The rest of the prototype
 
 Clickable HTML prototype, iPhone size (393 x 852; narrower windows shrink the phone, down to 320).
-`index.html` opens a question of the review, in Russian. Style: "Ink blots".
+`index.html` opens a lesson, in Russian. Style: "Ink blots".
 
 The viewer panel at the top is not part of the design. It switches one screen / all screens, theme
 (System, Light, Dark), language (RU, EN), tilt (the mouse on a computer, the motion sensor on a phone after a

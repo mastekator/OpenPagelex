@@ -1,4 +1,4 @@
-// The viewer panel writes these: ?screen=<id> &view=all (gallery) | new (gallery of OPL-83) | motion (motion lab) &os=android|android3 (three buttons) &theme=light|dark &lang=en &scale=1.5|3.1 (Dynamic Type) &w=320 (narrow phone)
+// The viewer panel writes these: ?screen=<id> &view=all (gallery) | new (gallery of OPL-92) | motion (motion lab) &os=android|android3 (three buttons) &theme=light|dark &lang=en &scale=1.5|3.1 (Dynamic Type) &w=320 (narrow phone)
 let q = new URLSearchParams(location.search); const ru = q.get('lang') !== 'en';
 const T = (en, r) => ru ? r : en;
 const OS = q.get('os') || '', DEV = (ios, android) => OS ? android : ios; // one design, only system words and system bars differ
@@ -14,7 +14,7 @@ const P = {
   drag:'<path d="M5 9h14M5 15h14"/>', find:'<circle cx="11" cy="11" r="6"/><path d="m16 16 4 4"/>', warn:'<path d="M12 4 2.5 20h19zM12 10v4M12 17v.01"/>',
   more:'<circle cx="5" cy="12" r="1.2"/><circle cx="12" cy="12" r="1.2"/><circle cx="19" cy="12" r="1.2"/>',
   mute:'<path d="M4 10v4h3l5 4V6l-5 4zM16 10l5 5M21 10l-5 5"/>', calm:'<path d="M3 9c3-3 6 3 9 0s6 3 9 0M3 15c3-3 6 3 9 0s6 3 9 0"/>', out:'<path d="M10 5H5v14h14v-5M14 5h5v5M19 5l-9 9"/>',
-  lock:'<path d="M6 11h12v9H6zM8.5 11V8a3.5 3.5 0 0 1 7 0v3"/>', text:'<path d="M5 6h14M5 10h14M5 14h14M5 18h8"/>', up:'<path d="M12 15V4M8 8l4-4 4 4M5 13v7h14v-7"/>', down:'<path d="M12 4v11M8 11l4 4 4-4M5 16v4h14v-4"/>'
+  lock:'<path d="M6 11h12v9H6zM8.5 11V8a3.5 3.5 0 0 1 7 0v3"/>', text:'<path d="M5 6h14M5 10h14M5 14h14M5 18h8"/>', up:'<path d="M12 15V4M8 8l4-4 4 4M5 13v7h14v-7"/>', redo:'<path d="M19 12a7 7 0 1 1-2.2-5.1M19 4v4.5h-4.5"/>', down:'<path d="M12 4v11M8 11l4 4 4-4M5 16v4h14v-4"/>'
 };
 const I = (n, c='') => `<svg class="i ${c}" viewBox="0 0 24 24" aria-hidden="true">${P[n]}</svg>`;
 const go = id => id ? ` data-go="${id}"` : '';
@@ -53,6 +53,7 @@ const alert_ = (t, s, b) => `<div class="ov mid"><div class="alert" role="alertd
 const empty = (t, s, art = duo()) => `<div class="mid0">${art}<p class="t">${t}</p><p class="sub">${s}</p></div>`;
 const paper = n => `<div class="paper"><b>${['Hujan di pasar','Kosakata','Latihan','Percakapan'][n]}</b><hr><hr><hr>payung — umbrella<br>jendela — window<br>terlambat — late<hr><hr><hr><hr>berangkat — to leave<br>langit — sky<hr><hr><hr></div>`;
 let L3 = T('Lesson 3. Weather','Урок 3. Погода'), TITLE = 'Payung di dekat jendela', NOTE0 = T('only about people','только о людях'), NOTE = NOTE0;
+const L30 = L3, L4 = T('Lesson 4. On the road','Урок 4. В дороге');
 const L2 = T('Lesson 2. At the market','Урок 2. На рынке'), L1 = T('Lesson 1. My home','Урок 1. Мой дом');
 let W = [['payung',{RU:'зонт',EN:'umbrella'}],['hujan',{RU:'дождь',EN:'rain'}],['berangkat',{RU:'отправляться',EN:'to depart'}],['terlambat',{RU:'опаздывать',EN:'late'}],['jendela',{RU:'окно',EN:'window'}],['langit',{RU:'небо',EN:'sky'}],['kehujanan',{RU:'попасть под дождь',EN:'to get caught in the rain'}]];
 const wrow = (w, o={}) => `<div class="li ${o.c||''}"><button class="g"${go(o.to||'word-edit')}><span class="w" dir="auto">${w[0]}</span>${TR(w[1])}${o.tag||''}</button>${o.end||SAY(w[0])}</div>`;
@@ -115,17 +116,17 @@ add(TD,'today-one-word','Too few words to review', () => page({nav:false, tab:0,
 /* ---------- Lessons ---------- */
 const LS='Lessons', plusB = IB('plus',T('New lesson','Новый параграф'),'new');
 const lessons = over => page({tab:1, right:plusB, large:T('Lessons','Параграфы'), over,
-  body:`<div class="grp" style="margin-bottom:12px">${li(two(T('Draft','Черновик'),T('3 photos, not sent yet','3 фото, ещё не отправлены')),{ic:'pic',to:'photos'})}</div>${card(two(L3,T('17 words, 2 texts','17 слов, 2 текста')),{to:'lesson'})}${card(two(L2,T('23 words','23 слова')),{to:'lesson'})}${card(two(L1,T('15 words, 1 text','15 слов, 1 текст')),{to:'lesson'})}`});
+  body:`<div class="grp" style="margin-bottom:12px">${li(two(T('Draft','Черновик'),T('3 photos, not sent yet','3 фото, ещё не отправлены')),{ic:'pic',to:'photos'})}</div>${card(two(L4,T('120 words','120 слов')),{to:'dl'})}${card(two(L3,T('17 words, 2 texts','17 слов, 2 текста')),{to:'lesson'})}${card(two(L2,T('23 words','23 слова')),{to:'lesson'})}${card(two(L1,T('15 words, 1 text','15 слов, 1 текст')),{to:'lesson'})}`});
 add(LS,'lessons','Lesson list with a draft', () => lessons());
 add(LS,'lessons-empty','Empty list', () => page({tab:1, right:plusB, large:T('Lessons','Параграфы'), body:empty(T('No lessons yet','Пока нет параграфов'),T('A lesson holds the words from one part of your textbook.','Параграф хранит слова из одного урока учебника.')), foot:B('p',T('New lesson','Новый параграф'),'new')}));
 add(LS,'new','New lesson: source', () => lessons(sheet(`<p class="t">${T('New lesson','Новый параграф')}</p><div class="gap2">${li(T('Take a photo','Сделать фото'),{ic:'cam',to:'photos'})}${li(T('Choose from library','Выбрать из галереи'),{ic:'pic',to:'photos'})}${li(T('Enter words by hand','Ввести слова вручную'),{ic:'pen',to:'manual'})}</div>`)));
-const seg = n => `<div class="seg gap" role="tablist"><button role="tab" aria-selected="${!n}" class="${n?'':'on'}"${go('lesson')}>${T('Words','Слова')} · ${W.length > 40 ? W.length : 17}</button><button role="tab" aria-selected="${!!n}" class="${n?'on':''}"${go('lesson-texts')}>${T('Texts','Тексты')} · 2</button></div>`;
+const seg = (n, all) => `<div class="seg gap" role="tablist"><button role="tab" aria-selected="${!n}" class="${n?'':'on'}"${go('lesson')}>${T('Words','Слова')} · ${all || (W.length > 40 ? W.length : 17)}</button><button role="tab" aria-selected="${!!n}" class="${n?'on':''}"${go('lesson-texts')}>${T('Texts','Тексты')} · 2</button></div>`;
 const lesson = (over) => page({tab:1, left:back(T('Lessons','Параграфы'),'lessons'), right:IB('more',T('Lesson actions','Действия с параграфом'),'lesson-menu'), over, large:L3,
   body:`<div class="row2">${B('p',T('Review 14','Повторять 14'),'review-q')}${B('s',T('Exercises','Упражнения'),'exercises')}</div>${seg(0)}<div class="gap2">${W.map(w=>wcard(w)).join('')}</div>`});
 add(LS,'lesson','Lesson: words', () => lesson());
 add(LS,'lesson-texts','Lesson: texts', () => page({tab:1, left:back(T('Lessons','Параграфы'),'lessons'), right:IB('more',T('Lesson actions','Действия с параграфом'),'lesson-menu'), large:L3,
   body:`<div class="row2">${B('p',T('Review 14','Повторять 14'),'review-q')}${B('s',T('Exercises','Упражнения'),'exercises')}</div>${seg(1)}<div class="gap2">${card(`<span class="w">${TITLE}</span><br><span class="sub">${T('Short, 12 of 17 words','Короткий, 12 из 17 слов')}</span>`,{to:'text'})}${card(`<span class="w">Pagi yang terlambat</span><br><span class="sub">${T('Medium, 17 of 17 words','Средний, 17 из 17 слов')}</span>`,{to:'text'})}</div>${B('q',T('New text','Новый текст'),'text-new','plus')}`}));
-const editor = (o={}) => sheet(`<div class="nav" style="padding:0">${cancel('lesson').replace('>',' data-dirty="word-leave">')}<h1>${T('Word','Слово')}</h1>${nb(T('Done','Готово'),'lesson',1)}</div>${field('Bahasa Indonesia',W[0][0],{w:1})}${field(T('Russian, main','Русский, основной'),o.miss?'':W[0][1].RU,o.miss?{err:T('Without it, this word is skipped in Recall','Без него слово не попадёт во «Вспоминание»')}:{})}${field('English',W[0][1].EN)}${field(T('Note','Заметка'),'',{ph:T('Optional','Необязательно')})}<p class="foot gap2">${T('Editing does not reset progress.','Правка не сбрасывает прогресс.')}</p>${B('d',T('Delete word','Удалить слово'),'word-delete')}`);
+const editor = (o={}) => sheet(`<div class="nav" style="padding:0">${cancel(o.to||'lesson').replace('>',' data-dirty="word-leave">')}<h1>${T('Word','Слово')}</h1>${nb(T('Done','Готово'),o.to||'lesson',1)}</div>${o.re?`<div class="termrow">${field('Bahasa Indonesia',W[0][0],{w:1})}${SAY(W[0][0])}</div>${reRow(o)}`:field('Bahasa Indonesia',W[0][0],{w:1})}${field(T('Russian, main','Русский, основной'),o.miss?'':W[0][1].RU,o.miss?{err:T('Without it, this word is skipped in Recall','Без него слово не попадёт во «Вспоминание»')}:{})}${field('English',W[0][1].EN)}${field(T('Note','Заметка'),'',{ph:T('Optional','Необязательно')})}<p class="foot gap2">${T('Editing does not reset progress.','Правка не сбрасывает прогресс.')}</p>${B('d',T('Delete word','Удалить слово'),'word-delete')}`);
 add(LS,'lesson-menu','Lesson actions', () => lesson(sheet(`<p class="t">${L3}</p><div class="gap2">${li(T('Add words from a photo','Добавить по фото'),{ic:'cam',to:'photos'})}${li(T('Add a word','Добавить слово'),{ic:'plus',to:'word-edit'})}${li(T('Rename','Переименовать'),{ic:'pen',to:'lesson'})}</div>${B('d',T('Delete lesson','Удалить параграф'),'lesson-delete')}`)));
 add(LS,'lesson-delete','Delete a lesson', () => lesson(alert_(T('Delete this lesson?','Удалить параграф?'),T('Its 17 words, 2 texts and review progress will be deleted.','Удалятся 17 слов, 2 текста и прогресс повторения.'),B('d',T('Delete','Удалить'),'lessons')+B('q',T('Cancel','Отмена'),'lesson'))));
 add(LS,'word-edit','Edit a word', () => lesson(editor()));
@@ -376,7 +377,7 @@ const LIMIT = T('Google counts the limit per project, not per key. A second key 
 const vfield = (v, err) => field(T('Google API key for the voice','Ключ API Google для голоса'),v,{ph:T('Paste the key','Вставьте ключ'),err});
 // o.gem: Gemini is on, o.model: its model, o.key: a key is stored, o.fail: the last failure, o.nosys: the phone has no voice for the language
 const voice = (o = {}, over) => page({work:1, over, left:back(T('Settings','Настройки'),'settings'), large:T('Voice','Голос'), body:`<div class="grp" role="radiogroup" aria-label="${T('Voice','Голос')}">${ch(!o.gem,T('System','Системный'),o.nosys?T('No Bahasa Indonesia voice on this phone','На телефоне нет голоса для Bahasa Indonesia'):T('Works offline and without a key','Работает без сети и без ключа'),o.gem?'voice-off':'voice')}${ch(o.gem,'Google Gemini',T('Sounds more natural. Needs a key and internet','Звучит естественнее. Нужны ключ и интернет'),o.key?'voice-on':'voice-key')}</div>
-  ${o.nosys?B('q',T('How to install a voice','Как установить голос'),'no-voice'):''}${o.fail?`<div class="gap" role="status">${note('w0','warn',o.fail)}</div>`:''}${o.gem?`<div class="grp gap${o.fail?'2':''}">${li(T('Model','Модель'),{v:o.model||VMODEL,to:'vmodel',via:'vmodel-load'})}</div>`:''}<p class="foot gap${o.gem?'2':''}">${o.nosys?T('Gemini doesn’t read whole texts, they need a voice on the phone.','Тексты целиком Gemini не читает, для них нужен голос на телефоне.'):T('Whole texts are always read by the system voice.','Тексты целиком всегда читает системный голос.')}${o.key&&!o.gem?' '+T('The recordings Gemini has made are kept and will be used if you turn it on again.','Готовые записи Gemini сохранены и пригодятся, если включить его снова.'):''}</p>
+  ${o.nosys?B('q',T('How to install a voice','Как установить голос'),'no-voice'):''}${o.fail?`<div class="gap" role="status">${note('w0','warn',o.fail)}</div>`:''}${o.gem?`<div class="grp gap${o.fail?'2':''}">${li(T('Model','Модель'),{v:o.model||VMODEL,to:'vmodel',via:'vmodel-load'})}</div>`:''}<p class="foot gap${o.gem?'2':''}">${o.gem?T('Words go to Google one at a time, when you listen to them. All words of a lesson go only when you press “Download audio” and confirm it.','Слова уходят в Google по одному, когда вы их слушаете. Все слова параграфа — только когда вы нажмёте «Скачать озвучку» и подтвердите это.')+'</p><p class="foot gap2">':''}${o.nosys?T('Gemini doesn’t read whole texts, they need a voice on the phone.','Тексты целиком Gemini не читает, для них нужен голос на телефоне.'):T('Whole texts are always read by the system voice.','Тексты целиком всегда читает системный голос.')}${o.key&&!o.gem?' '+T('The recordings Gemini has made are kept and will be used if you turn it on again.','Готовые записи Gemini сохранены и пригодятся, если включить его снова.'):''}</p>
   ${o.key?`<h2>${T('Key for the voice','Ключ для голоса')}</h2>${vfield(VMASK,o.err)}${o.ok?`<div class="gap2">${note('g0','ok',T('The key works','Ключ работает'))}</div>`:''}${keyBtns(o.nosys?'voice-delete-nosys':'voice-delete')}<p class="foot gap">${LIMIT}</p><p class="foot gap2">${KEEP}</p>`:''}`});
 add(VC,'voice','System voice, the default', () => voice());
 add(VC,'voice-nosys','The phone has no voice for the language', () => voice({nosys:1}));
@@ -384,13 +385,14 @@ const vkey = (v, err) => page({work:1, left:back(T('Voice','Голос'),'voice'
 add(VC,'voice-key','Turning on, step 1: the key', () => vkey(''));
 add(VC,'voice-key-bad','Step 1: the key is rejected', () => vkey(VMASK,T('Google rejected this key. Paste it again.','Google не принял ключ. Вставьте его ещё раз.')));
 add(VC,'voice-key-offline','Step 1: no internet', () => vkey(VMASK,T('No internet, the key is not checked. Try again later.','Нет сети, ключ не проверен. Повторите позже.')));
+const GTERMS = T('Google processes the data under its own terms. On the free plan, it may use the data for its own products.','Google обрабатывает данные по своим условиям, а на бесплатном тарифе может использовать их для своих продуктов.');
 const io = (ic, t, l) => `<h2>${t}</h2><ul class="io ${ic}">${l.map(x=>`<li>${I(ic)}<span>${x}</span></li>`).join('')}</ul>`;
 // Consent: design document, section 5. Every line below is one line of its list
-add(VC,'voice-consent','Turning on, step 2: consent', () => page({work:1, title:T('Google Gemini voice','Голос Google Gemini'), body:`<p class="lead">${T('The words you listen to will go to Google one at a time, without asking each time.','Слова, которые вы слушаете, будут уходить в Google по одному, без отдельного вопроса.')}</p>
+add(VC,'voice-consent','Turning on, step 2: consent', () => page({work:1, title:T('Google Gemini voice','Голос Google Gemini'), body:`<p class="lead">${T('The words you listen to will go to Google one at a time, without asking each time.','Слова, которые вы слушаете, будут уходить в Google по одному, без отдельного вопроса.')}</p><p class="gap2">${T('All words of a lesson go only when you press “Download audio” and confirm it.','Все слова параграфа уйдут, только если вы сами нажмёте «Скачать озвучку» и подтвердите это.')}</p>
   ${io('ok',T('What is sent','Что уходит'),[T(`One word or phrase: <b dir="auto">${W[0][0]}</b>`,`Одно слово или выражение: <b dir="auto">${W[0][0]}</b>`),T('The language: Bahasa Indonesia','Язык: Bahasa Indonesia'),T('An instruction to read it aloud','Инструкция, как его прочитать')])}
   ${io('x',T('What is not sent','Что не уходит'),[T('Translations and notes','Перевод и заметка'),T('The lesson name','Название параграфа'),T('Your progress','Ваш прогресс')])}
-  <p class="gap">${T('Each word is sent once. Its recording stays on the phone. You can turn this voice off in settings at any time.','Каждое слово отправляется один раз. Запись хранится на телефоне. Голос можно выключить в настройках в любой момент.')}</p>
-  <div class="gap">${note('w0','warn',T('Google processes the data under its own terms. On the free plan, it may use the data for its own products.','Google обрабатывает данные по своим условиям, а на бесплатном тарифе может использовать их для своих продуктов.'))}</div><div class="end">${B('p',T('Turn on','Включить'),'voice-on')}${B('q',T('Cancel','Отмена'),'voice')}</div>`})); // the buttons come after the text on purpose: nobody agrees before the last line is on screen
+  <p class="gap">${T('Recordings stay on the phone. A word that has one is not sent again unless you ask. You can turn this voice off in settings at any time.','Записи хранятся на телефоне. Слово с записью второй раз не уходит, если вы сами не попросите. Голос можно выключить в настройках в любой момент.')}</p>
+  <div class="gap">${note('w0','warn',GTERMS)}</div><div class="end">${B('p',T('Turn on','Включить'),'voice-on')}${B('q',T('Cancel','Отмена'),'voice')}</div>`})); // the buttons come after the text on purpose: nobody agrees before the last line is on screen
 add(VC,'voice-on','Gemini is on', () => voice({gem:1,key:1,ok:1}));
 const sysReads = T('Words without a recording are read by the system voice.','Слова без записи читает системный голос.');
 add(VC,'voice-fail-limit','Last failure: the limit', () => voice({gem:1,key:1,fail:`<b>${T('Google limit reached, 2:20 PM.','Лимит Google исчерпан, 14:20.')}</b> ${sysReads} ${T('Next try after 2:35 PM.','Следующая попытка после 14:35.')} ${T('Another model may have its own limit.','У другой модели может быть свой лимит.')}`}));
@@ -414,6 +416,78 @@ add(ST,'export-error','Backup failed', () => settings(alert_(T('Can’t save the
 add(ST,'import','Restore confirmation', () => settings(sheet(`<p class="t">${T('Replace everything with this copy?','Заменить всё этой копией?')}</p><div class="gap2">${li(T('Copy made','Копия от'),{v:T('December 20, 2026','20 декабря 2026')})}${li(T('Lessons','Параграфы'),{v:3})}${li(T('Words','Слова'),{v:55})}</div><p class="gap">${T('Everything now in the app will be deleted, including the draft with 3 photos. You can’t undo this.','Всё, что сейчас есть в приложении, удалится, и черновик с 3 фото тоже. Отменить это нельзя.')}</p><div class="gap">${B('s',T('Save a copy first','Сначала сохранить копию'),'export','up')}${B('d',T('Replace','Заменить'),'settings')}${B('q',T('Cancel','Отмена'),'settings')}</div>`)));
 add(ST,'import-error','Restore failed', () => settings(alert_(T('Can’t open this file','Не получилось открыть файл'),T('It is damaged or is not an OpenPagelex copy. Your data has not changed.','Он повреждён или это не копия OpenPagelex. Ваши данные не изменились.'),B('q',T('Choose another file','Выбрать другой файл'),'import')+B('q',T('Close','Закрыть'),'settings'))));
 add(ST,'import-newer','Copy from a newer version', () => settings(alert_(T('This copy needs a newer app','Нужна новая версия приложения'),T('The copy was made in a newer version of OpenPagelex. Update the app and try again. Your data has not changed.','Копия сделана в более новой версии OpenPagelex. Обновите приложение и повторите. Ваши данные не изменились.'),B('q',T('OK','Понятно'),'settings'))));
+/* ---------- Audio of a whole lesson: one card between the buttons and the words ---------- */
+const DL='Audio of a lesson', N4 = 120, STEP = 15;
+let have = 7, job = null; // the live download of the prototype: words with a recording, {from, t0} while it runs
+const wordsRu = n => plural(n,'слово','слова','слов');
+const ofAll = (n, all) => T(`${n} of ${all}`,`${n} из ${all}`);
+const recorded = (n, all) => T(`${n} of ${all} ${all===1?'word':'words'} recorded`,`Записано ${n} из ${all} ${plural(all,'слова','слов','слов')}`);
+// 50 KB a word: round to 1 MB, below one megabyte to 50 KB
+const size = n => n < 20 ? `${n*50} ${T('KB','КБ')}` : `${Math.round(n*50/1000)} ${T('MB','МБ')}`;
+// what arrived in batches of up to 15 words and what one by one. For the owner's check on the phone, so also after a stop
+const stat = (fit, tried, many, single) => `<p class="foot">${tried?T(`Batches matched: ${fit} of ${tried}. Words in batches: ${many}, one at a time: ${single}.`,`Порций сошлось: ${fit} из ${tried}. Слов порциями: ${many}, по одному: ${single}.`):T(`Words one at a time: ${single}.`,`Слов по одному: ${single}.`)}</p>`;
+const dlBar = (n, all, now) => `<div class="bar" role="progressbar" aria-label="${T('Audio of the lesson','Озвучка параграфа')}" aria-valuemin="0" aria-valuemax="${all}" aria-valuenow="${n}" aria-valuetext="${ofAll(n,all)}"><i style="width:${n/all*100}%"></i>${now?`<i class="now ${now}" style="width:${Math.min(STEP,all-n)/all*100}%"></i>`:''}</div>`;
+const dlCard = (head, body, st) => `<div class="les dl"><div class="dlh"${st?' role="status"':''}>${head}</div>${body}</div>`;
+const dlIdle = (n, all, to = 'dl-ask') => `<button class="les"${go(to)}>${I('down','ti')}<span class="g"><span class="hl lnk">${T('Download audio','Скачать озвучку')}</span><br><span class="sub">${recorded(n,all)}</span></span>${I('r')}</button>`;
+const dlOther = () => `<button class="les"${go('dl-run')}>${I('down')}<span class="g"><span class="hl">${T('Another lesson is downloading','Скачивается другой параграф')}</span><br><span class="sub">${T(`“<bdi>${L3===L30?L4:L3}</bdi>”, ${ofAll(42,N4)}. This one can go next.`,`«<bdi>${L3===L30?L4:L3}</bdi>», ${ofAll(42,N4)}. Потом можно будет скачать этот.`)}</span></span>${I('r')}</button>`;
+const stopBtn = nb(T('Cancel','Отмена'),'dl').replace('<button','<button data-dl-cancel');
+const dlRun = (n, all) => dlCard(`<span class="hl g">${T('Downloading audio','Скачиваем озвучку')}</span>${stopBtn}`, `${dlBar(n,all,'on')}<p class="sub"><b data-n>${ofAll(n,all)}.</b> ${T('You can leave this screen. The download runs while the app is open.','С экрана можно уйти. Скачивание идёт, пока приложение открыто.')}</p>`);
+const clock = s => `0:${String(s).padStart(2,'0')}`;
+const dlWait = (n, all, left) => dlCard(`<span class="hl g" role="status">${T('Google asked us to wait','Google просит подождать')}</span>${stopBtn}`, `${dlBar(n,all,'idle')}<p class="sub"><b data-n>${ofAll(n,all)}.</b> ${T('It will go on by itself in','Продолжим сами через')} <b data-left class="tn">${clock(left)}</b></p>`);
+const STOP = {
+  limit:[T('Google limit reached','Лимит Google исчерпан'),T('Continue later or tomorrow, what is recorded stays.','Продолжите позже или завтра, записанное останется.')],
+  net:[T('No internet','Нет сети'),T('Continue when you are back online.','Продолжите, когда она появится.')],
+  key:[T('Google rejected the key','Google не принял ключ'),T('Paste it again in the voice settings.','Вставьте его ещё раз в настройках голоса.')],
+  model:[T('This voice model doesn’t work','Модель голоса не подходит'),T('Choose another one in the voice settings.','Выберите другую в настройках голоса.')],
+  none:[T('Google does not answer','Google не отвечает'),T('Continue a little later.','Продолжите чуть позже.')],
+  space:[T('No space left on the phone','На телефоне нет места'),T(`Free up about ${size(78)} and continue.`,`Освободите около ${size(78)} и продолжите.`)]
+};
+const dlStop = why => dlCard(`${I('warn','warn')}<span class="hl g">${STOP[why][0]}</span>`, `${dlBar(42,N4)}<p class="sub"><b>${ofAll(42,N4)}.</b> ${STOP[why][1]}</p>${/key|model/.test(why)?B('s',T('Open voice settings','Открыть настройки голоса'),'voice-fail-'+why)+B('q',T('Continue','Продолжить'),'dl-ask-more'):B('s',T('Continue','Продолжить'),'dl-ask-more')}${stat(2,3,30,5)}`, 1);
+const dlPart = () => dlCard(`${I('warn','warn')}<span class="hl g">${T('Some words are missing','Скачано не всё')}</span>`, `${dlBar(117,N4)}<p class="sub"><b>${ofAll(117,N4)}.</b> ${T('No answer from Google for:','Google не ответил на слова:')} ${[W[0],W[5],W[4]].map(w => `<bdi>${w[0]}</bdi>`).join(', ')}.</p>${B('s',T('Download the rest','Скачать остальные'),'dl-ask-rest')}${stat(7,8,98,12)}`, 1);
+const dlDone = st => `<div class="les dl done"><span class="cheer">${blob('amber','good')}</span><div class="g" role="status"><span class="hl">${T('Audio downloaded','Озвучка скачана')}</span><p class="sub">${T('Every word of this lesson now plays without internet.','Все слова параграфа теперь звучат и без сети.')}</p>${st}</div>${IB('x',T('Close','Закрыть'),'dl-gone')}</div>`;
+// a batch takes 1.5 s here and up to two minutes in the app; the minute of waiting is 6 s
+const jobAt = () => { const t = (Date.now() - job.t0) / 1500, rest = job.from < 60 && t >= 3 ? t < 7 ? Math.ceil((7 - t) * 1.5) : 0 : -1, k = Math.floor(rest < 0 ? t : rest ? 3 : t - 4); return {n:Math.min(N4, job.from + k * STEP), left:rest > 0 ? rest : 0}; };
+const dlLive = () => {
+  if (job && jobAt().n >= N4) { const w = N4 - job.from, b = Math.ceil(w / STEP); job = {end:w === 113 ? stat(7,8,98,15) : stat(b,b,w,0)}; have = N4; }
+  if (job && job.end) return dlDone(job.end);
+  if (!job) return have < N4 ? dlIdle(have,N4) : '';
+  const s = jobAt(); return s.left ? dlWait(s.n,N4,s.left) : dlRun(s.n,N4);
+};
+const lesson4 = (card_, o = {}) => page({tab:1, left:back(T('Lessons','Параграфы'),'lessons'), right:IB('more',T('Lesson actions','Действия с параграфом'),''), over:o.over, large:L3===L30?L4:L3,
+  body:`<div class="row2">${B('p',T('Review','Повторять'),'review-q')}${B('s',T('Exercises','Упражнения'),'exercises')}</div>${card_?`<div class="gap" data-dl>${card_}</div>`:''}${seg(0,o.all||N4)}<div class="gap2">${Array.from({length:o.all||N4},(_,i)=>wcard(W[i%W.length],{to:'re'})).join('')}</div>`});
+// n words go to Google, all: words of the lesson. The buttons come after the text on purpose, like in the consent
+const ask = (n, all, no = 'dl') => sheet(`<div class="work"><p class="t">${T(`Send ${n}&nbsp;${n===1?'word':'words'} to&nbsp;Google?`,`Отправить в&nbsp;Google ${n}&nbsp;${wordsRu(n)}?`)}</p>
+  ${io('ok',T('What is sent','Что уходит'),[n===1?T(`One word or phrase: <b dir="auto">${W[0][0]}</b>`,`Одно слово или выражение: <b dir="auto">${W[0][0]}</b>`):T(`Words without a recording: ${n}, up to ${STEP} at a time`,`Слова без записи: ${n}, до ${STEP} за один раз`),T('The language: Bahasa Indonesia','Язык: Bahasa Indonesia'),T('An instruction to read aloud','Инструкция, как прочитать')])}
+  ${io('x',T('What is not sent','Что не уходит'),[T('Translations and notes','Перевод и заметки'),T('The lesson name and your progress','Название параграфа и ваш прогресс'),...(n<all?[T('Words that already have a recording','Слова, у которых уже есть запись')]:[])])}
+  <p class="gap">${T(`The recordings will take about ${size(n)} on the phone.`,`Записи займут на телефоне около ${size(n)}.`)}</p>
+  <div class="gap">${note('w0','warn',GTERMS)}</div><div class="gap">${B('p',T('Send and download','Отправить и скачать'),'dl-run').replace('<button',`<button data-dl-start="${all===N4?N4-n:''}"`)}${B('q',T('Cancel','Отмена'),no)}</div></div>`);
+add(DL,'dl','Some words have no recording. Works live', () => lesson4(all?dlIdle(7,N4):dlLive()));
+add(DL,'dl-other','Another lesson is being downloaded', () => page({tab:1, left:back(T('Lessons','Параграфы'),'lessons'), large:L2, body:`<div class="row2">${B('p',T('Review','Повторять'),'review-q')}${B('s',T('Exercises','Упражнения'),'exercises')}</div><div class="gap">${dlOther()}</div>${seg(0,23)}<div class="gap2">${W.map(w=>wcard(w)).join('')}</div>`}));
+add(DL,'dl-ask','Confirmation before every download', () => { const h = all||have>=N4?7:have; return lesson4(dlIdle(h,N4),{over:ask(N4-h,N4)}); });
+add(DL,'dl-run','In progress', () => lesson4(dlRun(42,N4)));
+add(DL,'dl-wait','A pause of up to a minute after the limit per minute', () => lesson4(dlWait(42,N4,48)));
+for (const [k, n] of [['limit','the limit'],['net','no internet'],['key','the key is rejected'],['model','the voice model does not work'],['none','three words in a row without an answer'],['space','no space on the phone']]) add(DL,'dl-stop-'+k,'Stopped: '+n, () => lesson4(dlStop(k)));
+add(DL,'dl-ask-more','Confirmation before Continue', () => lesson4(dlStop('limit'),{over:ask(78,N4,'dl-stop-limit')}));
+add(DL,'dl-part','Finished, some words failed', () => lesson4(dlPart()));
+add(DL,'dl-ask-rest','Confirmation for the rest', () => lesson4(dlPart(),{over:ask(3,N4,'dl-part')}));
+add(DL,'dl-done','Finished, everything is recorded', () => lesson4(dlDone(stat(7,8,98,15))));
+add(DL,'dl-gone','Everything is recorded: no button', () => lesson4(''));
+add(DL,'dl-1','A lesson of one word', () => lesson4(dlIdle(0,1,'dl-1-ask'),{all:1}));
+add(DL,'dl-1-ask','One word: confirmation', () => lesson4(dlIdle(0,1),{all:1,over:ask(1,1,'dl-1')}));
+add(DL,'dl-1-done','One word: finished', () => lesson4(dlDone(stat(0,0,0,1)),{all:1}));
+add(DL,'dl-200','A lesson of 200 words', () => lesson4(dlIdle(0,200,'dl-200-ask'),{all:200}));
+add(DL,'dl-200-ask','200 words: confirmation', () => lesson4(dlIdle(0,200),{all:200,over:ask(200,200,'dl-200')}));
+add(DL,'dl-200-run','200 words: in progress', () => lesson4(dlRun(185,200),{all:200}));
+// Record again: in the word panel, right under the word. It acts at once and does not wait for Done
+const AGAIN = {ok:() => note('g0','ok',T('The new recording is ready','Новая запись готова')), ...Object.fromEntries(['net','limit','key','model','none','space'].map(k => [k, () => note('w0','warn',`<b>${STOP[k][0]}.</b> ${T('The old recording is still here.','Прежняя запись осталась.')}`)]))};
+const reRow = o => o.re === 'wait' ? `<div class="li re" role="status"><span class="spin"><i></i></span><span class="g">${two(T('Recording again','Записываем заново'),T('The old recording plays until then','Пока звучит прежняя запись'))}</span></div>`
+  : `${AGAIN[o.re]?`<div class="gap2" role="status">${AGAIN[o.re]()}</div>`:''}<button class="li re" data-again data-via="re-wait"${go('re-ok')}>${I('redo','ti')}<span class="g"><span class="hl lnk">${T('Record again','Записать заново')}</span><br><span class="sub">${T('If Google read the word wrong','Если Google прочитал слово неверно')}</span></span></button>`;
+const reword = re => () => lesson4('',{over:editor({re,to:'dl'})});
+add(DL,'re','Record a word again', reword('idle'));
+add(DL,'re-wait','Record again: waiting, the old recording still plays', reword('wait'));
+add(DL,'re-ok','Record again: ready, plays at once', reword('ok'));
+for (const k of ['net','limit','key','model','none','space']) add(DL,'re-'+k,'Record again failed: '+STOP[k][0], reword(k));
+
 add(VC,'no-voice','No voice at all: two ways to get one', () => page({work:1, left:back(T('Back','Назад'),'exercises-no-voice'), large:T('How to turn on audio','Как включить озвучку'), body:`<p>${DEV(T('This iPhone has no Bahasa Indonesia voice, so Listen cards and Dictation are off.','На iPhone нет голоса для Bahasa Indonesia, поэтому карточки «На слух» и «Диктант» выключены.'),T('This phone has no Bahasa Indonesia voice that works offline, so Listen cards and Dictation are off.','На телефоне нет голоса для Bahasa Indonesia, который работает без сети. Поэтому карточки «На слух» и «Диктант» выключены.'))}</p>
   <h2>${T('Install a voice on the phone','Установить голос на телефон')}</h2>${steps_(DEV([T('Open iPhone Settings, then <b>Accessibility</b>.','Откройте Настройки iPhone, затем <b>Универсальный доступ</b>.'),T('Choose <b>Read & Speak</b>. Before iOS 26 it is called <b>Spoken Content</b>.','Выберите <b>Чтение вслух</b>. До iOS 26 раздел назывался <b>Устный контент</b>.'),T('Open <b>Voices</b>, then Indonesian, and download a voice.','Откройте <b>Голоса</b>, затем индонезийский, и загрузите голос.')],[T('Open the phone’s settings, then <b>Accessibility</b> and <b>Text-to-speech output</b>.','Откройте настройки телефона, затем <b>Специальные возможности</b> и <b>Синтез речи</b>.'),T('Press the gear next to <b>Speech Recognition and Synthesis from Google</b>.','Нажмите шестерёнку рядом с <b>Распознавание и синтез речи от Google</b>.'),T('Choose <b>Install voice data</b>, then Indonesian, and download a voice.','Выберите <b>Установить голосовые данные</b>, затем индонезийский, и скачайте голос.')]))}<p class="sub gap">${T('Come back here, and audio will turn on by itself.','Вернитесь сюда, и озвучка включится сама.')}${DEV('',' '+T('On some phones the names are slightly different.','На некоторых телефонах названия немного другие.'))}</p>${DEV('',`<div class="gap">${B('s',T('Open text-to-speech settings','Открыть «Синтез речи»'),'no-voice','out')}</div>`)}
   <h2>${T('Or turn on the Google Gemini voice','Или включить голос Google Gemini')}</h2><p>${T('Needs internet and a key. A free one is enough.','Нужны интернет и ключ, хватит бесплатного.')}</p><div class="gap">${B('s',T('Turn on Gemini','Включить Gemini'),'voice-key')}</div>`}));
@@ -481,7 +555,7 @@ const word40 = 'mempertanggungjawabkankeberlangsungannya', wordRu40 = 'водо�
 const phrase80 = 'payung besar yang selalu berdiri di dekat pintu agar tidak lupa saat hujan turun', phraseRu80 = 'огромный зонт, который всегда стоит у двери, чтобы не забыть перед летним ливнем', phrase80En = 'a big umbrella that always stands by the door so nobody forgets it when it rains';
 const fill = (w, tr) => ({W:W.map((x, i) => i % 4 && i < 4 ? x : [w, tr]), L3:w, TITLE:w, NOTE:tr.RU});
 const withData = (d, f) => () => { const keep = [W,L3,TITLE,NOTE]; ({W,L3,TITLE,NOTE} = {W,L3,TITLE,NOTE,...d}); try { return f(); } finally { [W,L3,TITLE,NOTE] = keep; } };
-const EDGE = ['today','lessons','lesson','lesson-texts','lesson-menu','word-edit','word-delete','check','review-q','review-ok','review-bad','recall-q','recall-ok','listen-ok','type-filled','type-ok','type-typo','type-typo-extra','type-bad','exercises','ex-result','text-send','text','text-word','review-wait','review-silent','lesson-silent','listen-skip','dict-skipped','voice-consent','word-leave','manual-filled'].map(id => S.find(s => s.id === id));
+const EDGE = ['today','lessons','lesson','lesson-texts','lesson-menu','word-edit','word-delete','check','review-q','review-ok','review-bad','recall-q','recall-ok','listen-ok','type-filled','type-ok','type-typo','type-typo-extra','type-bad','exercises','ex-result','text-send','text','text-word','review-wait','review-silent','lesson-silent','listen-skip','dict-skipped','voice-consent','word-leave','manual-filled','dl-other','dl-ask','dl-stop-key','dl-part','re-net'].map(id => S.find(s => s.id === id));
 for (const [g, id, d] of [['Edge data: 40-letter word','word40',fill(word40,{RU:wordRu40,EN:word40En})],['Edge data: 80-character phrase, 4 hint languages','phrase80',fill(phrase80,{RU:phraseRu80,EN:phrase80En,AR:'مظلة كبيرة تقف دائما بجانب الباب حتى لا ينساها أحد عند هطول المطر',JA:'雨の日に忘れないようにいつもドアのそばに立ててある大きな傘'})]])
   EDGE.forEach(s => add(g, `${id}-${s.id}`, s.name, withData(d, s.f)));
 const W52 = Array.from({length:52}, (_, i) => W[i % W.length]);
@@ -497,17 +571,26 @@ root.lang = ru ? 'ru' : 'en';
 root.style.fontSize = 17 * (+q.get('scale') || 1) + 'px';
 if (q.get('w')) root.dataset.w = q.get('w');
 const fresh = q.get('view') === 'new', all = fresh || q.get('view') === 'all', lab = q.get('view') === 'motion';
-const find = () => S.find(s => s.id === q.get('screen')) || S.find(s => s.id === 'review-q');
+const find = () => S.find(s => s.id === q.get('screen')) || S.find(s => s.id === 'dl');
 let one = find();
 const url = o => { const n = new URLSearchParams(q); n.delete('typed'); for (const k in o) o[k] ? n.set(k, o[k]) : n.delete(k); return '?' + n; };
 const pick = (label, key, opts) => `<div role="group" aria-label="${label}">${opts.map(([v, t]) => `<a href="${url({[key]:v})}" data-key="${key}" data-v="${v}"${(q.get(key) || '') === v ? ' aria-current="true"' : ''}>${t}</a>`).join('')}</div>`;
-// what OPL-83 added or changed: the first list is the short tour of the viewer panel
-const TOUR = [['review-q',T('Question','Вопрос')],['type-q',T('Typing','Ввод слова')],['today-done',T('All done','На сегодня всё')],['settings',T('Settings','Настройки')],['sounds-off',T('Sounds off','Звуки выключены')]];
-const NEW = ['settings','sounds-off','motion-on','motion-phone','review-ok','type-typo','review-bad','review-idk','today-half','today-done','ex-result','ex-result-all'];
+// what OPL-92 added or changed. The panel beside the phone opens the same screens by name
+const STATES = [
+  [T('Lesson','Параграф'),[['dl',T('Start here: works live','Начать здесь: всё живое')],['dl-other',T('Another one is downloading','Скачивается другой')],['dl-gone',T('All recorded, no button','Всё записано, кнопки нет')],['dl-1',T('1 word','1 слово')],['dl-200',T('200 words','200 слов')]]],
+  [T('Confirmation','Подтверждение'),[['dl-ask',T('First time','Первый раз')],['dl-ask-more',T('Before Continue','Перед «Продолжить»')]]],
+  [T('Progress','Ход'),[['dl-run',T('Downloading','Скачивание')],['dl-wait',T('A minute of waiting','Минута ожидания')]]],
+  [T('Stopped','Остановка'),[['dl-stop-limit',T('Limit','Лимит')],['dl-stop-net',T('No internet','Нет сети')],['dl-stop-key',T('Key','Ключ')],['dl-stop-model',T('Model','Модель')],['dl-stop-none',T('No answer','Нет ответа')],['dl-stop-space',T('No space','Нет места')]]],
+  [T('Result','Итог'),[['dl-done',T('Everything','Скачано всё')],['dl-part',T('Not everything','Не всё')]]],
+  [T('One word again','Слово заново'),[['re',T('The action','Действие')],['re-wait',T('Waiting','Ожидание')],['re-ok',T('Ready','Готово')],['re-net',T('Failed','Сбой')]]],
+  [T('New texts','Новые тексты'),[['voice-consent',T('Consent','Согласие')],['voice-on',T('Voice settings','Настройки голоса')]]]
+];
+const statesPanel = () => `<aside class="lab states"><h2>${T('What to look at','Что посмотреть')}</h2><p>${T('Start with the first button and press on the phone. Here a download takes 20 seconds, in the app several minutes.','Начните с первой кнопки и нажимайте на телефоне. Здесь скачивание идёт 20 секунд, в приложении — несколько минут.')}</p>${STATES.map(([t, l]) => `<h3>${t}</h3><div class="cues">${l.map(([id, n]) => `<button data-state${go(id)} aria-pressed="${one.id === id}">${n}</button>`).join('')}</div>`).join('')}</aside>`;
+const NEW = S.filter(s => s.g === DL).map(s => s.id).concat('lessons','voice-consent','voice-on');
 const LIST = fresh ? S.filter(s => NEW.includes(s.id)) : S;
 const steps = [['today',T('All ahead','Всё впереди')],['today-half',T('Half','Половина')],['today-few',T('Almost done','Почти всё')],['today-done',T('Done','Готово')]];
 const group = (label, list) => `<div role="group" aria-label="${label}">${list.map(([id, t]) => `<a href="${url({view:lab ? 'motion' : '', screen:id})}" data-step="${id}"${!all && one.id === id ? ' aria-current="true"' : ''}>${t}</a>`).join('')}</div>`;
-const viewer = () => `${pick(T('Screens','Экраны'),'view',[['',T('One screen','Один экран')],['new',T('New ones','Новые')],['all',T('All screens','Все экраны')],['motion',T('Motion','Анимации')]])}${pick(T('Theme','Тема'),'theme',[['','System'],['light','Light'],['dark','Dark']])}${pick(T('Language','Язык'),'lang',[['','RU'],['en','EN']])}${pick(T('Phone','Телефон'),'os',[['','iPhone'],['android','Android'],['android3',T('Android, 3 buttons','Android, 3 кнопки')]])}${all || !lab && one.g !== TD ? '' : `<div><button data-tilt></button></div>`}${pick(T('Text size','Размер шрифта'),'scale',[['',T('Regular text','Обычный шрифт')],['1.5',T('Large text','Крупный шрифт')],['3.1',T('Largest','Самый крупный')]])}${pick(T('Width','Ширина'),'w',[['','393'],['320','320']])}${group(T('Screens to look at','Что посмотреть'),TOUR)}${lab || one.g === TD ? group(T('Blot on Today','Клякса на «Сегодня»'),steps) : ''}`;
+const viewer = () => `${pick(T('Screens','Экраны'),'view',[['',T('One screen','Один экран')],['new',T('New ones','Новые')],['all',T('All screens','Все экраны')],['motion',T('Motion','Анимации')]])}${pick(T('Theme','Тема'),'theme',[['','System'],['light','Light'],['dark','Dark']])}${pick(T('Language','Язык'),'lang',[['','RU'],['en','EN']])}${pick(T('Phone','Телефон'),'os',[['','iPhone'],['android','Android'],['android3',T('Android, 3 buttons','Android, 3 кнопки')]])}${all || !lab && one.g !== TD ? '' : `<div><button data-tilt></button></div>`}${pick(T('Text size','Размер шрифта'),'scale',[['',T('Regular text','Обычный шрифт')],['1.5',T('Large text','Крупный шрифт')],['3.1',T('Largest','Самый крупный')]])}${pick(T('Width','Ширина'),'w',[['','393'],['320','320']])}${lab || one.g === TD ? group(T('Blot on Today','Клякса на «Сегодня»'),steps) : ''}`;
 const render = () => { const typed = q.get('typed'), key = one.id.split('-')[0]; if (!typed || !TY[key]) return one.f(); const v = judge(W[4][0], typed); return typing(key, {ok:'good', synonym:'syn'}[v] || v, v === 'synonym' ? '' : typed); };
 // bars get their material once something scrolls under them; a long answer opens with the panel in view
 const bars = root => root.querySelectorAll('.scroll').forEach(c => {
@@ -562,7 +645,7 @@ const open_ = (phone, launch) => {
 // A new screen without reloading the page: the characters stay alive and flow into their new places
 const show = (o = {}) => {
   const old = document.querySelector('body .phone'), was = one, leftBy = old && old.isConnected ? Ink.leave(old) : null, res = old && old.querySelector('.res'), box = old && old.getBoundingClientRect(), tone = res && {top:res.getBoundingClientRect().top - box.top, css:getComputedStyle(res).backgroundColor, wave:WAVE};
-  one = find(); document.querySelector('.viewer').innerHTML = viewer(); tiltButton();
+  one = find(); document.querySelector('.viewer').innerHTML = viewer(); tiltButton(); document.querySelectorAll('[data-state]').forEach(b => b.setAttribute('aria-pressed', b.dataset.go === one.id));
   const t = document.createElement('template'); t.innerHTML = render(); const phone = t.content.firstElementChild; old.replaceWith(phone); bars(phone);
   const play = !phone.matches('.work'), same = was.id.split('-')[0] === one.id.split('-')[0];
   open_(phone, o.launch);
@@ -629,32 +712,13 @@ const labPanel = () => `<aside class="lab"><h2>${T('Motion','Анимации')}
   <p class="meter" aria-live="off"></p></aside>`;
 const meter = () => { const m = document.querySelector('.meter'), s = Ink.stats(), f = v => v.toFixed(2).replace('.', ru ? ',' : '.'); m.textContent = T(`App work per frame, without the graphics chip: ${f(s.avg)} ms on average, 95% under ${f(s.p95)} ms, the longest is ${f(s.max)} ms. The limit for 120 fps is 8 ms. This screen shows ${Math.round(s.fps)} fps.`, `Работа программы на один кадр, без видеочипа: в среднем ${f(s.avg)} мс, 95% кадров быстрее ${f(s.p95)} мс, самый долгий ${f(s.max)} мс. Предел для 120 кадров в секунду — 8 мс. Этот экран показывает ${Math.round(s.fps)} кадров в секунду.`); };
 
-/* ---------- the listening panel: the sound of answers and the scenes to hear it with ---------- */
-const say = () => Sound.speak(document.querySelector('.phone [data-say]').dataset.say);
-const SCENES = [
-  [T('Correct','Верно'), [cut('review-q'), 500, to('review-ok')]],
-  [T('Typo','Опечатка'), [cut('type-filled'), 500, to('type-typo')]],
-  [T('Mistake','Ошибка'), [cut('review-q'), 500, to('review-bad')]],
-  [T('I don’t know','Не знаю'), [cut('review-q'), 500, to('review-idk')]],
-  [T('End of a session','Конец повторения'), [cut('today'), 500, to('today-half')]],
-  [T('All done for today','На сегодня всё'), [cut('today-few', .125), 500, to('today-done')]],
-  [T('Exercise, all correct','Упражнение без ошибок'), [cut('spell-ok'), 900, to('ex-result-all')]],
-  [T('Five answers in a row','Пять ответов подряд'), [cut('review-q'), 400, to('review-ok'), 350, to('recall-q'), 250, to('recall-ok'), 350, to('listen-wait'), 250, to('listen-ok'), 350, to('review-q'), 250, to('review-bad'), 450, to('recall-q'), 250, to('recall-ok')]],
-  [T('Word right after an answer','Слово сразу после ответа'), [cut('review-q'), 500, to('review-ok'), 150, say]],
-  [T('Answer while a word is read','Ответ, пока звучит слово'), [cut('listen-q'), 350, to('listen-ok')]]
-];
-const ABOUT = {drops:T('A drop falls into water.','Капля падает в воду.'), notes:T('A soft mallet on wood.','Мягкий молоточек по дереву.')};
-let lastScene = 0;
-const soundPanel = () => `<aside class="lab hear"><h2>${T('Sounds','Звуки')}</h2><p>${T('Choose a sound and answer the cards on the phone. Or play a scene.','Выберите звук и отвечайте на карточки прямо на телефоне. Или включите сцену.')}</p>
-  <div class="sets" role="group" aria-label="${T('Sound','Звук')}">${TONES.map(([id, n], i) => `<button data-set="${id}" aria-pressed="${Sound.set === id}"><b>${n}</b><span>${ABOUT[id]}</span></button>`).join('')}</div>
-  <div class="cues" role="group" aria-label="${T('Scenes','Сцены')}">${SCENES.map(([n], i) => `<button data-scene="${i}" aria-pressed="false">${n}</button>`).join('')}</div><p class="meter" role="status"></p></aside>`;
-const soundState = () => { const m = document.querySelector('.hear .meter'); if (m) { m.textContent = Sound.on ? '' : T('Sounds are off in the app’s Settings. Choose a sound to turn them on.','Звуки выключены в «Настройках» приложения. Выберите «Капли» или «Нотки», и они включатся.'); document.querySelectorAll('[data-set]').forEach(b => b.setAttribute('aria-pressed', Sound.on && b.dataset.set === Sound.set)); } document.querySelectorAll('.phone [data-tone]').forEach(b => b.setAttribute('aria-checked', b.dataset.tone === Sound.set)); };
+const soundState = () => document.querySelectorAll('.phone [data-tone]').forEach(b => b.setAttribute('aria-checked', b.dataset.tone === Sound.set));
 
 Ink.still = less.matches || own(); less.onchange = () => calm(less.matches || own());
 // switching in the middle of a movement: everything goes to its final state at once
 function calm(on) { anims.forEach(a => a.finish()); document.querySelectorAll('.num,.late1').forEach(n => n.style.opacity = ''); Ink.still = on; root.toggleAttribute('data-still', on); const b = document.querySelector('button[data-still]'); if (b) b.setAttribute('aria-pressed', on); tiltButton(); }
 root.toggleAttribute('data-still', Ink.still);
-document.body.innerHTML = `<nav class="viewer" aria-label="${T('Prototype viewer','Просмотр прототипа')}">${viewer()}</nav>` + (all ? `<div class="gal">${LIST.map((s,i)=>`${i&&LIST[i-1].g===s.g?'':`<h2>${s.g}</h2>`}<figure id="${s.id}"><figcaption><a href="${url({view:'',screen:s.id})}">${s.name}</a> <span>${s.id}</span></figcaption>${s.f()}</figure>`).join('')}</div>` : lab ? `<div class="bench">${render()}${labPanel()}</div>` : `<div class="bench">${render()}${soundPanel()}</div>`);
+document.body.innerHTML = `<nav class="viewer" aria-label="${T('Prototype viewer','Просмотр прототипа')}">${viewer()}</nav>` + (all ? `<div class="gal">${LIST.map((s,i)=>`${i&&LIST[i-1].g===s.g?'':`<h2>${s.g}</h2>`}<figure id="${s.id}"><figcaption><a href="${url({view:'',screen:s.id})}">${s.name}</a> <span>${s.id}</span></figcaption>${s.f()}</figure>`).join('')}</div>` : lab ? `<div class="bench">${render()}${labPanel()}</div>` : `<div class="bench">${render()}${statesPanel()}</div>`);
 soundState();
 bars(document);
 if (all) { Ink.gallery(document); if (q.get('screen')) document.getElementById(one.id).scrollIntoView(); }
@@ -665,6 +729,14 @@ else { // drops flow together when the app starts, not when the viewer panel rel
 }
 tiltButton(); if (!all) { addEventListener('pointermove', overMouse); document.documentElement.addEventListener('pointerleave', () => { if (mouse && tilt === 'on' && demo !== run) Ink.hold(HOLD, 0); }); if (tilt && !mouse) tiltOn(); }
 if (lab) setInterval(meter, 1000);
+// the card changes in place, so the list does not jump; only the end draws the whole screen, because of the blot
+if (!all) setInterval(() => {
+  const slot = document.querySelector('.phone [data-dl]'); if (!job || job.end || one.id !== 'dl' || !slot) return;
+  const s = jobAt(); if (s.n >= N4) return show({script:1, cut:1});
+  const kind = s.left ? 'wait' : 'run'; if (slot.dataset.kind !== kind) { slot.dataset.kind = kind; slot.innerHTML = dlLive(); }
+  const [full, now] = slot.querySelectorAll('.bar i'), left = slot.querySelector('[data-left]'); full.style.width = s.n / N4 * 100 + '%'; now.style.width = Math.min(STEP, N4 - s.n) / N4 * 100 + '%';
+  slot.querySelector('.bar').setAttribute('aria-valuenow', s.n); slot.querySelector('.bar').setAttribute('aria-valuetext', ofAll(s.n, N4)); slot.querySelector('[data-n]').textContent = ofAll(s.n, N4) + '.'; if (left) left.textContent = clock(s.left);
+}, 200);
 
 document.addEventListener('input', e => {
   if (e.target.matches('[data-filter]')) { const p = e.target.closest('.phone'), t = e.target.value.trim().toLowerCase(), g = e.target.nextElementSibling; let n = 0; g.querySelectorAll('[data-name]').forEach(b => { b.hidden = !b.dataset.name.toLowerCase().includes(t); n += !b.hidden; }); g.hidden = !n; p.querySelector('[data-none]').hidden = !!n; return; }
@@ -692,19 +764,13 @@ document.addEventListener('click', e => {
   const tone = e.target.closest('[data-tone]'); // the choice is heard at once, the chosen one too
   if (tone) { Sound.set = tone.dataset.tone; Sound.scene('good'); return soundState(); }
   const voice = e.target.closest('[data-say]'); if (voice && !all) return Sound.speak(voice.dataset.say);
-  const kit = e.target.closest('[data-set]'), scene = e.target.closest('[data-scene]');
-  if (kit || scene) {
-    if (kit) { Sound.set = kit.dataset.set; Sound.on = true; soundState(); } else lastScene = +scene.dataset.scene;
-    document.querySelectorAll('[data-scene]').forEach((b, i) => b.setAttribute('aria-pressed', i === lastScene)); // the marked scene plays again with another set
-    return void script(SCENES[lastScene][1]);
-  }
   const calmer = e.target.closest('[data-calm]');
   if (calmer) { const on = calmer.getAttribute('aria-checked') !== 'true'; calmer.setAttribute('aria-checked', on); sessionStorage.setItem('calm', on ? 1 : ''); return calm(on || less.matches); }
   if (e.target.closest('[data-sysback]')) { // the system Back closes the top layer first, then the screen
     const p = e.target.closest('.phone'), o = [...p.querySelectorAll('.ov')].pop(), t = o ? o.querySelector('.nav [data-go]') || [...o.querySelectorAll('.btn.q[data-go]')].pop() : p.querySelector('.nav [data-go]');
     return t ? t.click() : all || history.back();
   }
-  const l = e.target.closest('.lab button');
+  const l = e.target.closest('.lab button:not([data-go])');
   if (l) {
     if (l.dataset.lab) { Ink.reset(); if (innerWidth <= 860) document.querySelector('.bench').scrollIntoView(); return void script(LAB[l.dataset.lab][1]); }
     if (l.dataset.rate) { Ink.rate = +l.dataset.rate; anims.forEach(a => a.playbackRate = Ink.rate); document.querySelectorAll('[data-rate]').forEach(b => b.setAttribute('aria-pressed', b === l)); return; }
@@ -713,12 +779,18 @@ document.addEventListener('click', e => {
   const c = e.target.closest('[data-check]');
   if (c) return all ? document.getElementById(c.dataset.check + '-typo').scrollIntoView({behavior:'smooth'}) : (++run, nav({screen:c.dataset.check + '-q', typed:c.closest('.phone').querySelector('[data-typed]').value}));
   const b = e.target.closest('[data-go]'); if (!b) return;
+  if (!all) { // the live download
+    if (b.matches('[data-state]')) { job = null; have = 7; }
+    if (b.matches('[data-dl-cancel]')) { have = job ? jobAt().n : 42; job = null; }
+    if (b.dataset.go === 'dl-gone') { job = null; have = N4; }
+    if (b.dataset.dlStart) { job = {from:+b.dataset.dlStart, t0:Date.now()}; return nav({screen:'dl'}); }
+  }
   const goal = b.dataset.dirty && b.closest('.sheet').dataset.edited ? b.dataset.dirty : b.dataset.go, fig = all && document.getElementById(goal);
   if (fig) return fig.scrollIntoView({behavior:'smooth',inline:'center'});
   if (all) return void (location = url({view:'', screen:goal}));
   if (b.dataset.pick) { sessionStorage.setItem(b.dataset.pick, b.dataset.name); MODEL = picked('m', REC[0]); VMODEL = picked('vm', VREC[0]); }
   const me = ++run; if (!b.dataset.via) return nav({screen:goal});
-  nav({screen:b.dataset.via}); setTimeout(() => { if (run === me && one.id === b.dataset.via) nav({screen:goal}, {script:1}); }, 1100); // the list takes a moment
+  nav({screen:b.dataset.via}); setTimeout(() => { if (run !== me || one.id !== b.dataset.via) return; nav({screen:goal}, {script:1}); if (b.matches('[data-again]')) Sound.speak(W[0][0]); }, 1100); // the list takes a moment
 });
 // self-check: every link leads to a real screen, ids are unique, the blot only gets smaller
 document.querySelectorAll('[data-go]').forEach(b => console.assert(S.some(s => s.id === b.dataset.go), 'dead link', b.dataset.go));
