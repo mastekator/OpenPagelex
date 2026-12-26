@@ -229,6 +229,16 @@ ol{padding-inline-start:1.3em}ol li{margin-top:var(--s2)}
 .lab button{min-height:44px;padding:0 14px;border:1px solid var(--pb);border-radius:10px;background:var(--pf);color:var(--pt);font:500 15px/1.2 var(--ui)}.lab button:active{background:var(--pt);color:var(--pf)}.lab [aria-pressed=true]{background:var(--pt);color:var(--pf)}.lab button:focus-visible{outline-color:var(--pt)}
 .opts2,.opts2 div{display:flex;flex-wrap:wrap;gap:8px}.meter{margin-top:16px;font-variant-numeric:tabular-nums}
 /* on a phone the buttons are a strip at the bottom, so the screen they play on stays in view */
+/* a switch goes under its text when the longest word does not fit beside it */
+.li[role=switch]{flex-wrap:wrap}.li[role=switch]>.g{min-width:min-content;overflow-wrap:normal}
+@container (max-width:17rem){.li[role=switch]>.g{flex-basis:100%;min-width:0;overflow-wrap:anywhere}}
+/* the listening panel */
+.hear .sets{display:flex;flex-direction:column;gap:8px;margin:16px 0}.lab .sets button{display:flex;flex-direction:column;gap:2px;align-items:flex-start;justify-content:center;padding:10px 14px;min-height:60px;text-align:left}.sets b{font-weight:700}.sets span{font-weight:400;font-size:14px}
+.hear .meter:empty{display:none}
+@media (max-width:860px){.hear .sets{flex-direction:row;margin:0;padding:4px 12px}.lab .sets button{flex:1;min-height:44px;padding:0 8px;align-items:center}.sets span{display:none}
+  /* a real phone: the screen ends where the panel begins, so the answer and its blot stay in view while a scene plays */
+  .bench:has(.hear) .phone{height:max(480px,calc(100svh - 120px))}}
+@media (max-width:440px){.viewer div:has([data-key=os]),.viewer div:has([data-key=w]){display:none}}
 @media (max-width:860px){.bench{flex-direction:column;align-items:center;gap:0;padding:0}.bench .phone{flex:none}
   .lab{position:sticky;bottom:0;z-index:9;flex:none;width:100%;padding:8px 0 calc(8px + env(safe-area-inset-bottom));background:var(--pf);border-top:1px solid var(--pb)}.lab h2,.lab p:not(.meter){display:none}
   .cues,.opts2{flex-wrap:nowrap;overflow-x:auto;margin:0;padding:4px 12px;scrollbar-width:none}.opts2 div{flex-wrap:nowrap;flex:none}.viewer:has(+.bench){position:static}.lab button{flex:none}.meter{margin:4px 12px 0;font-size:12px}}

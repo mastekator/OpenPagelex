@@ -1,9 +1,54 @@
-# OPL-79: choosing a model from the full list of the provider
+# OPL-83: sounds of answers and of the end of a session
 
-A continuation of the OPL-33 prototype: all earlier screens plus the new ones. "New ones" in the viewer panel shows only what OPL-79 added or changed.
+A continuation of the OPL-79 prototype: all earlier screens plus sounds. The page opens a question. Choose a set in the panel
+beside the phone and answer the cards, or play a scene. "New ones" in the viewer panel shows the screens this task touches.
+
+## Sounds
+
+Three sets with the same eight files each: `sounds/drops` (water), `sounds/notes` (soft wooden bars), `sounds/voices` (the blots speak).
+One set will be chosen, the app has no choice of a set.
+
+| File | Scene | Starts at, ms | Inside the file |
+|---|---|---|---|
+| `correct-1..3` | Correct | 20, with the hop | three close versions in turn, so a hundred answers do not sound the same |
+| `typo` | Correct, with a typo | 20 | the second, small drop at 280 ms of the scene: the drop that jumps out |
+| `mistake` | Incorrect | 20 | the second, small tone at 420: the puddle gathers again |
+| `skip` | I don't know | 20, with the nod | the quietest one |
+| `drops` | Back on Today, cards are left | 460 | four drops 130 ms apart, each lands on the ground. A fifth drop is silent |
+| `drops`, then `finish` | All done for today | 390, then 800 | the ground is nearer; `finish` starts with the jump |
+| `finish` | Exercise without mistakes | 20, with the hop | |
+| `drops` | Exercise with mistakes | 0, when the result opens | there is no blot on this screen |
+
+Time is counted from the first frame of the scene. With Reduce Motion: answers the same, `drops` at 0, and only `finish` at 0 when all is done.
+In the browser the sounds were within 25 ms of the drops and jumps drawn by `ink.js`.
+
+Rules (`sound.js`):
+
+1. The word is more important. While a word is read, an answer makes no sound; the sound is not played later either.
+   A word that starts after the answer fades the sound out in 80 ms and starts at once.
+2. One sound at a time: a new one fades the previous one out in 40 ms. The next screen cancels what has not started, and lets the rest ring.
+3. No sound without its scene: a postponed Listen card, a skipped dictation word, a return to Today where nothing got smaller, the app start,
+   the next question, touching the blot.
+4. The meaning never depends on the sound: the icon, the words and the colour stay.
+5. The Sounds switch in Settings is on by default and does not affect words. Turning it on plays `correct` once.
+6. The app: silent mode mutes these sounds, music of other apps goes on as loud as before. This page does the opposite on an iPhone
+   (it is heard in silent mode), otherwise it would seem broken.
+
+Loudness is measured by `phone_loudness` in `sounds/make.py`: the loudest 200 ms, without what a phone speaker cannot play. The Indonesian
+system voice reads a word at -15 to -18 dB; correct is -23, typo and mistake -25, I don't know -29, drops -24, finish -20.
+Files are WAV, 44.1 kHz, 16 bit, mono, 0.2 to 1.5 s, without silence at the start.
+
+### Origin and licence
+
+Every file was computed by `sounds/make.py` from sine waves and noise for this project. There are no samples, recordings or third-party
+sounds in it. The script and the files are under the licence of the repository, AGPL-3.0. Run `python3 sounds/make.py` to make them again.
+
+The words in the prototype are read by the voice of the browser or the phone, nothing of it is stored here.
+
+## The rest of the prototype
 
 Clickable HTML prototype, iPhone size (393 x 852; narrower windows shrink the phone, down to 320).
-`index.html` opens the AI settings, the start of the OPL-79 flow, in Russian. Style: "Ink blots".
+`index.html` opens a question of the review, in Russian. Style: "Ink blots".
 
 The viewer panel at the top is not part of the design. It switches one screen / all screens, theme
 (System, Light, Dark), language (RU, EN), tilt (the mouse on a computer, the motion sensor on a phone after a
@@ -17,6 +62,7 @@ The choice is kept in the address. The on-screen keyboard is a stand-in for the 
   reference for checking a typed word (design document 4.2) with their own self-check.
 - `ink.js`: the liquid characters and the big button: spring contour, drops, poses, one clock. A reference for the
   Flutter painter. Spring constants are at the top. What plays on which screen is in `screens.js`, section "motion".
+- `sound.js`: plays the sounds. When each one starts is in `PLAN`.
 - `fonts/`: SIL Open Font License (`OFL.txt`).
 
 Rules that carry the design:

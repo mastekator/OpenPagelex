@@ -1,4 +1,4 @@
-// The viewer panel writes these: ?screen=<id> &view=all (gallery) | new (gallery of OPL-79) | motion (motion lab) &os=android|android3 (three buttons) &theme=light|dark &lang=en &scale=1.5|3.1 (Dynamic Type) &w=320 (narrow phone)
+// The viewer panel writes these: ?screen=<id> &view=all (gallery) | new (gallery of OPL-83) | motion (motion lab) &os=android|android3 (three buttons) &theme=light|dark &lang=en &scale=1.5|3.1 (Dynamic Type) &w=320 (narrow phone)
 let q = new URLSearchParams(location.search); const ru = q.get('lang') !== 'en';
 const T = (en, r) => ru ? r : en;
 const OS = q.get('os') || '', DEV = (ios, android) => OS ? android : ios; // one design, only system words and system bars differ
@@ -25,8 +25,8 @@ let VO = null; const withVO = (v, f) => () => { VO = v; try { return f(); } fina
 const WHY = {net:T('No internet','Нет сети'), limit:T('Gemini limit reached','Лимит Gemini исчерпан'), key:T('Voice key rejected','Неверный ключ голоса'), none:T('Gemini did not answer','Gemini не ответил'), model:T('This voice model doesn’t work','Модель голоса не подходит')};
 const SAY = w => { const st = VO && VO.w() === w && VO.st;
   return st === 'wait' ? `<button class="ib busy" aria-busy="true" aria-label="${T('Loading the voice: ','Голос загружается: ')}${w}">${I('say')}</button>`
-    : st ? `<span class="sayw">${IB('say', T('Play: ','Озвучить: ') + w)}<span class="pop" role="status">${WHY[st]}</span></span>` : IB('say', T('Play: ','Озвучить: ') + w); };
-const playBtn = () => VO && VO.st === 'wait' ? `<button class="say gap2" aria-busy="true"><span class="busy">${I('say')}</span><span class="hl">${T('Loading the voice','Загружаем голос')}</span></button>` : `<button class="say gap2" aria-label="${T('Play again','Послушать ещё раз')}">${I('say')}</button>`;
+    : st ? `<span class="sayw">${IB('say', T('Play: ','Озвучить: ') + w)}<span class="pop" role="status">${WHY[st]}</span></span>` : IB('say', T('Play: ','Озвучить: ') + w).replace('<button', `<button data-say="${w}"`); };
+const playBtn = w => VO && VO.st === 'wait' ? `<button class="say gap2" aria-busy="true"><span class="busy">${I('say')}</span><span class="hl">${T('Loading the voice','Загружаем голос')}</span></button>` : `<button data-say="${w}" class="say gap2" aria-label="${T('Play again','Послушать ещё раз')}">${I('say')}</button>`;
 const nb = (label, to, b) => `<button class="nb ${b?'b':''}"${go(to)}>${label}</button>`;
 const back = (label, to) => nb(I('l') + label, to);
 const li = (main, o={}) => `<button class="li ${o.c||''} ${o.v!=null?'kv':''}"${go(o.to)}${o.via?` data-via="${o.via}"`:''}>${o.ic?I(o.ic,'ti'):''}<span class="g">${main}</span>${o.v!=null?`<span class="v">${o.v}</span>`:''}${o.end||(o.to?I('r'):'')}</button>`;
@@ -216,7 +216,7 @@ const wordLine = (w, html) => `<div class="ans">${big(w[0], html)}${SAY(w[0])}</
 const DIR = {
   q: {n:6, right:6, wrong:[3,2,1], next:'recall-q', hint:T('What does this mean?','Что это значит?'), body:w => big(w[0]), end:w => SAY(w[0]), opt:w => Object.values(w[1])[0]},
   recall: {n:7, right:0, wrong:[2,4,3], next:'listen-q', hint:T('How do you say this?','Как это сказать?'), body:w => big(w[1].RU) + `<p class="sub">${Object.values(w[1]).slice(1).map(v => `<span dir="auto">${v}</span>`).join('<br>')}</p>`, opt:w => w[0], show:1},
-  listen: {n:8, right:5, wrong:[1,3,2], next:'type-q', hint:T('What does this word mean?','Что значит это слово?'), body:(w, r) => r === 'skip' ? `<p class="silent">${I('mute')}${WHY[VO.st]}</p>` : r ? big(w[0]) : playBtn(), end:(w, r) => r && r !== 'skip' ? SAY(w[0]) : '', opt:w => Object.values(w[1])[0]}
+  listen: {n:8, right:5, wrong:[1,3,2], next:'type-q', hint:T('What does this word mean?','Что значит это слово?'), body:(w, r) => r === 'skip' ? `<p class="silent">${I('mute')}${WHY[VO.st]}</p>` : r ? big(w[0]) : playBtn(w[0]), end:(w, r) => r && r !== 'skip' ? SAY(w[0]) : '', opt:w => Object.values(w[1])[0]}
 };
 const choice = (d, r, count = 4) => {
   const D = DIR[d], w = W[D.right], list = [D.wrong[0], D.right, D.wrong[1], D.wrong[2]].slice(0, count), id = d === 'q' ? 'review' : d;
@@ -270,7 +270,7 @@ const why = s => {
 const typing = (key, r, typed = '') => {
   const K = TY[key], w = W[4], done = r && r !== 'syn', tone = r === 'typo' ? 'good' : r, s = r === 'typo' && slip(norm(w[0]), norm(typed));
   const mood = r === 'good' ? r : '', shown = typed.trim();
-  const q = K.ear && !done ? playBtn() : big(w[1].RU) + `<p class="sub">${Object.values(w[1]).slice(1).map(v => `<span dir="auto">${v}</span>`).join('<br>')}</p>`;
+  const q = K.ear && !done ? playBtn(w[0]) : big(w[1].RU) + `<p class="sub">${Object.values(w[1]).slice(1).map(v => `<span dir="auto">${v}</span>`).join('<br>')}</p>`;
   const body = bubble(mood, K.ear ? T('Type what you hear','Введите, что услышали') : T('Type it in Bahasa Indonesia','Введите на Bahasa Indonesia'), q);
   if (!done) return page({bar:bar(K.n, K.m, K.exit), kbd:1,
     body:body + (r === 'syn' ? `<div class="gap" role="status">${note('','ok',T(`<b>${SYN}</b> is also correct, but another word is needed here. Try again.`,`<b>${SYN}</b> — тоже верно, но здесь нужно другое слово. Попробуйте ещё раз.`))}</div>` : '') + `<label class="field"><span>${T('Your answer','Ваш ответ')}</span><input class="w" data-typed value="${esc(typed)}" lang="id" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" placeholder="${T('Word or phrase','Слово или фраза')}"></label>`,
@@ -346,7 +346,7 @@ const own = () => sessionStorage.getItem('calm') === '1';
 const settings = (over, o = {}) => page({work:1, nav:false, tab:2, over, large:T('Settings','Настройки'), body:`<div class="grp">${li(T('Learning','Изучаемый язык'),{v:'Bahasa Indonesia',to:'locked'})}${li(T('Translations','Языки перевода'),{v:'Русский, English',to:'hints'})}${li(T('App language','Язык приложения'),{v:T('System','Как в системе'),to:'settings'})}</div>
   <h2>${T('Review','Повторение')}</h2><div class="grp">${li(T('New cards per day','Новых карточек в день'),{v:20,to:'settings'})}</div>
   <h2>${T('AI and voice','ИИ и голос')}</h2><div class="grp">${li(T('Photos and texts','Фото и тексты'),{v:PROV,to:'ai'})}${li(T('Voice','Голос'),{v:o.voice||T('System','Системный'),to:o.voice?'voice-on':'voice'})}</div>
-  <h2>${T('Motion','Движение')}</h2><div class="grp"${o.calm != null ? ' data-spot' : ''}><button class="li" role="switch" aria-checked="${o.calm ?? own()}" data-calm><span class="g">${two(T('Reduce motion','Уменьшить движение'),T('Simple animations, no reaction to tilt','Простые анимации, без реакции на наклон'))}</span><i class="sw"></i></button></div>${o.phone || !over && less.matches ? `<div class="gap2" data-phone-calm>${note('','calm',DEV(T('Motion is already reduced in iPhone Settings, so animations stay simple either way.','Движение уже уменьшено в Настройках iPhone. Анимации простые, даже если переключатель выключен.'),T('Animations are already off in the phone’s settings, so they stay simple either way.','Анимация уже отключена в настройках телефона. Она простая, даже если переключатель выключен.')))}</div>` : ''}
+  <h2>${T('Sound and motion','Звук и движение')}</h2><div class="grp"${o.calm != null || o.sounds != null ? ' data-spot' : ''}><button class="li" role="switch" aria-checked="${o.sounds ?? Sound.on}" data-sounds><span class="g">${two(T('Sounds','Звуки'),T('After answers and at the end of a session','После ответа и в конце занятия'))}</span><i class="sw"></i></button><button class="li" role="switch" aria-checked="${o.calm ?? own()}" data-calm><span class="g">${two(T('Reduce motion','Уменьшить движение'),T('Simple animations, no reaction to tilt','Простые анимации, без реакции на наклон'))}</span><i class="sw"></i></button></div><p class="foot gap2">${T('In silent mode there are no sounds, but words are still read aloud.','В беззвучном режиме звуков нет, а слова озвучиваются как обычно.')}</p>${o.phone || !over && less.matches ? `<div class="gap2" data-phone-calm>${note('','calm',DEV(T('Motion is already reduced in iPhone Settings, so animations stay simple either way.','Движение уже уменьшено в Настройках iPhone. Анимации простые, даже если переключатель выключен.'),T('Animations are already off in the phone’s settings, so they stay simple either way.','Анимация уже отключена в настройках телефона. Она простая, даже если переключатель выключен.')))}</div>` : ''}
   <h2>${T('Backup','Резервная копия')}</h2><div class="grp">${li(T('Save a copy','Сохранить копию'),{ic:'up',to:'export'})}${li(T('Restore from a file','Восстановить из файла'),{ic:'down',to:'import'})}</div>${o.done ? `<div class="gap2" role="status">${note('g0','ok',T('Copy saved','Копия сохранена'))}</div>` : ''}<p class="foot gap2"${o.last ? ' data-spot' : ''}>${o.last || T('Last copy: December 20.','Последняя копия: 20 декабря.')}</p>`});
 add(ST,'settings','Settings', () => settings());
 add(ST,'locked','Learning language is locked', () => settings(alert_(T('This language can’t be changed yet','Сейчас этот язык нельзя сменить'),T('You already have lessons in Bahasa Indonesia. The language can only be changed while there are no lessons.','У вас есть параграфы на Bahasa Indonesia. Сменить язык можно, только пока параграфов нет.'),B('q',T('OK','Понятно'),'settings'))));
@@ -402,6 +402,7 @@ add(VC,'voice-fail-model-nosys','The model does not work and no system voice', (
 add(VC,'voice-off','Switched back to System, the key is kept', () => voice({key:1}));
 add(VC,'voice-delete','Delete the voice key', () => voice({gem:1,key:1,ok:1}, alert_(T('Delete the voice key?','Удалить ключ голоса?'),T('Words will be read by the system voice. To turn Gemini on again, you will need a key and your consent. The key for photos and texts will stay.','Слова будет читать системный голос. Чтобы снова включить Gemini, понадобятся ключ и согласие. Ключ для фото и текстов останется.'),B('d',T('Delete','Удалить'),'voice')+B('q',T('Cancel','Отмена'),'voice-on'))));
 add(VC,'voice-delete-nosys','Delete the voice key, no system voice', () => voice({gem:1,key:1,ok:1,nosys:1}, alert_(T('Delete the voice key?','Удалить ключ голоса?'),T('This phone has no voice, so Listen cards and Dictation don’t work without Gemini. To turn Gemini on again, you will need a key and your consent. The key for photos and texts will stay.','Голоса на телефоне нет, без Gemini «На слух» и «Диктант» не работают. Чтобы снова включить Gemini, понадобятся ключ и согласие. Ключ для фото и текстов останется.'),B('d',T('Delete','Удалить'),'voice-nosys')+B('q',T('Cancel','Отмена'),'voice-fail-nosys'))));
+add(ST,'sounds-off','Sounds are off', () => settings('', {sounds:false}));
 add(ST,'motion-on','Reduce motion is on', () => settings('', {calm:true}));
 add(ST,'motion-phone','The phone already reduces motion', () => settings('', {calm:false,phone:1}));
 add(ST,'export','Backup: what is in the file', () => settings(sheet(`<p class="t">${T('Save a copy','Сохранить копию')}</p>${io('ok',T('In the file','В файле'),[T('Lessons, words and texts','Параграфы, слова и тексты'),T('Review progress','Прогресс повторения'),T('Languages and settings','Языки и настройки')])}${io('x',T('Not in the file','Не входит'),[T('AI keys. Enter them again on another phone','Ключи ИИ. На другом телефоне введите их заново'),T('Photos and voice recordings','Фото и записи голоса')])}<p class="foot gap">${T('The file opens on both iPhone and Android.','Файл открывается и на iPhone, и на Android.')}</p><div class="gap">${B('p',T('Save to files','Сохранить в файлы'),'export-done','down')}<div class="gap2">${B('s',T('Share','Поделиться'),'export-done','up')}</div>${B('q',T('Cancel','Отмена'),'settings')}</div>`)));
@@ -494,17 +495,17 @@ root.lang = ru ? 'ru' : 'en';
 root.style.fontSize = 17 * (+q.get('scale') || 1) + 'px';
 if (q.get('w')) root.dataset.w = q.get('w');
 const fresh = q.get('view') === 'new', all = fresh || q.get('view') === 'all', lab = q.get('view') === 'motion';
-const find = () => S.find(s => s.id === q.get('screen')) || S.find(s => s.id === 'ai');
+const find = () => S.find(s => s.id === q.get('screen')) || S.find(s => s.id === 'review-q');
 let one = find();
 const url = o => { const n = new URLSearchParams(q); n.delete('typed'); for (const k in o) o[k] ? n.set(k, o[k]) : n.delete(k); return '?' + n; };
 const pick = (label, key, opts) => `<div role="group" aria-label="${label}">${opts.map(([v, t]) => `<a href="${url({[key]:v})}" data-key="${key}" data-v="${v}"${(q.get(key) || '') === v ? ' aria-current="true"' : ''}>${t}</a>`).join('')}</div>`;
-// what OPL-79 added or changed: the first list is the short tour of the viewer panel
-const TOUR = [['ai',T('Settings','Настройки')],['model',T('Model','Модель')],['model-load',T('Loading','Загрузка')],['model-own',T('Own choice','Свой выбор')],['model-nokey',T('No key','Нет ключа')],['model-net',T('No internet','Нет сети')],['model-none',T('No list','Нет списка')],['model-gone',T('Model gone','Модели нет')],['model-openai',T('Long list','Длинный список')],['model-long',T('Long names','Длинные названия')],['err-model',T('Photo: doesn’t work','Фото: не подходит')],['text-err-model',T('Text: doesn’t work','Текст: не подходит')],['err-limit',T('Limit','Лимит')],['voice-on',T('Voice','Голос')],['vmodel',T('Voice model','Модель голоса')],['voice-fail-model',T('Voice: doesn’t work','Голос: не подходит')]];
-const NEW = [...TOUR.map(t => t[0]),...S.filter(s => s.g === MD).map(s => s.id),'text-err-limit','ai-other','ai-provider','voice','voice-off','voice-fail-limit','voice-fail-nosys','voice-fail-model-nosys','review-silent-model'];
+// what OPL-83 added or changed: the first list is the short tour of the viewer panel
+const TOUR = [['review-q',T('Question','Вопрос')],['type-q',T('Typing','Ввод слова')],['today-done',T('All done','На сегодня всё')],['settings',T('Settings','Настройки')],['sounds-off',T('Sounds off','Звуки выключены')]];
+const NEW = ['settings','sounds-off','motion-on','motion-phone','review-ok','type-typo','review-bad','review-idk','today-half','today-done','ex-result','ex-result-all'];
 const LIST = fresh ? S.filter(s => NEW.includes(s.id)) : S;
 const steps = [['today',T('All ahead','Всё впереди')],['today-half',T('Half','Половина')],['today-few',T('Almost done','Почти всё')],['today-done',T('Done','Готово')]];
 const group = (label, list) => `<div role="group" aria-label="${label}">${list.map(([id, t]) => `<a href="${url({view:lab ? 'motion' : '', screen:id})}" data-step="${id}"${!all && one.id === id ? ' aria-current="true"' : ''}>${t}</a>`).join('')}</div>`;
-const viewer = () => `${pick(T('Screens','Экраны'),'view',[['',T('One screen','Один экран')],['new',T('New ones','Новые')],['all',T('All screens','Все экраны')],['motion',T('Motion','Анимации')]])}${pick(T('Theme','Тема'),'theme',[['','System'],['light','Light'],['dark','Dark']])}${pick(T('Language','Язык'),'lang',[['','RU'],['en','EN']])}${pick(T('Phone','Телефон'),'os',[['','iPhone'],['android','Android'],['android3',T('Android, 3 buttons','Android, 3 кнопки')]])}${all || !lab && one.g !== TD ? '' : `<div><button data-tilt></button></div>`}${pick(T('Text size','Размер шрифта'),'scale',[['',T('Regular text','Обычный шрифт')],['1.5',T('Large text','Крупный шрифт')],['3.1',T('Largest','Самый крупный')]])}${pick(T('Width','Ширина'),'w',[['','393'],['320','320']])}${group(T('New screens','Новые экраны'),TOUR)}${lab || one.g === TD ? group(T('Blot on Today','Клякса на «Сегодня»'),steps) : ''}`;
+const viewer = () => `${pick(T('Screens','Экраны'),'view',[['',T('One screen','Один экран')],['new',T('New ones','Новые')],['all',T('All screens','Все экраны')],['motion',T('Motion','Анимации')]])}${pick(T('Theme','Тема'),'theme',[['','System'],['light','Light'],['dark','Dark']])}${pick(T('Language','Язык'),'lang',[['','RU'],['en','EN']])}${pick(T('Phone','Телефон'),'os',[['','iPhone'],['android','Android'],['android3',T('Android, 3 buttons','Android, 3 кнопки')]])}${all || !lab && one.g !== TD ? '' : `<div><button data-tilt></button></div>`}${pick(T('Text size','Размер шрифта'),'scale',[['',T('Regular text','Обычный шрифт')],['1.5',T('Large text','Крупный шрифт')],['3.1',T('Largest','Самый крупный')]])}${pick(T('Width','Ширина'),'w',[['','393'],['320','320']])}${group(T('Screens to look at','Что посмотреть'),TOUR)}${lab || one.g === TD ? group(T('Blot on Today','Клякса на «Сегодня»'),steps) : ''}`;
 const render = () => { const typed = q.get('typed'), key = one.id.split('-')[0]; if (!typed || !TY[key]) return one.f(); const v = judge(W[4][0], typed); return typing(key, {ok:'good', synonym:'syn'}[v] || v, v === 'synonym' ? '' : typed); };
 // bars get their material once something scrolls under them; a long answer opens with the panel in view
 const bars = root => root.querySelectorAll('.scroll').forEach(c => {
@@ -524,10 +525,17 @@ const cues = {
   typo:c => { c.blot.at(.28, () => { c.blot.burst(1, 640, -1.1, -1.1, 9); }); }, // one drop is out of place and comes back
   idk:c => c.blot.hop(110)
 };
+// which scene is heard. A postponed card nods too, but it is not an answer, so it stays silent
+const heard = (phone, from, to) => {
+  const cue = phone.querySelector('.char[data-cue]:not([data-cue=""])');
+  return from > 1 ? (to ? 'session' : 'day') : one.id === 'ex-result-all' ? 'perfect' : /^(ex-result|dict-skipped)$/.test(one.id) ? 'result' : one.id.startsWith('listen-skip') ? '' : cue ? cue.dataset.cue : '';
+};
 const open_ = (phone, launch) => {
   const pool = phone.querySelector('.pool'), main = pool && pool.querySelector('.main .char'), to = main && +main.dataset.left, num = pool && pool.querySelectorAll('.num,.late1');
   const from = main && shown > to ? blotScale(shown) / blotScale(to) : 1, was = shown;
   if (main) { shown = to; if (from > 1) main.dataset.from = from; if (launch) main.dataset.side = 720; }
+  Sound.scene(launch ? '' : heard(phone, from, to));
+  const ear = phone.querySelector('.say[data-say]'); if (ear) Sound.speak(ear.dataset.say); // a Listen card reads its word at once
   Ink.enter(phone, c => {
     if (main) {
       const b = c.blot; b.settle();
@@ -558,6 +566,7 @@ const show = (o = {}) => {
   open_(phone, o.launch);
   // focus: the result, or the start of the new screen; the viewer keeps its own button
   const spot = o.step ? document.querySelector(`[data-step="${o.step}"]`) : phone.querySelector('.res h2, [data-typed]') || phone.querySelector('h1, .wx, .bub p'); if (spot && !o.script) { if (!spot.matches('a,input')) spot.tabIndex = -1; spot.focus({preventScroll:true}); }
+  if (!all && !o.step && innerWidth <= 860) document.querySelector('.bench').scrollIntoView();
   if (o.launch || o.cut || Ink.still) return;
   // the old answer panel runs down behind the new question; the pressed button sinks after it. Nothing here takes touches
   if (tone && !phone.querySelector('.res')) { const g = document.createElement('div'); g.className = 'ghost'; g.setAttribute('aria-hidden', 'true'); g.style.cssText = `top:${tone.top}px;--rb:${tone.css}`; g.innerHTML = tone.wave; phone.prepend(g); const a = move(g, [{transform:'none'}, {transform:'translateY(100%)'}], 320, {easing:'cubic-bezier(.5,0,.8,.5)', fill:'forwards'}); a.finished.then(() => g.remove(), () => {}); }
@@ -618,11 +627,33 @@ const labPanel = () => `<aside class="lab"><h2>${T('Motion','Анимации')}
   <p class="meter" aria-live="off"></p></aside>`;
 const meter = () => { const m = document.querySelector('.meter'), s = Ink.stats(), f = v => v.toFixed(2).replace('.', ru ? ',' : '.'); m.textContent = T(`App work per frame, without the graphics chip: ${f(s.avg)} ms on average, 95% under ${f(s.p95)} ms, the longest is ${f(s.max)} ms. The limit for 120 fps is 8 ms. This screen shows ${Math.round(s.fps)} fps.`, `Работа программы на один кадр, без видеочипа: в среднем ${f(s.avg)} мс, 95% кадров быстрее ${f(s.p95)} мс, самый долгий ${f(s.max)} мс. Предел для 120 кадров в секунду — 8 мс. Этот экран показывает ${Math.round(s.fps)} кадров в секунду.`); };
 
+/* ---------- the listening panel: a set of sounds and the scenes to hear it with ---------- */
+const say = () => Sound.speak(document.querySelector('.phone [data-say]').dataset.say);
+const SCENES = [
+  [T('Correct','Верно'), [cut('review-q'), 500, to('review-ok')]],
+  [T('Typo','Опечатка'), [cut('type-filled'), 500, to('type-typo')]],
+  [T('Mistake','Ошибка'), [cut('review-q'), 500, to('review-bad')]],
+  [T('I don’t know','Не знаю'), [cut('review-q'), 500, to('review-idk')]],
+  [T('End of a session','Конец повторения'), [cut('today'), 500, to('today-half')]],
+  [T('All done for today','На сегодня всё'), [cut('today-few', .125), 500, to('today-done')]],
+  [T('Exercise, all correct','Упражнение без ошибок'), [cut('spell-ok'), 900, to('ex-result-all')]],
+  [T('Five answers in a row','Пять ответов подряд'), [cut('review-q'), 400, to('review-ok'), 350, to('recall-q'), 250, to('recall-ok'), 350, to('listen-wait'), 250, to('listen-ok'), 350, to('review-q'), 250, to('review-bad'), 450, to('recall-q'), 250, to('recall-ok')]],
+  [T('Word right after an answer','Слово сразу после ответа'), [cut('review-q'), 500, to('review-ok'), 150, say]],
+  [T('Answer while a word is read','Ответ, пока звучит слово'), [cut('listen-q'), 350, to('listen-ok')]]
+];
+const SETS = [['drops',T('Drops','Капли'),T('Water: drops and bubbles.','Вода: капли и пузыри.')],['notes',T('Notes','Нотки'),T('Soft wooden tones, a quick roll.','Мягкие деревянные тона, короткий перебор.')],['voices',T('Voices','Голоса'),T('The blots answer themselves: “oo-ee!”, “mm”.','Кляксы отвечают сами: «у-и!», «мм».')]];
+let lastScene = 0;
+const soundPanel = () => `<aside class="lab hear"><h2>${T('Sounds','Звуки')}</h2><p>${T('Choose a set and answer the cards on the phone. Or play a scene.','Выберите набор и отвечайте на карточки прямо на телефоне. Или включите сцену.')}</p>
+  <div class="sets" role="group" aria-label="${T('Set of sounds','Набор звуков')}">${SETS.map(([id, n, about], i) => `<button data-set="${id}" aria-pressed="${Sound.set === id}"><b>${i + 1}. ${n}</b><span>${about}</span></button>`).join('')}</div>
+  <div class="cues" role="group" aria-label="${T('Scenes','Сцены')}">${SCENES.map(([n], i) => `<button data-scene="${i}" aria-pressed="false">${n}</button>`).join('')}</div><p class="meter" role="status"></p></aside>`;
+const soundState = () => { const m = document.querySelector('.hear .meter'); if (m) { m.textContent = Sound.on ? '' : T('Sounds are off in the app’s Settings. Choose a set to turn them on.','Звуки выключены в «Настройках» приложения. Выберите набор, и они включатся.'); document.querySelectorAll('[data-set]').forEach(b => b.setAttribute('aria-pressed', Sound.on && b.dataset.set === Sound.set)); } };
+
 Ink.still = less.matches || own(); less.onchange = () => calm(less.matches || own());
 // switching in the middle of a movement: everything goes to its final state at once
 function calm(on) { anims.forEach(a => a.finish()); document.querySelectorAll('.num,.late1').forEach(n => n.style.opacity = ''); Ink.still = on; root.toggleAttribute('data-still', on); const b = document.querySelector('button[data-still]'); if (b) b.setAttribute('aria-pressed', on); tiltButton(); }
 root.toggleAttribute('data-still', Ink.still);
-document.body.innerHTML = `<nav class="viewer" aria-label="${T('Prototype viewer','Просмотр прототипа')}">${viewer()}</nav>` + (all ? `<div class="gal">${LIST.map((s,i)=>`${i&&LIST[i-1].g===s.g?'':`<h2>${s.g}</h2>`}<figure id="${s.id}"><figcaption><a href="${url({view:'',screen:s.id})}">${s.name}</a> <span>${s.id}</span></figcaption>${s.f()}</figure>`).join('')}</div>` : lab ? `<div class="bench">${render()}${labPanel()}</div>` : render());
+document.body.innerHTML = `<nav class="viewer" aria-label="${T('Prototype viewer','Просмотр прототипа')}">${viewer()}</nav>` + (all ? `<div class="gal">${LIST.map((s,i)=>`${i&&LIST[i-1].g===s.g?'':`<h2>${s.g}</h2>`}<figure id="${s.id}"><figcaption><a href="${url({view:'',screen:s.id})}">${s.name}</a> <span>${s.id}</span></figcaption>${s.f()}</figure>`).join('')}</div>` : lab ? `<div class="bench">${render()}${labPanel()}</div>` : `<div class="bench">${render()}${soundPanel()}</div>`);
+soundState();
 bars(document);
 if (all) { Ink.gallery(document); if (q.get('screen')) document.getElementById(one.id).scrollIntoView(); }
 else { // drops flow together when the app starts, not when the viewer panel reloads the page
@@ -654,6 +685,15 @@ document.addEventListener('click', e => {
     return;
   }
   if (e.target.closest('[data-tilt]')) return void (tilt === 'on' ? tiltOff() : tiltOn());
+  const loud = e.target.closest('[data-sounds]'); // turning sounds on plays one at once
+  if (loud) { Sound.on = loud.getAttribute('aria-checked') !== 'true'; loud.setAttribute('aria-checked', Sound.on); Sound.scene(Sound.on ? 'good' : ''); return soundState(); }
+  const voice = e.target.closest('[data-say]'); if (voice && !all) return Sound.speak(voice.dataset.say);
+  const kit = e.target.closest('[data-set]'), scene = e.target.closest('[data-scene]');
+  if (kit || scene) {
+    if (kit) { Sound.set = kit.dataset.set; Sound.on = true; soundState(); } else lastScene = +scene.dataset.scene;
+    document.querySelectorAll('[data-scene]').forEach((b, i) => b.setAttribute('aria-pressed', i === lastScene)); // the marked scene plays again with another set
+    return void script(SCENES[lastScene][1]);
+  }
   const calmer = e.target.closest('[data-calm]');
   if (calmer) { const on = calmer.getAttribute('aria-checked') !== 'true'; calmer.setAttribute('aria-checked', on); sessionStorage.setItem('calm', on ? 1 : ''); return calm(on || less.matches); }
   if (e.target.closest('[data-sysback]')) { // the system Back closes the top layer first, then the screen
