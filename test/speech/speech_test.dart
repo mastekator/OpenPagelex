@@ -14,6 +14,7 @@ import 'package:openpagelex/data/store.dart';
 import 'package:openpagelex/speech/speech.dart';
 
 import '../helpers.dart';
+import 'cut_recording_test.dart' show record, wavOf;
 
 void main() {
   /// The results of [words] said one after another, filled in as they come.
@@ -906,6 +907,181 @@ void main() {
         expect((speech.hasVoice, speech.hasSystemVoice), (true, false));
       },
     );
+
+    group('record again', () {
+      final better = wavOf(record([10, 50, 10], rate: 1000), rate: 1000);
+
+      File file(String word) => folder.listSync().whereType<File>().singleWhere(
+        (f) => f.path.contains('/${idOf(word)}-'),
+      );
+
+      /// The voice is on, and there is a recording of "aba".
+      Future<(FakePhoneVoice, Speech)> recorded(WidgetTester t) async {
+        final (phone, speech) = await on(t);
+        await hear(t, phone, speech, 'aba');
+        sent.clear();
+        return (phone, speech);
+      }
+
+      testWidgets('the old one plays until the new one is there', (t) async {
+        final (phone, speech) = await recorded(t);
+        final answer = Completer<http.Response>();
+        respond = (_) => answer.future;
+        final id = idOf('aba');
+        final result = speech.recordAgain(id, 'aba');
+        // A second tap and a panel that is opened again.
+        expect(speech.recordAgain(id, 'aba'), same(result));
+        expect(speech.recordingAgain(id, 'aba'), same(result));
+        await t.pump();
+        expect(sent, hasLength(1));
+
+        final played = phone.played.length;
+        sayWord(speech, 'aba');
+        await t.pump();
+        expect(phone.played, hasLength(played + 1));
+        expect(phone.played.last.readAsBytesSync(), testWav());
+        await phone.finished('spoken');
+
+        answer.complete(voiceAnswer(better));
+        expect(await result, isNull);
+        expect(file('aba').readAsBytesSync(), better);
+        expect(speech.recordingAgain(id, 'aba'), isNull);
+        expect(sent, hasLength(1));
+      });
+
+      for (final (name, handler, reason)
+          in <(String, MockClientHandler, SpeechResult)>[
+            (
+              'no network',
+              (_) => throw http.ClientException('no network'),
+              SpeechResult.noNetwork,
+            ),
+            ('429', (_) async => http.Response('', 429), SpeechResult.limit),
+            (
+              'a wrong key',
+              (_) async => http.Response('', 403),
+              SpeechResult.wrongKey,
+            ),
+            ('504', (_) async => http.Response('', 504), SpeechResult.noAnswer),
+            (
+              'a file that is cut short',
+              (_) async => voiceAnswer(better.sublist(0, better.length - 2)),
+              SpeechResult.noAnswer,
+            ),
+            (
+              'a file without a sound',
+              (_) async => voiceAnswer(wavOf(record([]))),
+              SpeechResult.noAnswer,
+            ),
+            (
+              'a silent file',
+              (_) async => voiceAnswer(wavOf(record([50]))),
+              SpeechResult.noAnswer,
+            ),
+          ]) {
+        testWidgets('$name: the old one stays', (t) async {
+          final (_, speech) = await recorded(t);
+          respond = handler;
+          expect(await speech.recordAgain(idOf('aba'), 'aba'), reason);
+          expect(file('aba').readAsBytesSync(), testWav());
+          expect(speech.cloudFailure?.reason, reason);
+        });
+      }
+
+      testWidgets('no space: the old one stays', (t) async {
+        final (_, speech) = await recorded(t);
+        respond = (_) async => voiceAnswer(better);
+        fillDisk();
+        expect(
+          await speech.recordAgain(idOf('aba'), 'aba'),
+          SpeechResult.noSpace,
+        );
+        IOOverrides.global = null;
+        expect(file('aba').readAsBytesSync(), testWav());
+      });
+
+      testWidgets('does not wait after the limit, unlike other words', (
+        t,
+      ) async {
+        final (phone, speech) = await recorded(t);
+        final id = idOf('aba');
+        respond = (_) async => http.Response('', 429);
+        expect(await speech.recordAgain(id, 'aba'), SpeechResult.limit);
+        await hear(t, phone, speech, 'ebe');
+        expect(sent, hasLength(1));
+        respond = (_) async => voiceAnswer(better);
+        expect(await speech.recordAgain(id, 'aba'), isNull);
+        expect(sent, hasLength(2));
+        expect(speech.cloudFailure, isNull);
+      });
+
+      testWidgets('a rejected key is not sent again', (t) async {
+        final (_, speech) = await recorded(t);
+        respond = (_) async => http.Response('', 403);
+        for (var i = 0; i < 2; i++) {
+          expect(
+            await speech.recordAgain(idOf('aba'), 'aba'),
+            SpeechResult.wrongKey,
+          );
+        }
+        expect(sent, hasLength(1));
+      });
+
+      testWidgets('waits for a request that is on its way', (t) async {
+        final (_, speech) = await on(t);
+        final answer = Completer<http.Response>();
+        respond = (_) => answer.future;
+        sayWord(speech, 'aba');
+        final result = speech.recordAgain(idOf('aba'), 'aba');
+        await t.pump();
+        answer.complete(voiceAnswer());
+        expect(await result, isNull);
+        expect(sent, hasLength(1));
+        speech.stop();
+      });
+
+      testWidgets('a download does not send the word too', (t) async {
+        final (_, speech) = await recorded(t);
+        final answer = Completer<http.Response>();
+        respond = (_) => answer.future;
+        final result = speech.recordAgain(idOf('aba'), 'aba');
+        speech.downloadLesson(store.lessons().single.id);
+        await t.pump();
+        expect(sent, hasLength(1));
+        respond = (_) async => voiceAnswer();
+        answer.complete(voiceAnswer(better));
+        expect(await result, isNull);
+        for (var i = 0; i < 5; i++) {
+          await t.pump();
+        }
+        expect(speech.download!.isRunning, isFalse);
+        expect(sent, hasLength(2));
+        expect(sent.last.body, contains('ebe'));
+        expect(sent.last.body, isNot(contains('aba')));
+        expect(file('aba').readAsBytesSync(), better);
+      });
+
+      testWidgets('a word edited or deleted meanwhile is not saved', (t) async {
+        for (final change in <void Function(int id)>[
+          (id) => store.updateItem(id, const ItemInput('abb')),
+          (id) => store.deleteItem(id),
+        ]) {
+          final (phone, speech) = await on(t);
+          await hear(t, phone, speech, 'ebe');
+          final answer = Completer<http.Response>();
+          respond = (_) => answer.future;
+          final id = idOf('ebe');
+          final result = speech.recordAgain(id, 'ebe');
+          await t.pump();
+          change(id);
+          answer.complete(voiceAnswer(better));
+          await result;
+          expect(folder.listSync().map((f) => f.uri.pathSegments.last), ['on']);
+          store.createLesson('Lesson 2', const [ItemInput('ebe')]);
+          respond = (_) async => voiceAnswer();
+        }
+      });
+    });
   });
 }
 

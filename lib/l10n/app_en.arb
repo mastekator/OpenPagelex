@@ -403,7 +403,7 @@
   "notSentTranslations": "Translations and notes",
   "notSentLesson": "The lesson name",
   "notSentProgress": "Your progress",
-  "sentOnce": "Each word is sent once. Its recording stays on the phone. You can turn this voice off in settings at any time.",
+  "sentOnce": "Recordings stay on the phone. A word that has one is not sent again unless you ask. You can turn this voice off in settings at any time.",
   "googleVoiceNotice": "Google processes the data under its own terms. On the free plan, it may use the data for its own products.",
   "turnOn": "Turn on",
   "orTurnOnGemini": "Or turn on the Google Gemini voice",
@@ -1265,5 +1265,11 @@
       }
     }
   },
-  "sendAndDownload": "Send and download"
+  "sendAndDownload": "Send and download",
+  "recordAgain": "Record again",
+  "recordAgainText": "If Google read it wrong. The new recording replaces the old one right away.",
+  "recordingAgain": "Recording again",
+  "oldRecordingPlays": "The old recording plays until then",
+  "newRecordingReady": "The new recording is ready",
+  "oldRecordingStays": "The old recording is still here."
 }
