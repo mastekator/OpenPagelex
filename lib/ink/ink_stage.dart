@@ -565,6 +565,7 @@ class _BlotState extends State<Blot> {
                       painter: InkPainter(
                         InkBody(widget.who)..settle(widget.pose),
                         colors,
+                        width: widget.width,
                       ),
                     ),
                   ),
@@ -577,12 +578,14 @@ class _BlotState extends State<Blot> {
                         ? InkPainter(
                             _character.body,
                             colors,
+                            width: widget.width,
                             onPaint: _onPaint,
                             repaint: _stage._frame,
                           )
                         : InkPainter(
                             held,
                             colors,
+                            width: widget.width,
                             onPaint: (width) {
                               if (_place._look case final look?) {
                                 held.stand(look, width, _center);

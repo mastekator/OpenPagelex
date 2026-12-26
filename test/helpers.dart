@@ -3,6 +3,7 @@ import 'dart:io';
 import 'dart:math';
 
 import 'package:flutter/cupertino.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
@@ -17,7 +18,11 @@ import 'package:openpagelex/data/backup.dart';
 import 'package:openpagelex/data/draft_photos.dart';
 import 'package:openpagelex/data/languages.dart';
 import 'package:openpagelex/data/store.dart';
+import 'package:openpagelex/ink/ink_body.dart';
+import 'package:openpagelex/ink/ink_painter.dart';
+import 'package:openpagelex/ink/ink_stage.dart';
 import 'package:openpagelex/speech/speech.dart';
+import 'package:openpagelex/theme/theme.dart';
 import 'package:sqlite3/sqlite3.dart';
 
 /// 80 characters with spaces and 40 characters without them.
@@ -585,4 +590,66 @@ Future<void> settlePhotos(WidgetTester t) async {
     await t.pump(const Duration(milliseconds: 50));
   }
   await t.pumpAndSettle();
+}
+
+/// Over the places of [blots] every touch goes to the blot whose color is seen there, and to none
+/// where the background is seen. Returns the points by blot, null for the background.
+Future<Map<Ink?, List<Offset>>> expectTouchesAsSeen(
+  WidgetTester t,
+  Finder blots,
+) async {
+  final colors = AppTheme.of(t.element(blots.first));
+  final owners = {
+    colors.bg: null,
+    for (final who in Ink.values) ...{
+      inkColors(colors, who).body: who,
+      inkColors(colors, who).belly: who,
+    },
+  };
+  final targets = {
+    for (final element in blots.evaluate())
+      t.renderObject(
+        find.descendant(
+          of: find.byElementPredicate((e) => e == element),
+          matching: find.byType(Listener),
+        ),
+      ): (element.widget as Blot).who,
+  };
+  final screen = Offset.zero & t.view.physicalSize / t.view.devicePixelRatio;
+  final area = blots
+      .evaluate()
+      .map((e) => t.getRect(find.byElementPredicate((other) => other == e)))
+      .reduce((a, b) => a.expandToInclude(b))
+      .intersect(screen.deflate(1));
+  final width = t.view.physicalSize.width.toInt();
+  final pixels = (await t.runAsync(() async {
+    // ignore: invalid_use_of_protected_member
+    final layer = t.binding.renderViews.first.layer! as OffsetLayer;
+    final image = await layer.toImage(Offset.zero & t.view.physicalSize);
+    final data = await image.toByteData();
+    image.dispose();
+    return data!;
+  }))!;
+  final seen = <Ink?, List<Offset>>{};
+  for (var y = area.top + 1; y < area.bottom; y += 4) {
+    for (var x = area.left + 1; x < area.right; x += 4) {
+      final pixel = Offset(x, y) * t.view.devicePixelRatio;
+      final index = pixel.dy.floor() * width + pixel.dx.floor();
+      int at(int step) => pixels.getUint32((index + step) * 4);
+      final rgba = at(0);
+      final color = Color((rgba & 0xFF) << 24 | rgba >> 8);
+      // An edge pixel belongs to both sides.
+      final isEdge = [1, -1, width, -width].any((step) => at(step) != rgba);
+      if (isEdge || !owners.containsKey(color)) continue;
+      final hits = HitTestResult();
+      t.binding.hitTestInView(hits, Offset(x, y), t.view.viewId);
+      expect(
+        [for (final hit in hits.path) ?targets[hit.target]],
+        [?owners[color]],
+        reason: 'at $x, $y',
+      );
+      (seen[owners[color]] ??= []).add(Offset(x, y));
+    }
+  }
+  return seen;
 }
