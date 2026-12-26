@@ -72,9 +72,10 @@ class SendPhotosScreen extends StatelessWidget {
       ],
       preview: _Thumbnails(sent),
       waiting: l10n.findingWords(sent.length),
-      waitingText: l10n.findingWordsText,
+      waitingText: l10n.findingWordsText(sent.length),
       noKeyText: l10n.noKeyText,
       limitText: l10n.limitReachedText,
+      sendLessText: sent.length > 1 ? l10n.sendFewerPhotos : null,
       kept: l10n.photosKept,
       hasNotice: true,
       request: (provider, model, cancel) async {

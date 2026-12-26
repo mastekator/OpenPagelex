@@ -378,6 +378,7 @@ void main() {
             (_) async => http.Response('', 403),
             SpeechResult.wrongKey,
           ),
+          ('504', (_) async => http.Response('', 504), SpeechResult.noAnswer),
           (
             'nonsense instead of a sound',
             (_) async => voiceAnswer(List.filled(60, 1)),

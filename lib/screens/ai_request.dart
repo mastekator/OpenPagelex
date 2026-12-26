@@ -26,6 +26,7 @@ enum _Problem {
   offline,
   limit,
   noAnswer,
+  timedOut,
   nothingFound,
 
   /// The answer has come, but it could not be saved.
@@ -45,6 +46,7 @@ class AiRequestScreen<T extends Object> extends StatefulWidget {
     required this.waitingText,
     required this.noKeyText,
     required this.limitText,
+    this.sendLessText,
     this.kept,
     this.hasNotice = false,
     required this.request,
@@ -65,6 +67,9 @@ class AiRequestScreen<T extends Object> extends StatefulWidget {
 
   /// What to do without a key and after the limit of the provider.
   final String noKeyText, limitText;
+
+  /// What to do if the answer took too long and less can be sent from the previous screen.
+  final String? sendLessText;
 
   /// Added to the text of a failure: what is not lost.
   final String? kept;
@@ -189,6 +194,7 @@ class _AiRequestScreenState<T extends Object>
         AiFailure.noNetwork => _Problem.offline,
         AiFailure.limit => _Problem.limit,
         AiFailure.noAnswer => _Problem.noAnswer,
+        AiFailure.timedOut => _Problem.timedOut,
         AiFailure.cancelled => null,
       };
     } finally {
@@ -312,6 +318,10 @@ class _AiRequestScreenState<T extends Object>
       _Problem.offline => (l10n.offline, l10n.offlineText),
       _Problem.limit => (l10n.limitReached, widget.limitText),
       _Problem.noAnswer => (l10n.noAnswer, l10n.noAnswerText),
+      _Problem.timedOut => (
+        l10n.timedOut,
+        widget.sendLessText ?? l10n.timedOutText,
+      ),
       _Problem.nothingFound => (l10n.noWords, l10n.noWordsText),
       _Problem.noSpace => (l10n.noSpace, l10n.noSpaceText),
       _Problem.notSaved => (l10n.wordsNotSaved, null),
@@ -348,8 +358,13 @@ class _AiRequestScreenState<T extends Object>
             button(l10n.retake, () => Navigator.pop(context), icon: 'cam'),
             ...byHand,
           ],
+          _Problem.timedOut when widget.sendLessText != null => [
+            button(l10n.toPhotos, () => Navigator.pop(context)),
+            quiet(l10n.tryAgain, again),
+          ],
           _Problem.offline ||
-          _Problem.noAnswer => [button(l10n.tryAgain, again)],
+          _Problem.noAnswer ||
+          _Problem.timedOut => [button(l10n.tryAgain, again)],
           _Problem.noSpace ||
           _Problem.notSaved => [button(l10n.tryAgain, _save)],
         },

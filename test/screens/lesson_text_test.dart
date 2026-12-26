@@ -641,6 +641,7 @@ void main() {
         ),
         ('401', () => http.Response('', 401), 'The key was not accepted'),
         ('429', () => http.Response('', 429), 'Provider limit reached'),
+        ('504', () => http.Response('', 504), 'The AI ran out of time'),
         (
           'a cut text',
           () => answer('Aba.', cut: true),

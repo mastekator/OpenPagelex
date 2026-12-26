@@ -409,15 +409,102 @@ void main() {
     });
   }
 
-  testWidgets('no answer in two minutes', (t) async {
-    respond = () => Completer<http.Response>().future;
-    await open(t);
+  testWidgets('120 words of 4 photos may take almost 5 minutes', (t) async {
+    final wait = Completer<http.Response>();
+    respond = () => wait.future;
+    await open(t, count: 4);
     await openSend(t);
     await send(t);
-    await t.pump(const Duration(seconds: 120));
+    expect(
+      find.text(
+        'This can take a few minutes. If you leave, the photos stay in the '
+        'draft.',
+      ),
+      findsOneWidget,
+    );
+    await t.pump(const Duration(seconds: 298));
+    expect(find.text('Finding words in 4 photos'), findsOneWidget);
+    wait.complete(answer([for (var i = 0; i < 120; i++) word('aba$i')]));
     await t.pumpAndSettle();
-    expect(find.text('The provider did not answer'), findsOneWidget);
-    expect(screen, [true, false]);
+    expect(find.byType(CheckScreen), findsOneWidget);
+    expect(find.text('120 words'), findsOneWidget);
+    expect(sent, hasLength(1));
+  });
+
+  group('the time is over:', () {
+    testWidgets('several photos, fewer can be sent', (t) async {
+      respond = () => Completer<http.Response>().future;
+      await open(t);
+      await openSend(t);
+      await send(t);
+      await t.pump(const Duration(minutes: 5));
+      await t.pumpAndSettle();
+      expect(find.text('The AI ran out of time'), findsOneWidget);
+      expect(
+        find.text(
+          'Send fewer photos at a time. Your photos are saved in the draft.',
+        ),
+        findsOneWidget,
+      );
+      expect(screen, [true, false]);
+
+      await tapOn(t, find.text('Try again'));
+      expect(find.text('What the AI will get'), findsWidgets);
+      expect(sent, hasLength(1));
+
+      respond = () async => http.Response('', 504);
+      await send(t);
+      await t.pumpAndSettle();
+      await tapOn(t, find.text('Back to photos'));
+      expect(find.byType(PhotosScreen), findsOneWidget);
+      expect(find.byType(SendPhotosScreen), findsNothing);
+      expectPhotosKept();
+      expect(sent, hasLength(2));
+    });
+
+    testWidgets('one photo, there is nothing to send less of', (t) async {
+      final wait = Completer<http.Response>();
+      respond = () => wait.future;
+      await open(t, count: 1);
+      await openSend(t);
+      await send(t);
+      expect(find.textContaining('This can take a minute.'), findsOneWidget);
+      wait.complete(http.Response('', 504));
+      await t.pumpAndSettle();
+      expect(find.text('The AI ran out of time'), findsOneWidget);
+      expect(
+        find.text('Try again later. Your photos are saved in the draft.'),
+        findsOneWidget,
+      );
+      expect(find.text('Back to photos'), findsNothing);
+      expect(find.text('Try again'), findsOneWidget);
+      expectPhotosKept(count: 1);
+    });
+
+    for (final locale in const [Locale('en'), Locale('ru')]) {
+      testWidgets('no overflow at x3.12, $locale', (t) async {
+        final l10n = lookupAppLocalizations(locale);
+        final wait = Completer<http.Response>();
+        respond = () => wait.future;
+        await open(t, count: 4, textScale: 3.12);
+        await openSend(t);
+        await scrollTo(t, find.text('Send'));
+        t.platformDispatcher.localesTestValue = [locale];
+        await t.pumpAndSettle();
+        await t.tap(find.text(l10n.send));
+        await t.pump();
+        await t.pump(const Duration(milliseconds: 400));
+        expect(find.text(l10n.findingWordsText(4)), findsOneWidget);
+        wait.complete(http.Response('', 504));
+        await t.pumpAndSettle();
+        expect(find.text(l10n.timedOut), findsOneWidget);
+        await t.ensureVisible(find.textContaining(l10n.sendFewerPhotos));
+        expect(find.text(l10n.tryAgain).hitTestable(), findsOneWidget);
+        await tapOn(t, find.text(l10n.toPhotos));
+        expect(find.byType(PhotosScreen), findsOneWidget);
+        expect(t.takeException(), isNull);
+      });
+    }
   });
 
   for (final how in ['Close', 'back', 'a swipe']) {
