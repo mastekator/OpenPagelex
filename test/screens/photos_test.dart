@@ -88,6 +88,31 @@ void main() {
     expect(find.bySemanticsLabel('Crop photo 3'), findsOneWidget);
   });
 
+  for (final brightness in Brightness.values) {
+    testWidgets('the spinners are seen, ${brightness.name}', (t) async {
+      setUpDraft(t);
+      await open(t, brightness: brightness);
+      take(1);
+      await tapOn(t, find.bySemanticsLabel('New lesson').first);
+      await scrollTo(t, find.text('Take a photo'));
+      await t.tap(find.text('Take a photo'));
+      for (var i = 0; i < 10; i++) {
+        await t.pump(const Duration(milliseconds: 100));
+      }
+      final c = AppTheme.of(t.element(find.byType(PhotosScreen)));
+      expectSpinnerIsSeen(t, c.surf);
+      await settlePhotos(t);
+
+      await t.tap(find.bySemanticsLabel('Crop photo 1'));
+      for (var i = 0; i < 10; i++) {
+        await t.pump(const Duration(milliseconds: 100));
+      }
+      expect(find.byType(CropScreen), findsOneWidget);
+      expectSpinnerIsSeen(t, c.bgWork);
+      await settlePhotos(t);
+    });
+  }
+
   testWidgets('a draft without its last photo is gone after closing', (
     t,
   ) async {

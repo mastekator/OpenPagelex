@@ -54,10 +54,13 @@ class Backup {
     _delete(_exports);
     _exports.createSync(recursive: true);
     try {
-      final now = _now().toIso8601String();
-      final file = File(
-        '${_exports.path}/OpenPagelex-${now.substring(0, 10)}.openpagelex',
-      );
+      // Never the same twice: iOS loses the older file even if the user chooses "Keep Both".
+      final time = _now()
+          .toIso8601String()
+          .substring(0, 19)
+          .replaceFirst('T', '-')
+          .replaceAll(':', '');
+      final file = File('${_exports.path}/OpenPagelex-$time.openpagelex');
       final exportedAt = _store.exportTo(file);
       if (!await send(file)) return false;
       _store.setSetting(Setting.exportedAt, exportedAt);

@@ -139,7 +139,7 @@ void main() {
     final before = _dump(path);
     expect(before.values, everyElement(isNotEmpty));
     final bytes = await saved();
-    expect(files.name, 'OpenPagelex-2030-01-01.openpagelex');
+    expect(files.name, 'OpenPagelex-2030-01-01-000000.openpagelex');
     expect(_dump(path), before, reason: 'the export changes nothing');
 
     store.createLesson('Lesson 2', const [ItemInput('nova')]);
@@ -162,6 +162,30 @@ void main() {
     // The new database works, with foreign keys.
     store.deleteLesson(store.lessons().single.id);
     expect(_dump(path)['card'], isEmpty);
+  });
+
+  test('every backup has its own name, and the newer one goes last', () async {
+    final names = <String>[];
+    for (final time in [
+      DateTime(2030, 1, 2, 3, 4, 5, 678),
+      DateTime(2030, 1, 2, 3, 4, 6),
+      DateTime(2030, 1, 2, 15, 30, 45),
+    ]) {
+      backup = Backup(
+        Directory('${folder.path}/backup'),
+        store,
+        files: files,
+        now: () => time,
+      );
+      await saved();
+      names.add(files.name!);
+    }
+    expect(names, [
+      'OpenPagelex-2030-01-02-030405.openpagelex',
+      'OpenPagelex-2030-01-02-030406.openpagelex',
+      'OpenPagelex-2030-01-02-153045.openpagelex',
+    ]);
+    expect([...names]..sort(), names);
   });
 
   test('the tip about audio is shown again on another phone', () async {

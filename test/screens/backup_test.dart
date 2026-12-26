@@ -109,6 +109,33 @@ void main() {
     );
   }
 
+  for (final brightness in Brightness.values) {
+    testWidgets('the spinner is seen, ${brightness.name}', (t) async {
+      files.toOpen = made();
+      await open(t, brightness: brightness);
+      await scrollTo(t, find.text('Restore from a file'));
+      await t.tap(find.text('Restore from a file'));
+      await t.pump();
+      await t.pump(const Duration(milliseconds: 300));
+      final c = AppTheme.of(t.element(find.byType(CupertinoActivityIndicator)));
+      expectSpinnerIsSeen(t, c.surf, radius: Sizes.spinner);
+      expect(
+        find.ancestor(
+          of: find.byType(CupertinoActivityIndicator),
+          matching: find.byWidgetPredicate(
+            (w) => switch (w) {
+              DecoratedBox(:final BoxDecoration decoration) =>
+                decoration.color == c.surf,
+              _ => false,
+            },
+          ),
+        ),
+        findsOneWidget,
+      );
+      await settle(t);
+    });
+  }
+
   group('saving', () {
     for (final button in ['Save to files', 'Share']) {
       testWidgets('"$button" shows the new date', (t) async {
