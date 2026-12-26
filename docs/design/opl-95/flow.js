@@ -6,7 +6,7 @@ const Flow = (() => {
   /* ---------- numbers for development ---------- */
   // Waiting tube. h: height, pt. fill: how full. period: there and back, seconds. push: how strongly the tube is tilted to each side in turn.
   // drag: friction of the ink, higher is thicker. film: how much harder it is to leave the wall, this makes the thin tail. smooth: how much neighbours pull each other along, pt2/s, no ripples
-  const WAIT = {calm:{h:12, fill:.42, period:4.4, push:3.4, drag:3.8, film:.09, smooth:1500}, thick:{h:20, fill:.42, period:3.4, push:3.6, drag:3.5, film:.09, smooth:2500}, wide:{h:28, fill:.4, period:2.8, push:4, drag:3.2, film:.09, smooth:3500}};
+  const WAIT = {h:20, fill:.42, period:3.4, push:3.6, drag:3.5, film:.09, smooth:2500};
   // the shape of the waiting ink: under `from` of the height there is only a film, from `full` on it touches the top
   const LUMP = {from:.26, full:1.1};
   // front: the edge of a filling tube. reach: how far it stretches, share of its speed. swell: the portion of new ink that runs through the tube, pt; pace: pt per second. most: the farthest the edge stretches, share of the height
@@ -28,13 +28,13 @@ const Flow = (() => {
   /* ---------- the waiting tube: a row of columns, ink runs between them, nothing is lost ---------- */
   class Slosh {
     constructor(el) {
-      const o = this.o = WAIT[el.dataset.wait]; this.el = el; el.style.height = o.h + 'px'; this.w = el.offsetWidth; const n = this.n = clamp(Math.round(this.w / 7), 24, 72); this.dx = this.w / n; this.cv = canvas(el, this.w, o.h, 0);
+      const o = this.o = WAIT; this.el = el; el.style.height = o.h + 'px'; this.w = el.offsetWidth; const n = this.n = clamp(Math.round(this.w / 7), 24, 72); this.dx = this.w / n; this.cv = canvas(el, this.w, o.h, 0);
       this.h = new Float64Array(n).fill(o.h * o.fill); this.u = new Float64Array(n + 1); this.q = new Float64Array(n + 1); this.t = 0; this.live = 1; this.recolor();
     }
     recolor() { this.ink = color(this.el, 'link'); this.gloss = color(this.el, 'gloss'); }
     step(dt) {
       const {h, u, q, n, dx, o, w} = this, H = o.h, mean = H * o.fill, wave = 2 * w / o.period, g = wave * wave / mean; this.t += dt;
-      const a = (o.push * Math.sin(this.t / o.period * TAU) + (Flow.tilt ? 1.6 * Ink.aim : 0)) * g * 2 * mean / w, p = i => h[i] + 6 * Math.max(0, h[i] - H * .97);
+      const a = o.push * Math.sin(this.t / o.period * TAU) * g * 2 * mean / w, p = i => h[i] + 6 * Math.max(0, h[i] - H * .97);
       let left = p(0); for (let i = 1; i < n; i++) { const right = p(i), low = Math.max(.6, Math.min(h[i - 1], h[i])), k = u[i]; this.q[i] = k + (a - g * (right - left) / dx - o.drag * (1 + o.film * (mean / low) ** 2) * k - k * (k > 0 ? k - u[i - 1] : u[i + 1] - k) / dx + o.smooth * (u[i + 1] + u[i - 1] - 2 * k) / dx / dx) * dt; left = right; }
       for (let i = 1; i < n; i++) u[i] = clamp(q[i], -dx / dt * .4, dx / dt * .4);
       for (let i = 1; i < n; i++) q[i] = u[i] * h[u[i] > 0 ? i - 1 : i]; q[0] = q[n] = 0;
@@ -176,7 +176,7 @@ const Flow = (() => {
   };
   document.addEventListener('visibilitychange', wake);
   return {
-    WAIT, LUMP, FILL, RING, DROP, SPILL, SHEET, sim:Slosh, wake, tilt:false,
+    WAIT, LUMP, FILL, RING, DROP, SPILL, SHEET, sim:Slosh, wake,
     get on() { return on; }, set on(v) { on = v; },
     touch(x, y) { at = {x, y}; }, // where the finger was last
     recolor() { items.forEach(i => { i.recolor(); i.paint(); }); },

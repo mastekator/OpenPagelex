@@ -230,7 +230,7 @@ const Ink = (() => {
     for (const b of shown) { const busy = !still && b.busy; if (busy || b.hot || (!still && now - b.drawn >= 1000 / IDLE.fps - 2)) { b.paint(); b.drawn = now; b.hot = 0; worked = 1; } }
     if (skin) { for (let i = 0; i < n; i++) skin.step(STEP); skin.paint(); worked = 1; if (!skin.busy) { skin.end(); skin = null; } }
     if (worked) { cost.push(performance.now() - t0); if (cost.length > 240) cost.shift(); }
-    if ((shown.length && !still) || skin || (held && Ink.listens && !still)) raf = requestAnimationFrame(tick); else last = 0;
+    if ((shown.length && !still) || skin) raf = requestAnimationFrame(tick); else last = 0;
   };
   addEventListener('resize', () => { live.forEach(b => { if (b.slot.offsetWidth !== b.px) { b.mount(b.slot); b.hot = 1; } room(b, b.slot.closest('.phone')); }); wake(); });
   document.addEventListener('visibilitychange', () => { if (document.hidden) { cancelAnimationFrame(raf); raf = 0; } else wake(); }); // stops in the background, goes on from the same shape
@@ -247,10 +247,10 @@ const Ink = (() => {
   const rectIn = (el, box) => { const a = el.getBoundingClientRect(), b = box.getBoundingClientRect(); return {x:a.left - b.left + a.width / 2, y:a.top - b.top + a.height / 2}; };
 
   return {
-    SPRING, IDLE, TILT, POSE, day, listens:false,
+    SPRING, IDLE, TILT, POSE, day,
     // how the phone is held, degrees as in DeviceOrientationEvent: beta 0 flat, 90 upright; gamma to the right. The first sample is the zero
-    hold(beta, gamma) { if (still || beta == null) return; const b = beta * Math.PI / 180, g = gamma * Math.PI / 180; held = [Math.cos(b) * Math.sin(g), Math.sin(b), -Math.cos(b) * Math.cos(g)]; if (!zero) { zero = [...held]; grav = [...held]; anchor = [...held]; calmFor = 0; } if (Ink.listens) wake(); },
-    get held() { return !!held; }, get aim() { return aimX; }, letGo() { held = zero = null; },
+    hold(beta, gamma) { if (still || beta == null) return; const b = beta * Math.PI / 180, g = gamma * Math.PI / 180; held = [Math.cos(b) * Math.sin(g), Math.sin(b), -Math.cos(b) * Math.cos(g)]; if (!zero) { zero = [...held]; grav = [...held]; anchor = [...held]; calmFor = 0; } },
+    get held() { return !!held; }, letGo() { held = zero = null; },
     get rate() { return rate; }, set rate(v) { rate = v; },
     get still() { return still; }, set still(v) { still = v; live.forEach(b => { b.size = 1; b.set(poseOf(b.slot)); b.satellites(joyful(b.slot)); b.settle(); b.level(); }); held = zero = null; wake(); },
     stats() { const s = [...cost].sort((a, b) => a - b), g = [...gaps].sort((a, b) => a - b), at = (l, q) => l.length ? l[Math.min(l.length - 1, Math.floor(l.length * q))] : 0; return {avg:s.reduce((a, b) => a + b, 0) / (s.length || 1), p95:at(s, .95), max:at(s, 1), fps:g.length ? 1000 / at(g, .5) : 0}; },

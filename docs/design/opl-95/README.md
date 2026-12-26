@@ -1,6 +1,6 @@
 # OPL-95: fluid controls, the interface is made of the same ink as the blots
 
-A continuation of the OPL-92 prototype. The page opens with the waiting bar of today beside three kinds of ink. Tap one to choose it for the screens.
+A continuation of the OPL-92 prototype. The page opens with the waiting bar on its screen. The owner approved it on 2026-12-26: the thick bar, no tilt, all five parts of the table.
 The panel beside the phone plays every control once; "Before / After" switches the whole prototype between the app of today and the ink.
 "Table" in the viewer panel lists every kind of element: what flows, what already flows, what stays still and why, and the order of work.
 
@@ -29,13 +29,11 @@ Flutter: `CustomPainter`, one `Ticker` per control that stops when the control c
 | `Rise` | panel from below | The panel is a spring, its upper edge is pushed by the end of the braking: up to 6 pt, then flat |
 | `Skin` in `ink.js` | big buttons and answer options | The edge that gives way under the finger, as on Today. Now also with an outline and with any bottom |
 
-The waiting bar has three sets of numbers in `WAIT`: `calm`, `thick` (recommended), `wide`. The bar gets taller: 12, 20 or 28 pt.
+The numbers of the waiting bar are in `WAIT`. The bar is 20 pt high, it was 12.
 
 The progress of a session changes its meaning a little: question 6 of 24 opens with 5 parts full, the sixth arrives after the answer. The first question shows one drop.
 
-Tilt for the waiting bar is an extra idea, off by default: the button "Tilt moves the ink".
-
-Cost in Chrome on a Mac: 0.05 to 0.25 ms a frame on average (the largest: three waiting bars at once), 95% up to 0.3 ms, the longest 1.2 ms. The limit for 120 fps is 8 ms. Not measured on an iPhone.
+Cost in Chrome on a Mac: 0.05 to 0.25 ms a frame on average, 95% up to 0.3 ms, the longest 1.2 ms. The limit for 120 fps is 8 ms. Not measured on an iPhone.
 
 ## Files
 

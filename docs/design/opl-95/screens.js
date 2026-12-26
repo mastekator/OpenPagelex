@@ -63,23 +63,12 @@ const PROV = 'Google Gemini', REC = ['gemini-helium','gemini-3.8-flash'], VREC =
 // a model picked in the prototype stays picked while the tab is open; galleries always show the defaults
 const picked = (k, d) => !q.get('view') && sessionStorage.getItem(k) || d;
 let MODEL = picked('m', REC[0]), VMODEL = picked('vm', VREC[0]);
-// the waiting tube. variant: a key of Flow.WAIT; 'now' is the bar the app has today
-const VAR = () => sessionStorage.getItem('wait') || 'thick';
-const waitBar = (label, c = '', v = Flow.on ? VAR() : 'now') => `<div class="bar ${c}" role="progressbar" aria-label="${label}"${v === 'now' ? ' data-old' : ` data-wait="${v}"`}><i class="wait"></i></div>`;
+// the waiting tube. old: the bar the app has today, for "Before"
+const waitBar = (label, c = '') => `<div class="bar ${c}" role="progressbar" aria-label="${label}"${Flow.on ? ' data-wait' : ' data-old'}><i class="wait"></i></div>`;
 const cancel = to => nb(T('Cancel','Отмена'), to);
 const less = matchMedia('(prefers-reduced-motion:reduce)');
 const S = [];
 const add = (g, id, name, f) => S.push({g, id, name, f});
-
-/* ---------- OPL-95: the waiting tube, three kinds of ink beside the bar of today. Only for choosing, not a screen of the app ---------- */
-const FL = T('Fluid controls','Текучие элементы');
-const KINDS = [['now',T('Now','Сейчас'),T('A solid piece runs back and forth.','Твёрдая плашка ездит туда-сюда.')],
-  ['calm',T('A. Calm','А. Спокойная'),T('As thin as now, flows slowly.','Тонкая, как сейчас, течёт медленно.')],
-  ['thick',T('B. Thick','Б. Густая'),T('Our pick: you see the ink climb the wall and leave a trail.','Наш совет: видно, как чернила поднимаются у стенки и оставляют след.')],
-  ['wide',T('C. Sweeping','В. Размашистая'),T('Tall and fast. Fun, but it distracts.','Высокая и быстрая. Веселее, но отвлекает.')]];
-add(FL,'bars','Waiting bar: today and three kinds of ink', () => page({work:1, large:T('Waiting bar','Полоса ожидания'),
-  body:`<p class="sub end2">${T('The colour is new too: blue, like the main blot.','Цвет тоже новый: синий, как главная клякса.')}</p><div role="radiogroup" aria-label="${T('Waiting bar','Полоса ожидания')}">${KINDS.map(([v, n, d]) => `<button class="grp kind" role="radio" data-kind="${v}" aria-checked="${v === (Flow.on ? VAR() : 'now')}"><span class="kh"><span class="hl">${n}</span>${I('ok','ti')}</span><span class="sub">${d}</span><span class="kb">${waitBar(n, '', v)}</span></button>`).join('')}</div>`,
-  foot:B('p',T('See it on the screen','Показать на экране'),'reading')}));
 
 /* ---------- First run ---------- */
 const langs = [['Bahasa Indonesia','id'],['Deutsch','de'],['English','en'],['Español','es'],['Français','fr'],['ქართული','ka'],['日本語','ja'],['العربية','ar'],['Türkçe','tr']];
@@ -587,14 +576,13 @@ root.lang = ru ? 'ru' : 'en';
 root.style.fontSize = 17 * (+q.get('scale') || 1) + 'px';
 if (q.get('w')) root.dataset.w = q.get('w');
 const fresh = q.get('view') === 'new', all = fresh || q.get('view') === 'all', lab = q.get('view') === 'motion', tab95 = q.get('view') === 'table';
-const find = () => S.find(s => s.id === q.get('screen')) || S.find(s => s.id === 'bars');
+const find = () => S.find(s => s.id === q.get('screen')) || S.find(s => s.id === 'reading');
 let one = find();
 const url = o => { const n = new URLSearchParams(q); n.delete('typed'); for (const k in o) o[k] ? n.set(k, o[k]) : n.delete(k); return '?' + n; };
 const pick = (label, key, opts) => `<div role="group" aria-label="${label}">${opts.map(([v, t]) => `<a href="${url({[key]:v})}" data-key="${key}" data-v="${v}"${(q.get(key) || '') === v ? ' aria-current="true"' : ''}>${t}</a>`).join('')}</div>`;
 // every control that flows: a button opens its screen and plays it once, then the phone is free to press. [button, what to do by hand, screen, script]
 const DEMOS = [
-  [T('Compare the bars','Сравнить полосы'), T('Four bars side by side. Tap one to choose it.','Четыре полосы рядом. Коснитесь, чтобы выбрать.'), 'bars'],
-  [T('Finding words','Ищем слова'), T('The chosen bar in its place.','Выбранная полоса на своём месте.'), 'reading'],
+  [T('Finding words','Ищем слова'), T('Ink runs from wall to wall while we wait. Compare with “Before”.','Чернила ходят от стенки к стенке, пока мы ждём. Сравните с «Было».'), 'reading'],
   [T('Writing a text','Пишем текст'), T('The same bar beside the blots.','Та же полоса рядом с кляксами.'), 'text-writing'],
   [T('Waiting for the voice','Ждём голос'), T('A drop runs round the ring.','Капля бежит по кольцу.'), 'listen-wait'],
   [T('Voice in the question','Голос в вопросе'), T('The same ring, small.','То же кольцо, маленькое.'), 'review-wait'],
@@ -608,14 +596,14 @@ const DEMOS = [
   [T('Panel from below','Панель снизу'), T('Close the panel and open it again with the three dots.','Закройте панель и откройте снова тремя точками.'), 'lesson', () => [600, to('lesson-menu')]],
   [T('Length of a text','Длина текста'), T('Tap the cards in turn.','Нажимайте на карточки по очереди.'), 'text-new', () => [800, pickOpt(1), 1300, pickOpt(0)]]
 ];
-const PACKS = {0:T('Waiting and progress','Ожидание и ход'), 6:T('Answers and buttons','Ответы и кнопки'), 9:T('From place to place','Переходы'), 12:T('Small things','Мелочи')};
+const PACKS = {0:T('Waiting and progress','Ожидание и ход'), 5:T('Answers and buttons','Ответы и кнопки'), 8:T('From place to place','Переходы'), 11:T('Small things','Мелочи')};
 let demoAt = -1;
 const spotSwitch = () => document.querySelector('.phone [data-calm]').scrollIntoView({block:'center'});
 const flick = () => { const b = document.querySelector('.phone [data-calm]'); b.setAttribute('aria-checked', b.getAttribute('aria-checked') !== 'true'); Flow.wake(); };
 const choose = b => { const was = b.parentElement.querySelector('.sel'); if (was === b) return; was.classList.remove('sel'); was.setAttribute('aria-checked', false); const tick = was.querySelector('.ti'); tick.classList.add('ti'); b.append(tick); b.classList.add('sel'); b.setAttribute('aria-checked', true); b.classList.toggle('ink0', Flow.on); Flow.spill(b); };
 const pickOpt = i => () => { const b = document.querySelectorAll('.phone [data-opt]')[i], r = b.getBoundingClientRect(); Flow.touch(r.left + r.width * .3, r.top + r.height / 2); choose(b); };
-const statesPanel = () => `<aside class="lab states"><h2>${T('What to look at','Что посмотреть')}</h2><p>${T('Start with the bars, choose one, then go down the list. A button plays the control once, then press on the phone yourself.','Начните с полос, выберите одну и идите по списку. Кнопка показывает элемент один раз, дальше нажимайте на телефоне сами.')}</p>
-  <div class="opts2"><div role="group" aria-label="${T('Before and after','Было и стало')}"><button data-flow="" aria-pressed="${!Flow.on}">${T('Before','Было')}</button><button data-flow="1" aria-pressed="${Flow.on}">${T('After','Стало')}</button></div><button data-slow aria-pressed="false">${T('4× slower','В 4 раза медленнее')}</button><button data-still aria-pressed="${Ink.still}">${T('Reduce Motion','Уменьшить движение')}</button><button data-lean aria-pressed="false">${T('Tilt moves the ink (an extra idea)','Наклон двигает чернила (отдельная идея)')}</button></div>
+const statesPanel = () => `<aside class="lab states"><h2>${T('What to look at','Что посмотреть')}</h2><p>${T('Go down the list. A button plays the control once, then press on the phone yourself.','Идите по списку сверху вниз. Кнопка показывает элемент один раз, дальше нажимайте на телефоне сами.')}</p>
+  <div class="opts2"><div role="group" aria-label="${T('Before and after','Было и стало')}"><button data-flow="" aria-pressed="${!Flow.on}">${T('Before','Было')}</button><button data-flow="1" aria-pressed="${Flow.on}">${T('After','Стало')}</button></div><button data-slow aria-pressed="false">${T('4× slower','В 4 раза медленнее')}</button><button data-still aria-pressed="${Ink.still}">${T('Reduce Motion','Уменьшить движение')}</button></div>
   <div class="cues" role="group" aria-label="${T('Controls','Элементы')}">${DEMOS.map(([n], i) => `${PACKS[i] ? `<h3>${PACKS[i]}</h3>` : ''}<button data-demo="${i}" aria-pressed="${one.id === DEMOS[i][2] && !i}">${n}</button>`).join('')}</div><p class="tip" role="status"></p><p><a href="${url({view:'table'})}">${T('Table: what flows and what does not','Таблица: что течёт, а что не трогаем')}</a></p></aside>`;
 const NEW = [...new Set(DEMOS.map(d => d[2]).concat('review-ok','review-bad','dl-run','lesson-texts','lesson-menu','re-wait','send','type-ok'))];
 const LIST = fresh ? S.filter(s => NEW.includes(s.id)) : S;
@@ -754,8 +742,6 @@ Ink.still = less.matches || own(); less.onchange = () => calm(less.matches || ow
 // switching in the middle of a movement: everything goes to its final state at once
 // the page has to read it before a screen is drawn, so the choice lives in the tab
 const setFlow = v => { Flow.on = v; sessionStorage.setItem('flow', v ? 1 : ''); document.querySelectorAll('[data-flow]').forEach(b => b.setAttribute('aria-pressed', !!b.dataset.flow === v)); };
-// an extra idea, off by default: the ink of the waiting tube listens to the tilt
-const lean95 = async b => { const v = !Flow.tilt; if (v) await tiltOn(); else tiltOff(); Flow.tilt = Ink.listens = v && tilt === 'on'; b.setAttribute('aria-pressed', Flow.tilt); if (Flow.tilt && !document.querySelector('.phone [data-wait]')) nav({screen:'reading'}); };
 function calm(on) { anims.forEach(a => a.finish()); document.querySelectorAll('.num,.late1').forEach(n => n.style.opacity = ''); Ink.still = on; root.toggleAttribute('data-still', on); Flow.wake(); const b = document.querySelector('button[data-still]'); if (b) b.setAttribute('aria-pressed', on); tiltButton(); }
 root.toggleAttribute('data-still', Ink.still);
 document.body.innerHTML = `<nav class="viewer" aria-label="${T('Prototype viewer','Просмотр прототипа')}">${viewer()}</nav>` + (all ? `<div class="gal">${LIST.map((s,i)=>`${i&&LIST[i-1].g===s.g?'':`<h2>${s.g}</h2>`}<figure id="${s.id}"><figcaption><a href="${url({view:'',screen:s.id})}">${s.name}</a> <span>${s.id}</span></figcaption>${s.f()}</figure>`).join('')}</div>` : tab95 ? '<main class="page95"></main>' : lab ? `<div class="bench">${render()}${labPanel()}</div>` : `<div class="bench">${render()}${statesPanel()}</div>`);
@@ -805,8 +791,6 @@ document.addEventListener('click', e => {
   const tone = e.target.closest('[data-tone]'); // the choice is heard at once, the chosen one too
   if (tone) { document.querySelectorAll('.ink0').forEach(x => x.classList.remove('ink0')); if (Flow.on && tone.getAttribute('aria-checked') !== 'true') tone.classList.add('ink0'); Sound.set = tone.dataset.tone; Sound.scene('good'); return soundState(); }
   const card95 = e.target.closest('[data-opt]'); if (card95) return choose(card95);
-  const kind = e.target.closest('[data-kind]');
-  if (kind) { if (kind.dataset.kind !== 'now') sessionStorage.setItem('wait', kind.dataset.kind); setFlow(kind.dataset.kind !== 'now'); return void kind.parentElement.querySelectorAll('[data-kind]').forEach(b => b.setAttribute('aria-checked', b === kind)); }
   const voice = e.target.closest('[data-say]'); if (voice && !all) return Sound.speak(voice.dataset.say);
   const calmer = e.target.closest('[data-calm]');
   if (calmer) { const on = calmer.getAttribute('aria-checked') !== 'true'; calmer.setAttribute('aria-checked', on); sessionStorage.setItem('calm', on ? 1 : ''); return calm(on || less.matches); }
@@ -821,7 +805,6 @@ document.addEventListener('click', e => {
     if (l.dataset.demo) { const [, , screen, play] = DEMOS[demoAt = +l.dataset.demo]; job = null; have = 7; shown = 1; if (innerWidth <= 860) document.querySelector('.bench').scrollIntoView(); return void script([() => nav({screen}, {cut:1}), ...(play ? play() : [])]); }
     if (l.dataset.flow != null) { setFlow(!!l.dataset.flow); return show({script:1, cut:1}); }
     if (l.matches('[data-slow]')) { Ink.rate = Ink.rate === 1 ? .25 : 1; anims.forEach(a => a.playbackRate = Ink.rate); return l.setAttribute('aria-pressed', Ink.rate !== 1); }
-    if (l.matches('[data-lean]')) return void lean95(l);
     ++run; return calm(!Ink.still);
   }
   const c = e.target.closest('[data-check]');
