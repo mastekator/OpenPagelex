@@ -465,6 +465,9 @@ void main() {
 
     expect(ratio(), .75);
     await tap(t, find.bySemanticsLabel('Crop photo 1'));
+    // The edge belongs to the corners.
+    await swipeBack(t);
+    expect(find.byType(CropScreen), findsOneWidget);
     final corners = [
       for (final label in ['Bottom right corner', 'Top right corner'])
         t.getCenter(find.bySemanticsLabel(label)),
@@ -475,6 +478,10 @@ void main() {
     );
     await tap(t, find.text('Done'));
     expect(ratio(), moreOrLessEquals(1.5, epsilon: .05));
+
+    await swipeBack(t);
+    expect(find.byType(PhotosScreen), findsNothing);
+    expect(store.drafts(), hasLength(1));
   });
 
   for (final brightness in Brightness.values) {

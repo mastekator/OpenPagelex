@@ -180,7 +180,7 @@ void main() {
     expect(find.byType(SpeakButton).hitTestable(), findsNWidgets(2));
     expect(saved(), before);
 
-    await tapOn(t, find.text('Finish'));
+    await swipeBack(t);
     expect(result, findsNothing);
     expect(choice, findsNothing);
     expect(lessonScreen, findsOneWidget);
@@ -546,6 +546,7 @@ void main() {
     for (final back in <Future<void> Function()>[
       () => t.tap(find.bySemanticsLabel('Exercises').hitTestable()),
       () => t.binding.handlePopRoute(),
+      () => swipeBack(t),
     ]) {
       await back();
       await t.pumpAndSettle();

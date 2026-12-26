@@ -373,10 +373,28 @@ void main() {
 
     await openDraft(t);
     expect(find.text('Lesson 4'), findsOneWidget);
-    await back(t);
+    await swipeBack(t);
+    expect(find.text('Keep the list for later?'), findsOneWidget);
+    // Not over the question.
+    await swipeBack(t);
+    expect(find.text('Keep the list for later?'), findsOneWidget);
+    await tapInPanel(t, 'Keep checking');
+    expect(find.text('Lesson 4'), findsOneWidget);
+    expect(savedTerms(), ['aba', 'ebe']);
+
+    await swipeBack(t);
     await tapInPanel(t, 'Delete draft');
     expect(store.drafts(), isEmpty);
     expect(find.text('No lessons yet'), findsOneWidget);
+  });
+
+  testWidgets('the list scrolls from the left edge too', (t) async {
+    await open(t, [for (var i = 0; i < 20; i++) found('word $i')]);
+    final before = t.getTopLeft(find.text('word 0')).dy;
+    await t.dragFrom(const Offset(5, 400), const Offset(0, -100));
+    await t.pumpAndSettle();
+    expect(t.getTopLeft(find.text('word 0')).dy, lessThan(before - 50));
+    expect(find.text('Keep the list for later?'), findsNothing);
   });
 
   testWidgets('the edits are there after the phone has closed the app', (

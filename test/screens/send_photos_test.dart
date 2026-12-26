@@ -420,14 +420,18 @@ void main() {
     expect(screen, [true, false]);
   });
 
-  for (final how in ['Close', 'back']) {
+  for (final how in ['Close', 'back', 'a swipe']) {
     testWidgets('$how after a failure leads to the lessons', (t) async {
       respond = () async => http.Response('', 500);
       await open(t);
       await openSend(t);
       await send(t);
       await t.pumpAndSettle();
-      how == 'back' ? await back(t) : await tapOn(t, find.text(how));
+      await switch (how) {
+        'back' => back(t),
+        'a swipe' => swipeBack(t),
+        _ => tapOn(t, find.text(how)),
+      };
       expect(find.byType(PhotosScreen), findsNothing);
       expect(find.text('2 photos, not sent yet'), findsOneWidget);
     });

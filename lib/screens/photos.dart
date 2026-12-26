@@ -262,6 +262,7 @@ class _PhotosScreenState extends State<PhotosScreen> {
       // Without the swipe from the edge: it is where the left corners are.
       AppPageRoute<Rect>(
         fullscreenDialog: true,
+        hasEdgeSwipe: false,
         builder: (_) => CropScreen(photo),
       ),
     );
