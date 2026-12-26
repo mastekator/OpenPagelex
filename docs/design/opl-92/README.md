@@ -9,10 +9,10 @@ One card (`AppCard`) between the two buttons and the Words / Texts switch. It ch
 
 | State | Screen | The card |
 |---|---|---|
-| Some words have no recording | `dl` | "Download audio", "7 of 120 words recorded". The whole card is a button |
+| Some words have no recording | `dl` | "Download audio", "To study offline. 7 of 120 ready". The whole card is a button |
 | Another lesson is downloading | `dl-other` | says which one and how far, a tap opens that lesson |
-| In progress | `dl-run` | bar, "42 of 120", Cancel |
-| The minute after the limit per minute | `dl-wait` | the same card, a countdown instead of the hint |
+| In progress | `dl-run` | the amber blot, bar, "42 of 120", Cancel |
+| The minute after the limit per minute | `dl-wait` | the same card, the same height, a countdown |
 | Stopped | `dl-stop-*` | the reason as a title, "42 of 120", what to do, Continue. Key and model: Open voice settings first, Continue under it |
 | Some words failed | `dl-part` | names up to three words, then "and 4 more"; Download the rest |
 | Everything is recorded | `dl-done`, then `dl-gone` | the amber blot is glad once; closed or after a restart there is no card |
@@ -24,14 +24,14 @@ Rules:
    change. One word: the word itself instead of the number. The buttons come after the text and scroll with it.
 3. Size: 50 KB a word. Under 1 MB in KB, from 1 MB rounded to whole megabytes.
 4. The bar: a solid part is what is saved, the pale part is the batch that is being asked for now (up to 15 words, or one word). It breathes while a
-   request is on its way and stands still during the minute of waiting. A batch may take two minutes: this is the sign that nothing hangs.
+   request is on its way and stands still during the minute of waiting, when the blot and the countdown stay alive. A batch may take two minutes: this is the sign that nothing hangs.
 5. Cancel asks nothing and shows `dl` at once. An answer already on its way is saved, the number grows by itself.
 6. Gemini turned off or its key deleted: no card at all. An empty lesson: no card.
-7. The last line (batches matched, words in batches, one at a time) is shown in the result and after a stop, only for the last download,
+7. The last line (words in batches, how many batches worked, words one at a time) is shown in the result and after a stop, only for the last download,
    until the app restarts. Nothing arrived: no line. No batch was tried: only the words one at a time.
 8. VoiceOver and TalkBack: the card is one group. Announced politely: the start, the minute of waiting, the reason of a stop, the result. The number and
    the countdown are never announced by themselves, they are read when the card gets focus. The start and the wait are announced without the countdown:
-   "Google asked us to wait, about a minute".
+   "Waiting for Google, about a minute".
 
 ## Record again
 

@@ -199,12 +199,11 @@ ol{padding-inline-start:1.3em}ol li{margin-top:var(--s2)}
 @keyframes now{50%{opacity:.12}}
 .dl .sub b{color:var(--ink);font-weight:600;font-variant-numeric:tabular-nums}
 .dl .btn{min-height:48px;font:var(--headline);font-size:var(--dr);padding-block:var(--s2)}.dl .btn.s{background:none;color:var(--link);box-shadow:inset 0 0 0 1.5px var(--line)}.dl .btn+.btn{margin-top:calc(-1*var(--s1))}
-.dl.done{flex-direction:row;align-items:flex-start}.dl.done>.ib{margin:-10px -12px 0 0}.dl.done .foot{margin-top:var(--s1)}
-.cheer{width:60px;flex:none;margin:4px 4px 0 2px}
+.dl.done,.dl.live{flex-direction:row;align-items:flex-start}.dl.live{gap:var(--s3)}.dl.live>.g{display:flex;flex-direction:column;gap:var(--s2)}.dl.live .sub{min-height:3lh}.dl.done>.ib{margin:-10px -12px 0 0}.dl.done .foot{margin-top:var(--s1)}
+.cheer{width:52px;flex:none;margin:6px 10px 0 4px}.live .cheer{margin-right:0}
 .termrow{display:flex;align-items:flex-end;gap:var(--s1)}.termrow .field{flex:1;min-width:0}.termrow .ib{margin-bottom:3px}
 /* large text: the words take the whole width, Cancel and the blot get a line of their own */
-.dl p,.dl .hl,.les .hl,.re .hl{hyphens:auto}
-@container (max-width:17rem){.dlh{flex-wrap:wrap}.dlh:has(.nb)>.g{flex-basis:100%}.dlh .nb{margin:0 0 0 -8px}.dl.done{flex-wrap:wrap;justify-content:space-between}.dl.done>.g{order:3;flex-basis:100%}}
+@container (max-width:17rem){.dl p,.dl .hl,.les .hl,.re .hl{hyphens:auto}.dlh{flex-wrap:wrap}.dlh:has(.nb)>.g{flex-basis:100%}.dlh .nb{margin:0 0 0 -8px}.dl.done{flex-wrap:wrap;justify-content:space-between}.dl.live{flex-wrap:wrap}.dl.live>.g{flex-basis:100%}.dl.live .sub{min-height:0}.dl.done>.g{order:3;flex-basis:100%}}
 @container (max-width:11rem){.les>.ti,.les>svg,.re>.ti,.dlh>svg{display:none}}
 .li.re{border-bottom:0;padding-block:var(--s2)}.li.re .spin{color:var(--link)}
 
