@@ -7,12 +7,12 @@ const ALT = {
   banner:'OpenPagelex. Learn a language from your own textbook. A smiling blue ink blot climbs out of an open book. Ink drops fall around it, each with the word “rain” in another language: Indonesian, German, Japanese, Spanish and French.',
   social:'OpenPagelex. Learn a language from your own textbook. A smiling blue ink blot climbs out of an open book under a rain of words.',
   snap:'1. Snap the page. Three photos of a lesson, ready to crop and send.',
-  check:'2. Check the words. A list of words with translations; one is marked “AI is not sure”.',
+  check:'2. Check the words. A list of words, each translated into English and German; one is marked “AI is not sure”.',
   review:'3. Review. A pink ink blot asks what “kehujanan” means; four answers to choose from.',
-  inside:'Two screens and a laughing amber ink blot. A short text with the words of the lesson highlighted and one of them translated. A spelling exercise: “jendla” is accepted as “jendela” with a typo.'
+  inside:'Two screens and a laughing amber ink blot. A short text with the words of the lesson highlighted and one of them translated into English and German. A spelling exercise: “jendla” is accepted as “jendela” with a typo.'
 };
 const ABOUT = {
-  text:() => T('Snap a page of your textbook, check the words, review them for a few minutes a day. Any language, your own AI key, no server. iPhone and Android.','Сфотографируйте страницу учебника, проверьте слова, повторяйте их несколько минут в день. Любой язык, свой ключ ИИ, без сервера. iPhone и Android.'),
+  text:() => T('Snap a page of your textbook, check the words, review them for a few minutes a day. Any language, translations into several at once, your own AI key, no server. iPhone and Android.','Сфотографируйте страницу учебника, проверьте слова, повторяйте их несколько минут в день. Любой язык, переводы сразу на несколько, свой ключ ИИ, без сервера. iPhone и Android.'),
   topics:['language-learning','vocabulary','spaced-repetition','flashcards','textbook','flutter','dart','ios','android','gemini','text-to-speech','offline-first']
 };
 const link = (t, to = '') => `<a href="${to || '#'}"${to ? '' : ' data-dead'}>${t}</a>`;
@@ -20,7 +20,8 @@ const README = () => `
 <p>${Mark.banner(DARK)}</p>
 <p class="badges"><span class="badge" role="img" aria-label="License: AGPL-3.0"><b>license</b><i>AGPL-3.0</i></span> <span class="badge ok" role="img" aria-label="CI: passing"><b>CI</b><i>passing</i></span></p>
 <p>${T('Take a photo of a page in your textbook. AI finds the words and translates them, you check the list, and the app brings each word back when it’s time to review it. For iPhone and Android. It’s not in the app stores: you build it yourself, step by step.','Сфотографируйте страницу своего учебника. ИИ найдёт слова и переведёт их, вы проверите список, а приложение вернёт каждое слово, когда его пора повторить. Для iPhone и Android. В магазинах приложений его нет: вы собираете его сами, по шагам.')}</p>
-<p>${T(`Study any language, with translations into the languages you know. You bring your own AI key. Google has a free plan, and it comes with ${link('limits and terms','#data')} worth reading first. No AI? Type the words in: reviews and exercises work without it.`,`Учите любой язык, с переводами на языки, которые вы знаете. Ключ ИИ свой. У Google есть бесплатный тариф, но сначала прочитайте про его ${link('лимиты и условия','#data')}. Без ИИ слова можно ввести вручную: повторение и упражнения работают и так.`)}</p>
+<p>${T('<strong>One word, several translations at once.</strong> Study any language and see its words in two, three or more languages you know. For example, study Indonesian and get every word in both English and German.','<strong>Одно слово — сразу несколько переводов.</strong> Учите любой язык и смотрите перевод на два, три или больше языков, которые вы знаете. Например, учите индонезийский, а каждое слово видите сразу и на английском, и на немецком.')}</p>
+<p>${T(`You bring your own AI key. Google has a free plan, and it comes with ${link('limits and terms','#data')} worth reading first. No AI? Type the words in: reviews and exercises work without it.`,`Ключ ИИ свой. У Google есть бесплатный тариф, но сначала прочитайте про его ${link('лимиты и условия','#data')}. Без ИИ слова можно ввести вручную: повторение и упражнения работают и так.`)}</p>
 <h2>${T('How it works','Как это работает')}</h2>
 <p class="steps">${step('amber','Snap the page','photos','blot','','snap')} ${step('pink','Check the words','check','amber','','check')} ${step('blue','Review','review-q','pink','good','review')}</p>
 <ol>
@@ -31,6 +32,7 @@ const README = () => `
 <h2>${T('What’s inside','Что внутри')}</h2>
 <p>${wide()}</p>
 <ul>
+<li><strong>${T('Translations side by side.','Переводы рядом.')}</strong> ${T('AI fills in all your languages from one photo, and after each answer you see them together. The first language is the main one: review questions and texts use it. If you add a language later, you type its translations in yourself.','ИИ заполняет все ваши языки по одному фото, а после каждого ответа вы видите их вместе. Первый язык — основной: с ним работают вопросы в повторении и тексты. Если добавить язык позже, его переводы нужно вписать самому.')}</li>
 <li><strong>${T('Texts made of your words.','Тексты из ваших слов.')}</strong> ${T('AI writes a short text with the words of the lesson. Tap a highlighted word to see what it means, or open the full translation. Saved texts work offline.','ИИ пишет короткий текст со словами параграфа. Нажмите на выделенное слово, чтобы увидеть перевод, или откройте перевод целиком. Сохранённые тексты читаются без сети.')}</li>
 <li><strong>${T('Typing, when you’re ready.','Ввод, когда вы готовы.')}</strong> ${T('Pick a word right three times in a row on different days, and from then on you type it yourself. A one-letter typo in a longer word still counts as correct.','Три раза подряд в разные дни выбрали слово верно — дальше вводите его сами. Опечатка в одну букву в длинном слове ошибкой не считается.')}</li>
 <li><strong>${T('Exercises before class.','Упражнения перед уроком.')}</strong> ${T('Spelling and dictation for a whole lesson. They don’t change your review dates.','«Написание» и «Диктант» по всему параграфу. Даты повторения они не меняют.')}</li>
