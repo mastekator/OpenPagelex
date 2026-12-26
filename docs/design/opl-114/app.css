@@ -299,3 +299,33 @@ canvas.flow{position:absolute;pointer-events:none}
 .mk svg.i{width:1.15em;height:1.15em;stroke-width:3.2}.mk:has(.vh){padding:0 var(--s2)}
 .mk svg path{stroke-dasharray:36}@media (prefers-reduced-motion:no-preference){.mk svg path{animation:line .34s ease-out backwards}}
 .vh{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+/* ---------- OPL-114: a story or a dialogue, read by the phone or by Google ---------- */
+/* two kinds side by side; under each other when a word would not fit */
+.kinds{display:flex;flex-wrap:wrap;gap:var(--s2)}.kind{position:relative;flex:1 1 9.4rem;width:auto;flex-direction:column;align-items:stretch;gap:var(--s2);margin-top:0}.kind.sel,.opt.sel{padding:calc(var(--s3) - 1.5px) calc(var(--s4) - 1.5px)}.kind>.ti{position:absolute;top:var(--s3);inset-inline-end:var(--s3)}
+.kind>.g{overflow-wrap:anywhere}
+.pic{width:96px;height:56px;display:block}.pic .d1{fill:var(--blot)}.pic .d2{fill:var(--pink)}.pic .ln{fill:none;stroke:var(--shine);stroke-width:4;stroke-linecap:round}.pic .d2+.ln{stroke:var(--shine)}
+.tx{margin-bottom:var(--s4)}.tx .wl{margin-bottom:var(--s1)}
+.hint{display:flex;gap:var(--s2);margin-top:var(--s2)}.hint svg{color:var(--link)}.hint span{min-width:0}
+.spk svg.i{display:inline-block;vertical-align:-.3em;color:var(--link)}
+/* replies: each person keeps one side, one colour and one shape of the drop; the name is always written */
+.dlg{list-style:none;padding:0;display:flex;flex-direction:column;gap:var(--s3)}
+.rep{padding:var(--s2) var(--s4) var(--s3);background:var(--talk1);box-shadow:inset 0 0 0 1.5px var(--edge);width:fit-content;max-width:calc(100% - var(--s6));min-width:min(60%,12rem)}
+.r1{align-self:flex-start;border-radius:8px 26px 24px 22px/8px 24px 28px 24px}.r2{align-self:flex-end;background:var(--talk2);border-radius:24px 8px 22px 26px/26px 8px 24px 22px}
+[dir=rtl] .r1{border-radius:26px 8px 22px 24px}
+.who{display:flex;gap:var(--s2);align-items:center;font:var(--sub);color:var(--ink)}.who b{font-weight:600;min-width:0;overflow-wrap:anywhere}
+.drop{width:min(1.05em,28px);height:min(1.05em,28px);flex:none}.drop.d1{fill:var(--blot)}.drop.d2{fill:var(--pink)}[data-theme=dark] .drop.d1{fill:var(--spark)}
+.rep .read{padding:0;line-height:1.5}.rtr{color:var(--ink2);overflow-wrap:anywhere}.rep .rtr{margin-top:var(--s1);font:var(--sub);font-size:.95rem}
+/* the card above the buttons */
+.pl{padding:var(--s3) var(--s4);background:var(--surf);border-radius:var(--blobby2);box-shadow:inset 0 0 0 1.5px var(--edge),var(--shadow)}main>.pl{margin-bottom:var(--s4);box-shadow:inset 0 0 0 1.5px var(--edge)}
+.plh{display:flex;align-items:center;gap:var(--s2)}.plh>.g{flex:1;min-width:0;overflow-wrap:anywhere}.pl .sub{margin-top:var(--s1)}.pl .row2{gap:var(--s2);margin-top:var(--s3)}
+.pl .btn{min-height:44px;font:var(--headline);font-size:var(--dr);padding:var(--s2) var(--s3)}.pl .btn.s{color:var(--link);--btn-face:var(--surf);--btn-lip:var(--surf)}
+.pl.why{background:var(--warn-soft);color:var(--warn);padding-block:var(--s2)}.pl.why .plh{align-items:flex-start;font:var(--sub)}.pl.why .plh>svg,.pl.why .plh>.g{margin-block:10px}.pl.why .ib{margin-inline-end:-12px;color:inherit}.pl.why .btn.q{color:var(--warn);text-decoration:underline;text-underline-offset:3px}.pl.why .spk svg.i{color:inherit}
+/* one drop per voice, they take turns as if talking */
+.wd{display:inline-flex;gap:3px;font-size:1.2rem}.wd .drop{animation:chat 1.2s var(--ease) infinite}.wd .drop+.drop{animation-delay:.6s}
+@keyframes chat{0%,60%,100%{transform:none}20%{transform:translateY(-5px) scale(.94,1.08)}40%{transform:scale(1.08,.92)}}
+[data-still] .wd .drop{animation:breathe 1.6s ease-in-out infinite}@media (prefers-reduced-motion:reduce){.wd .drop{animation:breathe 1.6s ease-in-out infinite}}
+@container (max-width:17rem){.rep{max-width:100%;width:100%;padding-inline:var(--s3)}.read{hyphens:auto}}
+.pl .row2>.btn:first-child:not(:last-child){flex-grow:1.7}
+.lead{hyphens:manual}@container (max-width:17rem){.lead{hyphens:auto}}
+[data-theme=dark] .rep mark:not(.on){background:var(--bg-work)}
+.who{align-items:flex-start}.who .drop{margin-top:.16em}.plh:has(.wd){align-items:flex-start}.wd{margin-top:.08em}

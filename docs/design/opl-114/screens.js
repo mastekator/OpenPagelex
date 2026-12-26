@@ -127,7 +127,7 @@ const lesson = (over) => page({tab:1, left:back(T('Lessons','Параграфы'
   body:`<div class="row2">${B('p',T('Review 14','Повторять 14'),'review-q')}${B('s',T('Exercises','Упражнения'),'exercises')}</div>${seg(0)}<div class="gap2">${W.map(w=>wcard(w)).join('')}</div>`});
 add(LS,'lesson','Lesson: words', () => lesson());
 add(LS,'lesson-texts','Lesson: texts', () => page({tab:1, left:back(T('Lessons','Параграфы'),'lessons'), right:IB('more',T('Lesson actions','Действия с параграфом'),'lesson-menu'), large:L3,
-  body:`<div class="row2">${B('p',T('Review 14','Повторять 14'),'review-q')}${B('s',T('Exercises','Упражнения'),'exercises')}</div>${seg(1)}<div class="gap2">${card(`<span class="w">${TITLE}</span><br><span class="sub">${T('Short, 12 of 17 words','Короткий, 12 из 17 слов')}</span>`,{to:'text'})}${card(`<span class="w">Pagi yang terlambat</span><br><span class="sub">${T('Medium, 17 of 17 words','Средний, 17 из 17 слов')}</span>`,{to:'text'})}</div>${B('q',T('New text','Новый текст'),'text-new','plus')}`}));
+  body:`<div class="row2">${B('p',T('Review 14','Повторять 14'),'review-q')}${B('s',T('Exercises','Упражнения'),'exercises')}</div>${seg(1)}<div class="gap2">${card(`<span class="w">${TITLE}</span><br><span class="sub">${T('Story, short, 12 of 17 words','Рассказ, короткий, 12 из 17 слов')}</span>`,{to:'text'})}${card(`<span class="w">Payung merah muda</span><br><span class="sub">${T('Dialogue, short, 7 of 17 words','Диалог, короткий, 7 из 17 слов')}</span>`,{to:'dlg'})}</div>${B('q',T('New text','Новый текст'),'text-new','plus')}`}));
 const editor = (o={}) => sheet(`<div class="nav" style="padding:0">${cancel(o.to||'lesson').replace('>',' data-dirty="word-leave">')}<h1>${T('Word','Слово')}</h1>${nb(T('Done','Готово'),o.to||'lesson',1)}</div>${o.re?`<div class="termrow">${field('Bahasa Indonesia',W[0][0],{w:1})}${SAY(W[0][0])}</div>${reRow(o)}`:field('Bahasa Indonesia',W[0][0],{w:1})}${field(T('Russian, main','Русский, основной'),o.miss?'':W[0][1].RU,o.miss?{err:T('Without it, this word is skipped in Recall','Без него слово не попадёт во «Вспоминание»')}:{})}${field('English',W[0][1].EN)}${field(T('Note','Заметка'),'',{ph:T('Optional','Необязательно')})}<p class="foot gap2">${T('Editing does not reset progress.','Правка не сбрасывает прогресс.')}</p>${B('d',T('Delete word','Удалить слово'),'word-delete')}`);
 add(LS,'lesson-menu','Lesson actions', () => lesson(sheet(`<p class="t">${L3}</p><div class="gap2">${li(T('Add words from a photo','Добавить по фото'),{ic:'cam',to:'photos'})}${li(T('Add a word','Добавить слово'),{ic:'plus',to:'word-edit'})}${li(T('Rename','Переименовать'),{ic:'pen',to:'lesson'})}</div>${B('d',T('Delete lesson','Удалить параграф'),'lesson-delete')}`)));
 add(LS,'lesson-delete','Delete a lesson', () => lesson(alert_(T('Delete this lesson?','Удалить параграф?'),T('Its 17 words, 2 texts and review progress will be deleted.','Удалятся 17 слов, 2 текста и прогресс повторения.'),B('d',T('Delete','Удалить'),'lessons')+B('q',T('Cancel','Отмена'),'lesson'))));
@@ -344,23 +344,100 @@ const againD = B('q',T('Start over','Пройти ещё раз'),'dict-q');
 add(EX,'dict-skipped','Dictation result: some words were skipped', () => page({title:T('Dictation','Диктант'), large:T('12 of 15 correct','Верно 12 из 15'), body:`<h2 style="margin-top:0">${T('Mistakes','Ошибки')}</h2>${[4,3,6].map(i=>wcard(W[i])).join('')}<h2>${T('2 words skipped','Пропущено 2 слова')}</h2><p class="sub" style="margin:-4px 0 12px">${T('They couldn’t be played: no internet. They are not in the score.','Не получилось озвучить: нет сети. В счёт они не вошли.')}</p>${[1,5].map(i=>wcard(W[i])).join('')}`, foot:B('p',T('Finish','Готово'),'lesson')+againD}));
 add(EX,'dict-none','Dictation: no word could be played', () => page({title:T('Dictation','Диктант'), left:IB('l',T('Exercises','Упражнения'),'exercises'), body:empty(T('Dictation needs a voice','Для диктанта нужен голос'),T('None of the words could be played: no internet. Try again when you are online.','Ни одно слово не получилось озвучить: нет сети. Повторите, когда она появится.')), foot:B('p',T('Try again','Повторить'),'dict-q')+B('q',T('Practice spelling instead','Перейти к «Написанию»'),'spell-q')}));
 
-/* ---------- Texts ---------- */
-const TX='AI texts';
-add(TX,'text-new','Length', () => page({work:1, left:cancel('lesson-texts'), title:T('New text','Новый текст'), body:`<p>${T('The AI will write a text using the words from this lesson.','ИИ напишет текст со словами этого параграфа.')}</p><h2>${T('Length','Длина')}</h2><div role="radiogroup"><button class="opt sel" role="radio" data-opt aria-checked="true"><span class="g">${two(T('Short','Короткий'),T('About 80 words','Около 80 слов'))}</span>${I('ok','ti')}</button><button class="opt" role="radio" data-opt aria-checked="false"><span class="g">${two(T('Medium','Средний'),T('About 200 words','Около 200 слов'))}</span></button></div>`, foot:B('p',T('Next','Дальше'),'text-send')}));
-add(TX,'text-send','What will be sent', () => page({work:1, title:T('What the AI will get','Что уйдёт в ИИ'), body:sendBody(`<h2>${T('17 words with translations','17 слов с переводом')}</h2><div class="grp">${W.slice(0,5).map(w=>`<div class="li" style="min-height:44px;padding:8px 0"><span class="g w">${w[0]}</span><span class="v">${w[1].RU}</span></div>`).join('')}</div>${B('q',T('Show all 17','Показать все 17'))}<h2 style="margin-top:8px">${T('Languages and length','Языки и длина')}</h2><p>Bahasa Indonesia → Русский, ${T('short','короткий')}</p>`), foot:sendFoot('text-writing','lesson-texts')}));
-add(TX,'text-writing','Writing', () => page({body:empty(T('Writing a text','Пишем текст'),T('This can take a minute.','Это может занять минуту.')).replace(/<\/div>$/, `${waitBar(T('Writing a text','Пишем текст'),'gap6')}</div>`), foot:B('q',T('Cancel','Отмена'),'lesson-texts')}));
-const m = (w, on) => `<mark class="${on?'on':''}" role="button" tabindex="0"${go('text-word')}>${w}</mark>`;
-const story = on => `<p class="read">Pagi ini ${m(W[5][0])} gelap. Rina ${m(W[3][0])} bangun dan lupa membawa ${m(W[0][0],on)}. Ia ${m(W[2][0])} ke pasar dengan sepeda. Di jalan, ${m(W[1][0])} turun dan Rina ${m(W[6][0])}. Seorang nenek membuka ${m(W[4][0])} dan memanggilnya. “Masuk dulu,” kata nenek itu. Mereka minum teh sampai ${m(W[1][0])} berhenti.</p>`;
-const text = (o={}) => page({work:1, left:back(T('Texts','Тексты'),o.saved?'lesson-texts':'text-leave'), right:SAY(T('text','текст')), over:o.over, body:`<h1 class="wl" style="margin-bottom:8px">${TITLE}</h1><p class="sub" style="margin-bottom:16px">${T('12 of 17 words used','Использовано 12 из 17 слов')}</p>${story(o.on)}${o.tr?`<div class="gap6" style="padding-top:16px"><p>Этим утром небо тёмное. Рина проспала и забыла взять зонт. Она отправилась на рынок на велосипеде. По дороге пошёл дождь, и Рина промокла. Бабушка открыла окно и позвала её. «Зайди сначала», — сказала она. Они пили чай, пока дождь не закончился.</p></div>`:''}`,
-  foot:o.saved?`<div class="row2">${B('s',o.tr?T('Hide translation','Скрыть перевод'):T('Translation','Перевод'),o.tr?'text':'text-translation')}${B('d',T('Delete','Удалить'),'text-delete')}</div>`:B('p',T('Save to lesson','Сохранить в параграф'),'text')+`<div class="row2">${B('s',T('Translation','Перевод'),'text-translation')}${B('s',T('Rewrite','Заново'),'text-send')}</div>`});
-add(TX,'text-draft','New text, not saved', () => text());
-add(TX,'text','Saved text', () => text({saved:1}));
-add(TX,'text-word','Tap on a word', () => text({saved:1,on:1,over:`<div class="ov" style="background:none"><div class="sheet"><div class="row2" style="align-items:center"><p class="wl" style="flex:1">${W[0][0]}</p>${SAY(W[0][0])}${IB('x',T('Close','Закрыть'),'text')}</div>${TR(W[0][1])}</div></div>`}));
-add(TX,'text-leave','Leaving a text that is not saved', () => text({over:leave(T('Save the text?','Сохранить текст?'),T('If you don’t, it will be lost.','Иначе он пропадёт.'),SAVE,DROP,T('Keep reading','Продолжить чтение'),'lesson-texts','text-draft')}));
+/* ---------- Texts: a story or a dialogue, read by the phone or by Google (OPL-88) ---------- */
+const TX='AI texts', DG='AI texts: a dialogue', RDG='Reading aloud: Google';
+let NM = ['Rina','Budi'], RTL = 0; // the two people. RTL: the edge screen in another script
+// the kind and the length are two choices on one screen; the third length comes with OPL-90
+const PIC = {
+  text:'<svg class="pic" viewBox="18 0 96 56" aria-hidden="true"><path class="d1" d="M20 5C34 1 66 2 78 5c5 9 4 36 1 45-14 4-46 4-60 0-4-10-4-36 1-45z"/><path class="ln" d="M31 17h35M31 28h35M31 39h20"/></svg>',
+  dlg:'<svg class="pic" viewBox="0 0 96 56" aria-hidden="true"><path class="d1" d="M10 5c12-4 38-4 47 0 5 7 5 20 0 26-9 3-23 3-32 2-4 5-9 7-15 7 3-3 4-6 3-9-7-4-8-20-3-26z"/><path class="d2" d="M42 24c12-4 34-3 43 0 5 7 4 18 0 23 0 3 1 5 3 7-6 0-10-2-13-5-10 2-24 2-32-1-5-6-5-18-1-24z"/><path class="ln" d="M20 14h26M54 34h20"/></svg>'
+};
+const radio = (on, main, o = {}) => `<button class="opt ${o.c||''} ${on?'sel':''}" role="radio" data-opt="${o.v||''}" aria-checked="${!!on}">${o.pic||''}<span class="g">${main}</span>${on?I('ok','ti'):''}</button>`;
+let KIND = 'text', LEN = 'short'; // what the viewer has chosen, so the next screens agree with it
+const LENS = {short:[T('Short','Короткий'),T('About 80 words','Около 80 слов')], medium:[T('Medium','Средний'),T('About 200 words','Около 200 слов')], series:[T('A series for the whole lesson','Серия на весь параграф'),T('Short parts that share a plot','Короткие части с общим сюжетом')]};
+const newText = (series, kind = KIND) => { const len = series ? 'series' : LEN === 'series' ? 'short' : LEN; return page({work:1, left:cancel('lesson-texts'), title:T('New text','Новый текст'), body:`<p>${T('The AI will write a text using the words from this lesson.','ИИ напишет текст со словами этого параграфа.')}</p>
+  <h2 id="k0">${T('Kind','Вид')}</h2><div class="kinds" role="radiogroup" aria-labelledby="k0">${radio(kind === 'text',two(T('Story','Рассказ'),T('One narrator','Один рассказчик')),{c:'kind',v:'text',pic:PIC.text})}${radio(kind === 'dlg',two(T('Dialogue','Диалог'),T('A woman and a man','Женщина и мужчина')),{c:'kind',v:'dlg',pic:PIC.dlg})}</div>
+  <h2 id="k1">${T('Length','Длина')}</h2><div role="radiogroup" aria-labelledby="k1">${Object.entries(LENS).filter(([k]) => series || k !== 'series').map(([k, l]) => radio(k === len,two(...l),{v:k})).join('')}</div>`, foot:B('p',T('Next','Дальше'),kind + '-send').replace('<button','<button data-kindgo')}); };
+add(TX,'text-new','New text: kind and length', () => newText());
+add(TX,'text-new-dlg','New text: a dialogue is chosen', () => newText(0,'dlg'));
+add(TX,'text-new-series','Together with the series (OPL-90)', () => newText(1,'dlg'));
+const NAMEK = {text:T('Story','Рассказ'), dlg:T('Dialogue','Диалог')}, LENL = {short:T('short','короткий'), medium:T('medium','средний'), series:T('a series of a few parts','серия из нескольких частей')};
+const m = (i, on) => `<mark class="${on===i?'on':''}" role="button" tabindex="0" data-word="${i}">${W[i][0]}</mark>`;
+const story = on => `<p class="read" dir="auto">Pagi ini ${m(5,on)} gelap. Rina ${m(3,on)} bangun dan lupa membawa ${m(0,on)}. Ia ${m(2,on)} ke pasar dengan sepeda. Di jalan, ${m(1,on)} turun dan Rina ${m(6,on)}. Seorang nenek membuka ${m(4,on)} dan memanggilnya. “Masuk dulu,” kata nenek itu. Mereka minum teh sampai ${m(1,on)} berhenti.</p>`;
+// [who, reply, its translation]. The translation has the same replies, so it stands inside its reply and the name is written once
+const LINES = on => RTL ? [[0,'انظر إلى السماء! إنها مظلمة جدا.','Посмотри на небо! Совсем тёмное.'],[1,'لا بأس. تأخرت، يجب أن أخرج الآن.','Ничего. Я уже опаздываю, надо выходить.'],[0,'خذ مظلة معك!','Возьми с собой зонт!'],[1,'وأين المظلة؟','А где зонт?'],[0,'هناك، بجانب النافذة.','Там, у окна.']] : [
+  [0,`Lihat ${m(5,on)}! Gelap sekali.`,'Посмотри на небо! Совсем тёмное.'],
+  [1,`Tidak apa-apa. Aku sudah ${m(3,on)}, harus ${m(2,on)} sekarang.`,'Ничего. Я уже опаздываю, надо выходить.'],
+  [0,`Bawa ${m(0,on)}! Nanti kamu ${m(6,on)}.`,'Возьми зонт! А то попадёшь под дождь.'],
+  [1,`Di mana ${m(0,on)} itu?`,'А где зонт?'],
+  [0,`Di sana, di dekat ${m(4,on)}.`,'Там, у окна.'],
+  [1,`Tapi ${m(0,on)} ini kecil dan merah muda!`,'Но этот зонт маленький и розовый!'],
+  [0,`${m(1,on).replace(/>(.)/, (_, c) => '>' + c.toUpperCase())} tidak peduli warnanya.`,'Дождю всё равно, какого он цвета.']];
+// a drop of ink marks the person. Two colours and two shapes; the name is always written
+const inkDrop = i => `<svg class="drop d${i+1}" viewBox="0 0 24 24" aria-hidden="true">${i ? '<circle cx="10" cy="14.5" r="7.5"/><circle cx="19" cy="5.5" r="3.4"/>' : '<path d="M12 2c4 5 8 8 8 13a8 7.5 0 0 1-16 0c0-5 4-8 8-13z"/>'}</svg>`;
+let TRON = 0; // the translation is open
+const dialogue = o => `<ul class="dlg" role="list">${(o.long ? [...LINES().slice(0,6),...LINES().slice(0,6),...LINES()] : LINES(o.on)).map(([i, s, tr]) => `<li class="rep r${i+1}"><p class="who">${inkDrop(i)}<b dir="auto">${NM[i]}</b></p><p class="read" dir="auto">${s}</p><p class="rtr"${TRON||o.tr?'':' hidden'}>${tr}</p></li>`).join('')}</ul>`;
+const STORYTR = '<div class="gap6 rtr"><p>Этим утром небо тёмное. Рина проспала и забыла взять зонт. Она отправилась на рынок на велосипеде. По дороге пошёл дождь, и Рина промокла. Бабушка открыла окно и позвала её. «Зайди сначала», — сказала она. Они пили чай, пока дождь не закончился.</p></div>';
+const SPK = `<span class="spk" role="img" aria-label="${T('the Read aloud button','кнопку «Прочитать вслух»')}">${I('say')}</span>`;
+// the card above the buttons: the recording is being made, or why the phone reads instead of Google
+const card0 = (cls, s) => `<div class="pl ${cls}">${s}</div>`; // role=status is on the words, so the buttons are not read out
+const waitCard = (k, nosys) => card0('', `<div role="status"><div class="plh"><span class="wd" aria-hidden="true">${inkDrop(0)}${k==="dlg"?inkDrop(1):''}</span><span class="hl g">${T('Preparing the recording','Готовим запись')}</span></div><p class="sub">${T('You can read meanwhile, or leave: the recording will be saved when it is ready.','Текст пока можно читать. Можно и уйти: готовая запись сохранится.')}</p></div><div class="row2">${nosys?'':B('s',T('Use the phone’s voice','Голосом телефона'),k+'-phone')}${B('s',T('Cancel','Отмена'),k+'-on')}</div>`);
+const PHONE_ = T('The phone’s voice is reading.','Читает голос телефона.'), AGAIN_ = T(`Press ${SPK} again.`,`Нажмите ${SPK} ещё раз.`);
+// [what happened, with the phone's voice, without it, a way to the settings]
+const WHYT = {
+  net:[T('No internet.','Нет сети.'), PHONE_, T(`Connect and press ${SPK} again.`,`Подключитесь и нажмите ${SPK} ещё раз.`)],
+  limit:[T('Google limit reached.','Лимит Google исчерпан.'), PHONE_+' '+T('You can try Google again after 2:35 PM.','Голос Google можно попробовать снова после 14:35.'), T(`Press ${SPK} again after 2:35 PM.`,`Нажмите ${SPK} ещё раз после 14:35.`)],
+  key:[T('Google rejected the voice key.','Google не принял ключ голоса.'), PHONE_, '', 1],
+  model:[T('This voice model doesn’t work.','Модель голоса не подошла.'), PHONE_, '', 1],
+  none:[T('Google did not answer.','Google не ответил.'), PHONE_, AGAIN_],
+  cut:[T('The recording arrived incomplete.','Запись пришла не целиком.'), PHONE_, AGAIN_],
+  space:[T('No space on the phone.','На телефоне нет места.'), T('Google is reading now, but the recording won’t be saved.','Сейчас читает Google, но запись не сохранится.'), '']
+};
+const whyCard = (why, nosys) => { const [a, sys, no, set] = WHYT[why]; return card0('why', `<div class="plh">${I('warn')}<p class="g" role="status"><b>${a}</b> ${nosys?no:sys}</p><button class="ib" data-hush aria-label="${T('Hide the message','Скрыть сообщение')}">${I('x')}</button></div>${set?B('q',T('Open voice settings','Открыть настройки голоса'),'voice-texts-fail-'+why):''}`); };
+const wordSheet = (w, to) => `<div class="ov" style="background:none"><div class="sheet" role="dialog" aria-modal="true" aria-label="${w[0]}"><div class="row2" style="align-items:center;flex-wrap:nowrap"><p class="wl" style="flex:1;min-width:0" dir="auto">${w[0]}</p>${SAY(w[0])}${IB('x',T('Close','Закрыть'),to).replace('<button','<button data-shut')}</div>${TR(w[1])}</div></div>`;
+// st: '' | play | wait. say: where the speaker leads; none = nothing can read it. rec: this press sends the text
+const READT = T('Read aloud','Прочитать вслух');
+const read = (k, o = {}) => page({work:1, left:back(T('Texts','Тексты'),o.saved?'lesson-texts':k+'-leave'), over:o.over,
+  right:o.st === 'play' ? nb(T('Stop','Стоп'),o.stop||k+'-on',1) : o.st === 'wait' ? `<button class="ib busy" aria-busy="true" aria-label="${T('Preparing the recording','Готовим запись')}">${I('say')}</button>` : o.say ? IB('say',READT,o.say) : '',
+  body:`<div class="tx" data-text="${k}"${o.st === 'play' ? ` data-read="${o.google?'google':'phone'}" data-end="${o.stop||k+'-on'}"` : ''}><h1 class="wl" dir="auto">${RTL ? 'المظلة بجانب النافذة' : TITLE}</h1><p class="sub">${NAMEK[k]}, ${k === 'dlg' ? T('7 of 17 words used','использовано 7 из 17 слов') : T('12 of 17 words used','использовано 12 из 17 слов')}</p>${o.hint?`<p class="sub hint">${I('say')}<span>${T('Save it, and the Google voice will read it.','Сохраните текст, и его прочитает голос Google.')}</span></p>`:''}</div>${k === 'dlg' ? dialogue(o) : story(o.on) + (TRON||o.tr ? STORYTR : STORYTR.replace('<div','<div hidden'))}`,
+  foot:(o.card||'') + (o.saved?`<div class="row2">${trB(o)}${B('d',T('Delete','Удалить'),k+'-delete')}</div>`:B('p',T('Save to lesson','Сохранить в параграф'),k)+`<div class="row2">${trB(o)}${B('s',T('Rewrite','Заново'),k+'-send')}</div>`)});
+const TRL = [T('Translation','Перевод'), T('Hide translation','Скрыть перевод')];
+const trB = o => `<button class="btn s" data-tr aria-expanded="${!!(TRON||o.tr)}">${TRL[TRON||o.tr?1:0]}</button>`;
+// Consent: design document, section 5, the last list. The buttons come after the text on purpose
+const askTexts = (ok, no, bk, nosys, rec) => page({work:1, left:back(...bk), title:T('Voice for texts','Голос для текстов'), body:`<p class="lead">${T(`When you press ${SPK} on a text, the whole text will go to Google, without asking each time.`,`Когда вы нажмёте ${SPK} у текста, он целиком уйдёт в Google, без отдельного вопроса.`)}</p><p class="gap2">${T('Google already reads words for you. We ask about texts separately, once.','Слова Google вам уже читает. О текстах спрашиваем отдельно, один раз.')}</p>
+  ${io('ok',T('What is sent','Что уходит'),[T('One saved text, all of it','Один сохранённый текст, целиком'),T('For a dialogue, also who says what','В диалоге ещё и кто что говорит'),T('The language: Bahasa Indonesia','Язык: Bahasa Indonesia'),T('An instruction to read it aloud','Инструкция, как его прочитать')])}
+  ${io('x',T('What is not sent','Что не уходит'),[T('The translation and the list of words','Перевод и список слов'),T('The names of the text and the lesson','Названия текста и параграфа'),T('Your progress','Ваш прогресс')])}
+  <p class="gap">${T('The recording stays on the phone. A text that has one is not sent again. You can turn texts on or off in the voice settings; words will still be read by Google.','Запись хранится на телефоне. Текст с записью второй раз не уходит. Чтение текстов можно включить или выключить в настройках голоса, слова продолжит читать Google.')}</p>
+  <div class="gap">${note('w0','warn',GTERMS)}</div><div class="end">${B('p',T('Turn on','Включить'),ok).replace('<button',rec?`<button data-rec="${rec}"`:'<button')}${nosys?B('q',T('Cancel','Отмена'),no):`<div class="gap2">${B('s',T('Use the phone’s voice','Голосом телефона'),no)}</div>`}</div>`});
+const sendText = k => page({work:1, title:T('What the AI will get','Что уйдёт в ИИ'), body:sendBody(`<h2>${T('17 words with translations','17 слов с переводом')}</h2><div class="grp">${W.slice(0,5).map(w=>`<div class="li" style="min-height:44px;padding:8px 0"><span class="g w">${w[0]}</span><span class="v">${w[1].RU}</span></div>`).join('')}</div>${B('q',T('Show all 17','Показать все 17'))}<h2 style="margin-top:8px">${T('Kind and length','Вид и длина')}</h2><p>${NAMEK[k]}, ${LENL[LEN]}</p><h2>${T('Languages','Языки')}</h2><p>Bahasa Indonesia → Русский</p>`), foot:sendFoot(k+'-writing','lesson-texts')});
+for (const k of ['text','dlg']) {
+  const g = k === 'dlg' ? DG : TX, d = k === 'dlg', saved = o => read(k, {saved:1, say:k+'-play', ...o}), is = d ? 'dialogue' : 'story';
+  add(g,k+'-send','What will be sent', () => sendText(k));
+  add(g,k+'-writing','Writing', () => page({body:empty(d?T('Writing a dialogue','Пишем диалог'):T('Writing a story','Пишем рассказ'),T('This can take a minute.','Это может занять минуту.')).replace(/<\/div>$/, `${waitBar(T('Writing','Пишем'),'gap6')}</div>`), foot:B('q',T('Cancel','Отмена'),'lesson-texts')}));
+  add(g,k+'-draft',`New ${is}, not saved: the phone reads it`, () => read(k,{say:k+'-draft-play'}));
+  add(g,k+'-draft-play','Not saved, the phone is reading', () => read(k,{st:'play',stop:k+'-draft'}));
+  add(g,k,`Saved ${is}, texts are not decided yet`, () => saved({say:k+'-ask'}));
+  add(g,k+'-translation','Translation', () => saved({say:k+'-ask',tr:1}));
+  add(g,k+'-word','Tap on a word', () => saved({say:k+'-ask',on:0,over:wordSheet(W[0],k)}));
+  add(g,k+'-leave','Leaving a text that is not saved', () => read(k,{say:k+'-draft-play',over:leave(d?T('Save the dialogue?','Сохранить диалог?'):T('Save the text?','Сохранить текст?'),T('If you don’t, it will be lost.','Иначе он пропадёт.'),SAVE,DROP,T('Keep reading','Продолжить чтение'),'lesson-texts',k+'-draft')}));
+  add(g,k+'-delete','Delete a text', () => saved({over:alert_(d?T('Delete this dialogue?','Удалить диалог?'):T('Delete this text?','Удалить текст?'),T('Its recording will be deleted too. The words of the lesson will stay.','Запись тоже удалится. Слова параграфа останутся.'),B('d',T('Delete','Удалить'),'lesson-texts')+B('q',T('Cancel','Отмена'),k))}));
+  const r = RDG + (d ? '' : ', a story');
+  add(r,k+'-ask','The first press: consent for texts', () => askTexts(k+'-wait', k+'-phone', [d?NAMEK.dlg:T('Text','Текст'),k], 0, k));
+  add(r,k+'-wait','Preparing the recording', () => saved({st:'wait',card:waitCard(k)}));
+  add(r,k+'-play','The recording is playing', () => saved({st:'play',google:1}));
+  add(r,k+'-on','There is a recording: plays at once, offline', () => saved());
+  add(r,k+'-phone','The phone reads it: chosen by the user', () => saved({st:'play'}));
+  for (const why of d ? Object.keys(WHYT) : ['net']) add(r,`${k}-fail-${why}`,`Failure, the phone reads: ${why}`, () => saved({st:'play',google:why==='space',card:whyCard(why)}));
+  if (!d) continue;
+  add(r,'dlg-draft-on','Not saved, Google reads texts: a hint to save', () => read(k,{say:'dlg-draft-play',hint:1}));
+  add(r,'dlg-ask-nosys','Consent, no voice on the phone', () => askTexts('dlg-wait-nosys','dlg-nosys',[NAMEK.dlg,'dlg-nosys'],1));
+  add(r,'dlg-nosys','No voice on the phone, texts are not decided yet', () => saved({say:'dlg-ask-nosys'}));
+  add(r,'dlg-wait-nosys','Making the recording, no voice on the phone', () => saved({st:'wait',card:waitCard(k,1)}));
+  for (const why of Object.keys(WHYT).filter(w => w !== 'space')) add(r,`dlg-fail-${why}-nosys`,`Failure, no voice on the phone: ${why}`, () => saved({say:'dlg-wait-nosys',card:whyCard(why,1)}));
+}
+add(DG,'dlg-err','The AI mixed up who is speaking', () => fail(T('The dialogue didn’t work out','Диалог не получился'),T('The answer doesn’t make clear who is speaking. Ask the AI to write it again.','Из ответа ИИ не понять, кто говорит. Попросите написать диалог ещё раз.'),B('p',T('Try again','Повторить'),'dlg-writing')+B('q',T('Write a story instead','Написать рассказ'),'text-send'),1));
 add(TX,'text-err-limit','Provider limit', () => fail(LIM,OTHER,B('p',T('Try again','Повторить'),'text-writing')+B('q',CHOOSE,'model-fix-text'),1));
 add(TX,'text-err-model','The model does not work: texts', () => fail(UNFIT,T(`${id_(OLD)} can’t write this text or is no longer available. Choose another one.`,`${id_(OLD)} не может написать этот текст или больше не работает. Выберите другую.`),B('p',CHOOSE,'model-fix-text'),1));
-add(TX,'text-delete','Delete a text', () => text({saved:1,over:alert_(T('Delete this text?','Удалить текст?'),T('The words of the lesson will stay.','Слова параграфа останутся.'),B('d',T('Delete','Удалить'),'lesson-texts')+B('q',T('Cancel','Отмена'),'text'))}));
-add(TX,'text-translation','Translation', () => text({saved:1,tr:1}));
 
 /* ---------- Settings ---------- */
 const ST='Settings';
@@ -399,8 +476,8 @@ const LIMIT = T('Google counts the limit per project, not per key. A second key 
 const vfield = (v, err) => field(T('Google API key for the voice','Ключ API Google для голоса'),v,{ph:T('Paste the key','Вставьте ключ'),err});
 // o.gem: Gemini is on, o.model: its model, o.key: a key is stored, o.fail: the last failure, o.nosys: the phone has no voice for the language
 const voice = (o = {}, over) => page({work:1, over, left:back(T('Settings','Настройки'),'settings'), large:T('Voice','Голос'), body:`<div class="grp" role="radiogroup" aria-label="${T('Voice','Голос')}">${ch(!o.gem,T('System','Системный'),o.nosys?T('No Bahasa Indonesia voice on this phone','На телефоне нет голоса для Bahasa Indonesia'):T('Works offline and without a key','Работает без сети и без ключа'),o.gem?'voice-off':'voice')}${ch(o.gem,'Google Gemini',T('Sounds more natural. Needs a key and internet','Звучит естественнее. Нужны ключ и интернет'),o.key?'voice-on':'voice-key')}</div>
-  ${o.nosys?B('q',T('How to install a voice','Как установить голос'),'no-voice'):''}${o.fail?`<div class="gap" role="status">${note('w0','warn',o.fail)}</div>`:''}${o.gem?`<div class="grp gap${o.fail?'2':''}">${li(T('Model','Модель'),{v:o.model||VMODEL,to:'vmodel',via:'vmodel-load'})}</div>`:''}<p class="foot gap${o.gem?'2':''}">${o.gem?T('Words go to Google one at a time, when you listen to them. All words of a lesson without a recording go only when you press “Download audio” and confirm it.','Слова уходят в Google по одному, когда вы их слушаете. Все слова параграфа без записи — только когда вы нажмёте «Скачать озвучку» и подтвердите это.')+'</p><p class="foot gap2">':''}${o.nosys?T('Gemini doesn’t read whole texts, they need a voice on the phone.','Тексты целиком Gemini не читает, для них нужен голос на телефоне.'):T('Whole texts are always read by the system voice.','Тексты целиком всегда читает системный голос.')}${o.key&&!o.gem?' '+T('The recordings Gemini has made are kept and will be used if you turn it on again.','Готовые записи Gemini сохранены и пригодятся, если включить его снова.'):''}</p>
-  ${o.key?`<h2>${T('Key for the voice','Ключ для голоса')}</h2>${vfield(VMASK,o.err)}${o.ok?`<div class="gap2">${note('g0','ok',T('The key works','Ключ работает'))}</div>`:''}${keyBtns(o.nosys?'voice-delete-nosys':'voice-delete')}<p class="foot gap">${LIMIT}</p><p class="foot gap2">${KEEP}</p>`:''}`});
+  ${o.nosys?B('q',T('How to install a voice','Как установить голос'),'no-voice'):''}${o.fail?`<div class="gap" role="status">${note('w0','warn',o.fail)}</div>`:''}${o.gem?`<div class="grp gap${o.fail?'2':''}">${li(T('Model','Модель'),{v:o.model||VMODEL,to:'vmodel',via:'vmodel-load'})}<button class="li" role="switch" aria-checked="${!!o.tx}"${go(o.tx?(o.nosys?'voice-nosys-on':'voice-on'):(o.nosys?'voice-texts-ask-nosys':'voice-texts-ask'))}><span class="g">${two(T('Read texts','Читать тексты'),o.tx?T(`A text goes to Google only when you press ${SPK} on it`,`Текст уходит в Google, только когда вы нажмёте у него ${SPK}`):o.nosys?T('Texts have no voice now: there is none on this phone','Сейчас тексты нечем озвучить: на телефоне нет голоса'):T('Texts are read by the system voice now','Сейчас тексты читает системный голос'))}</span><i class="sw"></i></button></div>`:''}<p class="foot gap${o.gem?'2':''}">${o.gem?T('Words go to Google one at a time, when you listen to them. All words of a lesson without a recording go only when you press “Download audio” and confirm it.','Слова уходят в Google по одному, когда вы их слушаете. Все слова параграфа без записи — только когда вы нажмёте «Скачать озвучку» и подтвердите это.'):o.nosys?T('The phone has nothing to read words and texts with. Google Gemini can do it.','Телефону нечем читать слова и тексты. Это может делать Google Gemini.'):T('The system voice reads both words and texts.','Системный голос читает и слова, и тексты.')}${o.key&&!o.gem?' '+T('The recordings Gemini has made are kept and will be used if you turn it on again.','Готовые записи Gemini сохранены и пригодятся, если включить его снова.'):''}</p>
+  ${o.key?`<h2>${T('Key for the voice','Ключ для голоса')}</h2>${vfield(VMASK,o.err)}${o.ok?`<div class="gap2">${note('g0','ok',T('The key works','Ключ работает'))}</div>`:''}${keyBtns(o.nosys?'voice-delete-nosys':o.tx?'voice-texts-delete':'voice-delete')}<p class="foot gap">${LIMIT}</p><p class="foot gap2">${KEEP}</p>`:''}`});
 add(VC,'voice','System voice, the default', () => voice());
 add(VC,'voice-nosys','The phone has no voice for the language', () => voice({nosys:1}));
 const vkey = (v, err) => page({work:1, left:back(T('Voice','Голос'),'voice'), large:T('A key for the voice','Ключ для голоса'), body:`<p>${T('The voice has its own key. The key for photos and texts is not used here, but you can paste the same one.','У голоса свой ключ. Ключ для фото и текстов здесь не используется, но вставить можно и тот же самый.')}</p>${vfield(v,err)}<div class="grp gap2">${freeKey}</div><p class="foot gap">${LIMIT}</p><p class="foot gap2">${KEEP}</p>`, foot:B('p',T('Check and continue','Проверить и продолжить'),'voice-consent')});
@@ -425,6 +502,17 @@ add(VC,'voice-fail-nosys','Failure and no system voice', () => voice({gem:1,key:
 const unfit = r => `<b>${T('This voice model doesn’t work, 2:20 PM.','Модель голоса не подошла, 14:20.')}</b> ${r} ${T('Choose another model.','Выберите другую модель.')}`, VOLD = 'gemini-3.1-flash-tts-preview';
 add(VC,'voice-fail-model','Last failure: the model does not work', () => voice({gem:1,key:1,model:VOLD,fail:unfit(sysReads)}));
 add(VC,'voice-fail-model-nosys','The model does not work and no system voice', () => voice({gem:1,key:1,model:VOLD,nosys:1,fail:unfit(T('Words without a recording can’t be played for now.','Слова без записи пока не озвучить.'))}));
+// OPL-88: the switch, its own consent, the same failures for words and texts
+const VT='Voice settings: Read texts', bothRead = T('Words and texts without a recording are read by the system voice.','Слова и тексты без записи читает системный голос.');
+add(VT,'voice-texts-ask','Turning the switch on: the same consent', () => askTexts('voice-texts','voice-on',[T('Voice','Голос'),'voice-on']));
+add(VT,'voice-texts','Texts are read by Google', () => voice({gem:1,key:1,ok:1,tx:1}));
+add(VT,'voice-nosys-on','No voice on the phone, texts are off', () => voice({gem:1,key:1,ok:1,nosys:1}));
+add(VT,'voice-texts-ask-nosys','The same consent, no voice on the phone', () => askTexts('voice-texts-nosys','voice-nosys-on',[T('Voice','Голос'),'voice-nosys-on'],1));
+add(VT,'voice-texts-nosys','No voice on the phone, texts are on', () => voice({gem:1,key:1,ok:1,nosys:1,tx:1}));
+add(VT,'voice-texts-fail-limit','Last failure: the limit is shared', () => voice({gem:1,key:1,tx:1,fail:`<b>${T('Google limit reached, 2:20 PM.','Лимит Google исчерпан, 14:20.')}</b> ${T('It is shared by words and texts.','Он общий для слов и текстов.')} ${bothRead} ${T('Next try after 2:35 PM.','Следующая попытка после 14:35.')}`}));
+add(VT,'voice-texts-fail-key','Last failure: the key', () => voice({gem:1,key:1,tx:1,err:T('Google rejected this key. Paste it again.','Google не принял ключ. Вставьте его ещё раз.'),fail:`<b>${T('The key stopped working, 2:20 PM.','Ключ перестал работать, 14:20.')}</b> ${bothRead}`}));
+add(VT,'voice-texts-fail-model','Last failure: the model', () => voice({gem:1,key:1,tx:1,model:VOLD,fail:unfit(bothRead)}));
+add(VT,'voice-texts-delete','Delete the voice key', () => voice({gem:1,key:1,ok:1,tx:1}, alert_(T('Delete the voice key?','Удалить ключ голоса?'),T('Words and texts will be read by the system voice. To turn Gemini on again, you will need a key and your consent, for texts too. The key for photos and texts will stay.','Слова и тексты будет читать системный голос. Чтобы снова включить Gemini, понадобятся ключ и согласие, для текстов тоже. Ключ для фото и текстов останется.'),B('d',T('Delete','Удалить'),'voice')+B('q',T('Cancel','Отмена'),'voice-texts'))));
 add(VC,'voice-off','Switched back to System, the key is kept', () => voice({key:1}));
 add(VC,'voice-delete','Delete the voice key', () => voice({gem:1,key:1,ok:1}, alert_(T('Delete the voice key?','Удалить ключ голоса?'),T('Words will be read by the system voice. To turn Gemini on again, you will need a key and your consent. The key for photos and texts will stay.','Слова будет читать системный голос. Чтобы снова включить Gemini, понадобятся ключ и согласие. Ключ для фото и текстов останется.'),B('d',T('Delete','Удалить'),'voice')+B('q',T('Cancel','Отмена'),'voice-on'))));
 add(VC,'voice-delete-nosys','Delete the voice key, no system voice', () => voice({gem:1,key:1,ok:1,nosys:1}, alert_(T('Delete the voice key?','Удалить ключ голоса?'),T('This phone has no voice, so Listen cards and Dictation don’t work without Gemini. To turn Gemini on again, you will need a key and your consent. The key for photos and texts will stay.','Голоса на телефоне нет, без Gemini «На слух» и «Диктант» не работают. Чтобы снова включить Gemini, понадобятся ключ и согласие. Ключ для фото и текстов останется.'),B('d',T('Delete','Удалить'),'voice-nosys')+B('q',T('Cancel','Отмена'),'voice-fail-nosys'))));
@@ -578,11 +666,13 @@ add(MD,'vmodel-gone','Voice: the chosen model has left the list', () => model({v
 const word40 = 'mempertanggungjawabkankeberlangsungannya', wordRu40 = 'водогрязеторфопарафинолечебницастроитель', word40En = 'counterinterdisciplinaryrepresentational';
 const phrase80 = 'payung besar yang selalu berdiri di dekat pintu agar tidak lupa saat hujan turun', phraseRu80 = 'огромный зонт, который всегда стоит у двери, чтобы не забыть перед летним ливнем', phrase80En = 'a big umbrella that always stands by the door so nobody forgets it when it rains';
 const fill = (w, tr) => ({W:W.map((x, i) => i % 4 && i < 4 ? x : [w, tr]), L3:w, TITLE:w, NOTE:tr.RU});
-const withData = (d, f) => () => { const keep = [W,L3,TITLE,NOTE]; ({W,L3,TITLE,NOTE} = {W,L3,TITLE,NOTE,...d}); try { return f(); } finally { [W,L3,TITLE,NOTE] = keep; } };
-const EDGE = ['today','lessons','lesson','lesson-texts','lesson-menu','word-edit','word-delete','check','review-q','review-ok','review-bad','recall-q','recall-ok','listen-ok','type-filled','type-ok','type-typo','type-typo-extra','type-bad','exercises','ex-result','text-send','text','text-word','review-wait','review-silent','lesson-silent','listen-skip','dict-skipped','voice-consent','word-leave','manual-filled','dl-other','dl-ask','dl-stop-key','dl-part','re-net'].map(id => S.find(s => s.id === id));
-for (const [g, id, d] of [['Edge data: 40-letter word','word40',fill(word40,{RU:wordRu40,EN:word40En})],['Edge data: 80-character phrase, 4 hint languages','phrase80',fill(phrase80,{RU:phraseRu80,EN:phrase80En,AR:'مظلة كبيرة تقف دائما بجانب الباب حتى لا ينساها أحد عند هطول المطر',JA:'雨の日に忘れないようにいつもドアのそばに立ててある大きな傘'})]])
+const withData = (d, f) => () => { const keep = [W,L3,TITLE,NOTE,NM,RTL]; ({W,L3,TITLE,NOTE,NM,RTL} = {W,L3,TITLE,NOTE,NM,RTL,...d}); try { return f(); } finally { [W,L3,TITLE,NOTE,NM,RTL] = keep; } };
+const EDGE = ['today','lessons','lesson','lesson-texts','lesson-menu','word-edit','word-delete','check','review-q','review-ok','review-bad','recall-q','recall-ok','listen-ok','type-filled','type-ok','type-typo','type-typo-extra','type-bad','exercises','ex-result','text-send','text','text-word','dlg-send','dlg-draft','dlg','dlg-translation','dlg-word','dlg-wait','dlg-ask','dlg-fail-limit','review-wait','review-silent','lesson-silent','listen-skip','dict-skipped','voice-consent','word-leave','manual-filled','dl-other','dl-ask','dl-stop-key','dl-part','re-net'].map(id => S.find(s => s.id === id));
+for (const [g, id, d] of [['Edge data: 40-letter word','word40',{...fill(word40,{RU:wordRu40,EN:word40En}), NM:['Kusumawardhaniprabaningrumsastroatmodjos','Budi']}],['Edge data: 80-character phrase, 4 hint languages','phrase80',{...fill(phrase80,{RU:phraseRu80,EN:phrase80En,AR:'مظلة كبيرة تقف دائما بجانب الباب حتى لا ينساها أحد عند هطول المطر',JA:'雨の日に忘れないようにいつもドアのそばに立ててある大きな傘'}), NM:['Raden Ajeng Kusumawardhani Prabaningrum Sastroatmodjo','Muhammad Budi Santoso Wijayakusuma']}]])
   EDGE.forEach(s => add(g, `${id}-${s.id}`, s.name, withData(d, s.f)));
 const W52 = Array.from({length:52}, (_, i) => W[i % W.length]);
+add('Edge data: dialogue','script-dlg','Another script, right to left', withData({RTL:1,NM:['ليلى','سامر']}, () => read('dlg',{saved:1,say:'dlg-ask',tr:1})));
+add('Edge data: dialogue','long-dlg','A medium dialogue, 19 replies, with the translation', () => read('dlg',{saved:1,say:'dlg-on',tr:1,long:1,st:'wait',card:waitCard('dlg')}));
 for (const id of ['lesson','check']) add('Edge data: 52 words', `long-${id}`, S.find(s => s.id === id).name, withData({W:W52}, S.find(s => s.id === id).f));
 [word40,wordRu40,word40En].forEach(w => console.assert(w.length === 40, 'not 40', w.length, w));
 [phrase80,phraseRu80,phrase80En].forEach(w => console.assert(w.length === 80, 'not 80', w.length, w));
@@ -595,36 +685,59 @@ root.lang = ru ? 'ru' : 'en';
 root.style.fontSize = 17 * (+q.get('scale') || 1) + 'px';
 if (q.get('w')) root.dataset.w = q.get('w');
 const fresh = q.get('view') === 'new', all = fresh || q.get('view') === 'all', lab = q.get('view') === 'motion';
-const find = () => S.find(s => s.id === q.get('screen')) || S.find(s => s.id === 'col-q');
+const find = () => S.find(s => s.id === q.get('screen')) || S.find(s => s.id === 'text-new');
 let one = find();
 const url = o => { const n = new URLSearchParams(q); n.delete('typed'); for (const k in o) o[k] ? n.set(k, o[k]) : n.delete(k); return '?' + n; };
 const pick = (label, key, opts) => `<div role="group" aria-label="${label}">${opts.map(([v, t]) => `<a href="${url({[key]:v})}" data-key="${key}" data-v="${v}"${(q.get(key) || '') === v ? ' aria-current="true"' : ''}>${t}</a>`).join('')}</div>`;
 // every control that flows: a button opens its screen and plays it once, then the phone is free to press. [button, what to do by hand, screen, script]
-const answer = (d, i, end) => () => [900, pressIt(`.row1:nth-child(${i}) .op, .phone .op:nth-child(${i})`), 170, () => Ink.release(), 50, to(`${d}-${end}`)];
 const DEMOS = [
-  [T('Question','Вопрос'), T('Answer by hand: the rows stay where they are, the mark sits on the border.','Ответьте сами: строки остаются на местах, пометка садится на рамку.'), 'col-q'],
-  [T('Mistake','Ошибка'), T('Two marks: a cross on your answer, a tick on the right one.','Две пометки: крестик на вашем ответе, галочка на верном.'), 'col-q', answer('col', 1, 'bad')],
-  [T('Correct','Верно'), T('Only a tick: the panel below already says “Correct!”.','Только галочка: «Верно!» уже написано в панели.'), 'col-q', answer('col', 2, 'ok')],
-  [T('I don’t know','Не знаю'), T('One mark, on the right answer.','Одна пометка, на верном ответе.'), 'col-q', () => [900, to('col-idk')]],
-  [T('Tall panel','Высокая панель'), T('The question stays whole; the end of the panel can be scrolled into view.','Вопрос виден целиком, конец панели можно прокрутить.'), 'colr-q', answer('colr', 1, 'bad')],
-  [T('80 characters, 40 letters','80 знаков, 40 букв'), T('The height of the text does not matter to the mark.','Пометке не важно, сколько строк в ответе.'), 'coll-q', answer('coll', 1, 'bad')],
-  [T('Another script','Другая письменность'), T('The mark is in the language of the app, so it stays on the left.','Пометка на языке приложения, поэтому стоит слева.'), 'cola-q', answer('cola', 1, 'bad')],
-  [T('Grid 2×2','Сетка 2×2'), T('Did not change.','Не изменилась.'), 'review-q', answer('review', 1, 'bad')]
+  [T('From the start','Сценарий с начала'), T('Choose “Dialogue” and go on: send, save, press the speaker.','Выберите «Диалог» и идите дальше: отправить, сохранить, нажать динамик.'), 'text-new'],
+  [T('With the series','Вместе с серией'), T('Three lengths once the series for the whole lesson appears.','Три длины, когда появится серия на весь параграф.'), 'text-new-series'],
+  [T('Story','Рассказ'), T('A story looks the same as now.','Рассказ выглядит как сейчас.'), 'text'],
+  [T('Dialogue','Диалог'), T('Press “Translation”: each reply gets its own. Press the speaker: the consent opens.','Нажмите «Перевод»: он появится в каждой реплике. Нажмите динамик: откроется согласие.'), 'dlg'],
+  [T('AI mixed it up','ИИ ошибся'), T('It is not clear from the answer who is speaking.','Из ответа не понять, кто говорит.'), 'dlg-err'],
+  [T('Consent','Согласие'), T('Shown once, separately from words.','Показываем один раз, отдельно от слов.'), 'dlg-ask'],
+  [T('Preparing the recording','Готовим запись'), T('Scroll, open the translation, press a word: the card stays.','Прокрутите, откройте перевод, нажмите слово: карточка остаётся.'), 'dlg-wait'],
+  [T('Recording plays','Звучит запись'), T('Two voices here are the browser’s, only an imitation.','Два голоса здесь изображает браузер, у Google они другие.'), 'dlg-play'],
+  [T('Not saved yet','Ещё не сохранён'), T('The phone reads it; a hint tells how to get the Google voice.','Читает телефон, подсказка говорит, как получить голос Google.'), 'dlg-draft-on'],
+  [T('No internet','Нет сети'), T('The phone reads at once, the reason is above the buttons.','Телефон читает сразу, причина видна над кнопками.'), 'dlg-fail-net'],
+  [T('Limit','Лимит'), T('One limit for words and texts.','Лимит у слов и текстов общий.'), 'dlg-fail-limit'],
+  [T('Key','Ключ'), T('The only failures with a button are the key and the model.','Кнопка есть только у ключа и у модели.'), 'dlg-fail-key'],
+  [T('Incomplete','Не целиком'), T('An incomplete recording is not saved.','Неполная запись не сохраняется.'), 'dlg-fail-cut'],
+  [T('No space','Нет места'), T('It is played once.','Запись прозвучит один раз.'), 'dlg-fail-space'],
+  [T('No voice on the phone','На телефоне нет голоса'), T('Only the reason is left, the speaker can be pressed again.','Остаётся только причина, динамик можно нажать ещё раз.'), 'dlg-fail-net-nosys'],
+  [T('Switch is off','Выключено'), T('Press “Read texts”.','Нажмите «Читать тексты».'), 'voice-on'],
+  [T('Switch is on','Включено'), T('The old lines about whole texts are gone.','Прежних подписей про тексты целиком больше нет.'), 'voice-texts'],
+  [T('40-letter word','Слово из 40 букв'), T('A name of 40 letters too.','И имя из 40 букв.'), 'word40-dlg-wait'],
+  [T('80 characters','80 знаков'), T('Long names, long phrases.','Длинные имена и реплики.'), 'phrase80-dlg-translation'],
+  [T('Another script','Другая письменность'), T('The sides follow the app, the letters follow the language.','Стороны — по языку приложения, буквы — по языку текста.'), 'script-dlg'],
+  [T('19 replies','19 реплик'), T('A medium dialogue with the translation.','Средний диалог с переводом.'), 'long-dlg']
 ];
-const PACKS = {0:T('Column','Столбец'), 4:T('Difficult cases','Трудные случаи'), 7:T('For comparison','Для сравнения')};
+const PACKS = {0:T('New text','Новый текст'), 2:T('On the screen of a text','На экране текста'), 5:T('Google voice','Голос Google'), 9:T('Failures','Сбои'), 15:T('Voice settings','Настройки голоса'), 17:T('Difficult cases','Трудные случаи')};
 let demoAt = -1;
 const spotSwitch = () => document.querySelector('.phone [data-calm]').scrollIntoView({block:'center'});
 const flick = () => { const b = document.querySelector('.phone [data-calm]'); b.setAttribute('aria-checked', b.getAttribute('aria-checked') !== 'true'); Flow.wake(); };
 const choose = b => { const was = b.parentElement.querySelector('.sel'); if (was === b) return; was.classList.remove('sel'); was.setAttribute('aria-checked', false); const tick = was.querySelector('.ti'); tick.classList.add('ti'); b.append(tick); b.classList.add('sel'); b.setAttribute('aria-checked', true); b.classList.toggle('ink0', Flow.on); Flow.spill(b); };
 const pickOpt = i => () => { const b = document.querySelectorAll('.phone [data-opt]')[i], r = b.getBoundingClientRect(); Flow.touch(r.left + r.width * .3, r.top + r.height / 2); choose(b); };
 const statesPanel = () => `<aside class="lab states"><h2>${T('What to look at','Что посмотреть')}</h2><p>${T('Go down the list. A button plays the control once, then press on the phone yourself.','Идите по списку сверху вниз. Кнопка показывает элемент один раз, дальше нажимайте на телефоне сами.')}</p>
-  <div class="opts2"><div role="group" aria-label="${T('Before and after','Было и стало')}"><button data-before="1" aria-pressed="${BEFORE}">${T('Before','Было')}</button><button data-before="" aria-pressed="${!BEFORE}">${T('After','Стало')}</button></div><button data-slow aria-pressed="false">${T('4× slower','В 4 раза медленнее')}</button><button data-still aria-pressed="${Ink.still}">${T('Reduce Motion','Уменьшить движение')}</button></div>
+  <div class="opts2"><button data-slow aria-pressed="false">${T('4× slower','В 4 раза медленнее')}</button><button data-still aria-pressed="${Ink.still}">${T('Reduce Motion','Уменьшить движение')}</button></div>
   <div class="cues" role="group" aria-label="${T('Controls','Элементы')}">${DEMOS.map(([n], i) => `${PACKS[i] ? `<h3>${PACKS[i]}</h3>` : ''}<button data-demo="${i}" aria-pressed="${one.id === DEMOS[i][2] && !i}">${n}</button>`).join('')}</div><p class="tip" role="status"></p></aside>`;
-const NEW = S.filter(s => s.g === CL || ['review-bad','word40-review-bad','phrase80-review-bad','review-script-bad'].includes(s.id)).map(s => s.id);
+const NEW = S.filter(s => [TX,DG,RDG,RDG+', a story',VT,'Edge data: dialogue'].includes(s.g) || ['lesson-texts','voice','voice-nosys','voice-on'].includes(s.id) || /^(word40|phrase80)-(dlg|text)/.test(s.id)).map(s => s.id);
 const LIST = fresh ? S.filter(s => NEW.includes(s.id)) : S;
 const steps = [['today',T('All ahead','Всё впереди')],['today-half',T('Half','Половина')],['today-few',T('Almost done','Почти всё')],['today-done',T('Done','Готово')]];
 const group = (label, list) => `<div role="group" aria-label="${label}">${list.map(([id, t]) => `<a href="${url({view:lab ? 'motion' : '', screen:id})}" data-step="${id}"${!all && one.id === id ? ' aria-current="true"' : ''}>${t}</a>`).join('')}</div>`;
 const viewer = () => `${pick(T('Screens','Экраны'),'view',[['',T('One screen','Один экран')],['new',T('New ones','Новые')],['all',T('All screens','Все экраны')],['motion',T('Motion','Анимации')]])}${pick(T('Theme','Тема'),'theme',[['','System'],['light','Light'],['dark','Dark']])}${pick(T('Language','Язык'),'lang',[['','RU'],['en','EN']])}${pick(T('Phone','Телефон'),'os',[['','iPhone'],['android','Android'],['android3',T('Android, 3 buttons','Android, 3 кнопки')]])}${all || !lab && one.g !== TD ? '' : `<div><button data-tilt></button></div>`}${pick(T('Text size','Размер шрифта'),'scale',[['',T('Regular text','Обычный шрифт')],['1.5',T('Large text','Крупный шрифт')],['3.1',T('Largest','Самый крупный')]])}${pick(T('Width','Ширина'),'w',[['','393'],['320','320']])}${lab || one.g === TD ? group(T('Blot on Today','Клякса на «Сегодня»'),steps) : ''}`;
+// a text: the same text stays where it was scrolled when only the voice changes; the card moves into the page when it would cover too much of it
+const DOCK_MAX = .45;
+const textOf = p => (p.querySelector('[data-text]') || {dataset:{}}).dataset.text;
+const fitCard = p => { const c = p.querySelector('.dock .pl'), t = p.querySelector('.tx'); if (c && t && p.querySelector('.dock').offsetHeight > p.clientHeight * DOCK_MAX) t.after(c); };
+let recT = 0;
+const record = k => { clearTimeout(recT); recT = setTimeout(() => { if (one.id === k + '-wait') nav({screen:k + '-play'}, {script:1}); }, 7000); }; // here it always takes 7 seconds; the real time is not known yet
+const aloud = p => { Sound.quiet(); const r = p.querySelector('[data-read]'); if (!r) return; const id = one.id, end = () => { if (one.id === id && !/-fail-/.test(id)) nav({screen:r.dataset.end}, {script:1}); };
+  Sound.read([...p.querySelectorAll('main .read')].map(e => ({t:e.textContent, pitch:r.dataset.read === 'google' && e.closest('.rep') ? (e.closest('.r2') ? .6 : 1.35) : 1})), end); };
+const translate = b => { TRON = b.getAttribute('aria-expanded') === 'true' ? 0 : 1; const p = b.closest('.phone'), c = p.querySelector('.scroll'), top = c.getBoundingClientRect().top + p.querySelector('.top').offsetHeight;
+  const spot = [...p.querySelectorAll('main .read')].find(e => e.getBoundingClientRect().bottom > top) || p.querySelector('main .read'), y = spot.getBoundingClientRect().top; // the reply being read stays under the eyes
+  p.querySelectorAll('.rtr').forEach(e => e.hidden = !TRON); b.textContent = TRL[TRON]; b.setAttribute('aria-expanded', !!TRON); c.scrollTop += spot.getBoundingClientRect().top - y; c.onscroll(); Flow.wake(); };
 const render = () => { const typed = q.get('typed'), key = one.id.split('-')[0]; if (!typed || !TY[key]) return one.f(); const v = judge(W[4][0], typed); return typing(key, {ok:'good', synonym:'syn'}[v] || v, v === 'synonym' ? '' : typed); };
 // bars get their material once something scrolls under them; a long answer opens with the panel in view
 // one column, after an answer. The page moves by the empty space above the question. By more only for two reasons: a marked row would stay under the button,
@@ -636,7 +749,7 @@ const restAt = (c, res) => {
   const cap = y(c.querySelector('.mk.good')) - c.querySelector('.top').offsetHeight - 8;
   return Math.min(c.scrollHeight - c.clientHeight, cap, Math.max(0, spare, ...marks, SCALE > ASK_KEEPS ? show(res.querySelector('h2'), 4) : 0));
 };
-const bars = root => root.querySelectorAll('.scroll').forEach(c => {
+const bars = root => root.querySelectorAll('.scroll').forEach(c => { fitCard(c.closest('.phone'));
   c.onscroll = () => { c.classList.toggle('scrolled', c.scrollTop > 4); c.classList.toggle('more', c.scrollTop + c.clientHeight < c.scrollHeight - 4); }; c.onscroll();
   const spot = c.querySelector('[data-spot]'); if (spot) c.scrollTop = spot.offsetTop - c.clientHeight * .4; // the state this screen is about
   const res = c.querySelector('.res'); if (!res || c.scrollHeight <= c.clientHeight) return; // fits
@@ -690,10 +803,10 @@ const open_ = (phone, launch) => {
 const show = (o = {}) => {
   Flow.leave(); const old = document.querySelector('body .phone'), had = old && old.querySelector('.sheet'), was = one, leftBy = old && old.isConnected ? Ink.leave(old) : null, res = old && old.querySelector('.res'), box = old && old.getBoundingClientRect(), tone = res && {top:res.getBoundingClientRect().top - box.top, css:getComputedStyle(res).backgroundColor, wave:WAVE};
   one = find(); document.querySelector('.viewer').innerHTML = viewer(); tiltButton(); marks();
-  const t = document.createElement('template'); t.innerHTML = render(); const phone = t.content.firstElementChild; old.replaceWith(phone); bars(phone);
+  const t = document.createElement('template'); t.innerHTML = render(); const phone = t.content.firstElementChild, kept = textOf(old) && textOf(old) === textOf(phone) ? old.querySelector('.scroll').scrollTop : 0; old.replaceWith(phone); bars(phone); if (kept) { phone.querySelector('.scroll').scrollTop = kept; }
   const play = !phone.matches('.work'), same = was.id.split('-')[0] === one.id.split('-')[0];
   Flow.enter(phone, {fresh:o.cut ? 0 : had ? 'same' : 1}); if (o.launch || one.id === was.id) Flow.wake();
-  open_(phone, o.launch);
+  open_(phone, o.launch); aloud(phone);
   // focus: the result, or the start of the new screen; the viewer keeps its own button
   const spot = o.step ? document.querySelector(`[data-step="${o.step}"]`) : phone.querySelector('.res h2, [data-typed]') || phone.querySelector('h1, .wx, .bub p'); if (spot && !o.script) { if (!spot.matches('a,input')) spot.tabIndex = -1; spot.focus({preventScroll:true}); }
   if (!all && !o.step && innerWidth <= 860) document.querySelector('.bench').scrollIntoView();
@@ -792,7 +905,7 @@ if (!all) setInterval(() => {
 document.addEventListener('input', e => {
   if (e.target.matches('[data-filter]')) { const p = e.target.closest('.phone'), t = e.target.value.trim().toLowerCase(), g = e.target.nextElementSibling; let n = 0; g.querySelectorAll('[data-name]').forEach(b => { b.hidden = !b.dataset.name.toLowerCase().includes(t); n += !b.hidden; }); g.hidden = !n; p.querySelector('[data-none]').hidden = !!n; return; }
   const sh = e.target.closest('.sheet'); if (sh) sh.dataset.edited = 1; if (!e.target.matches('[data-typed]')) return; const b = e.target.closest('.phone').querySelector('[data-check]'), on = !!e.target.value.trim(); b.disabled = !on; b.classList.toggle('p', on); b.classList.toggle('off', !on); });
-document.addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === ' ') && e.target.matches('mark[data-go]')) { e.preventDefault(); return e.target.click(); } if (e.key === 'Enter' && e.target.matches('[data-typed]')) e.target.closest('.phone').querySelector('[data-check]').click(); });
+document.addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === ' ') && e.target.matches('mark')) { e.preventDefault(); return e.target.click(); } if (e.key === 'Enter' && e.target.matches('[data-typed]')) e.target.closest('.phone').querySelector('[data-check]').click(); });
 document.addEventListener('pointerdown', e => {
   if (all) return; Flow.touch(e.clientX, e.clientY); const b = e.target.closest(Flow.on ? '.phone :is(.btn.p,.btn.s,button.op,.say)' : '.phone:not(.work) .btn.p'), c = e.target.closest('.main,.char');
   if (b) Ink.press(b, e.clientX, e.clientY); else if (c) Ink.poke(c.matches('.char') ? c : c.querySelector('.char'), e.clientX, e.clientY);
@@ -815,12 +928,17 @@ document.addEventListener('click', e => {
   if (loud) { Sound.on = loud.getAttribute('aria-checked') !== 'true'; loud.setAttribute('aria-checked', Sound.on); Flow.wake(); Sound.scene(Sound.on ? 'good' : ''); return soundState(); }
   const tone = e.target.closest('[data-tone]'); // the choice is heard at once, the chosen one too
   if (tone) { document.querySelectorAll('.ink0').forEach(x => x.classList.remove('ink0')); if (Flow.on && tone.getAttribute('aria-checked') !== 'true') tone.classList.add('ink0'); Sound.set = tone.dataset.tone; Sound.scene('good'); return soundState(); }
-  const card95 = e.target.closest('[data-opt]'); if (card95) return choose(card95);
+  const card95 = e.target.closest('[data-opt]');
+  if (card95) { choose(card95); const v = card95.dataset.opt; if (LENS[v]) LEN = v; else if (NAMEK[v]) { KIND = v; card95.closest('.phone').querySelector('[data-kindgo]').dataset.go = v + '-send'; } return; }
+  const trb = e.target.closest('[data-tr]'); if (trb) return translate(trb);
+  const word = e.target.closest('[data-word]'); if (word) { const p = word.closest('.phone'); p.querySelectorAll('mark.on').forEach(x => x.classList.remove('on')); word.classList.add('on'); p.insertAdjacentHTML('beforeend', wordSheet(W[word.dataset.word], textOf(p))); const o = p.lastElementChild; o.dataset.live = 1; o.querySelector('[data-shut]').focus({preventScroll:true}); return; }
+  const shut = e.target.closest('[data-shut]') || e.target.matches('.ov[data-live]') && e.target; if (shut && shut.closest('.ov').dataset.live) { const p = shut.closest('.phone'), was = p.querySelector('mark.on'); shut.closest('.ov').remove(); was.classList.remove('on'); return was.focus({preventScroll:true}); }
+  const hushed = e.target.closest('[data-hush]'); if (hushed) { const p = hushed.closest('.phone'); hushed.closest('.pl').remove(); p.querySelector('.scroll').onscroll(); return; }
   const voice = e.target.closest('[data-say]'); if (voice && !all) return Sound.speak(voice.dataset.say);
   const calmer = e.target.closest('[data-calm]');
   if (calmer) { const on = calmer.getAttribute('aria-checked') !== 'true'; calmer.setAttribute('aria-checked', on); sessionStorage.setItem('calm', on ? 1 : ''); return calm(on || less.matches); }
   if (e.target.closest('[data-sysback]')) { // the system Back closes the top layer first, then the screen
-    const p = e.target.closest('.phone'), o = [...p.querySelectorAll('.ov')].pop(), t = o ? o.querySelector('.nav [data-go]') || [...o.querySelectorAll('.btn.q[data-go]')].pop() : p.querySelector('.nav [data-go]');
+    const p = e.target.closest('.phone'), o = [...p.querySelectorAll('.ov')].pop(), t = o ? o.querySelector('[data-shut]') || o.querySelector('.nav [data-go]') || [...o.querySelectorAll('.btn.q[data-go]')].pop() : p.querySelector('.nav [data-go]');
     return t ? t.click() : all || history.back();
   }
   const l = e.target.closest('.lab button:not([data-go])');
@@ -835,6 +953,9 @@ document.addEventListener('click', e => {
   const c = e.target.closest('[data-check]');
   if (c) return all ? document.getElementById(c.dataset.check + '-typo').scrollIntoView({behavior:'smooth'}) : (++run, nav({screen:c.dataset.check + '-q', typed:c.closest('.phone').querySelector('[data-typed]').value}));
   const b = e.target.closest('[data-go]'); if (!b) return;
+  if (!/^(text|dlg)/.test(b.dataset.go)) TRON = 0;
+  if (b.dataset.go === 'text-new') { KIND = 'text'; LEN = 'short'; }
+  if (b.dataset.rec && !all) record(b.dataset.rec);
   if (!all) { // the live download
         if (b.matches('[data-dl-cancel]')) { have = job ? jobAt().n : 42; job = null; }
     if (b.dataset.go === 'dl-gone') { job = null; have = N4; }

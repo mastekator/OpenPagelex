@@ -10,7 +10,7 @@
   --good:#A9EFC0; --on-good:#14204F; --bad:#FFBFD2; --on-bad:#14204F;
   --danger:#B0103F; --warn:#7A4300; --warn-soft:#FFE6BD; --mark:#FFDF85; --on-mark:#2A1000;
   --blot:#2F66F6; --blot-lo:#1B45BE; --on-blot:#FFFFFF; --pink:#FF7FB2; --pink-lo:#D9508A; --amber:#FFB52E; --amber-lo:#DE8B00;
-  --spark:#2F66F6;
+  --spark:#2F66F6; --talk1:#FFFFFF; --talk2:#FFE8F1;
   --glass:rgb(255 255 255/.48); --scrim:rgb(12 20 60/.46); --shadow:0 8px 24px rgb(20 32 79/.22); --shadow-btn:0 8px 16px -6px rgb(20 32 79/.4);
 }
 /* Dark: the inside of an ink bottle. Cards are lighter than the page and outlined, never just "less black" */
@@ -21,7 +21,7 @@
   --good:#14695A; --on-good:#FFFFFF; --bad:#8F2B60; --on-bad:#FFFFFF;
   --danger:#FFB5C9; --warn:#FFD08A; --warn-soft:#5A3A3E; --mark:#57456E; --on-mark:#FFE3A8;
   --blot:#3F6DEE; --blot-lo:#2F55CC; --on-blot:#FFFFFF;
-  --spark:#8FB0FF;
+  --spark:#8FB0FF; --talk1:#304099; --talk2:#4B2F6E;
   --glass:rgb(34 46 120/.68); --scrim:rgb(5 8 32/.66); --shadow:0 8px 28px rgb(3 6 30/.6); --shadow-btn:0 8px 16px -6px rgb(3 6 30/.6);
 }
 :root{

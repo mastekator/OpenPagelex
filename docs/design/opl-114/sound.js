@@ -29,6 +29,7 @@ const Sound = (() => {
     playing.forEach(p => { p.gain.gain.setValueAtTime(1, at); p.gain.gain.linearRampToValueAtTime(0, at + CUT); p.src.stop(at + CUT); });
     playing.push({src, gain, at, name}); src.onended = () => playing = playing.filter(p => p.src !== src);
   };
+  let turnR = 0; const quiet = () => { turnR++; if (window.speechSynthesis) speechSynthesis.cancel(); };
   const talking = () => !!talk && speechSynthesis.speaking;
   return {
     get set() { return set; }, set set(v) { set = v; sessionStorage.setItem('set', v); },
@@ -38,6 +39,13 @@ const Sound = (() => {
       const t = ctx.currentTime; playing.filter(p => p.at > t).forEach(p => p.src.stop()); playing = playing.filter(p => p.at <= t);
       const plan = Ink.still && STILL[name] || PLAN[name];
       if (plan && this.on && touched && !talking()) { hush(CUT); plan.forEach(start); }
+    },
+    quiet,
+    // a whole text, reply by reply with a pause. The browser has one voice, the pitch stands for the second person
+    async read(parts, end) {
+      if (!touched || !window.speechSynthesis) return; hush(DUCK); const me = ++turnR, v = speechSynthesis.getVoices().find(v => /^id/.test(v.lang)) || null;
+      for (const {t, pitch} of parts) { await new Promise(r => { const u = talk = new SpeechSynthesisUtterance(t); u.lang = 'id-ID'; u.voice = v; u.pitch = pitch; u.onend = r; u.onerror = r; speechSynthesis.speak(u); }); if (me !== turnR) return; await new Promise(r => setTimeout(r, 350)); if (me !== turnR) return; }
+      talk = null; end();
     },
     speak(word) {
       if (!touched || !window.speechSynthesis) return; hush(DUCK); speechSynthesis.cancel();
