@@ -234,6 +234,165 @@ void main() {
     expect(options.map((item) => item.term), containsAll(['w0', 'w1']));
   });
 
+  group('the language of options', () {
+    const asked = [Direction.recognize, Direction.listen];
+
+    /// [count] words with different translations into both languages.
+    List<ItemInput> both(int count) => [
+      for (var n = 0; n < count; n++)
+        ItemInput('w$n', translations: {'aa': 'w$n-a', 'bb': 'w$n-b'}),
+    ];
+
+    test('is the next one after each right day, recall stays', () {
+      store.createLesson('One', both(5));
+      for (final (language, days) in [('aa', 1), ('bb', 3), ('aa', 7)]) {
+        for (final direction in asked) {
+          final question = card('w0', direction);
+          expect(question.language, language);
+          final options = store.options(question, Random(1));
+          expect(options, hasLength(4));
+          expect(options.where((item) => item.term == 'w0'), hasLength(1));
+        }
+        expect(card('w0', Direction.recall).language, 'aa');
+        answerAll();
+        nextDay(days);
+      }
+      expect(card('w0', Direction.recognize).language, 'bb');
+    });
+
+    test('goes round three languages and skips a missing one', () {
+      store
+        ..addHintLanguage('cc')
+        ..createLesson('One', [
+          for (final term in ['blumo', 'veka', 'dora'])
+            ItemInput(
+              term,
+              translations: {
+                'aa': '$term-a',
+                if (term != 'blumo') 'bb': '$term-b',
+                'cc': '$term-c',
+              },
+            ),
+        ]);
+      for (final (blumo, veka, days) in [
+        ('aa', 'aa', 1),
+        ('aa', 'bb', 3),
+        ('cc', 'cc', 7),
+        ('aa', 'aa', 14),
+      ]) {
+        for (final direction in asked) {
+          expect(card('blumo', direction).language, blumo);
+          expect(card('veka', direction).language, veka);
+        }
+        answerAll();
+        nextDay(days);
+      }
+    });
+
+    test('is the main one again after a mistake, also the next day', () {
+      store.createLesson('One', both(2));
+      answerAll();
+      nextDay();
+      for (final direction in asked) {
+        final question = card('w0', direction);
+        expect(question.language, 'bb');
+        final again = answer(question, correct: false)!;
+        expect(again.language, 'aa');
+        expect(card('w0', direction).language, 'aa');
+        expect(answer(again), isNull);
+      }
+      nextDay();
+      for (final direction in asked) {
+        expect(card('w0', direction).language, 'aa');
+      }
+    });
+
+    test('is another one if this one has no wrong option', () {
+      // Only w0 is translated into the second language.
+      final lesson = store.createLesson('One', [
+        ...both(1),
+        ...words(1, prefix: 'x'),
+      ]);
+      answerAll();
+      nextDay();
+      final due = names(today());
+      expect(due, hasLength(6));
+      expect(card('w0', Direction.recognize).language, 'aa');
+
+      // Now the second language is the only one with a wrong option.
+      final [_, other] = store.items(lesson);
+      store.updateItem(
+        other.id,
+        const ItemInput('x0', translations: {'bb': 'x0-b'}),
+      );
+      expect(card('w0', Direction.recognize).language, 'bb');
+      final again = answer(card('w0', Direction.recognize), correct: false)!;
+      expect(again.language, 'bb');
+      expect(store.options(again, Random(1)), hasLength(2));
+    });
+
+    test('a word waits only if it is translated', () {
+      final lesson = store.createLesson('One', [
+        const ItemInput('blumo'),
+        const ItemInput('dora', translations: {'cc': 'c1'}),
+      ]);
+      expect(store.today(canSpeak: true).needsMoreWords, isFalse);
+      store.addItems(lesson, both(1));
+      expect(today(), isEmpty);
+      expect(store.today(canSpeak: true).needsMoreWords, isTrue);
+    });
+
+    test('changes neither the number of cards nor their dates', () {
+      final other = open(sqlite3.openInMemory())
+        ..addHintLanguage('aa')
+        ..createLesson('One', both(4));
+      store = open(sqlite3.openInMemory())
+        ..addHintLanguage('aa')
+        ..addHintLanguage('bb')
+        ..createLesson('One', both(4));
+      for (final one in [store, other]) {
+        one.setSetting(Setting.newPerDay, '5');
+      }
+      List<Object?> state(Store store) => [
+        for (final card in store.today(canSpeak: true).cards)
+          (card.item.term, card.direction, card.progress.dueOn, card.isTyped),
+        store.tomorrow(canSpeak: true),
+      ];
+      for (var day = 0; day < 15; day++) {
+        expect(state(store), state(other));
+        for (final one in [store, other]) {
+          for (final (i, card) in one.today(canSpeak: true).cards.indexed) {
+            one.answer(card, correct: (i + day) % 4 > 0, canSpeak: true);
+          }
+        }
+        expect(state(store), state(other));
+        nextDay();
+      }
+    });
+
+    test('is the same after a restart', () {
+      final folder = Directory.systemTemp.createTempSync('openpagelex');
+      addTearDown(() => folder.deleteSync(recursive: true));
+      final path = '${folder.path}/test.db';
+      final before = Store(sqlite3.open(path), now: () => now)
+        ..addHintLanguage('aa')
+        ..addHintLanguage('bb')
+        ..createLesson('One', both(3));
+      for (final card in before.today(canSpeak: true).cards) {
+        before.answer(card, correct: true, canSpeak: true);
+      }
+      nextDay();
+      List<String> languages(Store store) => [
+        for (final card in store.today(canSpeak: true).cards) card.language,
+      ];
+      final shown = languages(before);
+      expect(shown.toSet(), {'aa', 'bb'});
+      before.dispose();
+      store = open(sqlite3.open(path));
+      expect(languages(store), shown);
+    });
+  });
+
   group('typing', () {
     /// Answers recall of w0 right on three days.
     void learn() {
