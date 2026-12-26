@@ -49,10 +49,11 @@ void main() {
     }
   }
 
-  /// Where the blue blot is drawn on the phone screen.
-  Offset drawn(WidgetTester t) =>
-      t.getCenter(blot(Ink.blot)) +
-      Offset(body(t).x, body(t).y) * (t.getSize(blot(Ink.blot)).width / 120);
+  /// Where a blot is drawn on the phone screen.
+  Offset drawn(WidgetTester t, [Ink who = Ink.blot]) =>
+      t.getCenter(blot(who)) +
+      Offset(body(t, who).x, body(t, who).y) *
+          (t.getSize(blot(who)).width / 120);
 
   Future<FakePhoneVoice> open(
     WidgetTester t, {
@@ -366,6 +367,55 @@ void main() {
     await play(t, 2000);
     expect(body(t).busy, isFalse);
   });
+
+  for (final isSeen in [false, true]) {
+    testWidgets(
+      'the pink blot was ${isSeen ? 'seen: it flies' : 'scrolled '
+                'away: it is in its place at once'}',
+      (t) async {
+        store = readyStore()
+          ..createLesson('Lesson 1', [
+            for (var i = 0; i < 4; i++)
+              // A long word puts the blot over the question and not at its side.
+              ItemInput(
+                i.isEven ? '$i $longPhrase' : '$i$longWord',
+                translations: {'yy': '$i $longPhrase'},
+              ),
+          ]);
+        await open(t, height: 480);
+        double width() => t.getSize(blot(Ink.pink)).width;
+        while (true) {
+          await t.tap(dontKnow);
+          await play(t, 1500);
+          final scroll = PrimaryScrollController.of(t.element(next));
+          final place = t.getCenter(blot(Ink.pink)).dy + scroll.offset;
+          // Its lower edge is just under the bar, or just behind it.
+          scroll.jumpTo(place + width() / 2 - 84 + (isSeen ? -4 : 1));
+          await play(t, 100);
+          final from = drawn(t, Ink.pink), old = width();
+          await t.tap(next);
+          await t.pump();
+          // The same layout keeps the same place, from which nothing flies.
+          if (width() == old) {
+            await play(t, 1500);
+            continue;
+          }
+          if (isSeen) {
+            expect((drawn(t, Ink.pink) - from).distance, lessThan(3));
+          }
+          for (var i = 0; i < 30 && !isSeen; i++) {
+            final way = drawn(t, Ink.pink) - t.getCenter(blot(Ink.pink));
+            // Only the hop of a new question.
+            expect(way.distance, lessThan(16), reason: 'frame $i');
+            await t.pump(frame);
+          }
+          await play(t, 2000);
+          expect(body(t, Ink.pink).busy, isFalse);
+          return;
+        }
+      },
+    );
+  }
 
   testWidgets('answered while the screen opens: nothing flies from Today', (
     t,

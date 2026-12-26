@@ -393,7 +393,7 @@ class _ReviewScreenState extends State<ReviewScreen>
 
   void _onAnswerShown() {
     _focus(_title);
-    WidgetsBinding.instance.addPostFrameCallback((_) {
+    void scroll(Duration _) {
       final panel = _panel.currentContext;
       if (panel == null) return;
       final box = panel.findRenderObject()!;
@@ -405,7 +405,17 @@ class _ReviewScreenState extends State<ReviewScreen>
         top.offset - MediaQuery.paddingOf(panel).top - Sizes.answerBlot / 2,
       );
       position.jumpTo(max(0, offset));
-    });
+    }
+
+    final binding = WidgetsBinding.instance;
+    binding.addPostFrameCallback(
+      // The buttons of a typed card have another height, which the page knows one frame later.
+      _card.isTyped
+          ? (_) => binding
+              ..addPostFrameCallback(scroll)
+              ..scheduleFrame()
+          : scroll,
+    );
   }
 
   /// Moves the focus of a screen reader.
@@ -437,7 +447,8 @@ class _ReviewScreenState extends State<ReviewScreen>
     final isNarrow = width < 2 * Sizes.optionWidth * scale + Space.s12;
     final isTyping = _card.isTyped && result == null;
     void dontKnow() => _answer(_Result.unknown);
-    return AppPage(
+    final media = MediaQuery.of(context);
+    final page = AppPage(
       bar: _Bar(number: _number, total: _total),
       footer: isTyping
           ? TypingButtons(_field, onDontKnow: dontKnow, onCheck: _check)
@@ -536,6 +547,17 @@ class _ReviewScreenState extends State<ReviewScreen>
           ],
         ),
       ],
+    );
+    return MediaQuery(
+      // An answer takes the whole screen at once: the question would jump if the page grew together
+      // with the keyboard leaving.
+      data: result == null
+          ? media
+          : media.copyWith(
+              viewInsets: media.viewInsets.copyWith(bottom: 0),
+              padding: media.padding.copyWith(bottom: media.viewPadding.bottom),
+            ),
+      child: page,
     );
   }
 }
@@ -1145,6 +1167,14 @@ class _AnswerPanel extends StatelessWidget {
     final item = card.item;
     final blotWidth = Sizes.answerBlot * (isNarrow ? .72 : 1);
     final language = languages[store.learningLanguage!];
+    final title = switch (result) {
+      _Result.correct => l10n.correct,
+      _Result.typo => l10n.correctWithTypo,
+      _Result.wrong => l10n.incorrect,
+      _Result.unknown => l10n.hereItIs,
+      _Result.postponed when postponedCount == 1 => l10n.postponed,
+      _Result.postponed => l10n.postponedMany(postponedCount),
+    };
     return CustomPaint(
       painter: _PanelPainter(clock, colors.face),
       child: Stack(
@@ -1190,17 +1220,14 @@ class _AnswerPanel extends StatelessWidget {
                         container: true,
                         header: true,
                         child: DisplayTextScale(
-                          child: Text(switch (result) {
-                            _Result.correct => l10n.correct,
-                            _Result.typo => l10n.correctWithTypo,
-                            _Result.wrong => l10n.incorrect,
-                            _Result.unknown => l10n.hereItIs,
-                            _Result.postponed when postponedCount == 1 =>
-                              l10n.postponed,
-                            _Result.postponed => l10n.postponedMany(
-                              postponedCount,
-                            ),
-                          }, style: AppText.largeTitle),
+                          child: _FittingTitle(
+                            title,
+                            width:
+                                MediaQuery.widthOf(context) -
+                                2 * Space.s16 -
+                                blotWidth -
+                                Space.s12,
+                          ),
                         ),
                       ),
                     ),
@@ -1263,6 +1290,27 @@ class _AnswerPanel extends StatelessWidget {
           ),
         ],
       ),
+    );
+  }
+}
+
+/// Smaller only when its longest word is wider than [width], so that no word is split. The width is
+/// not taken from a [LayoutBuilder]: the page asks the panel for its own height.
+class _FittingTitle extends StatelessWidget {
+  const _FittingTitle(this.text, {required this.width});
+
+  final String text;
+  final double width;
+
+  @override
+  Widget build(BuildContext context) {
+    const style = AppText.largeTitle;
+    final size = style.fontSize!;
+    final scale = MediaQuery.textScalerOf(context).scale(size) / size;
+    final fit = min(1.0, (width - 1) / measureText(context, text, style).word);
+    return MediaQuery.withClampedTextScaling(
+      maxScaleFactor: scale * fit,
+      child: Text(text, style: style),
     );
   }
 }

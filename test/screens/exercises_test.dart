@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math';
 
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/semantics.dart';
@@ -244,6 +245,67 @@ void main() {
         find.text('Incorrect'),
         isSpelling ? findsNothing : findsOneWidget,
       );
+    }
+  });
+
+  group('the question stays while the keyboard closes,', () {
+    for (final exercise in ['Spelling', 'Dictation']) {
+      for (final button in ['Check', 'I don’t know']) {
+        for (final (name, meaning, size) in [
+          ('short', 'one', const Size(393, 932)),
+          ('80 characters', longPhrase, const Size(393, 932)),
+          ('80 characters, small phone', longPhrase, const Size(320, 568)),
+        ]) {
+          testWidgets('$exercise, $button, $name', (t) async {
+            create([
+              ItemInput('lumeta', translations: {'yy': meaning}),
+            ]);
+            final phone = await open(t, width: size.width, height: size.height);
+            await tapOn(t, find.text(exercise));
+            if (exercise == 'Dictation') await phone.finished('spoken');
+            // As on a phone: the keyboard covers the system bar at the bottom.
+            void keyboard(double height) => t.view
+              ..viewInsets = FakeViewPadding(bottom: height)
+              ..padding = FakeViewPadding(top: 40, bottom: max(0, 30 - height));
+            keyboard(260);
+            await t.pumpAndSettle();
+            await t.enterText(field, 'lumeta');
+            await t.pump();
+
+            double question() => t
+                .getTopLeft(
+                  find.descendant(
+                    of: series,
+                    matching: find.byWidgetPredicate(
+                      (w) => w is Blot && w.who == Ink.pink,
+                    ),
+                  ),
+                )
+                .dy;
+            final tapped = find.widgetWithText(AppButton, button);
+            final scroll = PrimaryScrollController.of(t.element(tapped));
+            final before = scroll.offset;
+            await t.tap(tapped);
+            // The place is found under the whole keyboard.
+            for (var i = 0; i < 3; i++) {
+              await t.pump();
+            }
+            // On a small phone the page moves once, to the answer.
+            if (size.height > 600) expect(scroll.offset, before);
+            final after = question();
+            final next = find.widgetWithText(AppButton, 'Next');
+            final buttonAfter = t.getRect(next);
+            for (var height = 260.0; height >= 0; height -= 10) {
+              keyboard(height);
+              await t.pump();
+              expect(question(), after, reason: 'keyboard $height');
+              expect(t.getRect(next), buttonAfter);
+            }
+            await t.pumpAndSettle();
+            expect(question(), after);
+          });
+        }
+      }
     }
   });
 
