@@ -198,6 +198,19 @@ void main() {
           await scrollTo(t, text(option));
           expectSeen(option);
         }
+        final page = find.descendant(
+          of: session,
+          matching: find.byType(Scrollable),
+        );
+        final position = t.state<ScrollableState>(page.first).position;
+        position.jumpTo(position.maxScrollExtent);
+        await t.pumpAndSettle();
+        final button = t.getRect(
+          find.widgetWithText(AppButton, 'I don’t know'),
+        );
+        for (final option in options) {
+          expect(t.getRect(plate(option)).bottom, lessThan(button.top));
+        }
         await tapOn(t, text(options[1]));
         // The answer below repeats the right one.
         for (final option in options.skip(1)) {
