@@ -571,6 +571,51 @@ void main() {
         });
       }
 
+      for (final textScale in [1.0, 2.0]) {
+        testWidgets('a tap between two lines chooses, text x$textScale', (
+          t,
+        ) async {
+          const phrase = 'ebe obo ebe obo';
+          await open(
+            t,
+            textScale: textScale,
+            items: const [
+              ItemInput('aba', translations: {'yy': 'one'}),
+              ItemInput(phrase, translations: {'yy': 'two'}),
+            ],
+            text: const LessonText(
+              title: 'Old title',
+              body: 'Aba nor $phrase.',
+              translation: 'It rains.',
+              translationLanguage: 'yy',
+              length: TextLength.short,
+              used: 2,
+              total: 2,
+            ),
+          );
+          await tapOn(t, find.text('Old title'));
+          await t.tapAt(spotOf(t, 'Aba'));
+          await t.pumpAndSettle();
+          // Large text: the panel covers the second line.
+          await t.dragFrom(const Offset(160, 350), const Offset(0, -120));
+          await t.pumpAndSettle();
+          final first = spotOf(t, phrase);
+          final second = spotOf(t, phrase, nth: 1);
+          expect(second.dy, greaterThan(first.dy));
+          expect(second.dy, lessThan(panelTop(t)));
+          // Above the mark of the second line.
+          final between = (first.dy + second.dy) / 2 + 2;
+          await t.tapAt(Offset(second.dx, between));
+          await t.pumpAndSettle();
+          expect(find.text('two'), findsOneWidget);
+          expect(chosen(t), [phrase]);
+          // Plain text is still past the words.
+          await t.tapAt(spotOf(t, 'nor'));
+          await t.pumpAndSettle();
+          expect(panel, findsNothing);
+        });
+      }
+
       testWidgets('quick taps leave the last word', (t) async {
         await open(t, text: saved);
         await tapOn(t, find.text('Old title'));

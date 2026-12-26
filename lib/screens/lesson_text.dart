@@ -168,11 +168,11 @@ class _LessonTextScreenState extends State<LessonTextScreen> {
     final scrollable = Scrollable.of(_body.currentContext!);
     final list = scrollable.context.findRenderObject();
     final page = context.findRenderObject()! as RenderBox;
-    List<HitTestEntry> hits() {
+    List<HitTestEntry> hits([double dy = 0]) {
       final result = BoxHitTestResult();
       result.addWithPaintTransform(
         transform: page.getTransformTo(null),
-        position: event.position,
+        position: event.position.translate(0, dy),
         hitTest: (result, position) => page.hitTest(result, position: position),
       );
       final path = result.path.toList();
@@ -190,12 +190,26 @@ class _LessonTextScreenState extends State<LessonTextScreen> {
       }
     }
 
-    bool isWord(HitTestEntry hit) => hit.target is TextSpan;
     _metMotion = scrollable.position.isScrollingNotifier.value;
     final path = hits();
     touch(path);
+    if (path.isEmpty || path.any((hit) => hit.target is TextSpan)) return;
+    // The space between two lines belongs to no word. Fonts leave no more than this on each side.
+    const style = AppText.reading;
+    final reach =
+        MediaQuery.textScalerOf(context).scale(style.fontSize!) *
+        (style.height! - 1) /
+        2;
     // While the text moves, its words cannot be hit. This touch has just stopped it.
-    if (_metMotion && !path.any(isWord)) touch(hits().where(isWord));
+    for (final dy in [if (_metMotion) 0.0, -reach, reach]) {
+      final words = hits(dy).where(
+        (hit) => switch (hit.target) {
+          TextSpan(:final recognizer) => recognizer != null,
+          _ => false,
+        },
+      );
+      if (words.isNotEmpty) return touch(words);
+    }
   }
 
   /// Makes room to scroll the whole text above the panel, and moves the text if the panel hides
