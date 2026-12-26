@@ -52,13 +52,15 @@ void main() {
     double scale = 1,
     Direction direction = Direction.recognize,
     String learning = 'xx',
+    String word = 'mirelo0',
+    bool isHeard = true,
   }) async {
     final isRecall = direction == Direction.recall;
     final store = newStore()..setUpLanguages(learning: learning, hints: ['yy']);
     store.createLesson('Lesson 1', [
       for (final (i, option) in options.indexed)
         ItemInput(
-          isRecall ? option : 'mirelo$i',
+          isRecall ? option : (i == 0 ? word : 'mirelo$i'),
           translations: {'yy': isRecall ? 'mirelo$i' : option},
         ),
     ]);
@@ -98,6 +100,8 @@ void main() {
       await tapOn(t, find.bySemanticsLabel('End session'));
       await tapOn(t, find.widgetWithText(AppButton, 'Review'));
     }
+    if (direction == Direction.listen && isHeard)
+      await voice.finished('spoken');
     return voice;
   }
 
@@ -118,8 +122,13 @@ void main() {
   ]) {
     for (final scale in [1.0, 1.35, 3.1]) {
       for (final options in [usual, long]) {
-        for (final place in [1, 3]) {
+        for (final (place, direction) in [
+          (1, Direction.recognize),
+          (3, Direction.recognize),
+          (3, Direction.listen),
+        ]) {
           final name =
+              '${direction.name}, '
               '$width x $height, x$scale, ${options == long ? 'long, ' : ''}'
               'the right one is ${place + 1}';
           testWidgets('$name: nothing moves', (t) async {
@@ -131,6 +140,7 @@ void main() {
                 width: width,
                 height: height,
                 scale: scale,
+                direction: direction,
               );
               final before = rows(t, options);
               await tapOn(t, text(answer ?? 'I don’t know'));
@@ -183,13 +193,42 @@ void main() {
     }
   }
 
-  testWidgets('a postponed card keeps the height of the rows', (t) async {
-    final voice = await open(t, usual, direction: Direction.listen);
-    final before = [for (final row in rows(t, usual)) row.height];
+  for (final (width, scale) in [(393.0, 1.0), (320.0, 1.0), (320.0, 3.1)]) {
+    for (final word in [longPhrase, longWord]) {
+      testWidgets('$width, x$scale: a heard "$word" moves nothing', (t) async {
+        for (final answer in [usual[0], usual[1], 'I don’t know']) {
+          await open(
+            t,
+            usual,
+            width: width,
+            scale: scale,
+            direction: Direction.listen,
+            word: word,
+          );
+          expect(text(word), findsNothing, reason: 'it is a secret');
+          final before = rows(t, usual);
+          await tapOn(t, text(answer));
+          for (final (i, row) in rows(t, usual).indexed) {
+            expect(row, rectMoreOrLessEquals(before[i], epsilon: .01));
+          }
+          await t.pumpWidget(const SizedBox());
+        }
+      });
+    }
+  }
+
+  testWidgets('a postponed card keeps the rows in place', (t) async {
+    final voice = await open(
+      t,
+      usual,
+      direction: Direction.listen,
+      isHeard: false,
+    );
+    final before = rows(t, usual);
     await voice.finished('failed');
     await t.pumpAndSettle();
     expect(text('Next'), findsOneWidget);
-    expect([for (final row in rows(t, usual)) row.height], before);
+    expect(rows(t, usual), before);
     expect(tag('Correct answer'), findsNothing);
   });
 

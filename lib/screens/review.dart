@@ -573,6 +573,16 @@ class _ReviewScreenState extends State<ReviewScreen>
               result: result,
               postponedBecause: _postponedBecause,
               isNarrow: isNarrow,
+              isSteady:
+                  _card.direction == Direction.listen &&
+                  !_card.isTyped &&
+                  (isNarrow ||
+                      _Options.isLongOf(
+                        context,
+                        _options,
+                        _card,
+                        isNarrow: isNarrow,
+                      )),
               isWaiting: _isWaiting,
               reason: _reason,
               onPlay: _play,
@@ -760,6 +770,7 @@ class _Question extends StatelessWidget {
     required this.result,
     required this.postponedBecause,
     required this.isNarrow,
+    required this.isSteady,
     required this.isWaiting,
     required this.reason,
     required this.onPlay,
@@ -772,6 +783,9 @@ class _Question extends StatelessWidget {
   final _Result? result;
   final SpeechResult? postponedBecause;
   final bool isNarrow;
+
+  /// Whether the bubble has the same height before and after the answer.
+  final bool isSteady;
 
   /// See [_PlayButton].
   final bool isWaiting;
@@ -792,10 +806,6 @@ class _Question extends StatelessWidget {
     final AppScopeData(:store, :languages, :hasVoice) = AppScope.of(context);
     final item = card.item;
     final sub = AppText.sub.copyWith(color: c.ink2);
-    // The heard word is a secret until the answer, and a postponed one is asked again.
-    final isSecret =
-        card.direction == Direction.listen &&
-        (result == null || result == _Result.postponed);
     final hasSpeakButton =
         card.direction == Direction.recognize && (hasVoice ?? false);
     // The word itself is in the answer below, except when it has no translation at all.
@@ -828,7 +838,11 @@ class _Question extends StatelessWidget {
       scene: scene,
       tiltShare: Tilt.ask,
     );
-    final text = Column(
+    // The heard word is a secret until the answer, and a postponed one is asked again.
+    bool isSecret(_Result? result) =>
+        card.direction == Direction.listen &&
+        (result == null || result == _Result.postponed);
+    Widget text(_Result? result) => Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(switch (card.direction) {
@@ -840,7 +854,7 @@ class _Question extends StatelessWidget {
           Direction.listen when card.isTyped => l10n.typeWhatYouHear,
           Direction.listen => l10n.whatDoesWordMean,
         }, style: sub),
-        if (!isSecret) ...[
+        if (!isSecret(result)) ...[
           for (final (i, (:text, :language)) in meanings.indexed)
             LanguageText(
               text,
@@ -869,6 +883,30 @@ class _Question extends StatelessWidget {
           ),
       ],
     );
+    Widget content(_Result? result, {Key? key}) => Column(
+      mainAxisAlignment: MainAxisAlignment.center,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: Space.s8,
+      children: [
+        Row(
+          children: [
+            Expanded(
+              child: Semantics(key: key, container: true, child: text(result)),
+            ),
+            if (hasSpeakButton)
+              SpeakButton(
+                item.term,
+                // The answer ends the waiting that is seen, but the voice still comes.
+                key: ValueKey((item.id, result == null)),
+                itemId: item.id,
+                reasonUnder: context,
+              ),
+          ],
+        ),
+        if (result == null && card.direction == Direction.listen)
+          _PlayButton(isWaiting: isWaiting, reason: reason, onTap: onPlay),
+      ],
+    );
     final bubble = Container(
       constraints: const BoxConstraints(minHeight: Sizes.bubble),
       padding: _padding,
@@ -876,30 +914,20 @@ class _Question extends StatelessWidget {
         color: c.surf,
         borderRadius: isBelow ? Radii.bubbleBelow : Radii.bubble,
       ),
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        spacing: Space.s8,
-        children: [
-          Row(
-            children: [
-              Expanded(
-                child: Semantics(key: textKey, container: true, child: text),
-              ),
-              if (hasSpeakButton)
-                SpeakButton(
-                  item.term,
-                  // The answer ends the waiting that is seen, but the voice still comes.
-                  key: ValueKey((item.id, result == null)),
-                  itemId: item.id,
-                  reasonUnder: context,
+      child: isSteady
+          // Both take their place at once: the options below do not move after the answer.
+          ? IndexedStack(
+              index: result == null ? 0 : 1,
+              alignment: AlignmentDirectional.centerStart,
+              children: [
+                content(null, key: result == null ? textKey : null),
+                content(
+                  result ?? _Result.correct,
+                  key: result == null ? null : textKey,
                 ),
-            ],
-          ),
-          if (isSecret && result == null)
-            _PlayButton(isWaiting: isWaiting, reason: reason, onTap: onPlay),
-        ],
-      ),
+              ],
+            )
+          : content(result, key: textKey),
     );
     Widget come(Widget child) => _Coming(
       coming,
@@ -1072,25 +1100,40 @@ class _Options extends StatelessWidget {
   final GlobalKey rightKey, wrongKey;
   final ValueChanged<Item> onTap;
 
-  @override
-  Widget build(BuildContext context) {
-    final AppScopeData(:store, :languages) = AppScope.of(context);
-    final isRecall = card.direction == Direction.recall;
-    final language =
-        languages[isRecall ? store.learningLanguage! : card.language];
-    String textOf(Item item) =>
-        isRecall ? item.term : item.translations[card.language]!;
+  static String _textOf(Item item, StudyCard card) =>
+      card.direction == Direction.recall
+      ? item.term
+      : item.translations[card.language]!;
+
+  /// Whether [items] need one column at any width: a word is not split while it fits there.
+  static bool isLongOf(
+    BuildContext context,
+    List<Item> items,
+    StudyCard card, {
+    required bool isNarrow,
+  }) {
     final room =
         (MediaQuery.widthOf(context) - 2 * Space.s16 - Space.s12) / 2 -
         _Option._padding.horizontal -
         2 * answerSide;
-    // A word is not split while it fits in one column.
-    final isLong = items.any(
-      (item) =>
-          textOf(item).characters.length > 24 ||
-          !isNarrow &&
-              measureText(context, textOf(item), AppText.answer).word > room,
-    );
+    return items
+        .map((item) => _textOf(item, card))
+        .any(
+          (text) =>
+              text.characters.length > 24 ||
+              !isNarrow &&
+                  measureText(context, text, AppText.answer).word > room,
+        );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final AppScopeData(:store, :languages) = AppScope.of(context);
+    final language =
+        languages[card.direction == Direction.recall
+            ? store.learningLanguage!
+            : card.language];
+    final isLong = isLongOf(context, items, card, isNarrow: isNarrow);
     final isColumn = isLong || isNarrow;
     _OptionLook lookOf(Item item) => switch (result) {
       null => _OptionLook.open,
@@ -1102,7 +1145,7 @@ class _Options extends StatelessWidget {
     final options = [
       for (final (i, item) in items.indexed)
         _Option(
-          LanguageText(textOf(item), language, style: AppText.answer),
+          LanguageText(_textOf(item, card), language, style: AppText.answer),
           key: switch (lookOf(item)) {
             _OptionLook.right when isColumn => rightKey,
             _OptionLook.wrong when isColumn => wrongKey,
