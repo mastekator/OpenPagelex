@@ -372,7 +372,7 @@ class _StatusPage extends StatelessWidget {
   final Widget? preview;
   final String title;
   final String text;
-  final Widget? leading;
+  final NavButton? leading;
   final Widget footer;
   final Widget? child;
 

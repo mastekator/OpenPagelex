@@ -412,6 +412,7 @@ class _RenameFormState extends State<_RenameForm> {
           ),
           title: l10n.rename,
           showTitle: true,
+          readAloud: true,
           trailing: NavButton(
             l10n.done,
             strong: true,
