@@ -1091,6 +1091,38 @@
       }
     }
   },
+  "notInTextsYet": "Not in texts yet: {count}",
+  "@notInTextsYet": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "alreadyInTexts": "Already in texts: {count}",
+  "@alreadyInTexts": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "lessOftenInTexts": "Less often in texts: {count}",
+  "@lessOftenInTexts": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "moreOftenInTexts": "More often in texts: {count}",
+  "@moreOftenInTexts": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "noTranslation": "no translation",
   "showAll": "Show all {count}",
   "@showAll": {
@@ -1102,6 +1134,7 @@
   },
   "languagesAndLength": "Languages and length",
   "textTask": "Write a text with these words, translate it and give it a title.",
+  "textTaskTwoLists": "Write a text with as many words from the first list as possible, and from the second only when needed. Translate it and give it a title.",
   "writingText": "Writing a text",
   "writingTextWait": "This can take a minute.",
   "noKeyForText": "Add a key and the AI will write a text. A free Google key is enough.",
