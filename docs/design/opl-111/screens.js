@@ -221,17 +221,35 @@ const DIR = {
   recall: {n:7, right:0, wrong:[2,4,3], next:'listen-q', hint:T('How do you say this?','Как это сказать?'), body:w => big(w[1].RU) + `<p class="sub">${Object.values(w[1]).slice(1).map(v => `<span dir="auto">${v}</span>`).join('<br>')}</p>`, opt:w => w[0], show:1},
   listen: {n:8, right:5, wrong:[1,3,2], next:'type-q', hint:T('What does this word mean?','Что значит это слово?'), body:(w, r) => r === 'skip' ? `<p class="silent">${I('mute')}${WHY[VO.st]}</p>` : r ? big(w[0]) : playBtn(w[0]), end:(w, r) => r && r !== 'skip' ? SAY(w[0]) : '', opt:w => Object.values(w[1])[0]}
 };
+// words that make the options stand in one column. col: translations, colr: the word itself, with the tallest panel; ar: another script
+const withW = (words, f) => (...a) => { const keep = W; W = words; try { return f(...a); } finally { W = keep; } };
+const COL = [['pelancong',{RU:'путешественник',EN:'traveller'}],['lewat',{RU:'проходить мимо',EN:'to pass by'}],['payung',{RU:'зонт',EN:'umbrella'}],['tamu',{RU:'гость',EN:'guest'}]];
+const COLR = [['memperkenalkan',{RU:'представлять друзей',EN:'to introduce'}],['mempertimbangkan',{RU:'обдумывать',EN:'to think over',DE:'überlegen'}],['membaca',{RU:'читать',EN:'to read'}],['menunggu',{RU:'ждать',EN:'to wait'}]];
+const COLL = [['menonton hujan',{RU:'сидеть у окна и смотреть, как над рекой медленно собирается большой летний дождь',EN:'to sit by the window'}],['pabrik',{RU:'сельскохозяйственномашиностроительнейший',EN:'an invented long word'}],['payung',{RU:'зонт',EN:'umbrella'}],['tamu',{RU:'гость',EN:'guest'}]];
+const COLA = [['محطة القطار المركزية في المدينة',{RU:'вокзал',EN:'station'}],['مظلة المطر الكبيرة',{RU:'большой зонт',EN:'large umbrella'}],['نافذة',{RU:'окно',EN:'window'}],['ضيف',{RU:'гость',EN:'guest'}]];
+const col = {right:1, wrong:[0,2,3]};
+Object.assign(DIR, {col:{...DIR.q, ...col, n:6, next:'colr-q'}, colr:{...DIR.recall, ...col, n:7, next:'coll-q'}, coll:{...DIR.q, ...col, n:8, next:'cola-q'}, cola:{...DIR.recall, ...col, n:9, next:'col-q'}});
+// the width of the phone in points and the text size, for the two rules of the app: one column if the text is large or a word does not fit
+const SCALE = +q.get('scale') || 1, PHONE = innerWidth <= 440 ? innerWidth : +q.get('w') || 393, INNER = PHONE - 32, NARROW = INNER < 2 * 137 * SCALE + 12;
+const wide = (() => { const x = document.createElement('canvas').getContext('2d'); return t => { x.font = `600 ${19.04 * SCALE}px -apple-system, system-ui, sans-serif`; return Math.max(...t.split(' ').map(v => x.measureText(v).width)) > (INNER - 12) / 2 - 36; }; })();
+let BEFORE = sessionStorage.getItem('before') === '1'; // the column as it is in the app today
 const choice = (d, r, count = 4) => {
   const D = DIR[d], w = W[D.right], list = [D.wrong[0], D.right, D.wrong[1], D.wrong[2]].slice(0, count), id = d === 'q' ? 'review' : d;
+  const long = list.some(i => D.opt(W[i]).length > 24 || !NARROW && wide(D.opt(W[i]))), inCol = (long || NARROW) && !BEFORE;
   const o = i => {
     const k = !r ? '' : r === 'skip' ? 'dim' : i === D.right ? 'good' : r === 'bad' && i === D.wrong[0] ? 'bad' : 'dim';
+    const word = k === 'bad' ? T('Your answer','Ваш ответ') : k === 'good' && r !== 'good' ? T('Correct answer','Верный ответ') : '';
+    if (inCol) { // the mark sits on the border, in the space that is there before the answer too
+      const tag = k === 'good' || k === 'bad' ? `<span class="mk ${k}">${I(k === 'good' ? 'ok' : 'x')}${word ? `<span>${word}</span>` : `<span class="vh">${T('Correct answer','Верный ответ')}</span>`}</span>` : '', t = `<span dir="auto">${D.opt(W[i])}</span>`;
+      return `<div class="row1">${r ? `<div class="op ${k}">${t}</div>${tag}` : `<button class="op"${go(`${id}-${i === D.right ? 'ok' : 'bad'}`)}>${t}</button>`}</div>`;
+    }
     const t = `<span dir="auto">${D.opt(W[i])}${k === 'bad' ? `<small>${T('Your answer','Ваш ответ')}</small>` : k === 'good' && r !== 'good' ? `<small>${T('Correct answer','Верный ответ')}</small>` : ''}</span>${k === 'good' ? I('ok') : k === 'bad' ? I('x') : ''}`;
     return r ? `<div class="op ${k}">${t}</div>` : `<button class="op"${go(`${id}-${i === D.right ? 'ok' : 'bad'}`)}>${t}</button>`;
   };
   const skip = r === 'skip', n = skip && VO.n;
   return page({bar:bar(D.n, 24, skip ? 'today-deferred' : 'today-half', r), tone:skip ? 'idk' : r,
-    body:bubble(r === 'good' ? r : '', D.hint, D.body(w, r), D.end ? D.end(w, r) : '') + `<div class="opts${list.some(i => D.opt(W[i]).length > 24 || D.opt(W[i]).split(' ').some(x => x.length > 14)) ? ' long' : ''}">${list.map(o).join('')}</div>${r ? '' : `<div class="peek">${blob('blot','')}</div>`}`,
-    res:skip ? panel_('idk', n ? T(`${n} cards for later`,`Отложим ${n} ${plural(n,'карточку','карточки','карточек')}`) : T('Let’s keep it for later','Отложим это слово'), `<p>${n ? T('These words can’t be played right now. You’ll hear them in your next review.','Эти слова сейчас не озвучить. Спросим их на слух в следующем повторении.') : T('This word can’t be played right now. You’ll hear it in your next review.','Это слово сейчас не озвучить. Спросим его на слух в следующем повторении.')}</p><p class="sub">${T('This is not a mistake.','Это не ошибка.')}</p>`) : r && panel_(r, TITLES[r], (r === 'good' ? '' : `<p>${T('This word will come back in this session.','Слово ещё вернётся в этом повторении.')}</p>`) + (D.show ? wordLine(w) : '') + TR(w[1]) + NOTES(d === 'q')),
+    body:bubble(r === 'good' ? r : '', D.hint, D.body(w, r), D.end ? D.end(w, r) : '') + `<div class="opts${long ? ' long' : NARROW ? ' low' : ' two'}${inCol ? ' col' : ''}">${list.map(o).join('')}</div>${r ? '' : `<div class="peek">${blob('blot','')}</div>`}`,
+    res:skip ? panel_('idk', n ? T(`${n} cards for later`,`Отложим ${n} ${plural(n,'карточку','карточки','карточек')}`) : T('Let’s keep it for later','Отложим это слово'), `<p>${n ? T('These words can’t be played right now. You’ll hear them in your next review.','Эти слова сейчас не озвучить. Спросим их на слух в следующем повторении.') : T('This word can’t be played right now. You’ll hear it in your next review.','Это слово сейчас не озвучить. Спросим его на слух в следующем повторении.')}</p><p class="sub">${T('This is not a mistake.','Это не ошибка.')}</p>`) : r && panel_(r, TITLES[r], (r === 'good' ? '' : `<p>${T('This word will come back in this session.','Слово ещё вернётся в этом повторении.')}</p>`) + (D.show ? wordLine(w) : '') + TR(w[1]) + NOTES(d === 'q' || d.startsWith('col'))),
     foot:r ? nextB(D.next) : B('s',T('I don’t know','Не знаю'),`${id}-idk`)});
 };
 for (const [d, id, name] of [['q','review','Recognize'],['recall','recall','Recall'],['listen','listen','Listen']]) {
@@ -240,6 +258,8 @@ for (const [d, id, name] of [['q','review','Recognize'],['recall','recall','Reca
   add(RV, `${id}-bad`, `${name}: mistake`, () => choice(d, 'bad'));
   add(RV, `${id}-idk`, `${name}: I don’t know`, () => choice(d, 'idk'));
 }
+const CL = 'One column (OPL-111)', NAMES = {col:'Options in one column', colr:'The same, the tallest panel', coll:'80 characters and a word of 40 letters', cola:'Another script, right to left'};
+for (const [d, words] of Object.entries({col:COL, colr:COLR, coll:COLL, cola:COLA})) for (const [k, r, name] of [['q','','before the answer'],['ok','good','correct'],['bad','bad','mistake'],['idk','idk','I don’t know']]) add(CL, `${d}-${k}`, `${NAMES[d]}: ${name}`, withW(words, () => choice(d, r)));
 const w0 = i => () => W[i][0];
 add(RV,'review-wait','Voice: waiting up to 4 seconds, answering is possible', withVO({w:w0(6),st:'wait'}, () => choice('q')));
 add(RV,'review-silent','Voice: 🔊 pressed, nothing to play', withVO({w:w0(6),st:'net'}, () => choice('q')));
@@ -571,52 +591,57 @@ for (const id of ['lesson','check']) add('Edge data: 52 words', `long-${id}`, S.
 const root = document.documentElement, dark = matchMedia('(prefers-color-scheme:dark)');
 const paint = () => root.dataset.theme = q.get('theme') || (dark.matches ? 'dark' : 'light');
 paint(); dark.onchange = () => { paint(); Ink.recolor(); Flow.recolor(); };
-Flow.on = sessionStorage.getItem('flow') !== '';
 root.lang = ru ? 'ru' : 'en';
 root.style.fontSize = 17 * (+q.get('scale') || 1) + 'px';
 if (q.get('w')) root.dataset.w = q.get('w');
-const fresh = q.get('view') === 'new', all = fresh || q.get('view') === 'all', lab = q.get('view') === 'motion', tab95 = q.get('view') === 'table';
-const find = () => S.find(s => s.id === q.get('screen')) || S.find(s => s.id === 'reading');
+const fresh = q.get('view') === 'new', all = fresh || q.get('view') === 'all', lab = q.get('view') === 'motion';
+const find = () => S.find(s => s.id === q.get('screen')) || S.find(s => s.id === 'col-q');
 let one = find();
 const url = o => { const n = new URLSearchParams(q); n.delete('typed'); for (const k in o) o[k] ? n.set(k, o[k]) : n.delete(k); return '?' + n; };
 const pick = (label, key, opts) => `<div role="group" aria-label="${label}">${opts.map(([v, t]) => `<a href="${url({[key]:v})}" data-key="${key}" data-v="${v}"${(q.get(key) || '') === v ? ' aria-current="true"' : ''}>${t}</a>`).join('')}</div>`;
 // every control that flows: a button opens its screen and plays it once, then the phone is free to press. [button, what to do by hand, screen, script]
+const answer = (d, i, end) => () => [900, pressIt(`.row1:nth-child(${i}) .op, .phone .op:nth-child(${i})`), 170, () => Ink.release(), 50, to(`${d}-${end}`)];
 const DEMOS = [
-  [T('Finding words','Ищем слова'), T('Ink runs from wall to wall while we wait. Compare with “Before”.','Чернила ходят от стенки к стенке, пока мы ждём. Сравните с «Было».'), 'reading'],
-  [T('Writing a text','Пишем текст'), T('The same bar beside the blots.','Та же полоса рядом с кляксами.'), 'text-writing'],
-  [T('Waiting for the voice','Ждём голос'), T('A drop runs round the ring.','Капля бежит по кольцу.'), 'listen-wait'],
-  [T('Voice in the question','Голос в вопросе'), T('The same ring, small.','То же кольцо, маленькое.'), 'review-wait'],
-  [T('Download of audio','Скачивание озвучки'), T('Runs live for 20 seconds. The edge stretches towards the next words.','Идёт само 20 секунд. Край тянется к следующим словам.'), 'dl', () => [() => { job = {from:7, t0:Date.now()}; nav({screen:'dl'}, {script:1}); }]],
-  [T('Correct answer','Верный ответ'), T('Ink runs along the bar at the top, colour spreads from the finger. Answer by hand and press Next.','Чернила пробегают по полосе вверху, цвет растекается от пальца. Ответьте сами и нажмите «Дальше».'), 'review-q', () => [900, pressIt('.op:nth-child(2)'), 170, () => Ink.release(), 50, to('review-ok')]],
-  [T('Mistake','Ошибка'), T('Two colours: pink under the finger, green on the right answer.','Два цвета: розовый под пальцем, зелёный на верном ответе.'), 'review-q', () => [900, pressIt('.op:nth-child(1)'), 170, () => Ink.release(), 50, to('review-bad')]],
-  [T('Big buttons','Большие кнопки'), T('Press and hold “Review” and “Exercises”.','Нажмите и подержите «Повторять» и «Упражнения».'), 'lesson', () => [800, pressIt('.btn.p'), 420, () => Ink.release(), 700, pressIt('.btn.s'), 420, () => Ink.release()]],
-  [T('Words / Texts','Слова / Тексты'), T('Tap the tabs.','Нажимайте на вкладки.'), 'lesson', () => [800, to('lesson-texts'), 1300, to('lesson')]],
-  [T('Bottom menu','Нижнее меню'), T('Tap the sections below.','Нажимайте на разделы внизу.'), 'today', () => [900, to('lessons'), 1100, to('settings'), 1300, to('today')]],
-  [T('Switch','Переключатель'), T('Tap the switch.','Нажимайте на переключатель.'), 'settings', () => [spotSwitch, 700, flick, 1300, flick]],
-  [T('Panel from below','Панель снизу'), T('Close the panel and open it again with the three dots.','Закройте панель и откройте снова тремя точками.'), 'lesson', () => [600, to('lesson-menu')]],
-  [T('Length of a text','Длина текста'), T('Tap the cards in turn.','Нажимайте на карточки по очереди.'), 'text-new', () => [800, pickOpt(1), 1300, pickOpt(0)]]
+  [T('Question','Вопрос'), T('Answer by hand: the rows stay where they are, the mark sits on the border.','Ответьте сами: строки остаются на местах, пометка садится на рамку.'), 'col-q'],
+  [T('Mistake','Ошибка'), T('Two marks: a cross on your answer, a tick on the right one.','Две пометки: крестик на вашем ответе, галочка на верном.'), 'col-q', answer('col', 1, 'bad')],
+  [T('Correct','Верно'), T('Only a tick: the panel below already says “Correct!”.','Только галочка: «Верно!» уже написано в панели.'), 'col-q', answer('col', 2, 'ok')],
+  [T('I don’t know','Не знаю'), T('One mark, on the right answer.','Одна пометка, на верном ответе.'), 'col-q', () => [900, to('col-idk')]],
+  [T('Tall panel','Высокая панель'), T('The question stays whole; the end of the panel can be scrolled into view.','Вопрос виден целиком, конец панели можно прокрутить.'), 'colr-q', answer('colr', 1, 'bad')],
+  [T('80 characters, 40 letters','80 знаков, 40 букв'), T('The height of the text does not matter to the mark.','Пометке не важно, сколько строк в ответе.'), 'coll-q', answer('coll', 1, 'bad')],
+  [T('Another script','Другая письменность'), T('The mark is in the language of the app, so it stays on the left.','Пометка на языке приложения, поэтому стоит слева.'), 'cola-q', answer('cola', 1, 'bad')],
+  [T('Grid 2×2','Сетка 2×2'), T('Did not change.','Не изменилась.'), 'review-q', answer('review', 1, 'bad')]
 ];
-const PACKS = {0:T('Waiting and progress','Ожидание и ход'), 5:T('Answers and buttons','Ответы и кнопки'), 8:T('From place to place','Переходы'), 11:T('Small things','Мелочи')};
+const PACKS = {0:T('Column','Столбец'), 4:T('Difficult cases','Трудные случаи'), 7:T('For comparison','Для сравнения')};
 let demoAt = -1;
 const spotSwitch = () => document.querySelector('.phone [data-calm]').scrollIntoView({block:'center'});
 const flick = () => { const b = document.querySelector('.phone [data-calm]'); b.setAttribute('aria-checked', b.getAttribute('aria-checked') !== 'true'); Flow.wake(); };
 const choose = b => { const was = b.parentElement.querySelector('.sel'); if (was === b) return; was.classList.remove('sel'); was.setAttribute('aria-checked', false); const tick = was.querySelector('.ti'); tick.classList.add('ti'); b.append(tick); b.classList.add('sel'); b.setAttribute('aria-checked', true); b.classList.toggle('ink0', Flow.on); Flow.spill(b); };
 const pickOpt = i => () => { const b = document.querySelectorAll('.phone [data-opt]')[i], r = b.getBoundingClientRect(); Flow.touch(r.left + r.width * .3, r.top + r.height / 2); choose(b); };
 const statesPanel = () => `<aside class="lab states"><h2>${T('What to look at','Что посмотреть')}</h2><p>${T('Go down the list. A button plays the control once, then press on the phone yourself.','Идите по списку сверху вниз. Кнопка показывает элемент один раз, дальше нажимайте на телефоне сами.')}</p>
-  <div class="opts2"><div role="group" aria-label="${T('Before and after','Было и стало')}"><button data-flow="" aria-pressed="${!Flow.on}">${T('Before','Было')}</button><button data-flow="1" aria-pressed="${Flow.on}">${T('After','Стало')}</button></div><button data-slow aria-pressed="false">${T('4× slower','В 4 раза медленнее')}</button><button data-still aria-pressed="${Ink.still}">${T('Reduce Motion','Уменьшить движение')}</button></div>
-  <div class="cues" role="group" aria-label="${T('Controls','Элементы')}">${DEMOS.map(([n], i) => `${PACKS[i] ? `<h3>${PACKS[i]}</h3>` : ''}<button data-demo="${i}" aria-pressed="${one.id === DEMOS[i][2] && !i}">${n}</button>`).join('')}</div><p class="tip" role="status"></p><p><a href="${url({view:'table'})}">${T('Table: what flows and what does not','Таблица: что течёт, а что не трогаем')}</a></p></aside>`;
-const NEW = [...new Set(DEMOS.map(d => d[2]).concat('review-ok','review-bad','dl-run','lesson-texts','lesson-menu','re-wait','send','type-ok'))];
+  <div class="opts2"><div role="group" aria-label="${T('Before and after','Было и стало')}"><button data-before="1" aria-pressed="${BEFORE}">${T('Before','Было')}</button><button data-before="" aria-pressed="${!BEFORE}">${T('After','Стало')}</button></div><button data-slow aria-pressed="false">${T('4× slower','В 4 раза медленнее')}</button><button data-still aria-pressed="${Ink.still}">${T('Reduce Motion','Уменьшить движение')}</button></div>
+  <div class="cues" role="group" aria-label="${T('Controls','Элементы')}">${DEMOS.map(([n], i) => `${PACKS[i] ? `<h3>${PACKS[i]}</h3>` : ''}<button data-demo="${i}" aria-pressed="${one.id === DEMOS[i][2] && !i}">${n}</button>`).join('')}</div><p class="tip" role="status"></p></aside>`;
+const NEW = S.filter(s => s.g === CL || ['review-bad','word40-review-bad','phrase80-review-bad','review-script-bad'].includes(s.id)).map(s => s.id);
 const LIST = fresh ? S.filter(s => NEW.includes(s.id)) : S;
 const steps = [['today',T('All ahead','Всё впереди')],['today-half',T('Half','Половина')],['today-few',T('Almost done','Почти всё')],['today-done',T('Done','Готово')]];
 const group = (label, list) => `<div role="group" aria-label="${label}">${list.map(([id, t]) => `<a href="${url({view:lab ? 'motion' : '', screen:id})}" data-step="${id}"${!all && one.id === id ? ' aria-current="true"' : ''}>${t}</a>`).join('')}</div>`;
-const viewer = () => `${pick(T('Screens','Экраны'),'view',[['',T('One screen','Один экран')],['new',T('New ones','Новые')],['all',T('All screens','Все экраны')],['table',T('Table','Таблица')],['motion',T('Motion','Анимации')]])}${pick(T('Theme','Тема'),'theme',[['','System'],['light','Light'],['dark','Dark']])}${pick(T('Language','Язык'),'lang',[['','RU'],['en','EN']])}${pick(T('Phone','Телефон'),'os',[['','iPhone'],['android','Android'],['android3',T('Android, 3 buttons','Android, 3 кнопки')]])}${all || tab95 || !lab && one.g !== TD ? '' : `<div><button data-tilt></button></div>`}${pick(T('Text size','Размер шрифта'),'scale',[['',T('Regular text','Обычный шрифт')],['1.5',T('Large text','Крупный шрифт')],['3.1',T('Largest','Самый крупный')]])}${pick(T('Width','Ширина'),'w',[['','393'],['320','320']])}${lab || one.g === TD ? group(T('Blot on Today','Клякса на «Сегодня»'),steps) : ''}`;
+const viewer = () => `${pick(T('Screens','Экраны'),'view',[['',T('One screen','Один экран')],['new',T('New ones','Новые')],['all',T('All screens','Все экраны')],['motion',T('Motion','Анимации')]])}${pick(T('Theme','Тема'),'theme',[['','System'],['light','Light'],['dark','Dark']])}${pick(T('Language','Язык'),'lang',[['','RU'],['en','EN']])}${pick(T('Phone','Телефон'),'os',[['','iPhone'],['android','Android'],['android3',T('Android, 3 buttons','Android, 3 кнопки')]])}${all || !lab && one.g !== TD ? '' : `<div><button data-tilt></button></div>`}${pick(T('Text size','Размер шрифта'),'scale',[['',T('Regular text','Обычный шрифт')],['1.5',T('Large text','Крупный шрифт')],['3.1',T('Largest','Самый крупный')]])}${pick(T('Width','Ширина'),'w',[['','393'],['320','320']])}${lab || one.g === TD ? group(T('Blot on Today','Клякса на «Сегодня»'),steps) : ''}`;
 const render = () => { const typed = q.get('typed'), key = one.id.split('-')[0]; if (!typed || !TY[key]) return one.f(); const v = judge(W[4][0], typed); return typing(key, {ok:'good', synonym:'syn'}[v] || v, v === 'synonym' ? '' : typed); };
 // bars get their material once something scrolls under them; a long answer opens with the panel in view
+// one column, after an answer. The page moves by the empty space above the question. By more only for two reasons: a marked row would stay under the button,
+// or the text is larger than ASK_KEEPS and the title of the panel would stay hidden. Never so far that the mark of the right answer goes under the bar
+const ASK_KEEPS = 1.3;
+const restAt = (c, res) => {
+  const y = e => e.getBoundingClientRect().top - c.getBoundingClientRect().top + c.scrollTop, room = c.clientHeight - c.querySelector('.dock').offsetHeight, show = (e, air) => y(e) + e.offsetHeight + air - room;
+  const spare = y(c.querySelector('.ask')) - c.querySelector('.top').offsetHeight, marks = [...c.querySelectorAll('.op.good,.op.bad')].map(e => show(e, 8));
+  const cap = y(c.querySelector('.mk.good')) - c.querySelector('.top').offsetHeight - 8;
+  return Math.min(c.scrollHeight - c.clientHeight, cap, Math.max(0, spare, ...marks, SCALE > ASK_KEEPS ? show(res.querySelector('h2'), 4) : 0));
+};
 const bars = root => root.querySelectorAll('.scroll').forEach(c => {
   c.onscroll = () => { c.classList.toggle('scrolled', c.scrollTop > 4); c.classList.toggle('more', c.scrollTop + c.clientHeight < c.scrollHeight - 4); }; c.onscroll();
   const spot = c.querySelector('[data-spot]'); if (spot) c.scrollTop = spot.offsetTop - c.clientHeight * .4; // the state this screen is about
   const res = c.querySelector('.res'); if (!res || c.scrollHeight <= c.clientHeight) return; // fits
-  c.scrollTop = Math.min(res.offsetTop - c.clientHeight * .3, c.scrollHeight);
+  if (BEFORE || !c.querySelector('.opts.col')) return void (c.scrollTop = Math.min(res.offsetTop - c.clientHeight * .3, c.scrollHeight));
+  c.scrollTop = restAt(c, res);
 });
 
 /* ---------- motion: what happens when a screen opens. Numbers are described in the design page, section "Motion" ---------- */
@@ -741,19 +766,19 @@ const soundState = () => document.querySelectorAll('.phone [data-tone]').forEach
 Ink.still = less.matches || own(); less.onchange = () => calm(less.matches || own());
 // switching in the middle of a movement: everything goes to its final state at once
 // the page has to read it before a screen is drawn, so the choice lives in the tab
-const setFlow = v => { Flow.on = v; sessionStorage.setItem('flow', v ? 1 : ''); document.querySelectorAll('[data-flow]').forEach(b => b.setAttribute('aria-pressed', !!b.dataset.flow === v)); };
+const setBefore = v => { BEFORE = v; sessionStorage.setItem('before', v ? 1 : ''); document.querySelectorAll('[data-before]').forEach(b => b.setAttribute('aria-pressed', !!b.dataset.before === v)); };
 function calm(on) { anims.forEach(a => a.finish()); document.querySelectorAll('.num,.late1').forEach(n => n.style.opacity = ''); Ink.still = on; root.toggleAttribute('data-still', on); Flow.wake(); const b = document.querySelector('button[data-still]'); if (b) b.setAttribute('aria-pressed', on); tiltButton(); }
 root.toggleAttribute('data-still', Ink.still);
-document.body.innerHTML = `<nav class="viewer" aria-label="${T('Prototype viewer','Просмотр прототипа')}">${viewer()}</nav>` + (all ? `<div class="gal">${LIST.map((s,i)=>`${i&&LIST[i-1].g===s.g?'':`<h2>${s.g}</h2>`}<figure id="${s.id}"><figcaption><a href="${url({view:'',screen:s.id})}">${s.name}</a> <span>${s.id}</span></figcaption>${s.f()}</figure>`).join('')}</div>` : tab95 ? '<main class="page95"></main>' : lab ? `<div class="bench">${render()}${labPanel()}</div>` : `<div class="bench">${render()}${statesPanel()}</div>`);
+document.body.innerHTML = `<nav class="viewer" aria-label="${T('Prototype viewer','Просмотр прототипа')}">${viewer()}</nav>` + (all ? `<div class="gal">${LIST.map((s,i)=>`${i&&LIST[i-1].g===s.g?'':`<h2>${s.g}</h2>`}<figure id="${s.id}"><figcaption><a href="${url({view:'',screen:s.id})}">${s.name}</a> <span>${s.id}</span></figcaption>${s.f()}</figure>`).join('')}</div>` : lab ? `<div class="bench">${render()}${labPanel()}</div>` : `<div class="bench">${render()}${statesPanel()}</div>`);
 soundState();
 bars(document);
-if (tab95) { /* table.js fills the page */ } else if (all) { Ink.gallery(document); document.fonts.ready.then(() => document.querySelectorAll('.gal .phone').forEach(p => near.observe(p))); if (q.get('screen')) document.getElementById(one.id).scrollIntoView(); }
+if (all) { Ink.gallery(document); document.fonts.ready.then(() => document.querySelectorAll('.gal .phone').forEach(p => near.observe(p))); if (q.get('screen')) document.getElementById(one.id).scrollIntoView(); }
 else { Flow.enter(document.querySelector('.phone')); document.fonts.ready.then(() => { Flow.leave(); document.querySelectorAll('.phone canvas.flow').forEach(c => c.remove()); Flow.enter(document.querySelector('.phone')); }); // drops flow together when the app starts, not when the viewer panel reloads the page
   const quiet = sessionStorage.getItem('quiet'); sessionStorage.removeItem('quiet'); if (DAY[one.id]) shown = share(one.id);
   open_(document.querySelector('.phone'), DAY[one.id] && !quiet && !Ink.still);
   onpopstate = () => { ++run; q = new URLSearchParams(location.search); show({cut:1}); };
 }
-tiltButton(); if (!all && !tab95) marks(); if (!all && !tab95) { addEventListener('pointermove', overMouse); document.documentElement.addEventListener('pointerleave', () => { if (mouse && tilt === 'on' && demo !== run) Ink.hold(HOLD, 0); }); if (tilt && !mouse) tiltOn(); }
+tiltButton(); if (!all) marks(); if (!all) { addEventListener('pointermove', overMouse); document.documentElement.addEventListener('pointerleave', () => { if (mouse && tilt === 'on' && demo !== run) Ink.hold(HOLD, 0); }); if (tilt && !mouse) tiltOn(); }
 if (lab) setInterval(meter, 1000);
 // the card changes in place, so the list does not jump; only the end draws the whole screen, because of the blot
 if (!all) setInterval(() => {
@@ -803,7 +828,7 @@ document.addEventListener('click', e => {
     if (l.dataset.lab) { Ink.reset(); if (innerWidth <= 860) document.querySelector('.bench').scrollIntoView(); return void script(LAB[l.dataset.lab][1]); }
     if (l.dataset.rate) { Ink.rate = +l.dataset.rate; anims.forEach(a => a.playbackRate = Ink.rate); document.querySelectorAll('[data-rate]').forEach(b => b.setAttribute('aria-pressed', b === l)); return; }
     if (l.dataset.demo) { const [, , screen, play] = DEMOS[demoAt = +l.dataset.demo]; job = null; have = 7; shown = 1; if (innerWidth <= 860) document.querySelector('.bench').scrollIntoView(); return void script([() => nav({screen}, {cut:1}), ...(play ? play() : [])]); }
-    if (l.dataset.flow != null) { setFlow(!!l.dataset.flow); return show({script:1, cut:1}); }
+    if (l.dataset.before != null) { setBefore(!!l.dataset.before); return show({script:1, cut:1}); }
     if (l.matches('[data-slow]')) { Ink.rate = Ink.rate === 1 ? .25 : 1; anims.forEach(a => a.playbackRate = Ink.rate); return l.setAttribute('aria-pressed', Ink.rate !== 1); }
     ++run; return calm(!Ink.still);
   }
