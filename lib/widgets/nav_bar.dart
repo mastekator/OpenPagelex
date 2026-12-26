@@ -57,6 +57,8 @@ class NavBar extends StatelessWidget {
             child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: Space.s8),
               child: Semantics(
+                // Otherwise a panel takes the title over and gets the focus as a whole.
+                container: true,
                 header: true,
                 child: Text(
                   title,

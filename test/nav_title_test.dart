@@ -145,6 +145,8 @@ void main() {
         (node) => node.label == title && node.flagsCollection.isHeader,
       );
       expect(headers, findsOne);
+      // Not the whole panel.
+      expect(headers.evaluate().single.rect.size, t.getSize(text));
     }
 
     for (final scale in [1.0, 3.1]) {
