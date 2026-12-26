@@ -80,6 +80,9 @@ class _ReviewScreenState extends State<ReviewScreen>
     with SingleTickerProviderStateMixin {
   final _random = Random();
   final _question = GlobalKey(), _title = GlobalKey(), _panel = GlobalKey();
+
+  /// The options in one column that are marked by an answer.
+  final _right = GlobalKey(), _wrong = GlobalKey();
   final _input = FocusNode();
   final _backdrop = GlobalKey();
   ReviewQueue? _queue;
@@ -427,6 +430,7 @@ class _ReviewScreenState extends State<ReviewScreen>
     void scroll(Duration _) {
       final panel = _panel.currentContext;
       if (panel == null) return;
+      if (_right.currentContext != null) return _scrollColumn();
       final box = panel.findRenderObject()!;
       final top = RenderAbstractViewport.of(box).getOffsetToReveal(box, 0);
       final position = Scrollable.of(panel).position;
@@ -445,8 +449,46 @@ class _ReviewScreenState extends State<ReviewScreen>
           ? (_) => binding
               ..addPostFrameCallback(scroll)
               ..scheduleFrame()
-          : scroll,
+          : (time) {
+              scroll(time);
+              // "Next" may be lower than "I don't know" in several lines.
+              if (_right.currentContext != null) {
+                binding.addPostFrameCallback(scroll);
+              }
+            },
     );
+  }
+
+  /// With the options in one column the question matters more than the panel.
+  void _scrollColumn() {
+    final right = _right.currentContext!;
+    final position = Scrollable.of(right).position;
+    final padding = MediaQuery.paddingOf(right);
+    final scale = MediaQuery.textScalerOf(right).scale(1);
+    double topOf(BuildContext context) {
+      final box = context.findRenderObject()!;
+      return RenderAbstractViewport.of(box).getOffsetToReveal(box, 0).offset -
+          padding.top;
+    }
+
+    /// How far to scroll to see the end of it [gap] above the button.
+    double show(BuildContext context, double gap) =>
+        topOf(context) +
+        context.size!.height +
+        gap -
+        (position.viewportDimension - padding.vertical);
+    final offset = [
+      // The empty space above the question.
+      Space.s12,
+      for (final key in [_right, _wrong])
+        if (key.currentContext case final row?) show(row, Space.s8),
+      // Without the way that the panel still has to rise.
+      if (scale > 1.3)
+        show(_title.currentContext!, Space.s4) - _riseOf(_clock).dy,
+    ].reduce(max);
+    // The tag of the right answer stays in sight.
+    final limit = topOf(right) + _Tag.topOf(right) - Space.s8;
+    position.jumpTo(max(0, min(offset, min(limit, position.maxScrollExtent))));
   }
 
   /// Moves the focus of a screen reader.
@@ -531,6 +573,16 @@ class _ReviewScreenState extends State<ReviewScreen>
               result: result,
               postponedBecause: _postponedBecause,
               isNarrow: isNarrow,
+              isSteady:
+                  _card.direction == Direction.listen &&
+                  !_card.isTyped &&
+                  (isNarrow ||
+                      _Options.isLongOf(
+                        context,
+                        _options,
+                        _card,
+                        isNarrow: isNarrow,
+                      )),
               isWaiting: _isWaiting,
               reason: _reason,
               onPlay: _play,
@@ -569,6 +621,9 @@ class _ReviewScreenState extends State<ReviewScreen>
                   result: result,
                   picked: _picked,
                   isNarrow: isNarrow,
+                  clock: _clock,
+                  rightKey: _right,
+                  wrongKey: _wrong,
                   onTap: _pick,
                 ),
               )
@@ -715,6 +770,7 @@ class _Question extends StatelessWidget {
     required this.result,
     required this.postponedBecause,
     required this.isNarrow,
+    required this.isSteady,
     required this.isWaiting,
     required this.reason,
     required this.onPlay,
@@ -727,6 +783,9 @@ class _Question extends StatelessWidget {
   final _Result? result;
   final SpeechResult? postponedBecause;
   final bool isNarrow;
+
+  /// Whether the bubble has the same height before and after the answer.
+  final bool isSteady;
 
   /// See [_PlayButton].
   final bool isWaiting;
@@ -747,10 +806,6 @@ class _Question extends StatelessWidget {
     final AppScopeData(:store, :languages, :hasVoice) = AppScope.of(context);
     final item = card.item;
     final sub = AppText.sub.copyWith(color: c.ink2);
-    // The heard word is a secret until the answer, and a postponed one is asked again.
-    final isSecret =
-        card.direction == Direction.listen &&
-        (result == null || result == _Result.postponed);
     final hasSpeakButton =
         card.direction == Direction.recognize && (hasVoice ?? false);
     // The word itself is in the answer below, except when it has no translation at all.
@@ -783,7 +838,11 @@ class _Question extends StatelessWidget {
       scene: scene,
       tiltShare: Tilt.ask,
     );
-    final text = Column(
+    // The heard word is a secret until the answer, and a postponed one is asked again.
+    bool isSecret(_Result? result) =>
+        card.direction == Direction.listen &&
+        (result == null || result == _Result.postponed);
+    Widget text(_Result? result) => Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(switch (card.direction) {
@@ -795,7 +854,7 @@ class _Question extends StatelessWidget {
           Direction.listen when card.isTyped => l10n.typeWhatYouHear,
           Direction.listen => l10n.whatDoesWordMean,
         }, style: sub),
-        if (!isSecret) ...[
+        if (!isSecret(result)) ...[
           for (final (i, (:text, :language)) in meanings.indexed)
             LanguageText(
               text,
@@ -824,6 +883,30 @@ class _Question extends StatelessWidget {
           ),
       ],
     );
+    Widget content(_Result? result, {Key? key}) => Column(
+      mainAxisAlignment: MainAxisAlignment.center,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: Space.s8,
+      children: [
+        Row(
+          children: [
+            Expanded(
+              child: Semantics(key: key, container: true, child: text(result)),
+            ),
+            if (hasSpeakButton)
+              SpeakButton(
+                item.term,
+                // The answer ends the waiting that is seen, but the voice still comes.
+                key: ValueKey((item.id, result == null)),
+                itemId: item.id,
+                reasonUnder: context,
+              ),
+          ],
+        ),
+        if (result == null && card.direction == Direction.listen)
+          _PlayButton(isWaiting: isWaiting, reason: reason, onTap: onPlay),
+      ],
+    );
     final bubble = Container(
       constraints: const BoxConstraints(minHeight: Sizes.bubble),
       padding: _padding,
@@ -831,30 +914,20 @@ class _Question extends StatelessWidget {
         color: c.surf,
         borderRadius: isBelow ? Radii.bubbleBelow : Radii.bubble,
       ),
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        spacing: Space.s8,
-        children: [
-          Row(
-            children: [
-              Expanded(
-                child: Semantics(key: textKey, container: true, child: text),
-              ),
-              if (hasSpeakButton)
-                SpeakButton(
-                  item.term,
-                  // The answer ends the waiting that is seen, but the voice still comes.
-                  key: ValueKey((item.id, result == null)),
-                  itemId: item.id,
-                  reasonUnder: context,
+      child: isSteady
+          // Both take their place at once: the options below do not move after the answer.
+          ? IndexedStack(
+              index: result == null ? 0 : 1,
+              alignment: AlignmentDirectional.centerStart,
+              children: [
+                content(null, key: result == null ? textKey : null),
+                content(
+                  result ?? _Result.correct,
+                  key: result == null ? null : textKey,
                 ),
-            ],
-          ),
-          if (isSecret && result == null)
-            _PlayButton(isWaiting: isWaiting, reason: reason, onTap: onPlay),
-        ],
-      ),
+              ],
+            )
+          : content(result, key: textKey),
     );
     Widget come(Widget child) => _Coming(
       coming,
@@ -1010,6 +1083,9 @@ class _Options extends StatelessWidget {
     required this.result,
     required this.picked,
     required this.isNarrow,
+    required this.clock,
+    required this.rightKey,
+    required this.wrongKey,
     required this.onTap,
   });
 
@@ -1018,38 +1094,65 @@ class _Options extends StatelessWidget {
   final _Result? result;
   final Item? picked;
   final bool isNarrow;
+  final Animation<double> clock;
+
+  /// Only for one column.
+  final GlobalKey rightKey, wrongKey;
   final ValueChanged<Item> onTap;
 
-  @override
-  Widget build(BuildContext context) {
-    final AppScopeData(:store, :languages) = AppScope.of(context);
-    final isRecall = card.direction == Direction.recall;
-    final language =
-        languages[isRecall ? store.learningLanguage! : card.language];
-    String textOf(Item item) =>
-        isRecall ? item.term : item.translations[card.language]!;
+  static String _textOf(Item item, StudyCard card) =>
+      card.direction == Direction.recall
+      ? item.term
+      : item.translations[card.language]!;
+
+  /// Whether [items] need one column at any width: a word is not split while it fits there.
+  static bool isLongOf(
+    BuildContext context,
+    List<Item> items,
+    StudyCard card, {
+    required bool isNarrow,
+  }) {
     final room =
         (MediaQuery.widthOf(context) - 2 * Space.s16 - Space.s12) / 2 -
         _Option._padding.horizontal -
         2 * answerSide;
-    // A word is not split while it fits in one column.
-    final isLong = items.any(
-      (item) =>
-          textOf(item).characters.length > 24 ||
-          !isNarrow &&
-              measureText(context, textOf(item), AppText.answer).word > room,
-    );
+    return items
+        .map((item) => _textOf(item, card))
+        .any(
+          (text) =>
+              text.characters.length > 24 ||
+              !isNarrow &&
+                  measureText(context, text, AppText.answer).word > room,
+        );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final AppScopeData(:store, :languages) = AppScope.of(context);
+    final language =
+        languages[card.direction == Direction.recall
+            ? store.learningLanguage!
+            : card.language];
+    final isLong = isLongOf(context, items, card, isNarrow: isNarrow);
+    final isColumn = isLong || isNarrow;
+    _OptionLook lookOf(Item item) => switch (result) {
+      null => _OptionLook.open,
+      _Result.postponed => _OptionLook.dim,
+      _ when item.id == card.item.id => _OptionLook.right,
+      _ when item.id == picked?.id => _OptionLook.wrong,
+      _ => _OptionLook.dim,
+    };
     final options = [
       for (final (i, item) in items.indexed)
         _Option(
-          LanguageText(textOf(item), language, style: AppText.answer),
-          look: switch (result) {
-            null => _OptionLook.open,
-            _Result.postponed => _OptionLook.dim,
-            _ when item.id == card.item.id => _OptionLook.right,
-            _ when item.id == picked?.id => _OptionLook.wrong,
-            _ => _OptionLook.dim,
+          LanguageText(_textOf(item, card), language, style: AppText.answer),
+          key: switch (lookOf(item)) {
+            _OptionLook.right when isColumn => rightKey,
+            _OptionLook.wrong when isColumn => wrongKey,
+            _ => null,
           },
+          look: lookOf(item),
+          tagClock: isColumn ? clock : null,
           isExplained: result != _Result.correct,
           radius: Radii.options[i % 2],
           minHeight: isLong
@@ -1060,10 +1163,10 @@ class _Options extends StatelessWidget {
           onTap: () => onTap(item),
         ),
     ];
-    if (isLong || isNarrow) {
+    if (isColumn) {
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
-        spacing: Space.s12,
+        spacing: max(Space.s16, _Tag.heightOf(context) / 2 + Space.s4),
         children: options,
       );
     }
@@ -1095,7 +1198,9 @@ enum _OptionLook { open, right, wrong, dim }
 class _Option extends StatelessWidget {
   const _Option(
     this.text, {
+    super.key,
     required this.look,
+    required this.tagClock,
     required this.isExplained,
     required this.radius,
     required this.minHeight,
@@ -1104,6 +1209,10 @@ class _Option extends StatelessWidget {
 
   final LanguageText text;
   final _OptionLook look;
+
+  /// Draws the mark of a row, which is a [_Tag] on its border: the row keeps its height. Null in
+  /// the grid, where the mark is under the text.
+  final Animation<double>? tagClock;
 
   /// Whether the right one is called so in words.
   final bool isExplained;
@@ -1126,14 +1235,22 @@ class _Option extends StatelessWidget {
       _OptionLook.wrong => (c.bad, c.onBad, c.onBad),
       _OptionLook.dim => (null, c.ink2, c.line),
     };
-    final comment = switch (look) {
-      _OptionLook.right when isExplained => l10n.correctAnswer,
+    final mark = switch (look) {
+      _OptionLook.right => l10n.correctAnswer,
       _OptionLook.wrong => l10n.yourAnswer,
       _ => null,
     };
+    final isShort = look == _OptionLook.right && !isExplained;
+    final tagClock = this.tagClock;
     final card = Container(
       constraints: BoxConstraints(minHeight: minHeight),
-      padding: _padding,
+      padding: tagClock == null
+          ? _padding
+          : _padding.copyWith(
+              top: max(_padding.top, _Tag.heightOf(context) / 2 + Space.s4),
+              // The pale border below is thinner by as much.
+              bottom: _padding.bottom + (look == _OptionLook.dim ? 4 : 0),
+            ),
       decoration: answerDecoration(
         color: back,
         border: border,
@@ -1147,19 +1264,170 @@ class _Option extends StatelessWidget {
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
             text,
-            if (comment != null) Text(comment, style: AppText.foot),
-            if (look == _OptionLook.right)
-              AppIcon('ok', color: color)
-            else if (look == _OptionLook.wrong)
-              AppIcon('close', color: color),
+            if (tagClock == null && mark != null) ...[
+              if (!isShort) Text(mark, style: AppText.foot),
+              AppIcon(look == _OptionLook.right ? 'ok' : 'close', color: color),
+            ],
           ],
         ),
       ),
     );
     return look == _OptionLook.open
         ? Pressable(onTap: onTap, child: card)
-        : Semantics(container: true, child: card);
+        : Semantics(
+            container: true,
+            child: tagClock == null || mark == null
+                ? card
+                : Stack(
+                    clipBehavior: Clip.none,
+                    children: [
+                      SizedBox(width: double.infinity, child: card),
+                      PositionedDirectional(
+                        start: _Tag.start,
+                        top: _Tag.topOf(context),
+                        child: _Tag(
+                          mark,
+                          isShort: isShort,
+                          isRight: look == _OptionLook.right,
+                          colors: (face: color, text: back!),
+                          clock: tagClock,
+                        ),
+                      ),
+                    ],
+                  ),
+          );
   }
+}
+
+/// "Your answer" or "Correct answer" on the upper border of an option.
+class _Tag extends StatelessWidget {
+  const _Tag(
+    this.text, {
+    required this.isShort,
+    required this.isRight,
+    required this.colors,
+    required this.clock,
+  });
+
+  final String text;
+
+  /// The words are only read aloud.
+  final bool isShort;
+  final bool isRight;
+  final ({Color face, Color text}) colors;
+  final Animation<double> clock;
+
+  /// From the beginning of the option.
+  static const start = Space.s20;
+
+  static final _style = AppText.foot.copyWith(
+    fontWeight: FontWeight.w600,
+    height: 1.3,
+  );
+  static final _maxScale = Sizes.tagText / _style.fontSize!;
+
+  static double _textSizeOf(BuildContext context) =>
+      MediaQuery.textScalerOf(context)
+          .clamp(maxScaleFactor: _maxScale)
+          .scale(_style.fontSize!);
+
+  static double heightOf(BuildContext context) =>
+      _textSizeOf(context) * _style.height! + 4;
+
+  /// From the top of the option: the middle is on its border.
+  static double topOf(BuildContext context) =>
+      answerSide - heightOf(context) / 2;
+
+  @override
+  Widget build(BuildContext context) => MediaQuery.withClampedTextScaling(
+    maxScaleFactor: _maxScale,
+    child: Builder(
+      builder: (context) {
+        const padding = EdgeInsetsDirectional.only(start: 7, end: 10);
+        final icon = _textSizeOf(context) * 1.15;
+        final room = MediaQuery.widthOf(context) - 2 * Space.s16 - 2 * start;
+        final isWordless =
+            isShort ||
+            padding.horizontal +
+                    icon +
+                    Space.s4 +
+                    measureText(context, text, _style).line >
+                room;
+        return Semantics(
+          label: text,
+          excludeSemantics: true,
+          child: Container(
+            height: heightOf(context),
+            padding: isWordless
+                ? const EdgeInsets.symmetric(horizontal: Space.s8)
+                : padding,
+            decoration: BoxDecoration(
+              color: colors.face,
+              borderRadius: Radii.tag,
+            ),
+            child: Row(
+              spacing: Space.s4,
+              children: [
+                CustomPaint(
+                  size: Size.square(icon),
+                  painter: _MarkPainter(
+                    clock,
+                    isRight: isRight,
+                    color: colors.text,
+                  ),
+                ),
+                if (!isWordless)
+                  Text(
+                    text,
+                    style: _style.copyWith(color: colors.text),
+                    softWrap: false,
+                  ),
+              ],
+            ),
+          ),
+        );
+      },
+    ),
+  );
+}
+
+/// Draws the tick or the cross with a pen. The same shapes as in `assets/icons/`.
+class _MarkPainter extends CustomPainter {
+  _MarkPainter(this.clock, {required this.isRight, required this.color})
+    : super(repaint: clock);
+
+  final Animation<double> clock;
+  final bool isRight;
+  final Color color;
+
+  static final _tick = Path()
+    ..moveTo(5, 12.5)
+    ..lineTo(9.5, 17)
+    ..lineTo(19, 7.5);
+  static final _cross = Path()
+    ..moveTo(6, 6)
+    ..lineTo(18, 18)
+    ..moveTo(18, 6)
+    ..lineTo(6, 18);
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final done = _progress(clock, Motion.stroke, Curves.easeOut);
+    final pen = Paint()
+      ..color = color
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 3.2
+      ..strokeCap = StrokeCap.round
+      ..strokeJoin = StrokeJoin.round;
+    canvas.scale(size.width / 24);
+    for (final line in (isRight ? _tick : _cross).computeMetrics()) {
+      canvas.drawPath(line.extractPath(0, line.length * done), pen);
+    }
+  }
+
+  @override
+  bool shouldRepaint(_MarkPainter old) =>
+      clock != old.clock || isRight != old.isRight || color != old.color;
 }
 
 /// Everything about the word after an answer, or why it is postponed.

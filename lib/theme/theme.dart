@@ -332,6 +332,9 @@ abstract final class Motion {
   static const leave = Duration(milliseconds: 320);
   static const card = Duration(milliseconds: 300);
   static const options = Duration(milliseconds: 360);
+
+  /// The tick or the cross on the border of an option is drawn.
+  static const stroke = Duration(milliseconds: 340);
   static const ease = Cubic(.16, 1, .3, 1), leaveEase = Cubic(.5, 0, .8, .5);
 
   /// Where they come from.
@@ -372,8 +375,12 @@ abstract final class Sizes {
   static const double downloadBlot = 52;
   static const double askBlot = 92, askBlotSmall = 64, answerBlot = 112;
 
-  /// An answer option: in two columns, in one, and with a long text.
-  static const double option = 100, optionLow = 84, optionLong = 64;
+  /// An answer option: in two columns, in one, and with a long text. A typed answer.
+  static const double option = 100, optionLow = 84, optionLong = 60;
+  static const double typed = 64;
+
+  /// The largest text of the tag on the border of an option.
+  static const double tagText = 28;
 
   /// The narrowest option in two columns at the usual text size.
   static const double optionWidth = 137;
@@ -429,6 +436,14 @@ abstract final class Radii {
       bottomLeft: Radius.elliptical(34, 30),
     ),
   ];
+
+  /// The tag on the border of an option.
+  static const tag = BorderRadius.only(
+    topLeft: Radius.elliptical(12, 11),
+    topRight: Radius.elliptical(10, 13),
+    bottomRight: Radius.elliptical(13, 10),
+    bottomLeft: Radius.elliptical(9, 12),
+  );
 
   /// The bubble of a question. The sharp corner points at the blot that asks.
   static const bubble = BorderRadius.only(
