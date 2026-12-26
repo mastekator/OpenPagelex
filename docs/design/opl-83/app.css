@@ -235,7 +235,7 @@ ol{padding-inline-start:1.3em}ol li{margin-top:var(--s2)}
 /* the listening panel */
 .hear .sets{display:flex;flex-direction:column;gap:8px;margin:16px 0}.lab .sets button{display:flex;flex-direction:column;gap:2px;align-items:flex-start;justify-content:center;padding:10px 14px;min-height:60px;text-align:left}.sets b{font-weight:700}.sets span{font-weight:400;font-size:14px}
 .hear .meter:empty{display:none}
-@media (max-width:860px){.hear .sets{flex-direction:row;margin:0;padding:4px 12px}.lab .sets button{flex:1;min-height:44px;padding:0 8px;align-items:center}.sets span{display:none}
+@media (max-width:860px){.hear .sets{flex-direction:row;margin:0;padding:4px 12px}.lab .sets button{flex:1;min-height:44px;padding:0 8px;align-items:center;text-align:center}.sets span{display:none}
   /* a real phone: the screen ends where the panel begins, so the answer and its blot stay in view while a scene plays */
   .bench:has(.hear) .phone{height:max(480px,calc(100svh - 120px))}}
 @media (max-width:440px){.viewer div:has([data-key=os]),.viewer div:has([data-key=w]){display:none}}

@@ -5,13 +5,16 @@ beside the phone and answer the cards, or play a scene. "New ones" in the viewer
 
 ## Sounds
 
-Two sounds to choose from, with the same eight files each: `sounds/drops` (Drops: a drop falls into water, the default) and `sounds/notes`
+Two sounds to choose from, with the same eight files each: `sounds/drops` (Drops: a thick drop of ink, the default) and `sounds/notes`
 (Notes: a soft mallet on wooden bars). The choice is in Settings, under the Sounds switch, and is hidden while the switch is off.
 A tap on Drops or Notes plays `correct` at once, a tap on the chosen one too. The choice is kept when sounds are turned off and on.
 
-How a drop is built: a click of the surface, 14 ms later one pure tone of the air bubble (about 1 to 1.2 kHz, climbs less than an octave, gone in
-a tenth of a second), then a small droplet and a hollow space around. Pitches are not from a scale, or it becomes a melody.
-A mistake is a big bubble deep under water, more than an octave lower and without the click.
+`sounds/drops-thicker` is the same drop, about 1.5 times lower and slower. It is only in the panel, to compare: the app gets one of the two as Drops.
+
+How a drop is built: a dull smack and a heavy bubble (about 400 to 480 Hz) that opens slowly, climbs, then closes at once; 105 ms later the thread
+behind it snaps. Two overtones carry the weight on a phone speaker, which cannot play the low tone itself. The ink is thicker than water, so there
+is no click, no ring above 1.2 kHz and no echo. Pitches are not from a scale, or it becomes a melody.
+A mistake is a lower lump that sinks: the only one that goes down.
 
 | File | Scene | Starts at, ms | Inside the file |
 |---|---|---|---|
@@ -41,7 +44,7 @@ Rules (`sound.js`):
 
 Loudness is measured by `phone_loudness` in `sounds/make.py`: the loudest 200 ms, without what a phone speaker cannot play. The Indonesian
 system voice reads a word at -15 to -18 dB; correct is -23, typo and mistake -25, I don't know -29, drops -24, finish -20.
-Files are WAV, 44.1 kHz, 16 bit, mono, 0.2 to 1.5 s, without silence at the start.
+Files are WAV, 44.1 kHz, 16 bit, mono, 0.1 to 1.6 s, without silence at the start.
 
 ### Origin and licence
 

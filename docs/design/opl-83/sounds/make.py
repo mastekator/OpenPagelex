@@ -67,60 +67,55 @@ def room(x, wet, ring, dull):
     return [a + b * wet for a, b in zip(x, total)]
 
 
-# --- Set 1, "drops": water. A falling drop is heard twice: a tiny click when it touches the water, then, a moment later,
-# the air bubble it dragged under. The bubble rings with one pure tone that climbs and is gone in a tenth of
-# a second. Pitches are not from a scale: with a scale it turns into a melody and stops being water.
-# Recordings of real drops (measured, not used) ring at 1200 to 1600 Hz, in a hollow space.
+# --- Set 1, "drops": thick ink, not water. Water clicks, rings above 1 kHz and echoes. Recordings of thick liquids (measured, not
+# used) do the opposite: most of the energy is low, the sound swells, then closes at once, with no click, ring or echo.
+# Pitches are not from a scale: with a scale it turns into a melody.
 
 
-def bubble(f, rise=0.8, fade=0.024, attack=0.002):
+def glob(f, rise=0.6, fade=0.06, attack=0.009, wet=0.5, seed=1):
+    """One lump of ink: a heavy bubble that opens slowly. rise < 0: it sinks.
+    A phone speaker cannot play the low tone itself, the two overtones carry its weight."""
     out, phase = [], 0.0
-    for n in range(int(fade * 9 * RATE)):
+    for n in range(int(fade * 2.4 * RATE)):
         t = n / RATE
-        phase += TAU * f * (1 + rise * min(1.1, t / (fade * 2.6)) ** 1.4) / RATE
-        out.append(math.sin(phase) * min(1, t / attack) * math.exp(-max(0, t - attack) / fade))
+        k = min(1, t / (fade * 1.5))
+        phase += TAU * f * (1 + rise * k * k) / RATE  # the skin holds first, then gives way
+        body = math.sin(phase) + 0.5 * (1 - 0.5 * k) * math.sin(2 * phase + 0.6) + 0.22 * (1 - k) * math.sin(3 * phase + 1.1)
+        swell = math.sin(min(1, t / attack) * math.pi / 2) ** 2
+        out.append(body * swell * math.exp(-(t / fade) ** 2) * (1 - 0.22 * math.sin(TAU * 34 * t) ** 2))  # it is lumpy
+    add(out, 0, noise(0.05, 0.012, 250, 1100, seed), wet)  # a dull smack instead of a click
     return out
 
 
-def drop(f, rise=0.8, fade=0.024, click=1.3, gap=0.014, seed=1):
-    out = noise(0.02, 0.0025, 1800, 7000, seed)
-    out = [v * click for v in out]
-    add(out, gap, bubble(f, rise, fade))
-    return out
+def drops_set(thick=1.0):
+    """thick: how much lower and slower than the base."""
+    def lump(f, rise=0.6, fade=0.06, **more):
+        return glob(f / thick, rise, fade * thick ** 0.8, **more)
 
+    def correct(f, seed):  # "glop!": a lump comes off, the thread behind it snaps
+        out = lump(f, 0.75, 0.062, seed=seed)
+        add(out, 0.105, lump(f * 1.75, 0.45, 0.026, attack=0.005, wet=0.2, seed=seed + 1), 0.36)
+        return out
 
-def glug(f, rise, fade, attack=0.012):
-    """A big bubble deep under water: low, round, without a click. Its skin trembles, so the tone does too."""
-    return [v * (1 - 0.35 * math.sin(TAU * 21 * n / RATE) ** 2) for n, v in enumerate(bubble(f, rise, fade, attack))]
+    typo = lump(370, 0.35, 0.055, seed=5)
+    add(typo, 0.26, lump(640, 0.45, 0.028, attack=0.005, wet=0.2, seed=6), 0.36)  # the drop that jumped out
 
-
-def drops_set():
-    water = lambda x, wet=0.5, ring=0.32: room(x, wet, ring, 0.55)
-
-    def correct(f, seed):  # "plip!": one clear drop and the droplet it throws up
-        out = drop(f, 0.7, 0.026, seed=seed)
-        add(out, 0.088, drop(f * 1.62, 0.6, 0.013, 0.7, 0.008, seed + 1), 0.34)
-        return water(out)
-
-    typo = drop(820, 0.55, 0.026, 0.6, seed=5)
-    add(typo, 0.26, drop(1750, 0.5, 0.011, 0.8, 0.006, 6), 0.32)  # the drop that jumped out
-
-    mistake = glug(430, 0.34, 0.062)  # "glub": a big bubble deep down, then a smaller one comes up
-    add(mistake, 0.40, glug(560, 0.45, 0.036, 0.008), 0.42)
+    mistake = lump(330, -0.3, 0.095, attack=0.016, wet=0.3, seed=7)  # sinks, then a smaller one comes up
+    add(mistake, 0.40, lump(300, 0.35, 0.055, attack=0.012, wet=0.2, seed=8), 0.45)
 
     drops = silence(0.01)
-    for i, f in enumerate((930, 1240, 1060, 1480)):
-        add(drops, i * 0.13, drop(f, 0.7, 0.022, seed=10 + i), 0.8 + 0.07 * i)
+    for i, f in enumerate((370, 460, 405, 540)):
+        add(drops, i * 0.13, lump(f, 0.5, 0.045, seed=10 + i), 0.8 + 0.07 * i)
 
-    finish = [v * 0.30 for v in noise(0.5, 0.11, 900, 5200, 20)]  # a splash, a rain of droplets climbing up, three clear drops at the end
+    finish = [v * 0.5 for v in noise(0.45, 0.10, 250, 1300, 20)]  # a heavy splash, lumps climbing up, three big ones at the end
     rnd = random.Random(8)
-    for i in range(17):
-        k = i / 16
-        add(finish, 0.02 + 0.52 * k ** 1.15 + rnd.uniform(0, 0.018), drop((620 + 1150 * k) * rnd.uniform(0.82, 1.22), 0.7, rnd.uniform(0.013, 0.026), 0.9, 0.010, 30 + i), rnd.uniform(0.45, 0.85))
-    for at, f, g in ((0.60, 1050, 0.9), (0.73, 1390, 1.0), (0.89, 1850, 0.6)):
-        add(finish, at, drop(f, 0.7, 0.030, seed=int(f)), g)
-    return {'correct-1': correct(1080, 1), 'correct-2': correct(1230, 2), 'correct-3': correct(960, 3), 'typo': water(typo), 'mistake': water(mistake, 0.4, 0.28),
-            'skip': water(glug(640, 0.22, 0.026, 0.006), 0.3, 0.2), 'drops': water(drops), 'finish': water(finish, 0.6, 0.5)}
+    for i in range(11):
+        k = i / 10
+        add(finish, 0.02 + 0.50 * k ** 1.1 + rnd.uniform(0, 0.018), lump((300 + 380 * k) * rnd.uniform(0.86, 1.16), 0.6, rnd.uniform(0.028, 0.045), wet=0.3, seed=30 + i), rnd.uniform(0.4, 0.75))
+    for at, f, g in ((0.60, 410, 0.95), (0.74, 530, 1.0), (0.91, 700, 0.8)):
+        add(finish, at, lump(f, 0.75, 0.065, seed=int(f)), g)
+    return {'correct-1': correct(430, 1), 'correct-2': correct(480, 2), 'correct-3': correct(390, 3), 'typo': typo, 'mistake': mistake,
+            'skip': lump(320, 0.12, 0.042, attack=0.012, wet=0.2, seed=9), 'drops': drops, 'finish': finish}
 
 
 # --- Set 2, "notes": wooden bars struck with a soft mallet. Tones of one chord, rolled
@@ -222,9 +217,12 @@ def save(path, x):
         f.writeframes(array.array('h', (round(v * 32767) for v in x)).tobytes())
 
 
+SETS = {'drops': drops_set, 'drops-thicker': lambda: drops_set(1.45), 'notes': notes_set}
+
+
 def render(name):
     lines = []
-    for sound, x in {'drops': drops_set, 'notes': notes_set}[name]().items():
+    for sound, x in SETS[name]().items():
         x, path = finish_file(x, LEVEL[sound]), os.path.join(HERE, name, sound + '.wav')
         peak = max(map(abs, x))
         start = next(n for n, v in enumerate(x) if abs(v) > peak * 0.3) / RATE * 1000
@@ -236,8 +234,8 @@ def render(name):
 
 if __name__ == '__main__':
     print(f'{"":20}{"ms":>6}{"peak":>8}{"loud":>8}{"start ms":>10}{"kB":>6}')
-    with multiprocessing.Pool(2) as pool:
-        for lines in pool.map(render, ('drops', 'notes')):
+    with multiprocessing.Pool(len(SETS)) as pool:
+        for lines in pool.map(render, SETS):
             print(*lines, sep='\n')
     for path in sys.argv[1:]:
         with wave.open(path) as f:
