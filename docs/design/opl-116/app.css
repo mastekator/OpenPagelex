@@ -329,3 +329,26 @@ canvas.flow{position:absolute;pointer-events:none}
 .lead{hyphens:manual}@container (max-width:17rem){.lead{hyphens:auto}}
 [data-theme=dark] .rep mark:not(.on){background:var(--bg-work)}
 .who{align-items:flex-start}.who .drop{margin-top:.16em}.plh:has(.wd){align-items:flex-start}.wd{margin-top:.08em}
+/* ---------- OPL-116: a word inside a sentence. Ink covers what is not known yet; the card takes the whole width, so a sentence gets 3 lines instead of 6 ---------- */
+.ask.sen{grid-template-columns:72px minmax(0,1fr) auto;gap:6px var(--s4);align-items:center;padding-top:0}.sen .bub{grid-column:1/-1;min-height:0;padding:14px var(--s4) var(--s4);border-radius:26px 32px 30px 34px/30px 28px 34px 28px}
+.sen .bub::after{left:44px;top:-13px;bottom:auto;width:26px;height:16px;clip-path:path("M0 16 C4 10 5 4 2 0 C12 3 21 9 26 16Z")}
+.sen~.opts{margin-top:var(--s5)}.sen~.opts.two .op{min-height:104px}.nopeek .peek{display:none}.tight .sen~.opts.two{gap:var(--s2)}.tight .sen~.opts.two .op{min-height:92px;padding-block:var(--s2);gap:2px}.cue{min-width:0;overflow-wrap:anywhere}.cue .hl{text-wrap:balance}.cue .wx{font-size:1.45rem}.cue .wx.m{font-size:1.25rem}.cue .wx.l{font-size:1.05rem}
+.stn{font:var(--sentence);overflow-wrap:anywhere}
+.spot{font-weight:700;background:var(--mark);color:var(--on-mark);border-radius:var(--r-mark);padding:1px 4px;text-decoration:underline;text-decoration-thickness:3px;text-underline-offset:.2em;text-decoration-skip-ink:none;box-decoration-break:clone;-webkit-box-decoration-break:clone}
+.gapw{display:inline-block;width:3.5em;height:1.42em;vertical-align:-.36em;margin:0 .1em}.gapw svg{width:100%;height:100%;display:block;overflow:visible}.gapw .blot{fill:var(--blot)}.gapw .base{fill:none;stroke:var(--ink);stroke-width:3;stroke-linecap:round}[data-theme=dark] .gapw .blot{fill:var(--spark)}
+.str{font:var(--sub);color:var(--ink2);margin-top:var(--s2);overflow-wrap:anywhere}
+/* the place of the translation is there before the answer, under ink, so nothing below moves after it */
+.wet0,.dry{border-radius:9px 12px 8px 11px;box-decoration-break:clone;-webkit-box-decoration-break:clone}.wet0{color:transparent;background:var(--smear);user-select:none;-webkit-user-select:none}
+@keyframes dry{from{background-size:100% 100%;color:transparent}60%{color:transparent}to{background-size:0 100%;color:var(--ink2)}}
+@keyframes found{from{background-color:var(--blot);color:transparent;border-radius:14px}to{background-color:var(--mark);color:var(--on-mark)}}
+@media (prefers-reduced-motion:no-preference){html:not([data-still]) .bench .dry{background:linear-gradient(var(--smear),var(--smear)) 100% 0/0 100% no-repeat;animation:dry .5s var(--ease) backwards}html:not([data-still]) .bench .found{animation:found .42s var(--ease) backwards}}
+.res p.gap2{margin-top:var(--s2)}
+/* a series: the number of a part stands in a drop */
+.nd{position:relative;flex:none;width:min(1.9rem,44px);aspect-ratio:34/38;display:grid;place-items:center}.nd svg{position:absolute;inset:0;width:100%;height:100%;fill:var(--blot)}.nd b{position:relative;margin-top:16%;font:800 min(.95rem,22px)/1 var(--disp);color:var(--on-blot)}
+.part{margin-top:var(--s6)}.part h2{display:flex;align-items:center;gap:var(--s2);margin:0 0 var(--s2);font:var(--card);color:var(--ink);overflow-wrap:anywhere}.part h2>span:last-child{min-width:0;font:var(--word-work)}.ptr{margin-top:var(--s2)}
+/* parts of one series: rows of one card */
+.serg{background:var(--surf);border-radius:var(--blobby2);box-shadow:inset 0 0 0 2px var(--edge);overflow:hidden}.serg .les{background:none;box-shadow:none;margin:0;border-radius:0}.serg .les+.les::before{content:"";position:absolute;inset:0 var(--s4) auto;height:1px;background:var(--hair)}.serg+.les{margin-top:var(--s2)}
+/* the offer in a lesson */
+.off5{display:block;cursor:default;padding:var(--s4)}.off5:active{transform:none}.ofh{display:flex;align-items:center;gap:var(--s3);margin-bottom:var(--s2)}.ofh .t{min-width:0;flex:1 1 8rem;font:var(--card)}.pics{flex:none;width:92px;height:49px}.pic .d3{fill:var(--amber)}.off5 .row2{margin-top:var(--s3)}.off5 .btn{min-height:48px;font:var(--headline);font-size:var(--dr);padding-block:var(--s2)}.off5 .btn.s{background:none;color:var(--link);box-shadow:inset 0 0 0 1.5px var(--line)}
+@container (max-width:17rem){.cue .hl,.cue .sub,.off5 p,.tx .sub{hyphens:auto}.ask.sen{grid-template-columns:52px minmax(0,1fr) auto}.sen>.char{width:52px}.sen .bub{border-radius:26px 32px 30px 34px/30px 28px 34px 28px}.stn{hyphens:auto}.ofh{flex-wrap:wrap}}
+@container (max-width:11rem){.ask.sen{grid-template-columns:minmax(0,1fr) auto}.sen>.char{display:none}.les>.nd,.les>.nd~svg{display:none}}
