@@ -267,7 +267,7 @@ void main() {
     await t.pumpAndSettle();
     await tapOn(t, find.text('aba'));
     await tapOn(t, find.text('Remove from the list'));
-    await tapOn(t, find.text('Delete'));
+    await tapOn(t, find.text('Remove'));
     expect(find.text('No words'), findsOneWidget);
     await back(t);
     expect(find.text('The photos will stay in the draft.'), findsOneWidget);

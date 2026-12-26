@@ -1,11 +1,16 @@
 import 'package:flutter/cupertino.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:openpagelex/data/models.dart';
 import 'package:openpagelex/data/store.dart';
 import 'package:openpagelex/screens/check.dart';
 import 'package:openpagelex/screens/lesson.dart';
+import 'package:openpagelex/theme/theme.dart';
 import 'package:openpagelex/widgets/app_button.dart';
 import 'package:openpagelex/widgets/app_field.dart';
+import 'package:openpagelex/widgets/app_icon.dart';
+import 'package:openpagelex/widgets/nav_bar.dart';
+import 'package:openpagelex/widgets/word_row.dart';
 
 import '../helpers.dart';
 
@@ -122,15 +127,23 @@ void main() {
 
     await tapOn(t, find.text('ebe'));
     await tapInPanel(t, 'Remove from the list');
-    await tapOn(t, find.text('Delete'));
+    expect(
+      find.text('Remove “\u2066ebe\u2069” from the list?'),
+      findsOneWidget,
+    );
+    await tapOn(t, find.text('Remove'));
 
     await t.drag(find.text('ibi'), const Offset(-300, 0));
     await t.pumpAndSettle();
+    expect(
+      find.text('Remove “\u2066ibi\u2069” from the list?'),
+      findsOneWidget,
+    );
     await tapOn(t, find.text('Cancel'));
     expect(savedTerms(), ['abaca', 'ibi']);
     await t.drag(find.text('ibi'), const Offset(-300, 0));
     await t.pumpAndSettle();
-    await tapOn(t, find.text('Delete'));
+    await tapOn(t, find.text('Remove'));
 
     await tapOn(t, find.text('Add a word'));
     await type(t, 'Xaxa', 'obo');
@@ -162,7 +175,7 @@ void main() {
     expect(enabled(t, 'Save 1 word'), isTrue);
     await tapOn(t, find.text('aba'));
     await tapInPanel(t, 'Remove from the list');
-    await tapOn(t, find.text('Delete'));
+    await tapOn(t, find.text('Remove'));
     expect(enabled(t, 'Save'), isFalse);
   });
 
@@ -244,7 +257,7 @@ void main() {
       await open(t, [found('aba', doubt: 'x'), found('ebe', doubt: 'y')]);
       await tapOn(t, find.text('2 to check'));
       await tapInPanel(t, 'Remove from the list');
-      await tapOn(t, find.text('Delete'));
+      await tapOn(t, find.text('Remove'));
       expect(find.text('2 of 2 to check'), findsOneWidget);
       expect(find.textContaining('y'), findsWidgets);
       await tapInPanel(t, 'Done');
@@ -418,6 +431,106 @@ void main() {
   testWidgets('a draft without a name is just a draft in the list', (t) async {
     await openList(t, [found('aba')], title: ' ');
     expect(find.text('Draft'), findsOneWidget);
+  });
+
+  for (final language in ['en', 'ru']) {
+    /// The screen itself, in [language].
+    Future<void> openScreen(
+      WidgetTester t,
+      List<FoundWord> words, {
+      double width = 320,
+      double textScale = 3.1,
+    }) async {
+      store.setSetting(Setting.interfaceLanguage, language);
+      draft = store.createDraft();
+      store.saveDraftWords(
+        draft,
+        WordsAnswer(title: 'Rain', words: words, isComplete: true),
+      );
+      await pumpApp(
+        t,
+        home: CheckScreen(draft),
+        store: store,
+        width: width,
+        textScale: textScale,
+      );
+    }
+
+    final isRussian = language == 'ru';
+
+    for (final width in [320.0, 390.0]) {
+      testWidgets('the number to check is not cut, $width pt, $language', (
+        t,
+      ) async {
+        final label = find.text(isRussian ? 'Проверить 12' : '12 to check');
+        final button = find.ancestor(
+          of: label,
+          matching: find.byType(NavButton),
+        );
+        final words = [
+          for (var i = 0; i < 12; i++) found('word $i', doubt: 'x'),
+        ];
+        await openScreen(t, words, width: width);
+        await scrollTo(t, label);
+        final text = t.renderObject<RenderParagraph>(
+          find.descendant(of: label, matching: find.byType(RichText)),
+        );
+        expect(text.didExceedMaxLines, isFalse);
+        expect(text.size.height, greaterThan(2 * text.preferredLineHeight - 1));
+        expect(t.getRect(button).right, lessThanOrEqualTo(width));
+        expect(t.takeException(), isNull);
+
+        await openScreen(t, words, width: width, textScale: 1);
+        expect(t.getSize(button).height, Sizes.touch);
+      });
+    }
+
+    for (final long in [longPhrase, longWord]) {
+      testWidgets('the question about ${long.length} characters fits, '
+          '$language', (t) async {
+        await openScreen(t, [found(long)]);
+        await scrollTo(t, find.byType(WordRow));
+        await t.drag(find.byType(WordRow), const Offset(-300, 0));
+        await t.pumpAndSettle();
+        final word = '\u2066$long\u2069';
+        final question = find.text(
+          isRussian
+              ? 'Убрать «$word» из списка?'
+              : 'Remove “$word” from the list?',
+        );
+        expect(question, findsOneWidget);
+        expect(t.getSize(question).width, lessThan(320));
+        await tapInPanel(t, isRussian ? 'Убрать' : 'Remove');
+        expect(saved(), isEmpty);
+        expect(t.takeException(), isNull);
+      });
+    }
+  }
+
+  testWidgets('the icon of a mark stands at its first line', (t) async {
+    for (final scale in [1.0, 1.6, 3.1]) {
+      await pumpApp(
+        t,
+        home: ListView(
+          children: [const WordMark.doubt('x'), WordMark.known(longPhrase)],
+        ),
+        textScale: scale,
+      );
+      final reason = 'x$scale';
+      final icons = find.byType(AppIcon);
+      if (scale <= 1.6) {
+        expect(
+          t.getCenter(find.text('x')).dy,
+          moreOrLessEquals(t.getCenter(icons.first).dy),
+          reason: reason,
+        );
+      }
+      expect(
+        t.getTopLeft(find.text(longPhrase)).dy,
+        t.getTopLeft(icons.last).dy,
+        reason: reason,
+      );
+    }
   });
 
   for (final brightness in Brightness.values) {

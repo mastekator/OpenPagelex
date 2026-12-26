@@ -50,6 +50,24 @@ Future<bool> showWordEditor(
   return goOn ?? false;
 }
 
+/// Asks before [word] leaves its lesson or list. A word the AI has found is not saved yet, so it
+/// is not deleted, only removed from the list.
+Future<bool> confirmWordRemoval(BuildContext context, ItemInput word) {
+  final l10n = AppLocalizations.of(context);
+  final AppScopeData(:languages, :store) = AppScope.of(context);
+  final term = languages[store.learningLanguage!].isolate(word.term);
+  final isFound = word is FoundWord;
+  return confirmDelete(
+    context,
+    title: isFound
+        ? l10n.removeFromListQuestion(term)
+        : l10n.deleteWordQuestion(term),
+    // A word of an unsaved lesson has no cards yet.
+    text: word is Item ? l10n.deleteWordText : null,
+    action: isFound ? l10n.removeFound : l10n.delete,
+  );
+}
+
 class _WordEditor extends StatefulWidget {
   const _WordEditor({
     required this.word,
@@ -143,15 +161,7 @@ class _WordEditorState extends State<_WordEditor> {
   }
 
   Future<void> _delete(ItemInput word) async {
-    final l10n = AppLocalizations.of(context);
-    final confirmed = await confirmDelete(
-      context,
-      title: l10n.deleteWordQuestion(_learning.isolate(word.term)),
-      // A word of an unsaved lesson has no cards yet.
-      text: word is Item ? l10n.deleteWordText : null,
-      action: l10n.delete,
-    );
-    if (!confirmed || !mounted) return;
+    if (!await confirmWordRemoval(context, word) || !mounted) return;
     if (trySave(context, widget.onDelete!)) Navigator.pop(context, true);
   }
 
