@@ -151,6 +151,10 @@ void main() {
       await open(t, stored: {'google': _other});
       expect((isChosen(t, system), isChosen(t, gemini)), (true, false));
       expect(input, findsNothing, reason: 'there is no key yet');
+      final lessons = find.textContaining(
+        'only when you press “Download audio”',
+      );
+      expect(lessons, findsNothing);
 
       await tapOn(t, gemini);
       expect(shown(t), '', reason: 'the key for photos is not offered');
@@ -159,11 +163,14 @@ void main() {
       await enter(t, _key);
       await tapOn(t, button('Check and continue'));
       expect(consent, findsOneWidget);
+      expect(lessons, findsOneWidget);
       expect(find.textContaining('aba', findRichText: true), findsOneWidget);
       expect((await saved(KeySlot.voice), isMarked()), (null, false));
 
       await tapOn(t, button('Turn on'));
       expect((isChosen(t, system), isChosen(t, gemini)), (false, true));
+      expect(lessons, findsOneWidget);
+      await scrollTo(t, input);
       expect(shown(t), _mask);
       expect(await saved(KeySlot.voice), 'google $_key');
       expect(await saved(KeySlot.google), _other);
@@ -295,7 +302,9 @@ void main() {
     ) async {
       await open(t, on: true, stored: {'google': _other});
       final recording = File('${folder.path}/note.wav')..createSync();
-      expect((isChosen(t, gemini), shown(t)), (true, _mask));
+      expect(isChosen(t, gemini), isTrue);
+      await scrollTo(t, input);
+      expect(shown(t), _mask);
       await tapOn(t, button('Delete key'));
       expect(find.text('Delete the voice key?'), findsOneWidget);
       await tapOn(t, button('Cancel'));

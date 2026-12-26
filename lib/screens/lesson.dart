@@ -24,6 +24,7 @@ import 'new_text.dart';
 import 'no_voice.dart';
 import 'photos.dart';
 import 'review.dart';
+import 'voice_download_card.dart';
 import 'word_editor.dart';
 
 Future<bool> confirmDeleteLesson(BuildContext context, Lesson lesson) {
@@ -357,6 +358,14 @@ class _LessonScreenState extends State<LessonScreen> {
                 const SizedBox(height: Space.s20),
               ],
             ],
+            VoiceDownloadCard(
+              widget.id,
+              // In place of this lesson: "back" leads to the list of them.
+              onOpenLesson: (id) => Navigator.pushReplacement(
+                context,
+                AppPageRoute<void>(builder: (_) => LessonScreen(id)),
+              ),
+            ),
             Segments(
               [
                 '${l10n.words} · ${_items.length}',
