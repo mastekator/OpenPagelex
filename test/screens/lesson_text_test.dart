@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/gestures.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
@@ -13,6 +14,7 @@ import 'package:openpagelex/data/store.dart';
 import 'package:openpagelex/screens/lesson.dart';
 import 'package:openpagelex/screens/lesson_text.dart';
 import 'package:openpagelex/screens/new_text.dart';
+import 'package:openpagelex/theme/theme.dart';
 import 'package:openpagelex/widgets/app_button.dart';
 import 'package:openpagelex/widgets/dialogs.dart';
 import 'package:sqlite3/sqlite3.dart';
@@ -85,6 +87,7 @@ void main() {
     double textScale = 1,
     Brightness brightness = Brightness.light,
     List<Map<String, Object?>> voices = const [FakePhoneVoice.xaxa],
+    Future<http.Response> Function(http.Request)? cloud,
   }) async {
     t.binding.defaultBinaryMessenger.setMockMethodCallHandler(
       const MethodChannel('openpagelex/screen'),
@@ -94,10 +97,13 @@ void main() {
     final id = store.createLesson('Lesson 1', items);
     if (text != null) store.addText(id, text);
     phone = FakePhoneVoice(voices: voices);
+    final speech = testSpeech(store, respond: cloud);
+    if (cloud != null) await speech.setCloudOn(true);
     await pumpApp(
       t,
       store: store,
       voice: phone,
+      speech: speech,
       textScale: textScale,
       brightness: brightness,
       respond: (request) {
@@ -160,6 +166,51 @@ void main() {
   Future<void> tapWord(WidgetTester t, String word) async {
     marks(t).firstWhere((mark) => mark.$1 == word).$2.onTap!();
     await t.pumpAndSettle();
+  }
+
+  /// The middle of the [nth] line of [word] on the screen.
+  Offset spotOf(WidgetTester t, String word, {int nth = 0}) {
+    final text = t.renderObject<RenderParagraph>(
+      find.descendant(
+        of: find.byType(LessonTextScreen),
+        matching: find.byWidgetPredicate((widget) {
+          var hasWord = false;
+          if (widget is RichText) {
+            widget.text.visitChildren((span) {
+              hasWord |= span is TextSpan && span.recognizer != null;
+              return !hasWord;
+            });
+          }
+          return hasWord;
+        }),
+      ),
+    );
+    final start = text.text.toPlainText().indexOf(word);
+    final boxes = text.getBoxesForSelection(
+      TextSelection(baseOffset: start, extentOffset: start + word.length),
+    );
+    return text.localToGlobal(boxes[nth].toRect().center);
+  }
+
+  /// The words with the look of the chosen one.
+  List<String> chosen(WidgetTester t) {
+    final color = AppTheme.of(t.element(find.byType(LessonTextScreen))).onLink;
+    final found = <String>[];
+    for (final text in t.widgetList<RichText>(
+      find.descendant(
+        of: find.byType(LessonTextScreen),
+        matching: find.byType(RichText),
+      ),
+    )) {
+      text.text.visitChildren((span) {
+        if (span case TextSpan(:final text?, recognizer: != null, :final style)
+            when style?.color == color) {
+          found.add(text);
+        }
+        return true;
+      });
+    }
+    return found;
   }
 
   final leaveQuestion = find.text('Save the text?');
@@ -383,6 +434,304 @@ void main() {
         await back(t);
         expect(position(t).pixels, closeTo(end, .01));
         expect(position(t).maxScrollExtent, closeTo(end, .01));
+      });
+    });
+
+    group('while a panel is open:', () {
+      final panel = find.byType(AppSheet);
+      double panelTop(WidgetTester t) => t.getTopLeft(panel).dy;
+
+      /// 60 lines between the words, and two words close to each other in the end.
+      final tall = LessonText(
+        title: 'Tall',
+        body: 'Aba${' nor' * 240} ibi nor ebe obo.',
+        translation: 'It rains.',
+        translationLanguage: 'yy',
+        length: TextLength.medium,
+        used: 3,
+        total: 3,
+      );
+      ScrollPosition position(WidgetTester t) => Scrollable.of(
+        t.element(find.textContaining('nor nor', findRichText: true).last),
+      ).position;
+
+      Future<void> openTall(WidgetTester t, {bool reduced = false}) async {
+        // The panel of these words hides the end of the text.
+        final into = newStore()
+          ..setUpLanguages(
+            learning: 'xx',
+            hints: ['yy', 'zz-Aaaa', 'phrase', 'word'],
+          );
+        await open(
+          t,
+          into: into,
+          items: [
+            for (final (term, translation) in [
+              ('aba', 'one'),
+              ('ebe obo', 'two'),
+              ('ibi', 'three'),
+            ])
+              ItemInput(
+                term,
+                translations: {
+                  for (final code in into.hintLanguages) code: code,
+                  'yy': translation,
+                },
+              ),
+          ],
+          text: tall,
+        );
+        await tapOn(t, find.text('Tall'));
+        reduceMotion(t, reduced);
+        await t.pumpAndSettle();
+      }
+
+      for (final reduced in [true, false]) {
+        testWidgets('one tap for the next word, reduced motion: $reduced', (
+          t,
+        ) async {
+          final semantics = t.ensureSemantics();
+          await open(t, text: saved);
+          await tapOn(t, find.text('Old title'));
+          reduceMotion(t, reduced);
+          await t.pumpAndSettle();
+          await t.tapAt(spotOf(t, 'Aba'));
+          await t.pumpAndSettle();
+          expect(chosen(t), ['Aba']);
+          final opened = t.element(panel);
+          final route = ModalRoute.of(opened);
+          await tapOn(t, find.bySemanticsLabel('Play: aba'));
+          await phone.started();
+          final stops = phone.count('stop');
+
+          await t.tapAt(spotOf(t, 'ebe obo'));
+          await t.pump();
+          expect(chosen(t), ['ebe obo']);
+          expect(find.text('two'), findsOneWidget);
+          expect(find.text('one'), findsNothing);
+          expect(phone.count('stop'), stops + 1);
+          expect(ModalRoute.of(t.element(panel)), route);
+          expect(route!.animation!.isCompleted, isTrue);
+          await t.pumpAndSettle();
+          await tapOn(t, find.bySemanticsLabel('Play: ebe obo'));
+          expect(phone.words, ['aba', 'ebe obo']);
+          await phone.finished('spoken');
+
+          // The same word changes nothing.
+          await t.tapAt(spotOf(t, 'ebe obo'));
+          await t.pumpAndSettle();
+          expect(find.text('two'), findsOneWidget);
+          expect(phone.count('stop'), stops + 1);
+          semantics.dispose();
+        });
+
+        testWidgets('its height follows the word, reduced motion: $reduced', (
+          t,
+        ) async {
+          await open(
+            t,
+            items: const [
+              ItemInput('aba', translations: {'yy': 'one'}),
+              ItemInput(
+                'ebe obo',
+                translations: {'yy': 'two', 'zz-Aaaa': 'another'},
+              ),
+            ],
+            text: saved,
+          );
+          await tapOn(t, find.text('Old title'));
+          reduceMotion(t, reduced);
+          await t.pumpAndSettle();
+          // What is seen of the panel: its contents have the final height at once.
+          double height() => t
+              .getSize(
+                find.ancestor(
+                  of: panel,
+                  matching: find.byWidgetPredicate(
+                    (widget) =>
+                        widget is Container && widget.decoration != null,
+                  ),
+                ),
+              )
+              .height;
+          await t.tapAt(spotOf(t, 'Aba'));
+          await t.pumpAndSettle();
+          final low = height();
+          await t.tapAt(spotOf(t, 'ebe obo'));
+          await t.pump();
+          await t.pump(const Duration(milliseconds: 50));
+          final between = height();
+          await t.pumpAndSettle();
+          final high = height();
+          expect(high, greaterThan(low));
+          expect(
+            between,
+            reduced ? high : allOf(greaterThan(low), lessThan(high)),
+          );
+        });
+      }
+
+      testWidgets('quick taps leave the last word', (t) async {
+        await open(t, text: saved);
+        await tapOn(t, find.text('Old title'));
+        reduceMotion(t, false);
+        await t.pumpAndSettle();
+        await t.tapAt(spotOf(t, 'Aba'));
+        await t.pump();
+        for (final word in ['ebe obo', 'Aba', 'ebe obo']) {
+          await t.tapAt(spotOf(t, word));
+          await t.pump(const Duration(milliseconds: 20));
+        }
+        await t.pumpAndSettle();
+        expect(panel, findsOneWidget);
+        expect(find.text('two'), findsOneWidget);
+        expect(chosen(t), ['ebe obo']);
+      });
+
+      testWidgets('a tap while the panel leaves opens the next one', (t) async {
+        await openTall(t);
+        position(t).jumpTo(position(t).maxScrollExtent);
+        await t.pumpAndSettle();
+        final end = position(t).pixels;
+        await t.tapAt(spotOf(t, 'ebe obo'));
+        await t.pumpAndSettle();
+        await t.binding.handlePopRoute();
+        await t.pump();
+        await t.pump(const Duration(milliseconds: 100));
+        expect(panel, findsOneWidget);
+        await t.tapAt(spotOf(t, 'ibi'));
+        await t.pumpAndSettle();
+        expect(panel, findsOneWidget);
+        expect(find.text('three'), findsOneWidget);
+        expect(chosen(t), ['ibi']);
+        expect(spotOf(t, 'ibi').dy, lessThan(panelTop(t)));
+        await back(t);
+        expect(panel, findsNothing);
+        expect(chosen(t), isEmpty);
+        expect(position(t).maxScrollExtent, closeTo(end, .01));
+      });
+
+      final closes = <(String, Future<void> Function(WidgetTester))>[
+        ('a tap on the title', (t) => t.tapAt(const Offset(160, 110))),
+        // The other buttons are under the panel.
+        (
+          'a tap on "Save to lesson"',
+          (t) => t.tapAt(t.getCenter(find.text('Save to lesson'))),
+        ),
+        ('a tap on "Texts"', (t) => t.tapAt(const Offset(40, 62))),
+        (
+          'the cross',
+          (t) => t.tap(
+            find.descendant(
+              of: panel,
+              matching: find.bySemanticsLabel('Close'),
+            ),
+          ),
+        ),
+        ('a swipe down', (t) => t.fling(panel, const Offset(0, 80), 800)),
+        ('"back"', (t) => t.binding.handlePopRoute()),
+      ];
+      for (final (how, close) in closes) {
+        testWidgets('$how closes only the panel', (t) async {
+          await open(t);
+          await write(t);
+          await t.tapAt(spotOf(t, 'Aba'));
+          await t.pumpAndSettle();
+          expect(panel, findsOneWidget);
+          await close(t);
+          await t.pumpAndSettle();
+          expect(panel, findsNothing);
+          expect(chosen(t), isEmpty);
+          expect(find.byType(LessonTextScreen), findsOneWidget);
+          expect(leaveQuestion, findsNothing);
+          expect(texts(), isEmpty);
+        });
+      }
+
+      testWidgets('the text scrolls to its end and back', (t) async {
+        await openTall(t);
+        final end = position(t).maxScrollExtent;
+        await t.tapAt(spotOf(t, 'Aba'));
+        await t.pumpAndSettle();
+        await t.flingFrom(const Offset(160, 350), const Offset(0, -200), 900);
+        final dragged = position(t).pixels;
+        expect(dragged, greaterThan(100));
+        await t.pumpAndSettle();
+        // By itself, after the finger is up.
+        expect(position(t).pixels, greaterThan(dragged + 20));
+        expect(find.text('one'), findsOneWidget);
+
+        expect(position(t).maxScrollExtent, greaterThan(end));
+        position(t).jumpTo(position(t).maxScrollExtent);
+        await t.pumpAndSettle();
+        expect(spotOf(t, 'ebe obo').dy, lessThan(panelTop(t)));
+        await t.tapAt(spotOf(t, 'ebe obo'));
+        await t.pumpAndSettle();
+        expect(find.text('two'), findsOneWidget);
+        await back(t);
+        expect(position(t).pixels, closeTo(end, .01));
+        expect(position(t).maxScrollExtent, closeTo(end, .01));
+      });
+
+      testWidgets('a word is chosen while the text moves for the last one', (
+        t,
+      ) async {
+        await openTall(t);
+        // The last line is right above the buttons.
+        position(t).jumpTo(position(t).maxScrollExtent - 25);
+        await t.pumpAndSettle();
+        await t.tapAt(spotOf(t, 'ebe obo'));
+        // The panel, the room under the text, the start of the motion.
+        for (var i = 0; i < 4; i++) {
+          await t.pump();
+        }
+        await t.pump(const Duration(milliseconds: 60));
+        expect(position(t).isScrollingNotifier.value, isTrue);
+        await t.tapAt(spotOf(t, 'ibi'));
+        await t.pumpAndSettle();
+        expect(find.text('three'), findsOneWidget);
+        expect(chosen(t), ['ibi']);
+        expect(spotOf(t, 'ibi').dy, lessThan(panelTop(t)));
+      });
+
+      testWidgets('a tap past the words only stops the moving text', (t) async {
+        await openTall(t);
+        await t.tapAt(spotOf(t, 'Aba'));
+        await t.pumpAndSettle();
+        await t.flingFrom(const Offset(160, 350), const Offset(0, -200), 900);
+        await t.pump();
+        await t.pump(const Duration(milliseconds: 50));
+        expect(position(t).isScrollingNotifier.value, isTrue);
+        await t.tapAt(const Offset(160, 250));
+        final stopped = position(t).pixels;
+        await t.pumpAndSettle();
+        expect(position(t).pixels, stopped);
+        expect(find.text('one'), findsOneWidget);
+        await t.tapAt(const Offset(160, 250));
+        await t.pumpAndSettle();
+        expect(panel, findsNothing);
+      });
+
+      testWidgets('a word that was loading stays silent after the next one', (
+        t,
+      ) async {
+        FlutterSecureStorage.setMockInitialValues({'voice': 'google key-1'});
+        final wait = Completer<http.Response>();
+        await open(t, text: saved, cloud: (_) => wait.future);
+        await tapOn(t, find.text('Old title'));
+        await t.tapAt(spotOf(t, 'Aba'));
+        await t.pumpAndSettle();
+        await t.tap(find.bySemanticsLabel('Play: aba'));
+        await t.pump(const Duration(milliseconds: 400));
+        expect(find.bySemanticsLabel('Loading the voice: aba'), findsOneWidget);
+        await t.tapAt(spotOf(t, 'ebe obo'));
+        await t.pump();
+        expect(find.bySemanticsLabel('Play: ebe obo'), findsOneWidget);
+        wait.complete(http.Response('', 500));
+        await t.pump(const Duration(seconds: 5));
+        await t.pumpAndSettle();
+        expect(phone.words, isEmpty);
+        expect(phone.played, isEmpty);
       });
     });
 
@@ -756,6 +1105,10 @@ void main() {
           await scrollTo(t, find.textContaining(', aba $long'));
           expect(marks(t), hasLength(6));
           await tapWord(t, long);
+          // The same words further on: the panel gets new contents.
+          marks(t).lastWhere((mark) => mark.$1 == long).$2.onTap!();
+          await t.pumpAndSettle();
+          expect(find.byType(AppSheet), findsOneWidget);
           await back(t);
           await tapOn(t, find.text('Save to lesson'));
           await back(t);
