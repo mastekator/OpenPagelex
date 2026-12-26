@@ -25,7 +25,7 @@ const _timeLimit = Duration(seconds: 30);
 const _batchTimeLimit = Duration(minutes: 2);
 
 /// More words in one request save requests, but a doubtful recording loses them all.
-const _batchSize = 15;
+const voiceBatchSize = 15;
 
 /// The end of a sentence in any script.
 final _sentenceEnd = RegExp(r'[\p{Sentence_Terminal}…‥⋯]+$', unicode: true);
@@ -46,7 +46,9 @@ List<Map<int, String>> voiceBatches(Map<int, String> words) {
     if (_readAlone.hasMatch(word.value.replaceFirst(_sentenceEnd, ''))) {
       alone.add({word.key: word.value});
     } else {
-      if (batches.isEmpty || batches.last.length == _batchSize) batches.add({});
+      if (batches.isEmpty || batches.last.length == voiceBatchSize) {
+        batches.add({});
+      }
       batches.last[word.key] = word.value;
     }
   }

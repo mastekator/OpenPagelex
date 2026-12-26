@@ -53,7 +53,10 @@ Future<void> turnOnCloudVoice(
 
 /// Which voice reads words, and the key of the cloud one.
 class VoiceScreen extends StatelessWidget {
-  const VoiceScreen({super.key});
+  const VoiceScreen({super.key, required this.back});
+
+  /// Title of the previous screen.
+  final String back;
 
   Future<void> _deleteKey(AiKeys keys, Speech speech) async {
     try {
@@ -96,7 +99,7 @@ class VoiceScreen extends StatelessWidget {
             return AppPage(
               title: l10n.voice,
               work: true,
-              leading: NavButton.back(l10n.settings),
+              leading: NavButton.back(back),
               children: [
                 RowGroup(
                   children: [
@@ -143,6 +146,10 @@ class VoiceScreen extends StatelessWidget {
                   _FailureNote(failure),
                 ],
                 const SizedBox(height: Space.s16),
+                if (isCloudOn) ...[
+                  Text(l10n.geminiSends, style: foot),
+                  const SizedBox(height: Space.s8),
+                ],
                 Text(
                   [
                     hasSystemVoice ?? true
@@ -266,6 +273,34 @@ class _KeyScreen extends StatelessWidget {
   }
 }
 
+/// A line of what is sent: one word, with [word] as the example or the only one.
+class SentWord extends StatelessWidget {
+  const SentWord(this.word, {super.key});
+
+  final String? word;
+
+  @override
+  Widget build(BuildContext context) {
+    final AppScopeData(:store, :languages) = AppScope.of(context);
+    final learning = languages[store.learningLanguage!];
+    return Text.rich(
+      TextSpan(
+        text: AppLocalizations.of(context).sentWord,
+        children: [
+          if (word case final word?) ...[
+            const TextSpan(text: ': '),
+            TextSpan(
+              text: learning.isolate(word),
+              locale: learning.locale,
+              style: const TextStyle(fontWeight: FontWeight.w600),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
 /// The second step. Its texts repeat section 5 of the design document: change them only together.
 class _ConsentScreen extends StatefulWidget {
   const _ConsentScreen(this.apiKey, {required this.close});
@@ -324,23 +359,11 @@ class _ConsentScreenState extends State<_ConsentScreen> {
         leading: NavButton.back(l10n.back),
         children: [
           Text(l10n.geminiConsent, style: AppText.body),
+          const SizedBox(height: Space.s8),
+          Text(l10n.geminiConsentLesson, style: AppText.body),
           const SizedBox(height: Space.s24),
           ContentsList(l10n.sent, included: true, [
-            Text.rich(
-              TextSpan(
-                text: l10n.sentWord,
-                children: [
-                  if (word != null) ...[
-                    const TextSpan(text: ': '),
-                    TextSpan(
-                      text: learning.isolate(word),
-                      locale: learning.locale,
-                      style: const TextStyle(fontWeight: FontWeight.w600),
-                    ),
-                  ],
-                ],
-              ),
-            ),
+            SentWord(word),
             Text(l10n.sentLanguage(learning.label)),
             Text(l10n.sentInstruction),
           ]),

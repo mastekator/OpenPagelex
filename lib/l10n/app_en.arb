@@ -1118,5 +1118,152 @@
   "textNotSaved": "The text could not be saved",
   "textStaysHere": "The text is still on the screen.",
   "deleteTextQuestion": "Delete this text?",
-  "deleteTextText": "The words of the lesson will stay."
+  "deleteTextText": "The words of the lesson will stay.",
+  "geminiConsentLesson": "All words of a lesson without a recording go only when you press “Download audio” and confirm it.",
+  "geminiSends": "Words go to Google one at a time, when you listen to them. All words of a lesson without a recording go only when you press “Download audio” and confirm it.",
+  "countOf": "{count} of {total}",
+  "@countOf": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "downloadAudio": "Download audio",
+  "downloadAudioText": "To study offline. {count} ready",
+  "@downloadAudioText": {
+    "placeholders": {
+      "count": {
+        "type": "String"
+      }
+    }
+  },
+  "otherDownload": "Another lesson is downloading",
+  "otherDownloadText": "“{lesson}”, {count}. This one can go next.",
+  "@otherDownloadText": {
+    "placeholders": {
+      "lesson": {
+        "type": "String"
+      },
+      "count": {
+        "type": "String"
+      }
+    }
+  },
+  "downloadingAudio": "Downloading audio",
+  "downloadGoesOn": "You can leave this screen, but keep the app open.",
+  "waitingForGoogle": "Waiting for Google",
+  "waitingForGoogleAloud": "Waiting for Google, about a minute",
+  "minuteLimit": "Limit per minute, going on in",
+  "keepAppOpen": "Keep the app open.",
+  "downloadStopped": "{reason, select, limit{Google limit reached} noNetwork{No internet} wrongKey{Google rejected the key} noSpace{No space left on the phone} other{Google does not answer}}",
+  "@downloadStopped": {
+    "placeholders": {
+      "reason": {
+        "type": "String"
+      }
+    }
+  },
+  "downloadStoppedText": "{reason, select, limit{Continue later or tomorrow, what is recorded stays.} noNetwork{Continue when you are back online.} wrongKey{Paste it again in the voice settings.} noSpace{Free up about {size} and continue.} other{Continue a little later.}}",
+  "@downloadStoppedText": {
+    "placeholders": {
+      "reason": {
+        "type": "String"
+      },
+      "size": {
+        "type": "String"
+      }
+    }
+  },
+  "openVoiceScreen": "Open voice settings",
+  "continueDownload": "Continue",
+  "downloadPart": "Some audio is missing",
+  "noAnswerFor": "No answer from Google for:",
+  "andMore": "and {count} more",
+  "@andMore": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "downloadRest": "Download the rest",
+  "downloadDone": "Audio downloaded",
+  "downloadDoneText": "Every word of this lesson now plays without internet.",
+  "downloadedInBatches": "Words in batches: {inBatches} ({good} of {batches} worked), one at a time: {single}.",
+  "@downloadedInBatches": {
+    "placeholders": {
+      "inBatches": {
+        "type": "int"
+      },
+      "good": {
+        "type": "int"
+      },
+      "batches": {
+        "type": "int"
+      },
+      "single": {
+        "type": "int"
+      }
+    }
+  },
+  "downloadedSingle": "Words one at a time: {count}.",
+  "@downloadedSingle": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "kilobytes": "{count} KB",
+  "@kilobytes": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "megabytes": "{count} MB",
+  "@megabytes": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "sendWordsQuestion": "{count, plural, =1{Send 1 word to Google?} other{Send {count} words to Google?}}",
+  "@sendWordsQuestion": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "sentWords": "Words without a recording: {count}, up to {batch} at a time",
+  "@sentWords": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "batch": {
+        "type": "int"
+      }
+    }
+  },
+  "sentInstructionShort": "An instruction to read aloud",
+  "notSentNotes": "Translations and notes",
+  "notSentLessonProgress": "The lesson name and your progress",
+  "notSentRecorded": "Words that already have a recording",
+  "recordingsSize": "The recordings will take about {size} on the phone.",
+  "@recordingsSize": {
+    "placeholders": {
+      "size": {
+        "type": "String"
+      }
+    }
+  },
+  "sendAndDownload": "Send and download"
 }
