@@ -16,10 +16,19 @@ InkColors inkColors(AppColors c, Ink who) => switch (who) {
 
 /// Plain fills and strokes only: no blur, layers or clipping, so it stays cheap.
 class InkPainter extends CustomPainter {
-  InkPainter(this.body, this.colors, {this.onPaint, super.repaint});
+  InkPainter(
+    this.body,
+    this.colors, {
+    required this.width,
+    this.onPaint,
+    super.repaint,
+  });
 
   final InkBody body;
   final InkColors colors;
+
+  /// The side of the square place: [hitTest] is not told the size.
+  final double width;
 
   /// Called with the width of the place just before the blot is drawn.
   final ValueChanged<double>? onPaint;
@@ -28,11 +37,17 @@ class InkPainter extends CustomPainter {
   bool shouldRepaint(InkPainter old) =>
       body != old.body || colors != old.colors;
 
+  /// Only what is drawn now, so the empty corners of the place cover nobody. Drops do not count.
   @override
-  void paint(Canvas canvas, Size size) {
-    if (size.isEmpty) return;
-    onPaint?.call(size.width);
-    final pose = body.now, s = body.scale;
+  bool hitTest(Offset position) {
+    final (:center, :xx, :xy, :yy) = _stand(Size.square(width));
+    final unit = width / 120 * body.scale;
+    return unit > 0 &&
+        _ring(_outline(xx, xy, yy)).contains((position - center) / unit);
+  }
+
+  /// Where the shape is in its place and how it is stretched, for drawing and for touches.
+  ({Offset center, double xx, double xy, double yy}) _stand(Size size) {
     // On the way the blot stretches; below the ground a hop becomes a squash.
     final squash = (max(0.0, body.jump) / 60).clamp(0.0, .3);
     final vx = body.vx, vy = body.vy + body.jumpV;
@@ -43,19 +58,34 @@ class InkPainter extends CustomPainter {
     final xx = (1 + stretch * (dx * dx - dy * dy / 2)) * (1 + squash * .8);
     final xy = 1.5 * stretch * dx * dy;
     final yy = (1 + stretch * (dy * dy - dx * dx / 2)) * (1 - squash);
-    final y = 3 + min(0.0, body.jump) + squash * 49 + pose.melt * 15;
-    final lean = body.lean, way = body.tilt.way;
+    final y = 3 + min(0.0, body.jump) + squash * 49 + body.now.melt * 15;
+    final lean = body.lean;
+    return (
+      center:
+          size.center(Offset(lean.x, lean.y) * body.tilt.way) +
+          Offset(body.x, body.y + y * body.scale) * (size.width / 120),
+      xx: xx,
+      xy: xy,
+      yy: yy,
+    );
+  }
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    if (size.isEmpty) return;
+    onPaint?.call(size.width);
+    final pose = body.now, vx = body.vx, vy = body.vy + body.jumpV;
+    final (:center, :xx, :xy, :yy) = _stand(size);
     canvas
       ..save()
-      ..translate(size.width / 2 + lean.x * way, size.height / 2 + lean.y * way)
-      ..scale(size.width / 120)
-      ..translate(body.x, body.y + y * s);
+      ..translate(center.dx, center.dy)
+      ..scale(size.width / 120);
     final fill = Paint()..color = colors.body;
     for (final d in body.drops) {
       if (!d.isWaiting) _drop(canvas, d, fill);
     }
-    canvas.scale(s);
-    _shape(canvas, xx, xy, yy, pose.melt, fill);
+    canvas.scale(body.scale);
+    _shape(canvas, _outline(xx, xy, yy), pose.melt, fill);
     canvas
       // The face runs slightly ahead of the body.
       ..translate((vx * .006).clamp(-6.0, 6.0), (vy * .006).clamp(-5.0, 5.0))
@@ -71,35 +101,34 @@ class InkPainter extends CustomPainter {
     canvas.restore();
   }
 
-  void _shape(
-    Canvas canvas,
-    double xx,
-    double xy,
-    double yy,
-    double melt,
-    Paint fill,
-  ) {
-    final at = List.generate(inkPoints, (i) {
-      final x = body.ring[i] * inkSin[i], y = -body.ring[i] * inkCos[i];
-      return Offset(xx * x + xy * y, xy * x + yy * y);
-    });
-    void curve(Path path, int i) {
-      final p = at[i], middle = (p + at[(i + 1) % inkPoints]) / 2;
-      path.quadraticBezierTo(p.dx, p.dy, middle.dx, middle.dy);
-    }
+  List<Offset> _outline(double xx, double xy, double yy) =>
+      List.generate(inkPoints, (i) {
+        final x = body.ring[i] * inkSin[i], y = -body.ring[i] * inkCos[i];
+        return Offset(xx * x + xy * y, xy * x + yy * y);
+      });
 
+  void _curve(Path path, List<Offset> at, int i) {
+    final p = at[i], middle = (p + at[(i + 1) % inkPoints]) / 2;
+    path.quadraticBezierTo(p.dx, p.dy, middle.dx, middle.dy);
+  }
+
+  Path _ring(List<Offset> at) {
     final start = (at.last + at.first) / 2;
     final ring = Path()..moveTo(start.dx, start.dy);
     for (var i = 0; i < inkPoints; i++) {
-      curve(ring, i);
+      _curve(ring, at, i);
     }
-    canvas.drawPath(ring, fill);
+    return ring;
+  }
+
+  void _shape(Canvas canvas, List<Offset> at, double melt, Paint fill) {
+    canvas.drawPath(_ring(at), fill);
 
     // The darker belly follows the same outline, so nothing has to be clipped.
     const right = inkPoints ~/ 4, left = inkPoints - right;
     final low = Path()..moveTo(at[right].dx, at[right].dy);
     for (var i = right + 1; i < left; i++) {
-      curve(low, i);
+      _curve(low, at, i);
     }
     low
       ..lineTo(at[left].dx, at[left].dy)

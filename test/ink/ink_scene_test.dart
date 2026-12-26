@@ -273,7 +273,7 @@ void main() {
       await play(t, 100);
       final body = bodyOf(t), place = t.getRect(find.byType(Blot));
       final before = body.edge(1.57);
-      await t.tapAt(place.centerRight - const Offset(5, 0));
+      await t.tapAt(place.centerRight - const Offset(12, 0));
       await play(t, 60);
       expect(body.edge(1.57), lessThan(before - 3));
       expect(body.pose, InkPose.calm);

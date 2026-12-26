@@ -520,6 +520,49 @@ void main() {
     await t.pump(frame);
     expect(body(t).busy, isTrue);
   });
+
+  for (final width in [320.0, 393.0]) {
+    for (final (name, count) in [('all', 0), ('75%', 3)]) {
+      testWidgets(
+        'a touch goes to the blot seen there, $name left, $width pt',
+        (t) async {
+          answer(count);
+          await start(t, width: width);
+          await play(t, 2600);
+          expect(left(), 1 - count / 12);
+          final seen = await expectTouchesAsSeen(
+            t,
+            find.descendant(
+              of: find.byType(HomeTabs),
+              matching: find.byType(Blot),
+            ),
+          );
+          expect(seen.keys, unorderedEquals([null, ...Ink.values]));
+
+          for (final who in [Ink.pink, Ink.amber]) {
+            await t.tapAt(t.getCenter(blot(who)));
+            await t.pump(frame);
+            expect(Ink.values.where((w) => body(t, w).busy), [who]);
+            await play(t, 1500);
+          }
+          await t.tapAt(t.getRect(blot()).topLeft + const Offset(4, 4));
+          await t.pump(frame);
+          expect(Ink.values.where((w) => body(t, w).busy), isEmpty);
+        },
+      );
+    }
+  }
+
+  testWidgets('a touch goes to the blot seen there, no lessons', (t) async {
+    store = readyStore();
+    await start(t);
+    await play(t, 2600);
+    final seen = await expectTouchesAsSeen(
+      t,
+      find.descendant(of: find.byType(HomeTabs), matching: find.byType(Blot)),
+    );
+    expect(seen.keys, unorderedEquals([null, Ink.blot, Ink.pink]));
+  });
 }
 
 double blotUnit(WidgetTester t) =>

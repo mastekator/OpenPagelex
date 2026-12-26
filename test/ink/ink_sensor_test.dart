@@ -86,6 +86,42 @@ void main() {
     AppLifecycleState.resumed,
   ];
 
+  testWidgets('a touch goes to the blot that is seen there, tilted too', (
+    t,
+  ) async {
+    await show(
+      t,
+      Center(
+        child: Stack(
+          children: [
+            const Blot(Ink.blot, pose: InkPose.calm, width: 200),
+            const Positioned(
+              left: 0,
+              bottom: 0,
+              child: Blot(Ink.pink, pose: InkPose.calm, width: 120),
+            ),
+            // Over a part of both.
+            const Positioned(
+              right: 0,
+              bottom: 40,
+              child: Blot(Ink.amber, pose: InkPose.calm, width: 140),
+            ),
+          ],
+        ),
+      ),
+    );
+    for (final isTilted in [false, true]) {
+      if (isTilted) await tilt(t);
+      final seen = await expectTouchesAsSeen(t, find.byType(Blot));
+      expect(seen.keys, containsAll(Ink.values));
+      // Where one lies over another, the touch is of the upper one.
+      expect(
+        seen[Ink.amber]!.any(t.getRect(find.byType(Blot).at(1)).contains),
+        isTrue,
+      );
+    }
+  });
+
   testWidgets('read only while a blot is seen', (t) async {
     final content = await show(t, blot());
     expect(sensor.isOn, isTrue);

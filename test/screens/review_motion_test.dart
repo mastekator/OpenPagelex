@@ -287,6 +287,15 @@ void main() {
     semantics.dispose();
   });
 
+  testWidgets('a touch goes to the blot seen there', (t) async {
+    await open(t);
+    final seen = await expectTouchesAsSeen(
+      t,
+      find.descendant(of: session, matching: find.byType(Blot)),
+    );
+    expect(seen.keys, unorderedEquals([null, Ink.blot, Ink.pink]));
+  });
+
   testWidgets('a touch of the blot over the panel', (t) async {
     await open(t);
     await t.tap(dontKnow);
