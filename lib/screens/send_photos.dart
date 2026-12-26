@@ -74,7 +74,7 @@ class SendPhotosScreen extends StatelessWidget {
       waiting: l10n.findingWords(sent.length),
       waitingText: l10n.findingWordsText(sent.length),
       noKeyText: l10n.noKeyText,
-      limitText: l10n.limitReachedText,
+      unfitModelText: l10n.unfitModelForPhotos,
       sendLessText: sent.length > 1 ? l10n.sendFewerPhotos : null,
       kept: l10n.photosKept,
       hasNotice: true,
@@ -104,21 +104,25 @@ class _Thumbnails extends StatelessWidget {
   final List<DraftPhoto> photos;
 
   @override
-  Widget build(BuildContext context) => Wrap(
-    spacing: Space.s8,
-    runSpacing: Space.s8,
-    children: [
-      for (final photo in photos)
-        Container(
-          width: Sizes.thumb,
-          height: Sizes.thumb / Sizes.photoTile,
-          decoration: BoxDecoration(
-            color: AppTheme.of(context).surf,
-            borderRadius: BorderRadius.circular(Radii.mark),
-            border: Border.all(color: AppTheme.of(context).hair),
+  // One line, so that the message below it stays above the buttons.
+  Widget build(BuildContext context) => FittedBox(
+    fit: BoxFit.scaleDown,
+    alignment: AlignmentDirectional.centerStart,
+    child: Row(
+      spacing: Space.s8,
+      children: [
+        for (final photo in photos)
+          Container(
+            width: Sizes.thumb,
+            height: Sizes.thumb / Sizes.photoTile,
+            decoration: BoxDecoration(
+              color: AppTheme.of(context).surf,
+              borderRadius: BorderRadius.circular(Radii.mark),
+              border: Border.all(color: AppTheme.of(context).hair),
+            ),
+            child: Image(image: photo.thumbnail, excludeFromSemantics: true),
           ),
-          child: Image(image: photo.thumbnail, excludeFromSemantics: true),
-        ),
-    ],
+      ],
+    ),
   );
 }

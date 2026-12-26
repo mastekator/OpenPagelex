@@ -137,7 +137,7 @@ class SendWordsScreen extends StatelessWidget {
       waiting: l10n.writingText,
       waitingText: l10n.writingTextWait,
       noKeyText: l10n.noKeyForText,
-      limitText: l10n.limitForText,
+      unfitModelText: l10n.unfitModelForText,
       closesAll: !isRewrite,
       request: (provider, model, cancel) => ai.writeText(
         provider: provider,

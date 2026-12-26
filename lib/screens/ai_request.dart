@@ -20,6 +20,7 @@ import '../widgets/note.dart';
 import '../widgets/steps.dart';
 import '../widgets/try_save.dart';
 import 'ai_settings.dart';
+import 'model.dart';
 
 enum _Problem {
   noKey,
@@ -27,6 +28,7 @@ enum _Problem {
   offline,
   limit,
   noAnswer,
+  unfitModel,
   timedOut,
   nothingFound,
 
@@ -46,7 +48,7 @@ class AiRequestScreen<T extends Object> extends StatefulWidget {
     required this.waiting,
     required this.waitingText,
     required this.noKeyText,
-    required this.limitText,
+    required this.unfitModelText,
     this.sendLessText,
     this.kept,
     this.hasNotice = false,
@@ -66,8 +68,11 @@ class AiRequestScreen<T extends Object> extends StatefulWidget {
   /// Title and text while waiting.
   final String waiting, waitingText;
 
-  /// What to do without a key and after the limit of the provider.
-  final String noKeyText, limitText;
+  /// What to do without a key.
+  final String noKeyText;
+
+  /// Says that the given model cannot do this.
+  final String Function(String model) unfitModelText;
 
   /// What to do if the answer took too long and less can be sent from the previous screen.
   final String? sendLessText;
@@ -195,6 +200,7 @@ class _AiRequestScreenState<T extends Object>
         AiFailure.noNetwork => _Problem.offline,
         AiFailure.limit => _Problem.limit,
         AiFailure.noAnswer => _Problem.noAnswer,
+        AiFailure.unfitModel => _Problem.unfitModel,
         AiFailure.timedOut => _Problem.timedOut,
         AiFailure.cancelled => null,
       };
@@ -244,6 +250,19 @@ class _AiRequestScreenState<T extends Object>
     // Another provider or another key: show what will be sent now.
     setState(() => _failure = null);
     await _readKey();
+  }
+
+  Future<void> _chooseModel() async {
+    final store = AppScope.of(context).store;
+    final failed = chosenAi(store).model;
+    await Navigator.push(
+      context,
+      AppPageRoute<void>(builder: (_) => const ModelScreen()),
+    );
+    // Another model: show what will be sent now.
+    if (mounted && chosenAi(store).model != failed) {
+      setState(() => _failure = null);
+    }
   }
 
   void _close() => widget.closesAll
@@ -312,13 +331,14 @@ class _AiRequestScreenState<T extends Object>
 
   Widget _explanation(BuildContext context, _Problem problem) {
     final l10n = AppLocalizations.of(context);
-    final provider = chosenAi(AppScope.of(context).store).provider.title;
+    final (:provider, :model) = chosenAi(AppScope.of(context).store);
     final (title, text) = switch (problem) {
       _Problem.noKey => (l10n.noKey, widget.noKeyText),
-      _Problem.wrongKey => (l10n.wrongKey, l10n.wrongKeyText(provider)),
+      _Problem.wrongKey => (l10n.wrongKey, l10n.wrongKeyText(provider.title)),
       _Problem.offline => (l10n.offline, l10n.offlineText),
-      _Problem.limit => (l10n.limitReached, widget.limitText),
+      _Problem.limit => (l10n.limitReached, l10n.limitReachedText),
       _Problem.noAnswer => (l10n.noAnswer, l10n.noAnswerText),
+      _Problem.unfitModel => (l10n.unfitModel, widget.unfitModelText(model)),
       _Problem.timedOut => (
         l10n.timedOut,
         widget.sendLessText ?? l10n.timedOutText,
@@ -354,7 +374,15 @@ class _AiRequestScreenState<T extends Object>
             button(l10n.openAiSettings, _openSettings),
             quiet(l10n.tryAgain, again),
           ],
-          _Problem.limit => [button(l10n.tryAgain, again), ...byHand],
+          _Problem.limit => [
+            button(l10n.tryAgain, again),
+            quiet(l10n.chooseModel, _chooseModel),
+            ...byHand,
+          ],
+          _Problem.unfitModel => [
+            button(l10n.chooseModel, _chooseModel),
+            ...byHand,
+          ],
           _Problem.nothingFound => [
             button(l10n.retake, () => Navigator.pop(context), icon: 'cam'),
             ...byHand,
@@ -387,6 +415,8 @@ class _StatusPage extends StatelessWidget {
 
   final Widget? preview;
   final String title;
+
+  /// The parts between asterisks are bold.
   final String text;
   final NavButton? leading;
   final Widget footer;
@@ -430,7 +460,7 @@ class _StatusPage extends StatelessWidget {
                             ),
                           ),
                           const SizedBox(height: Space.s8),
-                          Text(
+                          MarkedText(
                             text,
                             textAlign: TextAlign.center,
                             style: AppText.sub.copyWith(color: c.ink2),

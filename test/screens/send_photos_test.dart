@@ -17,6 +17,7 @@ import 'package:openpagelex/screens/ai_settings.dart';
 import 'package:openpagelex/screens/check.dart';
 import 'package:openpagelex/screens/lesson.dart';
 import 'package:openpagelex/screens/lesson_manual.dart';
+import 'package:openpagelex/screens/model.dart';
 import 'package:openpagelex/screens/photos.dart';
 import 'package:openpagelex/screens/send_photos.dart';
 import 'package:openpagelex/widgets/app_button.dart';
@@ -408,6 +409,141 @@ void main() {
       expect(find.byType(CheckScreen), findsOneWidget);
     });
   }
+
+  group('another model:', () {
+    for (final (status, title, text) in [
+      (
+        404,
+        'This model doesn’t work here',
+        'made-up-1 can’t handle these photos or is no longer available. '
+            'Choose another one. Your photos are saved in the draft.',
+      ),
+      (
+        429,
+        'Provider limit reached',
+        'This happens on the free plan. Try again later or choose another '
+            'model: it may have its own limit. Your photos are saved in the '
+            'draft.',
+      ),
+    ]) {
+      testWidgets('after $status it is chosen at once', (t) async {
+        respond = () async => http.Response('secret details', status);
+        await open(
+          t,
+          into: readyStore(hints: ['yy', 'zz-Aaaa'])
+            ..setSetting(Setting.model, 'made-up-1'),
+        );
+        await openSend(t);
+        await send(t);
+        await t.pumpAndSettle();
+        expect(find.text(title), findsOneWidget);
+        expect(find.text(text), findsOneWidget);
+        expect(find.textContaining('secret'), findsNothing);
+        expect(find.text('Enter by hand'), findsOneWidget);
+        expect(
+          find.text('Try again'),
+          status == 429 ? findsOneWidget : findsNothing,
+        );
+
+        // Nothing or the same model is chosen: the message stays.
+        await tapOn(t, find.text('Choose a model'));
+        expect(find.byType(ModelScreen), findsOneWidget);
+        await back(t);
+        expect(find.text(text), findsOneWidget);
+        await tapOn(t, find.text('Choose a model'));
+        await tapOn(t, find.text('made-up-1'));
+        expect(find.byType(ModelScreen), findsNothing);
+        expect(find.text(text), findsOneWidget);
+
+        await tapOn(t, find.text('Choose a model'));
+        await tapOn(t, find.text('gemini-3.8-flash'));
+        expect(find.text('What the AI will get'), findsWidgets);
+        expect(find.textContaining('model gemini-3.8-flash'), findsOneWidget);
+        expect(sent.where((request) => request.method == 'POST'), hasLength(1));
+        expectPhotosKept();
+
+        respond = () async => answer([word('aba')]);
+        await send(t);
+        await t.pumpAndSettle();
+        expect(
+          jsonDecode(sent.last.body),
+          containsPair('model', 'gemini-3.8-flash'),
+        );
+        expect(find.byType(CheckScreen), findsOneWidget);
+      });
+    }
+
+    for (final locale in const [Locale('en'), Locale('ru')]) {
+      for (final scale in [1.0, 1.35]) {
+        testWidgets('the reason is seen without scrolling, $locale, x$scale', (
+          t,
+        ) async {
+          final l10n = lookupAppLocalizations(locale);
+          await open(t, count: 4, textScale: scale);
+          await openSend(t);
+          t.platformDispatcher.localesTestValue = [locale];
+          await t.pumpAndSettle();
+          respond = () async => http.Response('', 429);
+          await scrollTo(t, find.text(l10n.send));
+          await tapOn(t, find.text(l10n.send));
+          expect(
+            t.getRect(find.text(l10n.limitReached)).bottom,
+            lessThan(t.getRect(find.byType(SingleChildScrollView).last).bottom),
+          );
+        });
+      }
+    }
+
+    for (final locale in const [Locale('en'), Locale('ru')]) {
+      for (final brightness in Brightness.values) {
+        for (final scale in [1.0, 3.12]) {
+          testWidgets('all is in reach, $locale, x$scale, ${brightness.name}', (
+            t,
+          ) async {
+            final l10n = lookupAppLocalizations(locale);
+            await open(
+              t,
+              count: 4,
+              textScale: scale,
+              brightness: brightness,
+              into: readyStore(hints: ['yy', 'zz-Aaaa'])
+                ..setSetting(Setting.model, longWord),
+            );
+            await openSend(t);
+            await scrollTo(t, find.text('Send'));
+            t.platformDispatcher.localesTestValue = [locale];
+            await t.pumpAndSettle();
+            for (final (status, title, actions) in [
+              (429, l10n.limitReached, [l10n.chooseModel, l10n.byHand]),
+              (404, l10n.unfitModel, [l10n.chooseModel, l10n.byHand]),
+            ]) {
+              respond = () async => http.Response('', status);
+              await scrollTo(t, find.text(l10n.send));
+              await tapOn(t, find.text(l10n.send));
+              // The buttons below do not scroll and must leave room to read.
+              expect(
+                t.getSize(find.byType(SingleChildScrollView).last).height,
+                greaterThan(250),
+              );
+              for (final text in [title, l10n.photosKept]) {
+                await t.ensureVisible(find.textContaining(text));
+              }
+              for (final action in [
+                ...actions,
+                if (status == 429) l10n.tryAgain,
+              ]) {
+                await t.ensureVisible(find.text(action));
+                await t.pumpAndSettle();
+                expect(find.text(action).hitTestable(), findsOneWidget);
+              }
+              if (status == 429) await tapOn(t, find.text(l10n.tryAgain));
+            }
+            expect(t.takeException(), isNull);
+          });
+        }
+      }
+    }
+  });
 
   testWidgets('120 words of 4 photos may take almost 5 minutes', (t) async {
     final wait = Completer<http.Response>();
