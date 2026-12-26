@@ -169,31 +169,35 @@ Future<bool?> askToKeepDraft(
 }
 
 /// Panel at the bottom, above the keyboard. Also closes with a tap above it, a swipe down or
-/// the system "back". [title] is only read aloud; [builder] returns an [AppSheet]. Without [dims]
-/// the page above stays bright, to be read together with the panel.
+/// the system "back". [title] is only read aloud; [builder] returns an [AppSheet].
+///
+/// With [under] the page above stays bright, to be read together with the panel. It covers the
+/// whole page and gets the touches above the panel, also while that leaves.
 Future<T?> showAppSheet<T>(
   BuildContext context, {
   required String title,
-  bool dims = true,
+  Widget? under,
   required WidgetBuilder builder,
 }) {
   final scrim = AppTheme.of(context).scrim;
   return showGeneralDialog<T>(
     context: context,
-    barrierColor: dims ? scrim : scrim.withValues(alpha: 0),
+    barrierColor: under == null ? scrim : scrim.withValues(alpha: 0),
     barrierDismissible: true,
     barrierLabel: AppLocalizations.of(context).close,
     transitionDuration: const Duration(milliseconds: 300),
-    transitionBuilder: (context, animation, _, child) =>
-        AppScope.of(context).reduceMotion
-        ? FadeTransition(opacity: animation, child: child)
-        : SlideTransition(
-            position: Tween(
-              begin: const Offset(0, 1),
-              end: Offset.zero,
-            ).chain(CurveTween(curve: Curves.easeOutCubic)).animate(animation),
-            child: child,
-          ),
+    transitionBuilder: (context, animation, _, child) {
+      final panel = AppScope.of(context).reduceMotion
+          ? FadeTransition(opacity: animation, child: child)
+          : SlideTransition(
+              position: Tween(begin: const Offset(0, 1), end: Offset.zero)
+                  .chain(CurveTween(curve: Curves.easeOutCubic))
+                  .animate(animation),
+              child: child,
+            );
+      if (under == null) return panel;
+      return Stack(fit: StackFit.expand, children: [under, panel]);
+    },
     pageBuilder: (context, _, _) {
       final c = AppTheme.of(context);
       final insets = MediaQuery.paddingOf(context);
