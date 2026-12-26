@@ -5,7 +5,7 @@ button,input{font:inherit;color:inherit;border:0;padding:0;background:none;text-
 button,[data-go]{cursor:pointer}
 :focus-visible{outline:3px solid var(--ink);outline-offset:2px}
 ::selection{background:var(--pri);color:var(--on-pri)}
-svg.i{width:1.45em;height:1.45em;flex:none;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+svg.i{width:min(1.45em,40px);height:min(1.45em,40px);flex:none;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
 
 /* ---------- phone: one scroller, bars float over it ---------- */
 .phone{--page:var(--bg);width:min(393px,100%);height:852px;position:relative;overflow:hidden;background:var(--page);color:var(--ink);font:var(--body);isolation:isolate}
@@ -190,6 +190,16 @@ ol{padding-inline-start:1.3em}ol li{margin-top:var(--s2)}
   .peek{display:none}.op{min-height:84px}
   .li.kv{flex-wrap:wrap;row-gap:0}.li.kv>.g{min-width:0;overflow-wrap:anywhere}.li.kv>.v{order:3;flex-basis:100%;text-align:start}
 }
+
+/* ---------- choosing a model ---------- */
+.gt{font:var(--headline);margin-bottom:var(--s2)}.gt.first{margin-top:0;font-size:min(1rem,(100cqi - 32px)/6.6)}.inp.find{margin-top:var(--s3)}.end2{margin-bottom:var(--s4)}
+.li.m>.g{min-width:0;overflow-wrap:anywhere}[hidden]{display:none!important}
+.spin{display:flex;align-items:center;gap:var(--s2)}.spin i{flex:none;width:1.2em;height:1.2em;border:2.5px solid currentColor;border-right-color:transparent;border-radius:50%;animation:turn .9s linear infinite}
+[data-still] .spin i{animation:breathe 1.6s ease-in-out infinite}@media (prefers-reduced-motion:reduce){.spin i{animation:breathe 1.6s ease-in-out infinite}}
+.btn.q,.btn.d,.nav{font-size:var(--dr)}
+/* largest text: the icon of a note goes above the text, a row with a value drops its arrow (AppRow already does) */
+@container (max-width:11rem){.note{flex-direction:column}.li.kv:not(.m)>svg:last-child{display:none}}
+[data-w="320"] .phone{width:min(320px,100%)}
 
 /* ---------- motion: one reaction per answer; still pose when motion is reduced ---------- */
 @property --btn-face{syntax:"<color>";inherits:true;initial-value:transparent}@property --btn-lip{syntax:"<color>";inherits:true;initial-value:transparent}

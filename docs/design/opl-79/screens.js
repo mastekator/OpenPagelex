@@ -1,4 +1,4 @@
-// The viewer panel writes these: ?screen=<id> &view=all (gallery) | new (gallery of OPL-33) | motion (motion lab) &os=android|android3 (three buttons) &theme=light|dark &lang=en &scale=1.5 (Dynamic Type)
+// The viewer panel writes these: ?screen=<id> &view=all (gallery) | new (gallery of OPL-79) | motion (motion lab) &os=android|android3 (three buttons) &theme=light|dark &lang=en &scale=1.5|3.1 (Dynamic Type) &w=320 (narrow phone)
 let q = new URLSearchParams(location.search); const ru = q.get('lang') !== 'en';
 const T = (en, r) => ru ? r : en;
 const OS = q.get('os') || '', DEV = (ios, android) => OS ? android : ios; // one design, only system words and system bars differ
@@ -22,14 +22,14 @@ const B = (k, label, to, ic) => `<button class="btn ${k}"${go(to)}>${ic ? I(ic) 
 const IB = (ic, label, to) => `<button class="ib" aria-label="${label}"${go(to)}>${I(ic)}</button>`;
 // VO: what the voice is doing on this screen. {w: the word, st: 'wait' or the reason of a failure}; null = the voice just works
 let VO = null; const withVO = (v, f) => () => { VO = v; try { return f(); } finally { VO = null; } };
-const WHY = {net:T('No internet','Нет сети'), limit:T('Gemini limit reached','Лимит Gemini исчерпан'), key:T('Voice key rejected','Неверный ключ голоса'), none:T('Gemini did not answer','Gemini не ответил')};
+const WHY = {net:T('No internet','Нет сети'), limit:T('Gemini limit reached','Лимит Gemini исчерпан'), key:T('Voice key rejected','Неверный ключ голоса'), none:T('Gemini did not answer','Gemini не ответил'), model:T('This voice model doesn’t work','Модель голоса не подходит')};
 const SAY = w => { const st = VO && VO.w() === w && VO.st;
   return st === 'wait' ? `<button class="ib busy" aria-busy="true" aria-label="${T('Loading the voice: ','Голос загружается: ')}${w}">${I('say')}</button>`
     : st ? `<span class="sayw">${IB('say', T('Play: ','Озвучить: ') + w)}<span class="pop" role="status">${WHY[st]}</span></span>` : IB('say', T('Play: ','Озвучить: ') + w); };
 const playBtn = () => VO && VO.st === 'wait' ? `<button class="say gap2" aria-busy="true"><span class="busy">${I('say')}</span><span class="hl">${T('Loading the voice','Загружаем голос')}</span></button>` : `<button class="say gap2" aria-label="${T('Play again','Послушать ещё раз')}">${I('say')}</button>`;
 const nb = (label, to, b) => `<button class="nb ${b?'b':''}"${go(to)}>${label}</button>`;
 const back = (label, to) => nb(I('l') + label, to);
-const li = (main, o={}) => `<button class="li ${o.c||''} ${o.v!=null?'kv':''}"${go(o.to)}>${o.ic?I(o.ic,'ti'):''}<span class="g">${main}</span>${o.v!=null?`<span class="v">${o.v}</span>`:''}${o.end||(o.to?I('r'):'')}</button>`;
+const li = (main, o={}) => `<button class="li ${o.c||''} ${o.v!=null?'kv':''}"${go(o.to)}${o.via?` data-via="${o.via}"`:''}>${o.ic?I(o.ic,'ti'):''}<span class="g">${main}</span>${o.v!=null?`<span class="v">${o.v}</span>`:''}${o.end||(o.to?I('r'):'')}</button>`;
 const two = (a, b) => `<span class="hl">${a}</span><br><span class="sub">${b}</span>`;
 const note = (k, ic, s) => `<div class="note ${k}">${I(ic)}<span>${s}</span></div>`;
 const field = (l, v, o={}) => `<label class="field ${o.err?'err':''}"><span>${l}</span><input class="${o.w?'w':''}" dir="auto" value="${v}" placeholder="${o.ph||''}">${o.err?`<span class="bad">${o.err}</span>`:''}</label>`;
@@ -58,7 +58,10 @@ let W = [['payung',{RU:'зонт',EN:'umbrella'}],['hujan',{RU:'дождь',EN:'
 const wrow = (w, o={}) => `<div class="li ${o.c||''}"><button class="g"${go(o.to||'word-edit')}><span class="w" dir="auto">${w[0]}</span>${TR(w[1])}${o.tag||''}</button>${o.end||SAY(w[0])}</div>`;
 const card = (main, o={}) => `<button class="les"${go(o.to)}><span class="g">${main}</span>${I('r')}</button>`;
 const wcard = (w, o={}) => `<div class="les"><span class="g"><button${go(o.to||'word-edit')}><span class="w" dir="auto">${w[0]}</span>${TR(w[1])}</button></span>${SAY(w[0])}</div>`;
-const PROV = 'Google Gemini', MODEL = 'gemini-helium';
+const PROV = 'Google Gemini', REC = ['gemini-helium','gemini-3.8-flash'], VREC = ['gemini-3.8-flash-tts'];
+// a model picked in the prototype stays picked while the tab is open; galleries always show the defaults
+const picked = (k, d) => !q.get('view') && sessionStorage.getItem(k) || d;
+let MODEL = picked('m', REC[0]), VMODEL = picked('vm', VREC[0]);
 const cancel = to => nb(T('Cancel','Отмена'), to);
 const less = matchMedia('(prefers-reduced-motion:reduce)');
 const S = [];
@@ -77,7 +80,7 @@ add(FR,'start-hints','Hint languages', () => page({work:1, left:back(T('Back','�
 // Design document, section 5, word for word. Shown next to the key whenever the provider is Google
 const FREE = T('On the free plan, Google may use the photos and words you send for its own products.','На бесплатном тарифе Google может использовать отправленные фото и слова для своих продуктов.');
 const freeKey = li(T('Where to get a free key','Где взять бесплатный ключ'),{ic:'find',to:'free-key'});
-const keyForm = (o = {}) => `<div class="grp">${li(T('Provider','Провайдер'),{v:o.prov||PROV,to:'ai-provider'})}${li(T('Model','Модель'),{v:o.model||MODEL,to:'ai'})}</div>${field(o.prov?T('API key','Ключ API'):T('Google API key','Ключ API Google'),o.v||'',{ph:T('Paste the key','Вставьте ключ'),err:o.err})}${o.ok?`<div class="gap2">${note('g0','ok',T('The key works','Ключ работает'))}</div>`:''}${o.prov?'':`<div class="gap2">${note('w0','warn',FREE)}</div><div class="grp gap2">${freeKey}</div>`}`;
+const keyForm = (o = {}) => `<div class="grp">${li(T('Provider','Провайдер'),{v:o.prov||PROV,to:'ai-provider'})}${li(T('Model','Модель'),{v:o.model||MODEL,to:o.mto||(o.v?'model':'model-nokey'),via:o.v&&!o.mto?'model-load':''})}</div>${field(o.prov?T('API key','Ключ API'):T('Google API key','Ключ API Google'),o.v||'',{ph:T('Paste the key','Вставьте ключ'),err:o.err})}${o.ok?`<div class="gap2">${note('g0','ok',T('The key works','Ключ работает'))}</div>`:''}${o.prov?'':`<div class="gap2">${note('w0','warn',FREE)}</div><div class="grp gap2">${freeKey}</div>`}`;
 const KEEP = DEV(T('The key stays in this iPhone’s Keychain and is sent only to its provider.','Ключ хранится в Связке ключей этого iPhone и уходит только своему провайдеру.'),T('The key stays in this phone’s secure storage and is sent only to its provider.','Ключ хранится в защищённом хранилище телефона и уходит только своему провайдеру.'));
 add(FR,'start-key','AI key, optional', () => page({work:1, left:back(T('Back','Назад'),'start-hints'), large:T('Your AI key','Ваш ключ ИИ'),
   body:`<p>${T('AI reads words from textbook photos and writes short texts. It needs your own key, and a free one is enough.','ИИ находит слова на фото учебника и пишет короткие тексты. Для этого нужен свой ключ, хватит бесплатного.')}</p><div class="gap">${keyForm()}</div><p class="foot gap2">${KEEP} ${T('You can add words by hand without it.','Вводить слова вручную можно и без него.')}</p>`,
@@ -164,8 +167,13 @@ const again = B('p',T('Try again','Повторить'),'reading');
 add(PH,'no-words','No words found', () => fail(T('No words found','Не удалось найти слова'),T('Lay the page flat, add light and move closer so the text is larger.','Положите страницу ровно, добавьте света и снимите крупнее.'),B('p',T('Retake','Переснять'),'photos','cam')+B('q',T('Enter by hand','Ввести вручную'),'manual')));
 add(PH,'err-offline','No network', () => fail(T('No internet connection','Нет сети'),T('Connect to the internet and try again.','Подключитесь к интернету и повторите.')+kept,again));
 add(PH,'err-key','Invalid key', () => fail(T('The key was not accepted','Неверный ключ'),T(`${PROV} rejected the key. Check it in settings.`,`${PROV} не принял ключ. Проверьте его в настройках.`)+kept,B('p',T('Open AI settings','Открыть настройки ИИ'),'ai')+B('q',T('Try again','Повторить'),'reading')));
-const LIM = T('Provider limit reached','Превышен лимит у провайдера');
-add(PH,'err-limit','Provider limit', () => fail(LIM,T('This happens on the free plan. Try again later or enter the words by hand.','На бесплатном тарифе так бывает. Повторите позже или введите слова вручную.')+kept,again+B('q',T('Enter by hand','Ввести вручную'),'manual')));
+const LIM = T('Provider limit reached','Превышен лимит у провайдера'), CHOOSE = T('Choose a model','Выбрать модель');
+const OTHER = T('This happens on the free plan. Try again later or choose another model: it may have its own limit.','На бесплатном тарифе так бывает. Повторите позже или выберите другую модель: у неё может быть свой лимит.');
+const UNFIT = T('This model doesn’t work here','Эта модель не подходит'), id_ = m => `<b dir="ltr">${m}</b>`;
+const errModel = m => fail(UNFIT,T(`${id_(m)} can’t handle these photos or is no longer available. Choose another one.`,`${id_(m)} не может обработать эти фото или больше не работает. Выберите другую.`)+kept,B('p',CHOOSE,'model-fix')+B('q',T('Enter by hand','Ввести вручную'),'manual'));
+const OLD = 'gemini-3-flash-preview', FT = 'ft:gpt-6-luna-2026-08-12:language-club:lesson-words-second-try:Bq7xT2Lm';
+add(PH,'err-model','The model does not work: photos', () => errModel(OLD));
+add(PH,'err-limit','Provider limit', () => fail(LIM,OTHER+kept,again+B('q',CHOOSE,'model-fix')+B('q',T('Enter by hand','Ввести вручную'),'manual')));
 add(PH,'err-timeout','Provider did not answer', () => fail(T('The provider did not answer','Провайдер не ответил'),T('Try again in a minute.','Повторите через минуту.')+kept,again));
 add(PH,'no-key','No AI key', () => fail(T('An AI key is needed','Нужен ключ ИИ'),T('Add a key and the AI will read the words from your photos. A free Google key is enough.','Добавьте ключ, и ИИ найдёт слова на фото. Хватит бесплатного ключа Google.')+kept,B('p',T('Add a key','Добавить ключ'),'ai-empty')+B('q',T('Enter by hand','Ввести вручную'),'manual')));
 
@@ -232,6 +240,7 @@ for (const [d, id, name] of [['q','review','Recognize'],['recall','recall','Reca
 const w0 = i => () => W[i][0];
 add(RV,'review-wait','Voice: waiting up to 4 seconds, answering is possible', withVO({w:w0(6),st:'wait'}, () => choice('q')));
 add(RV,'review-silent','Voice: 🔊 pressed, nothing to play', withVO({w:w0(6),st:'net'}, () => choice('q')));
+add(RV,'review-silent-model','Voice: 🔊 pressed, the model does not work', withVO({w:w0(6),st:'model'}, () => choice('q')));
 add(RV,'listen-wait','Listen: waiting for the voice', withVO({w:w0(5),st:'wait'}, () => choice('listen')));
 add(RV,'listen-skip','Listen: the card is postponed', withVO({w:w0(5),st:'none'}, () => choice('listen','skip')));
 add(RV,'listen-skip-many','Listen: all cards without a recording are postponed', withVO({w:w0(5),st:'net',n:5}, () => choice('listen','skip')));
@@ -325,7 +334,8 @@ add(TX,'text-draft','New text, not saved', () => text());
 add(TX,'text','Saved text', () => text({saved:1}));
 add(TX,'text-word','Tap on a word', () => text({saved:1,on:1,over:`<div class="ov" style="background:none"><div class="sheet"><div class="row2" style="align-items:center"><p class="wl" style="flex:1">${W[0][0]}</p>${SAY(W[0][0])}${IB('x',T('Close','Закрыть'),'text')}</div>${TR(W[0][1])}</div></div>`}));
 add(TX,'text-leave','Leaving a text that is not saved', () => text({over:leave(T('Save the text?','Сохранить текст?'),T('If you don’t, it will be lost.','Иначе он пропадёт.'),SAVE,DROP,T('Keep reading','Продолжить чтение'),'lesson-texts','text-draft')}));
-add(TX,'text-err-limit','Provider limit', () => fail(LIM,T('This happens on the free plan. Try again later.','На бесплатном тарифе так бывает. Повторите позже.'),B('p',T('Try again','Повторить'),'text-writing'),1));
+add(TX,'text-err-limit','Provider limit', () => fail(LIM,OTHER,B('p',T('Try again','Повторить'),'text-writing')+B('q',CHOOSE,'model-fix-text'),1));
+add(TX,'text-err-model','The model does not work: texts', () => fail(UNFIT,T(`${id_(OLD)} can’t write this text or is no longer available. Choose another one.`,`${id_(OLD)} не может написать этот текст или больше не работает. Выберите другую.`),B('p',CHOOSE,'model-fix-text'),1));
 add(TX,'text-delete','Delete a text', () => text({saved:1,over:alert_(T('Delete this text?','Удалить текст?'),T('The words of the lesson will stay.','Слова параграфа останутся.'),B('d',T('Delete','Удалить'),'lesson-texts')+B('q',T('Cancel','Отмена'),'text'))}));
 add(TX,'text-translation','Translation', () => text({saved:1,tr:1}));
 
@@ -351,9 +361,10 @@ add(ST,'ai','AI key saved and checked', () => ai({v:MASK,ok:1}));
 add(ST,'ai-empty','No key yet: Google is the default', () => ai());
 add(ST,'ai-bad','AI key rejected', () => ai({v:MASK,err:T('Google rejected this key. Paste it again.','Google не принял ключ. Вставьте его ещё раз.')}));
 add(ST,'ai-delete','Delete the AI key', () => ai({v:MASK,ok:1}, alert_(T('Delete this key?','Удалить этот ключ?'),T('Photos and texts will stop working until you add a new one. The voice key will stay.','Фото и тексты не будут работать, пока вы не добавите новый. Ключ голоса останется.'),B('d',T('Delete','Удалить'),'ai-empty')+B('q',T('Cancel','Отмена'),'ai'))));
-add(ST,'ai-other','Another provider: no Google notice', () => ai({prov:'OpenAI',model:'gpt-6-luna'}));
+add(ST,'ai-other','Another provider: no Google notice', () => ai({prov:'OpenAI',model:'gpt-6.2-sol',mto:'model-openai'}));
 const opt = (on, a, b, to) => `<button class="opt ${on?'sel':''}" role="radio" aria-checked="${!!on}"${go(to)}><span class="g">${two(a,b)}</span>${on?I('ok','ti'):''}</button>`;
-add(ST,'ai-provider','Provider list, Google first', () => page({work:1, left:back(T('AI','ИИ'),'ai'), large:T('Provider','Провайдер'), body:`<div role="radiogroup" aria-label="${T('Provider','Провайдер')}">${opt(1,'Google Gemini',T('A free key is enough','Хватит бесплатного ключа'),'ai')}${opt(0,'Anthropic',T('Needs an Anthropic key','Нужен ключ Anthropic'),'ai-other')}${opt(0,'OpenAI',T('Needs an OpenAI key','Нужен ключ OpenAI'),'ai-other')}</div>`}));
+const ch = (on, a, b, to) => `<button class="li" role="radio" aria-checked="${!!on}"${go(to)}><span class="g">${two(a,b)}</span>${on?I('ok','ti'):''}</button>`;
+add(ST,'ai-provider','Provider list, Google first', () => page({work:1, left:back(T('AI','ИИ'),'ai'), large:T('Provider','Провайдер'), body:`<div class="grp" role="radiogroup" aria-label="${T('Provider','Провайдер')}">${ch(1,'Google Gemini',T('A free key is enough','Хватит бесплатного ключа'),'ai')}${ch(0,'Anthropic',T('Needs an Anthropic key','Нужен ключ Anthropic'),'ai-other')}${ch(0,'OpenAI',T('Needs an OpenAI key','Нужен ключ OpenAI'),'ai-other')}</div>`}));
 const steps_ = l => `<ol class="gap2">${l.map(s=>`<li>${s}</li>`).join('')}</ol>`;
 add(ST,'free-key','Where to get a free key', () => page({work:1, left:back(T('Back','Назад'),'ai-empty'), large:T('A free Google key','Бесплатный ключ Google'), body:`<p>${T('It takes a couple of minutes, no bank card needed.','Это займёт пару минут, банковская карта не нужна.')}</p>${steps_([T('Open Google AI Studio and sign in with a Google account.','Откройте Google AI Studio и войдите в аккаунт Google.'),T('Go to <b>API keys</b> and press <b>Create API key</b>.','Перейдите в раздел <b>API keys</b> и нажмите <b>Create API key</b>.'),T('Copy the key, come back here and paste it.','Скопируйте ключ, вернитесь сюда и вставьте его.')])}<div class="gap">${note('w0','warn',FREE)}</div><p class="foot gap2">${T('Free use has a limit. If it runs out, wait and try again later.','У бесплатного тарифа есть лимит. Если он закончится, подождите и повторите позже.')}</p>`, foot:B('p',T('Open Google AI Studio','Открыть Google AI Studio'),'free-key','out')}));
 
@@ -361,9 +372,9 @@ add(ST,'free-key','Where to get a free key', () => page({work:1, left:back(T('Ba
 const VC='Voice';
 const LIMIT = T('Google counts the limit per project, not per key. A second key from the same project won’t raise it; you need a key from another project.','Лимит Google считается на проект, а не на ключ. Второй ключ из того же проекта его не увеличит, нужен ключ из другого проекта.');
 const vfield = (v, err) => field(T('Google API key for the voice','Ключ API Google для голоса'),v,{ph:T('Paste the key','Вставьте ключ'),err});
-// o.gem: Gemini is on, o.key: a key is stored, o.fail: the last failure, o.nosys: the phone has no voice for the language
-const voice = (o = {}, over) => page({work:1, over, left:back(T('Settings','Настройки'),'settings'), large:T('Voice','Голос'), body:`<div role="radiogroup" aria-label="${T('Voice','Голос')}">${opt(!o.gem,T('System','Системный'),o.nosys?T('No Bahasa Indonesia voice on this phone','На телефоне нет голоса для Bahasa Indonesia'):T('Works offline and without a key','Работает без сети и без ключа'),o.gem?'voice-off':'voice')}${opt(o.gem,'Google Gemini',T('Sounds more natural. Needs a key and internet','Звучит естественнее. Нужны ключ и интернет'),o.key?'voice-on':'voice-key')}</div>
-  ${o.nosys?B('q',T('How to install a voice','Как установить голос'),'no-voice'):''}${o.fail?`<div class="gap" role="status">${note('w0','warn',o.fail)}</div>`:''}<p class="foot gap">${o.nosys?T('Gemini doesn’t read whole texts, they need a voice on the phone.','Тексты целиком Gemini не читает, для них нужен голос на телефоне.'):T('Whole texts are always read by the system voice.','Тексты целиком всегда читает системный голос.')}${o.key&&!o.gem?' '+T('The recordings Gemini has made are kept and will be used if you turn it on again.','Готовые записи Gemini сохранены и пригодятся, если включить его снова.'):''}</p>
+// o.gem: Gemini is on, o.model: its model, o.key: a key is stored, o.fail: the last failure, o.nosys: the phone has no voice for the language
+const voice = (o = {}, over) => page({work:1, over, left:back(T('Settings','Настройки'),'settings'), large:T('Voice','Голос'), body:`<div class="grp" role="radiogroup" aria-label="${T('Voice','Голос')}">${ch(!o.gem,T('System','Системный'),o.nosys?T('No Bahasa Indonesia voice on this phone','На телефоне нет голоса для Bahasa Indonesia'):T('Works offline and without a key','Работает без сети и без ключа'),o.gem?'voice-off':'voice')}${ch(o.gem,'Google Gemini',T('Sounds more natural. Needs a key and internet','Звучит естественнее. Нужны ключ и интернет'),o.key?'voice-on':'voice-key')}</div>
+  ${o.nosys?B('q',T('How to install a voice','Как установить голос'),'no-voice'):''}${o.fail?`<div class="gap" role="status">${note('w0','warn',o.fail)}</div>`:''}${o.gem?`<div class="grp gap${o.fail?'2':''}">${li(T('Model','Модель'),{v:o.model||VMODEL,to:'vmodel',via:'vmodel-load'})}</div>`:''}<p class="foot gap${o.gem?'2':''}">${o.nosys?T('Gemini doesn’t read whole texts, they need a voice on the phone.','Тексты целиком Gemini не читает, для них нужен голос на телефоне.'):T('Whole texts are always read by the system voice.','Тексты целиком всегда читает системный голос.')}${o.key&&!o.gem?' '+T('The recordings Gemini has made are kept and will be used if you turn it on again.','Готовые записи Gemini сохранены и пригодятся, если включить его снова.'):''}</p>
   ${o.key?`<h2>${T('Key for the voice','Ключ для голоса')}</h2>${vfield(VMASK,o.err)}${o.ok?`<div class="gap2">${note('g0','ok',T('The key works','Ключ работает'))}</div>`:''}${keyBtns(o.nosys?'voice-delete-nosys':'voice-delete')}<p class="foot gap">${LIMIT}</p><p class="foot gap2">${KEEP}</p>`:''}`});
 add(VC,'voice','System voice, the default', () => voice());
 add(VC,'voice-nosys','The phone has no voice for the language', () => voice({nosys:1}));
@@ -380,11 +391,14 @@ add(VC,'voice-consent','Turning on, step 2: consent', () => page({work:1, title:
   <div class="gap">${note('w0','warn',T('Google processes the data under its own terms. On the free plan, it may use the data for its own products.','Google обрабатывает данные по своим условиям, а на бесплатном тарифе может использовать их для своих продуктов.'))}</div><div class="end">${B('p',T('Turn on','Включить'),'voice-on')}${B('q',T('Cancel','Отмена'),'voice')}</div>`})); // the buttons come after the text on purpose: nobody agrees before the last line is on screen
 add(VC,'voice-on','Gemini is on', () => voice({gem:1,key:1,ok:1}));
 const sysReads = T('Words without a recording are read by the system voice.','Слова без записи читает системный голос.');
-add(VC,'voice-fail-limit','Last failure: the limit', () => voice({gem:1,key:1,fail:`<b>${T('Google limit reached, 2:20 PM.','Лимит Google исчерпан, 14:20.')}</b> ${sysReads} ${T('Next try after 2:35 PM.','Следующая попытка после 14:35.')}`}));
+add(VC,'voice-fail-limit','Last failure: the limit', () => voice({gem:1,key:1,fail:`<b>${T('Google limit reached, 2:20 PM.','Лимит Google исчерпан, 14:20.')}</b> ${sysReads} ${T('Next try after 2:35 PM.','Следующая попытка после 14:35.')} ${T('Another model may have its own limit.','У другой модели может быть свой лимит.')}`}));
 add(VC,'voice-fail-net','Last failure: no internet', () => voice({gem:1,key:1,fail:`<b>${T('No internet, 2:20 PM.','Не было сети, 14:20.')}</b> ${sysReads}`}));
 add(VC,'voice-fail-none','Last failure: no answer', () => voice({gem:1,key:1,fail:`<b>${T('Gemini did not answer, 2:20 PM.','Gemini не ответил, 14:20.')}</b> ${sysReads}`}));
 add(VC,'voice-fail-key','Last failure: the key', () => voice({gem:1,key:1,err:T('Google rejected this key. Paste it again.','Google не принял ключ. Вставьте его ещё раз.'),fail:`<b>${T('The key stopped working, 2:20 PM.','Ключ перестал работать, 14:20.')}</b> ${sysReads}`}));
-add(VC,'voice-fail-nosys','Failure and no system voice', () => voice({gem:1,key:1,nosys:1,fail:`<b>${T('Google limit reached, 2:20 PM.','Лимит Google исчерпан, 14:20.')}</b> ${T('Words without a recording can’t be played for now.','Слова без записи пока не озвучить.')} ${T('Next try after 2:35 PM.','Следующая попытка после 14:35.')}`}));
+add(VC,'voice-fail-nosys','Failure and no system voice', () => voice({gem:1,key:1,nosys:1,fail:`<b>${T('Google limit reached, 2:20 PM.','Лимит Google исчерпан, 14:20.')}</b> ${T('Words without a recording can’t be played for now.','Слова без записи пока не озвучить.')} ${T('Next try after 2:35 PM.','Следующая попытка после 14:35.')} ${T('Another model may have its own limit.','У другой модели может быть свой лимит.')}`}));
+const unfit = r => `<b>${T('This voice model doesn’t work, 2:20 PM.','Модель голоса не подошла, 14:20.')}</b> ${r} ${T('Choose another model.','Выберите другую модель.')}`, VOLD = 'gemini-3.1-flash-tts-preview';
+add(VC,'voice-fail-model','Last failure: the model does not work', () => voice({gem:1,key:1,model:VOLD,fail:unfit(sysReads)}));
+add(VC,'voice-fail-model-nosys','The model does not work and no system voice', () => voice({gem:1,key:1,model:VOLD,nosys:1,fail:unfit(T('Words without a recording can’t be played for now.','Слова без записи пока не озвучить.'))}));
 add(VC,'voice-off','Switched back to System, the key is kept', () => voice({key:1}));
 add(VC,'voice-delete','Delete the voice key', () => voice({gem:1,key:1,ok:1}, alert_(T('Delete the voice key?','Удалить ключ голоса?'),T('Words will be read by the system voice. To turn Gemini on again, you will need a key and your consent. The key for photos and texts will stay.','Слова будет читать системный голос. Чтобы снова включить Gemini, понадобятся ключ и согласие. Ключ для фото и текстов останется.'),B('d',T('Delete','Удалить'),'voice')+B('q',T('Cancel','Отмена'),'voice-on'))));
 add(VC,'voice-delete-nosys','Delete the voice key, no system voice', () => voice({gem:1,key:1,ok:1,nosys:1}, alert_(T('Delete the voice key?','Удалить ключ голоса?'),T('This phone has no voice, so Listen cards and Dictation don’t work without Gemini. To turn Gemini on again, you will need a key and your consent. The key for photos and texts will stay.','Голоса на телефоне нет, без Gemini «На слух» и «Диктант» не работают. Чтобы снова включить Gemini, понадобятся ключ и согласие. Ключ для фото и текстов останется.'),B('d',T('Delete','Удалить'),'voice-nosys')+B('q',T('Cancel','Отмена'),'voice-fail-nosys'))));
@@ -400,6 +414,64 @@ add(ST,'import-newer','Copy from a newer version', () => settings(alert_(T('This
 add(VC,'no-voice','No voice at all: two ways to get one', () => page({work:1, left:back(T('Back','Назад'),'exercises-no-voice'), large:T('How to turn on audio','Как включить озвучку'), body:`<p>${DEV(T('This iPhone has no Bahasa Indonesia voice, so Listen cards and Dictation are off.','На iPhone нет голоса для Bahasa Indonesia, поэтому карточки «На слух» и «Диктант» выключены.'),T('This phone has no Bahasa Indonesia voice that works offline, so Listen cards and Dictation are off.','На телефоне нет голоса для Bahasa Indonesia, который работает без сети. Поэтому карточки «На слух» и «Диктант» выключены.'))}</p>
   <h2>${T('Install a voice on the phone','Установить голос на телефон')}</h2>${steps_(DEV([T('Open iPhone Settings, then <b>Accessibility</b>.','Откройте Настройки iPhone, затем <b>Универсальный доступ</b>.'),T('Choose <b>Read & Speak</b>. Before iOS 26 it is called <b>Spoken Content</b>.','Выберите <b>Чтение вслух</b>. До iOS 26 раздел назывался <b>Устный контент</b>.'),T('Open <b>Voices</b>, then Indonesian, and download a voice.','Откройте <b>Голоса</b>, затем индонезийский, и загрузите голос.')],[T('Open the phone’s settings, then <b>Accessibility</b> and <b>Text-to-speech output</b>.','Откройте настройки телефона, затем <b>Специальные возможности</b> и <b>Синтез речи</b>.'),T('Press the gear next to <b>Speech Recognition and Synthesis from Google</b>.','Нажмите шестерёнку рядом с <b>Распознавание и синтез речи от Google</b>.'),T('Choose <b>Install voice data</b>, then Indonesian, and download a voice.','Выберите <b>Установить голосовые данные</b>, затем индонезийский, и скачайте голос.')]))}<p class="sub gap">${T('Come back here, and audio will turn on by itself.','Вернитесь сюда, и озвучка включится сама.')}${DEV('',' '+T('On some phones the names are slightly different.','На некоторых телефонах названия немного другие.'))}</p>${DEV('',`<div class="gap">${B('s',T('Open text-to-speech settings','Открыть «Синтез речи»'),'no-voice','out')}</div>`)}
   <h2>${T('Or turn on the Google Gemini voice','Или включить голос Google Gemini')}</h2><p>${T('Needs internet and a key. A free one is enough.','Нужны интернет и ключ, хватит бесплатного.')}</p><div class="gap">${B('s',T('Turn on Gemini','Включить Gemini'),'voice-key')}</div>`}));
+
+/* ---------- Model: recommended ones, then everything the provider has sent ---------- */
+const MD='Model';
+// Order of "All models": letters A to Z, numbers from large to small, so newer versions and later dates come first
+const chunks = s => s.match(/\d+(\.\d+)?|[^\d]+/g);
+const byModel = (a, b) => { const x = chunks(a), y = chunks(b); for (let i = 0; i < x.length && i < y.length; i++) { const d = y[i] - x[i] || (isNaN(x[i]) || isNaN(y[i]) ? x[i].localeCompare(y[i], 'en') : 0); if (d) return d; } return x.length - y.length; };
+console.assert(['gpt-6-luna','o4-mini','gpt-6.2-sol','gpt-6','gpt-4o-2024-08-06','gpt-4o-2024-11-20'].sort(byModel).join() === 'gpt-6.2-sol,gpt-6,gpt-6-luna,gpt-4o-2024-11-20,gpt-4o-2024-08-06,o4-mini', 'model order');
+// Sample lists. The app shows what the provider sends, minus the recommended ones and the ones that surely do not fit
+const GOOGLE = ['gemini-4-carbon','gemini-4-neon','gemini-4-hydrogen','gemini-4-argon','gemini-3.6-flash','gemini-3.5-flash-lite','gemini-3.1-flash-lite','gemini-3.1-pro-preview','gemini-2.5-flash-lite',OLD].sort(byModel);
+const GVOICE = ['gemini-3.8-flash-lite-tts',VOLD,'gemini-2.5-pro-preview-tts','gemini-2.5-flash-preview-tts'].sort(byModel);
+const NAME40 = 'experimentalmultilingualtextbookreader40'; console.assert(NAME40.length === 40, 'not 40');
+const OPENAI = [FT,NAME40,'gpt-6.3-astra','gpt-6.1-terra',...['gpt-6.3-astra','gpt-6.2-sol','gpt-6.1-terra','gpt-6-luna','gpt-5.6','gpt-5.4','gpt-5.4-mini','gpt-5','gpt-5-mini','gpt-4.1','gpt-4.1-mini','gpt-4o','gpt-4o-mini','o4-mini','o3'].flatMap(m => m > 'gpt-6' && m < 'gpt-7' ? [m + '-2026-10-06', m + '-2026-08-12'] : [m, m + '-2025-11-20', m + '-2025-04-14'])].sort(byModel);
+const mrow = (o, m, v) => `<button class="li m ${v?'kv':''}" role="radio" aria-checked="${m === o.sel}" data-name="${m}"${o.keep ? '' : ` data-pick="${o.voice ? 'vm' : 'm'}"`}${go(o.to)}><span class="g" dir="ltr">${m}</span>${v?`<span class="v">${v}</span>`:''}${m === o.sel ? I('ok','ti') : ''}</button>`;
+// o.st: load | net | none | key | nokey; without it the list has come. o.sel: chosen, o.list, o.rec, o.voice, o.gone: names that have left the list, o.to: where a choice leads, o.back
+const model = o => {
+  o = {sel:o.voice ? VMODEL : MODEL, rec:o.voice ? VREC : REC, list:o.voice ? GVOICE : GOOGLE, prov:o.voice ? 'Google' : PROV, to:o.voice ? 'voice-on' : 'ai', back:o.voice ? ['voice-on',T('Voice','Голос')] : ['ai',T('Back','Назад')], gone:[], ...o};
+  const own = !o.rec.includes(o.sel), here = !o.st, value = m => o.gone.includes(m) ? T('Removed','Больше нет') : m === o.rec[0] ? T('Default','По умолчанию') : '';
+  // the chosen model is always in sight: first under "All models" unless it is a recommended one
+  const rest = [...own ? [o.sel] : [], ...here ? o.list.filter(m => m !== o.sel && !o.rec.includes(m)) : []];
+  const above = T('You can still choose a model above.','Модели сверху можно выбрать и сейчас.');
+  const bad = (b, t) => `<div class="gap2" role="status">${note('w0','warn',`<b>${b}</b> ${t}`)}</div>${B('q',T('Try again','Повторить'),o.voice?'vmodel':'model').replace('>',` data-via="${o.voice?'vmodel-load':'model-load'}">`)}`;
+  const grp = l => l.length ? `<div class="grp gap2" role="radiogroup" aria-label="${T('All models','Все модели')}">${l.map(m => mrow(o, m, value(m))).join('')}</div>` : '';
+  return page({work:1, left:back(o.back[1],o.back[0]), large:o.voice ? T('Voice model','Модель голоса') : T('Model','Модель'), body:`
+  ${o.gone.includes(o.sel) ? `<div class="end2" role="status">${note('w0','warn',`<b>${T(`${o.sel} is no longer offered.`,`Модели ${o.sel} больше нет.`)}</b> ${T(`${o.prov} has removed it from its list. Choose another one.`,`${o.prov} убрал её из списка. Выберите другую.`)}`)}</div>` : ''}
+  ${o.voice ? `<p class="end2">${T('A new model reads only words that have no recording yet. Finished recordings stay.','Новая модель прочтёт только слова без записи. Готовые записи останутся.')}</p>` : ''}
+  <h2 class="gt first">${T('Recommended','Рекомендуем')}</h2><div class="grp" role="radiogroup" aria-label="${T('Recommended','Рекомендуем')}">${o.rec.map(m => mrow(o, m, value(m))).join('')}</div>
+  <h2 class="gt">${T('All models','Все модели')}</h2>${here ? `<p class="sub" role="status">${T(`This list comes from ${o.prov}. A model may be paid or may not work here.`,`Список прислал ${o.prov}. Модель может быть платной или не подойти.`)}</p>` : ''}
+  ${here && rest.length > 20 ? `<input class="inp find" type="search" data-filter aria-label="${T('Search models','Поиск модели')}" placeholder="${T('Model name','Название модели')}">` : ''}
+  ${grp(rest)}${here && rest.length === (own ? 1 : 0) ? `<p class="sub gap2">${T('There are no other suitable models in it.','Других подходящих моделей в нём нет.')}</p>` : ''}<p class="sub gap2" role="status" data-none hidden>${T('Nothing found','Ничего не найдено')}</p>
+  ${{load:() => `<p class="spin gap2 sub" role="status"><i></i>${T('Loading the list','Загружаем список')}</p>`,
+    nokey:() => `<p class="sub${own ? ' gap2' : ''}">${T(`Add a ${o.prov} key to see all models.`,`Добавьте ключ ${o.prov}, чтобы увидеть все модели.`)}</p>`,
+    net:() => bad(T('No internet.','Нет сети.'), T('You can still choose a model above.','Модели сверху можно выбрать и без неё.')),
+    none:() => bad(T('The list did not arrive.','Список не пришёл.'), `${T('Try again in a minute.','Повторите через минуту.')} ${above}`),
+    key:() => bad(T(`${o.prov} rejected the key.`,`${o.prov} не принял ключ.`), `${T('Check it in settings.','Проверьте его в настройках.')} ${above}`)}[o.st]?.() || ''}`});
+};
+add(MD,'model','Photos and texts: the list has come', () => model({}));
+add(MD,'model-load','Loading', () => model({st:'load'}));
+add(MD,'model-own','Chosen from all models: first in the list', () => model({sel:'gemini-3.1-flash-lite'}));
+add(MD,'model-nokey','No key yet', () => model({st:'nokey', to:'ai-empty', back:['ai-empty',T('Back','Назад')]}));
+add(MD,'model-net','No internet, the choice is kept', () => model({st:'net', sel:'gemini-3.1-flash-lite'}));
+add(MD,'model-none','The list did not arrive', () => model({st:'none'}));
+add(MD,'model-key','The key is rejected', () => model({st:'key'}));
+add(MD,'model-gone','The chosen model has left the list', () => model({sel:OLD, gone:[OLD], list:GOOGLE.filter(m => m !== OLD)}));
+add(MD,'model-gone-rec','A recommended model has left the list', () => model({sel:REC[0], gone:[REC[1]]}));
+add(MD,'model-empty','Nothing but the recommended ones', () => model({list:REC, sel:REC[0]}));
+add(MD,'model-fix','From the message about photos: a choice leads back to sending', () => model({sel:OLD, to:'send', back:['err-model',T('Back','Назад')]}));
+add(MD,'model-fix-text','From the message about a text', () => model({sel:OLD, to:'text-send', back:['text-err-model',T('Back','Назад')]}));
+add(MD,'model-openai','Long list with search: OpenAI', () => model({prov:'OpenAI', rec:['gpt-6.2-sol','gpt-6-luna'], sel:'gpt-6.2-sol', list:OPENAI, keep:1, to:'ai-other', back:['ai-other',T('Back','Назад')]}));
+add(MD,'model-long','Long names, chosen one too', () => model({prov:'OpenAI', rec:['gpt-6.2-sol','gpt-6-luna'], sel:FT, list:OPENAI, keep:1, to:'ai-long', back:['ai-long',T('Back','Назад')]}));
+add(MD,'model-long-gone','Long name has left the list', () => model({prov:'OpenAI', rec:['gpt-6.2-sol','gpt-6-luna'], sel:NAME40, gone:[NAME40], list:OPENAI, keep:1, to:'ai-long', back:['ai-long',T('Back','Назад')]}));
+add(MD,'ai-long','Long name in AI settings', () => ai({prov:'OpenAI', v:MASK, ok:1, model:FT, mto:'model-long'}));
+add(MD,'err-model-long','Long name in the message', () => errModel(FT));
+add(MD,'vmodel','Voice: the list has come', () => model({voice:1}));
+add(MD,'vmodel-load','Voice: loading', () => model({voice:1, st:'load'}));
+add(MD,'vmodel-net','Voice: no internet, the choice is kept', () => model({voice:1, st:'net', sel:'gemini-2.5-pro-preview-tts'}));
+add(MD,'vmodel-none','Voice: the list did not arrive', () => model({voice:1, st:'none'}));
+add(MD,'vmodel-key','Voice: the key is rejected', () => model({voice:1, st:'key'}));
+add(MD,'vmodel-gone','Voice: the chosen model has left the list', () => model({voice:1, sel:VOLD, gone:[VOLD], list:GVOICE.filter(m => m !== VOLD)}));
 
 /* ---------- Edge data: the same screens with the longest texts ---------- */
 const word40 = 'mempertanggungjawabkankeberlangsungannya', wordRu40 = 'водогрязеторфопарафинолечебницастроитель', word40En = 'counterinterdisciplinaryrepresentational';
@@ -420,18 +492,19 @@ const paint = () => root.dataset.theme = q.get('theme') || (dark.matches ? 'dark
 paint(); dark.onchange = () => { paint(); Ink.recolor(); };
 root.lang = ru ? 'ru' : 'en';
 root.style.fontSize = 17 * (+q.get('scale') || 1) + 'px';
+if (q.get('w')) root.dataset.w = q.get('w');
 const fresh = q.get('view') === 'new', all = fresh || q.get('view') === 'all', lab = q.get('view') === 'motion';
-const find = () => S.find(s => s.id === q.get('screen')) || S.find(s => s.id === 'settings');
+const find = () => S.find(s => s.id === q.get('screen')) || S.find(s => s.id === 'ai');
 let one = find();
 const url = o => { const n = new URLSearchParams(q); n.delete('typed'); for (const k in o) o[k] ? n.set(k, o[k]) : n.delete(k); return '?' + n; };
 const pick = (label, key, opts) => `<div role="group" aria-label="${label}">${opts.map(([v, t]) => `<a href="${url({[key]:v})}" data-key="${key}" data-v="${v}"${(q.get(key) || '') === v ? ' aria-current="true"' : ''}>${t}</a>`).join('')}</div>`;
-// what OPL-33 added or changed: the first list is the short tour of the viewer panel
-const TOUR = [['settings',T('Settings','Настройки')],['voice',T('Voice','Голос')],['voice-consent',T('Consent','Согласие')],['voice-fail-limit',T('Failure','Сбой')],['listen-wait',T('Waiting','Ожидание')],['review-silent',T('No sound','Нечем озвучить')],['listen-skip',T('Postponed','Отложено')],['dict-skipped',T('Dictation','Диктант')],['motion-phone',T('Motion','Движение')],['ai-empty',T('Free key','Бесплатный ключ')],['err-limit',T('Limit','Лимит')],['export',T('Backup','Копия')],['no-voice',T('No voice','Нет голоса')],['check-leave',T('Unsaved edits','Несохранённое')]];
-const NEW = [...TOUR.map(t => t[0]),...S.filter(s => s.g === VC || /^(ai|free|export|motion)/.test(s.id) && !/^\w+\d+-/.test(s.id)).map(s => s.id),'start-key','today-deferred','review-wait','listen-skip-many','lesson-silent','dict-wait','dict-none','exercises-no-voice','import','no-key','text-err-limit','no-camera','word-leave','manual-filled','manual-leave','text-leave'];
+// what OPL-79 added or changed: the first list is the short tour of the viewer panel
+const TOUR = [['ai',T('Settings','Настройки')],['model',T('Model','Модель')],['model-load',T('Loading','Загрузка')],['model-own',T('Own choice','Свой выбор')],['model-nokey',T('No key','Нет ключа')],['model-net',T('No internet','Нет сети')],['model-none',T('No list','Нет списка')],['model-gone',T('Model gone','Модели нет')],['model-openai',T('Long list','Длинный список')],['model-long',T('Long names','Длинные названия')],['err-model',T('Photo: doesn’t work','Фото: не подходит')],['text-err-model',T('Text: doesn’t work','Текст: не подходит')],['err-limit',T('Limit','Лимит')],['voice-on',T('Voice','Голос')],['vmodel',T('Voice model','Модель голоса')],['voice-fail-model',T('Voice: doesn’t work','Голос: не подходит')]];
+const NEW = [...TOUR.map(t => t[0]),...S.filter(s => s.g === MD).map(s => s.id),'text-err-limit','ai-other','ai-provider','voice','voice-off','voice-fail-limit','voice-fail-nosys','voice-fail-model-nosys','review-silent-model'];
 const LIST = fresh ? S.filter(s => NEW.includes(s.id)) : S;
 const steps = [['today',T('All ahead','Всё впереди')],['today-half',T('Half','Половина')],['today-few',T('Almost done','Почти всё')],['today-done',T('Done','Готово')]];
 const group = (label, list) => `<div role="group" aria-label="${label}">${list.map(([id, t]) => `<a href="${url({view:lab ? 'motion' : '', screen:id})}" data-step="${id}"${!all && one.id === id ? ' aria-current="true"' : ''}>${t}</a>`).join('')}</div>`;
-const viewer = () => `${pick(T('Screens','Экраны'),'view',[['',T('One screen','Один экран')],['new',T('New ones','Новые')],['all',T('All screens','Все экраны')],['motion',T('Motion','Анимации')]])}${pick(T('Theme','Тема'),'theme',[['','System'],['light','Light'],['dark','Dark']])}${pick(T('Language','Язык'),'lang',[['','RU'],['en','EN']])}${pick(T('Phone','Телефон'),'os',[['','iPhone'],['android','Android'],['android3',T('Android, 3 buttons','Android, 3 кнопки')]])}${all || !lab && one.g !== TD ? '' : `<div><button data-tilt></button></div>`}${pick(T('Text size','Размер шрифта'),'scale',[['',T('Regular text','Обычный шрифт')],['1.5',T('Large text','Крупный шрифт')]])}${group(T('New screens','Новые экраны'),TOUR)}${lab || one.g === TD ? group(T('Blot on Today','Клякса на «Сегодня»'),steps) : ''}`;
+const viewer = () => `${pick(T('Screens','Экраны'),'view',[['',T('One screen','Один экран')],['new',T('New ones','Новые')],['all',T('All screens','Все экраны')],['motion',T('Motion','Анимации')]])}${pick(T('Theme','Тема'),'theme',[['','System'],['light','Light'],['dark','Dark']])}${pick(T('Language','Язык'),'lang',[['','RU'],['en','EN']])}${pick(T('Phone','Телефон'),'os',[['','iPhone'],['android','Android'],['android3',T('Android, 3 buttons','Android, 3 кнопки')]])}${all || !lab && one.g !== TD ? '' : `<div><button data-tilt></button></div>`}${pick(T('Text size','Размер шрифта'),'scale',[['',T('Regular text','Обычный шрифт')],['1.5',T('Large text','Крупный шрифт')],['3.1',T('Largest','Самый крупный')]])}${pick(T('Width','Ширина'),'w',[['','393'],['320','320']])}${group(T('New screens','Новые экраны'),TOUR)}${lab || one.g === TD ? group(T('Blot on Today','Клякса на «Сегодня»'),steps) : ''}`;
 const render = () => { const typed = q.get('typed'), key = one.id.split('-')[0]; if (!typed || !TY[key]) return one.f(); const v = judge(W[4][0], typed); return typing(key, {ok:'good', synonym:'syn'}[v] || v, v === 'synonym' ? '' : typed); };
 // bars get their material once something scrolls under them; a long answer opens with the panel in view
 const bars = root => root.querySelectorAll('.scroll').forEach(c => {
@@ -560,7 +633,9 @@ else { // drops flow together when the app starts, not when the viewer panel rel
 tiltButton(); if (!all) { addEventListener('pointermove', overMouse); document.documentElement.addEventListener('pointerleave', () => { if (mouse && tilt === 'on' && demo !== run) Ink.hold(HOLD, 0); }); if (tilt && !mouse) tiltOn(); }
 if (lab) setInterval(meter, 1000);
 
-document.addEventListener('input', e => { const sh = e.target.closest('.sheet'); if (sh) sh.dataset.edited = 1; if (!e.target.matches('[data-typed]')) return; const b = e.target.closest('.phone').querySelector('[data-check]'), on = !!e.target.value.trim(); b.disabled = !on; b.classList.toggle('p', on); b.classList.toggle('off', !on); });
+document.addEventListener('input', e => {
+  if (e.target.matches('[data-filter]')) { const p = e.target.closest('.phone'), t = e.target.value.trim().toLowerCase(), g = e.target.nextElementSibling; let n = 0; g.querySelectorAll('[data-name]').forEach(b => { b.hidden = !b.dataset.name.toLowerCase().includes(t); n += !b.hidden; }); g.hidden = !n; p.querySelector('[data-none]').hidden = !!n; return; }
+  const sh = e.target.closest('.sheet'); if (sh) sh.dataset.edited = 1; if (!e.target.matches('[data-typed]')) return; const b = e.target.closest('.phone').querySelector('[data-check]'), on = !!e.target.value.trim(); b.disabled = !on; b.classList.toggle('p', on); b.classList.toggle('off', !on); });
 document.addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === ' ') && e.target.matches('mark[data-go]')) { e.preventDefault(); return e.target.click(); } if (e.key === 'Enter' && e.target.matches('[data-typed]')) e.target.closest('.phone').querySelector('[data-check]').click(); });
 document.addEventListener('pointerdown', e => {
   if (all) return; const b = e.target.closest('.phone:not(.work) .btn.p'), c = e.target.closest('.main,.char');
@@ -597,7 +672,9 @@ document.addEventListener('click', e => {
   const goal = b.dataset.dirty && b.closest('.sheet').dataset.edited ? b.dataset.dirty : b.dataset.go, fig = all && document.getElementById(goal);
   if (fig) return fig.scrollIntoView({behavior:'smooth',inline:'center'});
   if (all) return void (location = url({view:'', screen:goal}));
-  ++run; nav({screen:goal});
+  if (b.dataset.pick) { sessionStorage.setItem(b.dataset.pick, b.dataset.name); MODEL = picked('m', REC[0]); VMODEL = picked('vm', VREC[0]); }
+  const me = ++run; if (!b.dataset.via) return nav({screen:goal});
+  nav({screen:b.dataset.via}); setTimeout(() => { if (run === me && one.id === b.dataset.via) nav({screen:goal}, {script:1}); }, 1100); // the list takes a moment
 });
 // self-check: every link leads to a real screen, ids are unique, the blot only gets smaller
 document.querySelectorAll('[data-go]').forEach(b => console.assert(S.some(s => s.id === b.dataset.go), 'dead link', b.dataset.go));

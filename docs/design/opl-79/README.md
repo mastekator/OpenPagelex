@@ -1,13 +1,13 @@
-# OPL-33: MVP screens with the Gemini voice, reduced motion and Android
+# OPL-79: choosing a model from the full list of the provider
 
-A continuation of the OPL-3 prototype: all earlier screens plus the new ones. "New ones" in the viewer panel shows only what OPL-33 added or changed.
+A continuation of the OPL-33 prototype: all earlier screens plus the new ones. "New ones" in the viewer panel shows only what OPL-79 added or changed.
 
 Clickable HTML prototype, iPhone size (393 x 852; narrower windows shrink the phone, down to 320).
-`index.html` opens Settings, the start of the OPL-33 flow, in Russian. Style: "Ink blots".
+`index.html` opens the AI settings, the start of the OPL-79 flow, in Russian. Style: "Ink blots".
 
 The viewer panel at the top is not part of the design. It switches one screen / all screens, theme
 (System, Light, Dark), language (RU, EN), tilt (the mouse on a computer, the motion sensor on a phone after a
-permission), text size (regular, large = 1.5), the phone (iPhone, Android with the gesture bar, Android with three buttons)
+permission), text size (regular, large = 1.5, largest = 3.1), width (393 or 320), the phone (iPhone, Android with the gesture bar, Android with three buttons)
 and the step of the day for the Today blot. "Motion" opens the motion lab: every animation on a button, slow motion, Reduce Motion, frame cost.
 The choice is kept in the address. The on-screen keyboard is a stand-in for the system one.
 
@@ -35,6 +35,14 @@ Rules that carry the design:
    move. Off with Reduce Motion, off screen and in the background.
 
 All words, pages and names are invented. System menu names were read from iOS 27 and Android 17.
+
+Model screens come from `model()` in `screens.js`, group "Model". The rules:
+
+- "Recommended" is the list built into the app, the first one is the default. "All models" is what the provider sent, without the recommended ones.
+- A chosen model that is not recommended is always the first row of "All models": while loading, without internet and after it has left the list.
+- Order: letters from A to Z, numbers from large to small (`byModel`). More than 20 models: a search field.
+- "Default" and "Removed" are values of the row, not subtitles.
+- A choice made in the prototype is kept until the tab is closed. Model names are samples.
 
 Voice states come from `VO` in `screens.js`: `wait` or the reason of a failure. Texts that differ between iPhone and Android go through `DEV(ios, android)`;
 everything else is shared.
