@@ -3,7 +3,8 @@ import 'package:flutter/widgets.dart';
 import '../theme/theme.dart';
 import 'app_icon.dart';
 
-/// Colored plate with an icon, which moves above the text with very large text. Good news and failures are read aloud as soon as they appear.
+/// Colored plate with an icon, which moves above the text when the text is very large. Good news
+/// and failures are read aloud as soon as they appear.
 class Note extends StatelessWidget {
   const Note.good(this.text, {super.key}) : _icon = 'ok', failure = null;
   const Note.warning(this.text, {super.key}) : _icon = 'warn', failure = null;
