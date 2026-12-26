@@ -24,7 +24,7 @@ class AppField extends StatelessWidget {
     this.autofocus = false,
     this.next = false,
     this.onSubmit,
-  });
+  }) : assert(!singleLine || controller != null);
 
   final String label;
 
@@ -47,7 +47,8 @@ class AppField extends StatelessWidget {
   /// For the word being learned.
   final bool strong;
 
-  /// Scrolls sideways instead of growing. Line breaks are removed, not replaced with spaces.
+  /// Scrolls sideways instead of growing; only the placeholder takes as many lines as it needs.
+  /// Line breaks are removed, not replaced with spaces.
   final bool singleLine;
   final bool autofocus;
 
@@ -60,58 +61,70 @@ class AppField extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = AppTheme.of(context);
+    Widget input({int? maxLines}) => ConstrainedBox(
+      constraints: const BoxConstraints(minHeight: Sizes.input),
+      child: CupertinoTextField(
+        controller: controller,
+        placeholder: placeholder,
+        autofocus: autofocus,
+        maxLines: maxLines,
+        // Otherwise a growing field gets a return key that adds lines.
+        keyboardType: TextInputType.text,
+        // Centered, a placeholder of several lines goes over the border. Text smaller than usual
+        // leaves space in the field and would be too high at the top.
+        textAlignVertical: MediaQuery.textScalerOf(context).scale(1) < 1
+            ? TextAlignVertical.center
+            : TextAlignVertical.top,
+        inputFormatters: [
+          if (singleLine)
+            FilteringTextInputFormatter.singleLineFormatter
+          else
+            FilteringTextInputFormatter.deny(
+              lineBreaks,
+              replacementString: ' ',
+            ),
+        ],
+        textInputAction: next ? TextInputAction.next : null,
+        onEditingComplete: onSubmit,
+        autocorrect: autocorrect,
+        enableSuggestions: autocorrect,
+        smartQuotesType: autocorrect ? null : SmartQuotesType.disabled,
+        smartDashesType: autocorrect ? null : SmartDashesType.disabled,
+        enableIMEPersonalizedLearning: autocorrect,
+        focusNode: focusNode,
+        textDirection: language?.direction,
+        placeholderStyle: AppText.body.copyWith(color: c.ink2),
+        style: (strong ? AppText.answer : AppText.body).copyWith(color: c.ink),
+        cursorColor: c.link,
+        padding: const EdgeInsets.symmetric(
+          horizontal: Space.s16,
+          vertical: Space.s12,
+        ),
+        // Keeps the field clear of the floating panels when it gets focus.
+        scrollPadding:
+            const EdgeInsets.all(Space.s20) + MediaQuery.paddingOf(context),
+        decoration: BoxDecoration(
+          color: c.field,
+          borderRadius: BorderRadius.circular(Radii.work),
+          border: error == null
+              ? Border.all(color: c.line, width: 1.5)
+              : Border.all(color: c.danger, width: 2.5),
+        ),
+      ),
+    );
     final field = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: Space.s4,
       children: [
         if (showLabel) Text(label, style: AppText.foot.copyWith(color: c.ink2)),
-        ConstrainedBox(
-          constraints: const BoxConstraints(minHeight: Sizes.input),
-          child: CupertinoTextField(
-            controller: controller,
-            placeholder: placeholder,
-            autofocus: autofocus,
-            maxLines: singleLine ? 1 : null,
-            // Otherwise a growing field gets a return key that adds lines.
-            keyboardType: TextInputType.text,
-            textAlignVertical: TextAlignVertical.center,
-            inputFormatters: [
-              if (!singleLine)
-                FilteringTextInputFormatter.deny(
-                  lineBreaks,
-                  replacementString: ' ',
-                ),
-            ],
-            textInputAction: next ? TextInputAction.next : null,
-            onEditingComplete: onSubmit,
-            autocorrect: autocorrect,
-            enableSuggestions: autocorrect,
-            smartQuotesType: autocorrect ? null : SmartQuotesType.disabled,
-            smartDashesType: autocorrect ? null : SmartDashesType.disabled,
-            enableIMEPersonalizedLearning: autocorrect,
-            focusNode: focusNode,
-            textDirection: language?.direction,
-            placeholderStyle: AppText.body.copyWith(color: c.ink2),
-            style: (strong ? AppText.answer : AppText.body).copyWith(
-              color: c.ink,
-            ),
-            cursorColor: c.link,
-            padding: const EdgeInsets.symmetric(
-              horizontal: Space.s16,
-              vertical: Space.s12,
-            ),
-            // Keeps the field clear of the floating panels when it gets focus.
-            scrollPadding:
-                const EdgeInsets.all(Space.s20) + MediaQuery.paddingOf(context),
-            decoration: BoxDecoration(
-              color: c.field,
-              borderRadius: BorderRadius.circular(Radii.work),
-              border: error == null
-                  ? Border.all(color: c.line, width: 1.5)
-                  : Border.all(color: c.danger, width: 2.5),
-            ),
-          ),
-        ),
+        if (singleLine)
+          ValueListenableBuilder(
+            valueListenable: controller!,
+            builder: (context, value, _) =>
+                input(maxLines: value.text.isEmpty ? null : 1),
+          )
+        else
+          input(),
         if (error ?? warning case final text?)
           Semantics(
             liveRegion: true,

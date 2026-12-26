@@ -78,6 +78,7 @@ class _ReviewScreenState extends State<ReviewScreen>
     with SingleTickerProviderStateMixin {
   final _random = Random();
   final _question = GlobalKey(), _title = GlobalKey(), _panel = GlobalKey();
+  final _input = FocusNode();
   final _backdrop = GlobalKey();
   ReviewQueue? _queue;
 
@@ -156,6 +157,7 @@ class _ReviewScreenState extends State<ReviewScreen>
   void dispose() {
     _clock.dispose();
     _field.dispose();
+    _input.dispose();
     super.dispose();
   }
 
@@ -291,9 +293,18 @@ class _ReviewScreenState extends State<ReviewScreen>
       _field.clear();
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (!mounted) return;
-        // The message moves the field, which is the last on the page.
+        // The message moves the field, which is the last on the page. With a hint of several lines
+        // it may not fit: then its first line stays in sight.
+        final line = _input.context!;
+        final box = line.findRenderObject()!;
+        final top = RenderAbstractViewport.of(box).getOffsetToReveal(box, 0);
         final position = PrimaryScrollController.of(context).position;
-        position.jumpTo(position.maxScrollExtent);
+        position.jumpTo(
+          min(
+            position.maxScrollExtent,
+            top.offset - MediaQuery.paddingOf(line).top - Space.s20,
+          ),
+        );
       });
       return;
     }
@@ -517,6 +528,7 @@ class _ReviewScreenState extends State<ReviewScreen>
                 from: Motion.optionsFrom,
                 duration: Motion.options,
                 child: AppField(
+                  focusNode: _input,
                   label: l10n.yourAnswer,
                   placeholder: l10n.wordOrPhrase,
                   controller: _field,

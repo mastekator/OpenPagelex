@@ -236,11 +236,7 @@ class _WordEditorState extends State<_WordEditor> {
                         : null,
                   ),
                 ),
-              AppField(
-                label: l10n.note,
-                controller: _note,
-                placeholder: l10n.optional,
-              ),
+              AppField(label: l10n.note, controller: _note),
               if (word is Item)
                 Text(
                   l10n.progressStays,
