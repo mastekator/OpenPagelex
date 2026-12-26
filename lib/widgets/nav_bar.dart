@@ -36,19 +36,27 @@ class NavBar extends StatelessWidget {
     maxScaleFactor: 1.5,
     child: LayoutBuilder(
       builder: (context, box) {
+        final width = box.maxWidth - 2 * Space.s8;
         final limit = box.maxWidth * .4;
-        Widget? side(NavButton? button) => button == null
-            ? null
-            : ConstrainedBox(
-                constraints: BoxConstraints(maxWidth: limit),
-                child: button,
-              );
         double taken(NavButton? button) =>
             button == null ? 0 : min(limit, button.width(context));
         final isBelow =
             readAloud &&
             measureText(context, title, AppText.headline).line + 2 * Space.s8 >
-                box.maxWidth - 2 * Space.s8 - taken(leading) - taken(trailing);
+                width - taken(leading) - taken(trailing);
+        Widget? side(NavButton? button) => button == null
+            ? null
+            : ConstrainedBox(
+                constraints: BoxConstraints(
+                  // Without a title between them the buttons share the whole line.
+                  maxWidth: !isBelow
+                      ? limit
+                      : leading == null || trailing == null
+                      ? width
+                      : width / 2,
+                ),
+                child: button,
+              );
         final heading = ExcludeSemantics(
           excluding: !readAloud,
           child: AnimatedOpacity(

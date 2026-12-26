@@ -109,6 +109,51 @@ void main() {
     });
   });
 
+  for (final locale in AppLocalizations.supportedLocales) {
+    testWidgets('no label of a panel is cut off, $locale', (t) async {
+      final l10n = lookupAppLocalizations(locale);
+      for (final isBold in [false, true]) {
+        useBoldText(t, isBold);
+        for (final scale in [1.0, 1.1, 1.2, 1.3, 1.4, 1.5]) {
+          for (final (leading, title, trailing) in [
+            (l10n.cancel, l10n.word, l10n.done),
+            (l10n.close, l10n.checkStep(3, 12), null),
+            (l10n.cancel, l10n.rename, l10n.done),
+          ]) {
+            await pumpApp(
+              t,
+              textScale: scale,
+              home: Center(
+                child: SizedBox(
+                  width: 320 - 2 * Space.s8, // As in [AppSheet].
+                  child: NavBar(
+                    leading: NavButton(leading, onTap: () {}),
+                    title: title,
+                    showTitle: true,
+                    readAloud: true,
+                    trailing: trailing == null
+                        ? null
+                        : NavButton(trailing, strong: true, onTap: () {}),
+                  ),
+                ),
+              ),
+            );
+            final cut = [
+              for (final p in t.renderObjectList<RenderParagraph>(
+                find.descendant(
+                  of: find.byType(NavBar),
+                  matching: find.byType(RichText),
+                ),
+              ))
+                if (p.didExceedMaxLines) p.text.toPlainText(),
+            ];
+            expect(cut, isEmpty, reason: 'x$scale, bold text: $isBold');
+          }
+        }
+      }
+    });
+  }
+
   testWidgets('bold text of the system is measured as it is shown', (t) async {
     final widths = <double>[];
     for (final isBold in [false, true]) {
