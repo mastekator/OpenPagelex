@@ -212,8 +212,7 @@
     }
   },
   "noMainTranslation": "Without it, this word is skipped in Recall",
-  "note": "Note",
-  "optional": "Optional",
+  "note": "Note, optional",
   "progressStays": "Editing does not reset progress.",
   "deleteWord": "Delete word",
   "deleteWordQuestion": "Delete “{word}”?",
