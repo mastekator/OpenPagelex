@@ -188,7 +188,7 @@ void repair(Database db) {
   db.execute('PRAGMA max_page_count = 100000');
 }
 
-/// Until the end of the test the phone has no space for prepared photos.
+/// Until the end of the test the phone has no space for prepared photos and recordings.
 void fillDisk() {
   IOOverrides.global = _FullDisk();
   addTearDown(() => IOOverrides.global = null);
@@ -207,6 +207,17 @@ class _FullFile extends Fake implements File {
     FileMode mode = FileMode.write,
     bool flush = false,
   }) async => throw const FileSystemException('', '', OSError('', 28));
+
+  @override
+  void writeAsBytesSync(
+    List<int> bytes, {
+    FileMode mode = FileMode.write,
+    bool flush = false,
+  }) => throw const FileSystemException('', '', OSError('', 28));
+
+  @override
+  void deleteSync({bool recursive = false}) =>
+      throw const FileSystemException('', '', OSError('', 2));
 }
 
 /// Takes the place of the system windows for files.

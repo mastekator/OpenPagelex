@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 
+import '../data/disk_full.dart';
 import '../data/store.dart';
 
 /// Words read by the cloud voice, one file each: `<word id>-<fingerprint>.wav`. Files of deleted
@@ -55,17 +56,27 @@ class Recordings {
     if (file.existsSync()) file.deleteSync();
   }
 
-  /// Saves [wav] unless the word was edited or deleted meanwhile.
-  void save(File file, Uint8List wav) {
-    if (!_names!.contains(_nameOf(file))) return;
+  /// Saves [wav] unless the word was edited or deleted meanwhile. Returns false if the phone could
+  /// not write it.
+  bool save(File file, Uint8List wav) {
+    if (!_names!.contains(_nameOf(file))) return true;
+    // A file that is not finished never gets the name that is played.
+    final unfinished = File('${file.path}.tmp');
     try {
       _folder.createSync(recursive: true);
-      // A file that is not finished never gets the name that is played.
-      File('${file.path}.tmp')
+      unfinished
         ..writeAsBytesSync(wav, flush: true)
         ..renameSync(file.path);
+      return true;
     } on FileSystemException catch (error, stack) {
-      _report(error, stack, 'while saving a recording');
+      isDiskFullFor('a recording', error, stack);
+      try {
+        // It would take up the last of the space.
+        unfinished.deleteSync();
+      } on FileSystemException {
+        // There is nothing to delete.
+      }
+      return false;
     }
   }
 
@@ -86,7 +97,14 @@ class Recordings {
         }
       }
     } on FileSystemException catch (error, stack) {
-      _report(error, stack, 'while deleting recordings');
+      FlutterError.reportError(
+        FlutterErrorDetails(
+          exception: error,
+          stack: stack,
+          library: 'openpagelex',
+          context: ErrorDescription('while deleting recordings'),
+        ),
+      );
     }
   }
 
@@ -101,14 +119,4 @@ class Recordings {
     }
     return '$itemId-${hash.toRadixString(16).padLeft(8, '0')}.wav';
   }
-
-  void _report(Object error, StackTrace stack, String context) =>
-      FlutterError.reportError(
-        FlutterErrorDetails(
-          exception: error,
-          stack: stack,
-          library: 'openpagelex',
-          context: ErrorDescription(context),
-        ),
-      );
 }
