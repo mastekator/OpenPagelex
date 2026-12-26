@@ -899,8 +899,7 @@ void main() {
   });
 }
 
-/// The words of a request to read them.
-/// What a request asks to read.
+/// The words that a request asks to read.
 List<String> wordsOf(http.Request request) {
   final text = RegExp('"text":("(?:[^"\\\\]|\\\\.)*")')
       .firstMatch(request.body);
