@@ -2,6 +2,7 @@ import 'dart:math';
 
 import 'package:flutter/widgets.dart';
 
+import '../data/languages.dart';
 import '../theme/theme.dart';
 
 /// Width of the longest part that a line break cannot split and of the whole text in one line.
@@ -40,6 +41,7 @@ class FittingText extends StatelessWidget {
     this.text, {
     super.key,
     this.lead,
+    this.language,
     required this.style,
     required this.width,
   });
@@ -47,6 +49,9 @@ class FittingText extends StatelessWidget {
   /// In bold before the [text], in the same size.
   final String? lead;
   final String text;
+
+  /// Of a word or a translation: see `LanguageText`.
+  final Language? language;
   final TextStyle style;
   final double width;
 
@@ -72,11 +77,14 @@ class FittingText extends StatelessWidget {
       maxScaleFactor: max(scale * fit, min(scale, AppText.minSize / size)),
       child: Text.rich(
         TextSpan(
+          locale: language?.locale,
           children: [
             if (lead != null) TextSpan(text: '$lead ', style: _bold),
-            TextSpan(text: text),
+            TextSpan(text: text, locale: language?.locale),
           ],
         ),
+        locale: language?.locale,
+        textDirection: language?.direction,
         style: style,
       ),
     );
