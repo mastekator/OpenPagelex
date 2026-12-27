@@ -31,3 +31,5 @@ android/key.properties
 .env
 .env.*
 /voice-check/
+/text-check/
+/reading-check/
