@@ -21,7 +21,8 @@ typedef AskedSentence = ({
 ///
 /// [sentences] are those where the AI has marked the word, always in the same order. [terms] are
 /// all words of its lesson and [word] is its index there: a word inside a longer expression is
-/// not in its own place. [languages] is the number of hint languages.
+/// not in its own place. In "Recall" it would tell the answer from there, so such a sentence is only
+/// for "Recognize". [languages] is the number of hint languages.
 ///
 /// Questions with and without a sentence take turns, each for as many right answers as there are
 /// languages to ask in, see `questionLanguages`. A sentence comes back only after all others, and
@@ -50,7 +51,11 @@ typedef AskedSentence = ({
       for (final (:spot, :words) in findWords(sentence, terms))
         if (words.contains(word)) spot,
     ];
-    if (places.isNotEmpty) suitable.add((index: index, places: places));
+    if (places.isEmpty) continue;
+    if (isRecall && findWords(sentence, [terms[word]]).length > places.length) {
+      continue;
+    }
+    suitable.add((index: index, places: places));
   }
   if (suitable.isEmpty) return null;
   final number =

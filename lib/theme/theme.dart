@@ -35,6 +35,7 @@ class AppColors {
     required this.mark,
     required this.onMark,
     required this.smear,
+    required this.spark,
     required this.blot,
     required this.blotLo,
     required this.pink,
@@ -83,6 +84,9 @@ class AppColors {
 
   /// Ink over a text that is not to be seen yet.
   final Color smear;
+
+  /// Ink in the place of a missing word.
+  final Color spark;
   final Color blot, blotLo, pink, pinkLo, amber, amberLo;
   final Color onBlot;
 
@@ -125,6 +129,7 @@ const lightColors = AppColors(
   mark: Color(0xFFFFDF85),
   onMark: Color(0xFF2A1000),
   smear: Color(0xFFCFE0FF),
+  spark: Color(0xFF2F66F6),
   blot: Color(0xFF2F66F6),
   blotLo: Color(0xFF1B45BE),
   pink: Color(0xFFFF7FB2),
@@ -180,6 +185,7 @@ const darkColors = AppColors(
   mark: Color(0xFF57456E),
   onMark: Color(0xFFFFE3A8),
   smear: Color(0xFF4E62C8),
+  spark: Color(0xFF8FB0FF),
   blot: Color(0xFF3F6DEE),
   blotLo: Color(0xFF2F55CC),
   pink: Color(0xFFFF7FB2),
@@ -352,6 +358,9 @@ abstract final class Motion {
 
   /// The ink leaves the translation of a sentence.
   static const dry = Duration(milliseconds: 500);
+
+  /// The missing word of a sentence comes in the place of its ink.
+  static const found = Duration(milliseconds: 420);
   static const options = Duration(milliseconds: 360);
 
   /// The label of a question fades before the top bar cuts it.
@@ -400,6 +409,12 @@ abstract final class Sizes {
   /// and the line under the word.
   static const double sentenceBlot = 72, sentenceBlotSmall = 52;
   static const double sentenceGap = 6, sentenceTop = 14, underline = 3;
+
+  /// The ink in the place of a missing word: its width, how high it stands over the line of the text
+  /// and how far it goes below it, and the room on both sides. Shares of the text size: the length
+  /// of the word is a secret.
+  static const double missing = 3.5, missingOver = 1.06, missingUnder = .36;
+  static const double missingSide = .1;
 
   /// An answer option: in two columns, in one, and with a long text. A typed answer.
   static const double option = 100, optionLow = 84, optionLong = 60;
@@ -637,6 +652,13 @@ abstract final class AppText {
         > 14 => wordL,
         _ => wordXl,
       };
+
+  /// The same next to the blot, over a sentence.
+  static TextStyle wordOver(String text) => switch (text.characters.length) {
+    > 45 => headline,
+    > 14 => wordM,
+    _ => wordL,
+  };
 }
 
 /// Limits the growth of screen titles and button labels, so that long words are
