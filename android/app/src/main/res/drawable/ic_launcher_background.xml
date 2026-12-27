@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Masks show only the middle 72 of 108 dp: there the gradient runs from #FFD27A to #FFAE1F. -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android">
+    <gradient
+        android:angle="270"
+        android:startColor="#FFDB91"
+        android:endColor="#FFA508" />
+</shape>
