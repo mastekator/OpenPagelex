@@ -624,7 +624,9 @@ class _ReviewScreenState extends State<ReviewScreen>
     }
     if (isLast && !isChanged) {
       final title = show(_title.currentContext!, 0) - _riseOf(_clock).dy;
-      _fade = (offset - title).clamp(Sizes.fadeLow, Sizes.fade);
+      final room = offset - title;
+      // A title that is itself under the button fades with the text: a low fade would cut it.
+      _fade = room < 0 ? Sizes.fade : room.clamp(Sizes.fadeLow, Sizes.fade);
       if (_slide == null) setState(() => _isStanding = true);
       return;
     }

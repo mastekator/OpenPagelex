@@ -448,9 +448,10 @@ void main() {
             final title = t
                 .getRect(find.text('Here it is', skipOffstage: false))
                 .bottom;
+            final room = fade.bottom - title;
             expect(
               fade.height,
-              closeTo((fade.bottom - title).clamp(8, 36), .01),
+              closeTo(room < 0 ? 36 : room.clamp(8, 36), .01),
             );
             if (isTapped) {
               // Its touch area is larger than what is seen.
@@ -473,6 +474,35 @@ void main() {
         }
       });
     }
+  }
+
+  for (final (width, height, scale) in [
+    (375.0, 667.0, 1.3),
+    (320.0, 568.0, 1.0),
+  ]) {
+    testWidgets('$width x $height, x$scale, the first is right: the title is '
+        'under the button and fades with the text', (t) async {
+      await open(
+        t,
+        noted(twoLines),
+        Direction.recognize,
+        place: 0,
+        width: width,
+        height: height,
+        scale: scale,
+      );
+      // The status bar takes its part of the page.
+      const insets = FakeViewPadding(top: 20);
+      t.view
+        ..padding = insets
+        ..viewPadding = insets;
+      await t.pumpAndSettle();
+      await t.tap(text(optionOf(twoLines.first, Direction.recognize)));
+      await t.pumpAndSettle();
+      final fade = t.getRect(fadeOverButton);
+      expect(t.getRect(text('Correct!')).bottom, greaterThan(fade.bottom));
+      expect(fade.height, 36);
+    });
   }
 
   testWidgets('the button of the word is never under "More"', (t) async {
