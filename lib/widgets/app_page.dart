@@ -155,7 +155,7 @@ class _AppPageState extends State<AppPage> with WidgetsBindingObserver {
                 child: IgnorePointer(child: ExcludeSemantics(child: backdrop)),
               ),
             Positioned.fill(
-              child: _inOrder(
+              child: inOrder(
                 1,
                 MediaQuery(
                   data: media
@@ -236,7 +236,7 @@ class _AppPageState extends State<AppPage> with WidgetsBindingObserver {
                 top: media.padding.top,
                 left: 0,
                 right: 0,
-                child: barIsRead ? _inOrder(0, bar) : bar,
+                child: barIsRead ? inOrder(0, bar) : bar,
               ),
             if (footer != null) ...[
               Positioned(
@@ -257,7 +257,7 @@ class _AppPageState extends State<AppPage> with WidgetsBindingObserver {
                 right: 0,
                 child: _ReportHeight(
                   onChange: (height) => setState(() => _footerHeight = height),
-                  child: _inOrder(
+                  child: inOrder(
                     2,
                     Container(
                       color: widget.footerColor,
@@ -282,7 +282,7 @@ class _AppPageState extends State<AppPage> with WidgetsBindingObserver {
 
 /// A part of the page that a screen reader reads as the [order]th one. The bar
 /// lies over the list, so without this it would come after the whole list.
-Widget _inOrder(double order, Widget child) => Semantics(
+Widget inOrder(double order, Widget child) => Semantics(
   container: true,
   explicitChildNodes: true,
   sortKey: OrdinalSortKey(order),

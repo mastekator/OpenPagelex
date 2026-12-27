@@ -345,6 +345,9 @@ abstract final class Motion {
   static const card = Duration(milliseconds: 300);
   static const options = Duration(milliseconds: 360);
 
+  /// The label of a question fades before the top bar cuts it.
+  static const cue = Duration(milliseconds: 200);
+
   /// The tick or the cross on the border of an option is drawn.
   static const stroke = Duration(milliseconds: 340);
   static const ease = Cubic(.16, 1, .3, 1), leaveEase = Cubic(.5, 0, .8, .5);
@@ -387,6 +390,13 @@ abstract final class Sizes {
   /// An answer option: in two columns, in one, and with a long text. A typed answer.
   static const double option = 100, optionLow = 84, optionLong = 60;
   static const double typed = 64;
+
+  /// With the options in one column: under the text of an option, the button that plays the word,
+  /// and the wave of the panel when there is no more room for it.
+  static const double optionUnder = 10, playButtonLow = 60, waveLow = 8;
+
+  /// There too: the blot that answers, with and without more room, and how deep it is in the panel.
+  static const double columnBlot = 80, columnBlotLow = 72, columnBlotDip = 60;
 
   /// The largest text of the tag on the border of an option.
   static const double tagText = 28;
@@ -586,11 +596,14 @@ abstract final class AppText {
   );
 
   /// Style of a word that a question or an answer is about: a long one is smaller.
-  static TextStyle word(String text) => switch (text.characters.length) {
-    > 45 => wordM,
-    > 14 => wordL,
-    _ => wordXl,
-  };
+  /// In a [isLow] question it leaves more room for the answer.
+  static TextStyle word(String text, {bool isLow = false}) =>
+      switch (text.characters.length) {
+        > 45 => wordM,
+        > 24 when isLow => wordM,
+        > 14 => wordL,
+        _ => wordXl,
+      };
 }
 
 /// Limits the growth of screen titles and button labels, so that long words are
