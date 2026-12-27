@@ -1,6 +1,7 @@
 import 'dart:math';
 import 'dart:typed_data';
-import 'dart:ui';
+
+import 'package:flutter/painting.dart';
 
 import '../theme/theme.dart';
 import 'ink_body.dart';
@@ -8,15 +9,21 @@ import 'ink_motion.dart';
 
 typedef _Point = ({Offset at, Offset out});
 
+/// A button or an option at rest: its corners, its border and how high the darker bottom is. The
+/// part of the bottom border that is thicker than the top one gets thinner under the finger.
+typedef SkinShape = ({BorderRadius radius, EdgeInsets border, double lip});
+
 /// The soft edge of a big button while a finger holds it and until it calms
-/// down. At rest it has exactly the shape of [Radii.blobby].
+/// down. At rest it has exactly its [SkinShape].
 class InkSkin extends InkMotion {
-  InkSkin(Size size) {
+  InkSkin(Size size, this.shape) {
     fit(size);
   }
 
-  /// Height of the darker bottom and of the light rim at rest.
-  static const double lip = 5, rim = 4;
+  final SkinShape shape;
+
+  /// Height of the light rim at rest.
+  static const double rim = 4;
 
   /// How far the edge may go from its place.
   static const double _limit = 12;
@@ -24,9 +31,9 @@ class InkSkin extends InkMotion {
   Size _size = Size.zero;
   late List<_Point> _points;
 
-  /// How far each point goes inside to land on the outline moved up by [lip]
-  /// or down by [rim].
-  late Float64List _toFace, _toRim;
+  /// How far each point goes inside to land on the inner side of an even border, on the face, or on
+  /// the outline moved down by [rim].
+  late Float64List _toWall, _toFace, _toRim;
 
   /// Distance from the place at rest, outwards; its speed; the push of the finger.
   late Float64List _off, _v, _push;
@@ -46,14 +53,33 @@ class InkSkin extends InkMotion {
   void fit(Size size) {
     if (size == _size) return;
     _size = size;
-    final shape = Radii.blobby.toRRect(Offset.zero & size).scaleRadii();
-    _points = _outline(shape);
-    _toFace = _insets(shape.shift(const Offset(0, -lip)));
-    _toRim = _insets(shape.shift(const Offset(0, rim)));
+    final outer = shape.radius.toRRect(Offset.zero & size).scaleRadii();
+    _points = _outline(outer);
+    final wall = EdgeInsets.all(shape.border.top);
+    _toWall = _insets([inside(size, shape.radius, wall)]);
+    _toFace = _insets([
+      inside(size, shape.radius, shape.border),
+      outer.shift(Offset(0, -shape.lip)),
+    ]);
+    _toRim = _insets([outer.shift(const Offset(0, rim))]);
     _off = Float64List(_points.length);
     _v = Float64List(_points.length);
     _push = Float64List(_points.length);
     if (_finger case final finger?) press(finger);
+  }
+
+  /// What is inside a [border], the same as [Border] draws it.
+  static RRect inside(Size size, BorderRadius radius, EdgeInsets border) {
+    final EdgeInsets(:left, :top, :right, :bottom) = border;
+    Radius less(Radius radius, double x, double y) =>
+        Radius.elliptical(max(0, radius.x - x), max(0, radius.y - y));
+    return RRect.fromRectAndCorners(
+      border.deflateRect(Offset.zero & size),
+      topLeft: less(radius.topLeft, left, top),
+      topRight: less(radius.topRight, right, top),
+      bottomRight: less(radius.bottomRight, right, bottom),
+      bottomLeft: less(radius.bottomLeft, left, bottom),
+    ).scaleRadii();
   }
 
   void press(Offset finger) {
@@ -100,18 +126,21 @@ class InkSkin extends InkMotion {
   }
 
   /// The whole button: its top sinks with [depth].
-  Path get body => _path(depth, 0);
+  Path get body => _path(depth);
 
-  /// The body without the darker bottom, which gets thinner with [depth].
-  Path get face => _path(depth, _lipShare);
+  /// The body without its border.
+  Path get bodyInBorder => _path(depth, walls: 1);
+
+  /// That without the darker bottom, which gets thinner with [depth].
+  Path get face => _path(depth, walls: 1, lips: _lipShare);
 
   /// The face without the light rim.
-  Path get faceBelowRim => _path(depth + 1, _lipShare);
+  Path get faceBelowRim => _path(depth + 1, walls: 1, lips: _lipShare);
 
   double get _lipShare => 1 - .75 * depth.clamp(0, 1.2);
 
   /// A smooth curve through all the points.
-  Path _path(double rims, double lips) {
+  Path _path(double rims, {double walls = 0, double lips = 0}) {
     final n = _points.length;
     final at = [
       for (final (i, p) in _points.indexed)
@@ -119,7 +148,8 @@ class InkSkin extends InkMotion {
             p.out *
                 (_off[i].clamp(-_limit, _limit) -
                     rims * _toRim[i] -
-                    lips * _toFace[i]),
+                    walls * _toWall[i] -
+                    lips * (_toFace[i] - _toWall[i])),
     ];
     final path = Path()..moveTo(at[0].dx, at[0].dy);
     for (var i = 0; i < n; i++) {
@@ -162,15 +192,18 @@ class InkSkin extends InkMotion {
     return points;
   }
 
-  Float64List _insets(RRect inner) =>
+  /// How far to go to be inside all of [inner].
+  Float64List _insets(List<RRect> inner) =>
       Float64List.fromList([for (final p in _points) _inset(p, inner)]);
 
-  static double _inset(_Point p, RRect inner) {
-    if (inner.contains(p.at)) return 0;
-    var outside = 0.0, inside = 2 * lip;
+  static double _inset(_Point p, List<RRect> inner) {
+    bool isInside(double way) =>
+        inner.every((shape) => shape.contains(p.at - p.out * way));
+    if (isInside(0)) return 0;
+    var outside = 0.0, inside = 16.0;
     for (var i = 0; i < 16; i++) {
       final middle = (outside + inside) / 2;
-      if (inner.contains(p.at - p.out * middle)) {
+      if (isInside(middle)) {
         inside = middle;
       } else {
         outside = middle;

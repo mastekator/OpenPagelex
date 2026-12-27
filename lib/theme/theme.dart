@@ -245,6 +245,9 @@ abstract final class Springs {
   static const press = (k: 900.0, c: 42.0);
   static const skin = (k: 420.0, c: 15.0, near: 900.0);
 
+  /// The color of an answer that spreads from the finger.
+  static const spill = (k: 46.0, c: 12.0, near: 60.0);
+
   /// The edge of a tube that fills and how it stretches.
   static const tubeFront = (k: 70.0, c: 12.0), tubeNose = (k: 240.0, c: 15.0);
 
