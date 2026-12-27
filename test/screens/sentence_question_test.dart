@@ -3,6 +3,7 @@ import 'dart:math';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:openpagelex/data/models.dart';
 import 'package:openpagelex/data/store.dart';
@@ -487,6 +488,30 @@ void main() {
     expect(card, findsNothing);
     expect(text('What does this mean?'), findsOneWidget);
     expect(text('mirelo'), findsOneWidget);
+  });
+
+  testWidgets('a session with a sentence sends nothing to the AI', (t) async {
+    // Without a key a request would stop before the network.
+    FlutterSecureStorage.setMockInitialValues({'google': 'key-1'});
+    addTearDown(() => FlutterSecureStorage.setMockInitialValues({}));
+    var requests = 0;
+    await pumpApp(
+      t,
+      store: storeOf(grid),
+      voice: FakePhoneVoice(),
+      respond: (_) {
+        requests++;
+        throw StateError('A review asked the AI');
+      },
+    );
+    await tapOn(t, find.widgetWithText(AppButton, 'Review'));
+    expect(card, findsOneWidget);
+    await tapOn(t, text('река'));
+    await tapOn(t, next);
+    await tapOn(t, text('гость'));
+    await tapOn(t, next);
+    expect(session, findsNothing);
+    expect(requests, 0);
   });
 
   testWidgets('"Recall", "Listen" and an exercise have no sentence', (t) async {
