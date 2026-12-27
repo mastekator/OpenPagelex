@@ -377,7 +377,8 @@ class _LessonTextScreenState extends State<LessonTextScreen> {
       canSave: true,
       stay: l10n.keepReading,
     );
-    if (save == null || !mounted) return;
+    // Meanwhile the text could be saved and closed, or the question asked again.
+    if (save == null || !mounted || !ModalRoute.of(context)!.isCurrent) return;
     if (save && !await _save() || !mounted) return;
     Navigator.pop(context);
   }

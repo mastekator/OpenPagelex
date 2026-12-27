@@ -551,6 +551,19 @@ class Store extends ChangeNotifier {
     [lessonId],
   ).isNotEmpty;
 
+  /// Whether to suggest writing texts for the lesson: no review can take a sentence from it yet, and
+  /// the user has not refused.
+  bool offersTexts(int lessonId) =>
+      !hasSentences(lessonId) &&
+      _int('SELECT texts_declined FROM lesson WHERE id = ?', [lessonId]) == 0;
+
+  /// Texts for the lesson are never suggested again.
+  void declineTexts(int lessonId) => _write(() {
+    _db.execute('UPDATE lesson SET texts_declined = 1 WHERE id = ?', [
+      lessonId,
+    ]);
+  });
+
   /// Whether a word is marked in the text, so a review can ask it in a sentence from there.
   bool isInReview(int textId) => _db.select(
     'SELECT 1 FROM sentence_word WHERE text_id = ? LIMIT 1',

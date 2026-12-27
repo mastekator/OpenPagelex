@@ -1144,6 +1144,11 @@
       }
     }
   },
+  "wordsInSentences": "Words in sentences",
+  "offerTexts": "Review can show words inside sentences. To get them, the AI writes short texts with words from this lesson.",
+  "offerNewText": "Review can show words inside sentences from your texts. The texts you already have don’t work for this, so you need a new one.",
+  "createTexts": "Create texts",
+  "notNow": "Not now",
   "newTextIntro": "The AI will write a text using the words from this lesson.",
   "textLength": "Length",
   "shortText": "Short",

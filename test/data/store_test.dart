@@ -808,6 +808,24 @@ void main() {
         expect(store.hasSentences(lesson), isFalse);
       });
 
+      test('are offered until there is one or the user refuses', () {
+        final other = store.createLesson('Two', const []);
+        expect(store.offersTexts(lesson), isTrue);
+        store.addText(lesson, text('Before'));
+        expect(store.offersTexts(lesson), isTrue);
+        final id = store.addText(lesson, withSentences());
+        expect(store.offersTexts(lesson), isFalse);
+        store.addItems(lesson, const [ItemInput('obo')]);
+        expect(store.offersTexts(lesson), isFalse);
+        store.deleteText(id);
+        expect(store.offersTexts(lesson), isTrue);
+        store.declineTexts(lesson);
+        expect(store.offersTexts(lesson), isFalse);
+        expect(store.offersTexts(other), isTrue);
+        // The same database after a restart.
+        expect(Store(db, now: () => now).offersTexts(lesson), isFalse);
+      });
+
       test('another spelling drops all marks of the word', () {
         store
           ..addText(lesson, withSentences())

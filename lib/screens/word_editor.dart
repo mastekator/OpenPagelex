@@ -159,7 +159,8 @@ class _WordEditorState extends State<_WordEditor> {
           : l10n.editedWord(_learning.isolate(word.term)),
       canSave: _canSave,
     );
-    if (save == null || !mounted) return;
+    // Meanwhile the word could be saved, or the question asked again.
+    if (save == null || !mounted || !ModalRoute.of(context)!.isCurrent) return;
     save ? _save(goOn: false) : Navigator.pop(context);
   }
 
