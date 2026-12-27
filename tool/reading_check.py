@@ -95,22 +95,27 @@ def sounds_of(interaction):
 
 
 def read_stream(lines, now):
-    """The samples of a streamed answer, when each piece came and the names of the events."""
+    """The samples of a streamed answer, when each piece came and all the events."""
     sound, pieces, events, last = b'', [], [], {}
     for line in lines:
         if not line.startswith(b'data:') or line[5:].strip() in (b'', b'[DONE]'):
             continue
         event = json.loads(line[5:])
-        name = event.get('event_type')
-        if not events or events[-1] != name:
-            events.append(name)
+        events.append(event)
         delta = event.get('delta') or {}
         if delta.get('type') == 'audio':
             sound += base64.b64decode(delta['data'])
             pieces.append((now(), len(sound)))
-        if name in ('interaction.completed', 'error'):
+        if event.get('event_type') in ('interaction.completed', 'error'):
             last = event
     return sound, pieces, events, last
+
+
+def keep(number, answer, key):
+    """Saves the answer without the sound, to see its shape without a new request."""
+    text = re.sub(r'"[A-Za-z0-9+/=]{200,}"', '"..."', json.dumps(answer, indent=1))
+    with open(os.path.join(RECORDINGS, f'{number + 1}.json'), 'w') as out:
+        out.write(re.sub(r'\d{6,}', '#', text.replace(key, '#')))
 
 
 def waiting(pieces, rate):
@@ -137,9 +142,11 @@ def check(number, key):
         with opener.open(request, timeout=TIME_LIMIT) as answer:
             if is_streamed:
                 sound, pieces, events, last = read_stream(answer, passed)
-                interaction = last.get('interaction', last)
+                keep(number, events, key)
+                interaction = last.get('interaction') or last
             else:
                 interaction = json.load(answer)
+                keep(number, interaction, key)
     except urllib.error.HTTPError as error:
         raise Refused(f'HTTP {error.code}: {explain(error.read(), key)}') from None
     except (OSError, ValueError) as error:
@@ -147,9 +154,8 @@ def check(number, key):
     print(f'  the whole answer after {passed():.1f} s, status: {interaction.get("status")}')
     print(f'  usage: {json.dumps(interaction.get("usage"))}')
     if is_streamed:
-        print(f'  events: {events}')
         if not pieces:
-            raise Refused(f'no sound: {explain(json.dumps(last).encode(), key)}')
+            raise Refused('no sound')
         print(f'  {len(pieces)} pieces, the first after {pieces[0][0]:.1f} s; to play without '
               f'stops wait {waiting(pieces, 24000):.1f} s more')
         file = io.BytesIO()
@@ -190,6 +196,8 @@ def main():
             print(f'  refused: {error}', flush=True)
             if re.match('HTTP 4(01|03|29)', str(error)):
                 break  # the key or the limit: the next one would fail too
+        except (AttributeError, LookupError, TypeError, ValueError) as error:
+            print(f'  the answer cannot be read: {type(error).__name__}', flush=True)
     print(f'{good} of {len(CASES)} texts are read')
     if not good:
         sys.exit(1)
@@ -227,10 +235,10 @@ def self_test():
     events = [{'event_type': 'step.delta', 'delta': {'type': 'audio', 'data': data}}] * 2 + [
         {'event_type': 'interaction.completed', 'interaction': {'status': 'completed'}}]
     times = iter([2, 5])
-    sound, pieces, names, last = read_stream(
+    sound, pieces, answers, last = read_stream(
         [b'event: x\n', *(b'data: ' + json.dumps(e).encode() + b'\n' for e in events)],
         lambda: next(times))
-    assert len(sound) == 96000 and names == ['step.delta', 'interaction.completed'], names
+    assert len(sound) == 96000 and len(answers) == 3
     assert last['interaction']['status'] == 'completed'
     assert waiting(pieces, 24000) == 2, 'the second piece comes 3 s later, 1 s is played'
     assert differences('Apa kabar? Baik.', 'apa malam baik') == ['kabar > malam']
