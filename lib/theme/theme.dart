@@ -248,6 +248,9 @@ abstract final class Springs {
   /// The color of an answer that spreads from the finger.
   static const spill = (k: 46.0, c: 12.0, near: 60.0);
 
+  /// The upper edge of a panel that has just come.
+  static const brim = (k: 260.0, c: 15.0);
+
   /// The edge of a tube that fills and how it stretches.
   static const tubeFront = (k: 70.0, c: 12.0), tubeNose = (k: 240.0, c: 15.0);
 
@@ -310,6 +313,16 @@ abstract final class Drops {
   static const double ahead = 3, aheadOn = 6, wet = .2;
 }
 
+/// The ink at the upper edge of a panel that comes from below.
+abstract final class Brims {
+  /// The part of the way where the panel brakes hard enough to throw the ink up, the most of that
+  /// braking, in points per second², and how far the ink goes for each point of it.
+  static const double from = .12, hardest = 9000, share = .004;
+
+  /// The highest it gets, in points, and the share of that for the handle on the edge.
+  static const double most = 6, handle = .6;
+}
+
 /// How the blots flow when the phone is tilted. Gravity is measured in shares of g, time in seconds.
 abstract final class Tilt {
   /// How often the sensor is read. Smoothing takes the tremor of hands out.
@@ -352,6 +365,9 @@ abstract final class Motion {
   /// How long it is written at a button why its word is not heard.
   static const reason = Duration(seconds: 4);
 
+  /// A panel comes from below and leaves.
+  static const panel = Duration(milliseconds: 300);
+
   /// The page moves by itself to what the user has just opened, as fast as a panel.
   static const scroll = Duration(milliseconds: 300);
 
@@ -383,7 +399,7 @@ abstract final class Motion {
   /// The label of a question fades before the top bar cuts it.
   static const cue = Duration(milliseconds: 200);
 
-  /// The tick or the cross on the border of an option is drawn.
+  /// The tick or the cross of an answer or the check mark of a choice is drawn.
   static const stroke = Duration(milliseconds: 340);
   static const ease = Cubic(.16, 1, .3, 1), leaveEase = Cubic(.5, 0, .8, .5);
 

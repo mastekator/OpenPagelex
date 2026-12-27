@@ -1,8 +1,11 @@
 import 'dart:ui' show SemanticsRole;
 
+import 'package:flutter/rendering.dart' show RenderFlex;
 import 'package:flutter/widgets.dart';
 
 import '../app_scope.dart';
+import '../ink/ink_brim.dart';
+import '../ink/ink_motion.dart';
 import '../l10n/app_localizations.dart';
 import '../theme/theme.dart';
 import 'app_button.dart';
@@ -191,7 +194,7 @@ Future<T?> showAppSheet<T>(
     barrierColor: under == null ? scrim : scrim.withValues(alpha: 0),
     barrierDismissible: true,
     barrierLabel: AppLocalizations.of(context).close,
-    transitionDuration: const Duration(milliseconds: 300),
+    transitionDuration: Motion.panel,
     transitionBuilder: (context, animation, _, child) {
       final panel = AppScope.of(context).reduceMotion
           ? FadeTransition(opacity: animation, child: child)
@@ -251,17 +254,7 @@ class AppSheet extends StatelessWidget {
     mainAxisSize: MainAxisSize.min,
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
-      Center(
-        child: Container(
-          width: 36,
-          height: 5,
-          margin: const EdgeInsets.symmetric(vertical: Space.s8),
-          decoration: BoxDecoration(
-            color: AppTheme.of(context).line,
-            borderRadius: BorderRadius.circular(3),
-          ),
-        ),
-      ),
+      const _Brim(),
       if (bar case final bar?)
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: Space.s8),
@@ -294,4 +287,106 @@ class AppSheet extends StatelessWidget {
       ),
     ],
   );
+}
+
+/// The handle and the upper edge of an [AppSheet]. While the panel is opening the ink there goes
+/// on a little.
+class _Brim extends StatefulWidget {
+  const _Brim();
+
+  @override
+  State<_Brim> createState() => _BrimState();
+}
+
+class _BrimState extends State<_Brim> with SingleTickerProviderStateMixin {
+  late final _clock = InkClock(this, _advance);
+
+  /// Of the panel. Null until the first look at it.
+  Animation<double>? _opening;
+
+  /// Null at rest and before the panel has been laid out.
+  InkBrim? _brim;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final isFirst = _opening == null;
+    _opening ??= ModalRoute.of(context)!.animation;
+    if (AppScope.of(context).reduceMotion) {
+      _clock.stop();
+      _brim = null;
+      // Another word may take the place of the first one in a panel that is open already.
+    } else if (isFirst && _opening!.status == AnimationStatus.forward) {
+      _clock.start();
+    }
+  }
+
+  @override
+  void dispose() {
+    _clock.dispose();
+    super.dispose();
+  }
+
+  bool _advance(Duration passed) {
+    final brim = _brim ??= InkBrim(
+      context.findAncestorRenderObjectOfType<RenderFlex>()!.size.height,
+    );
+    if (_opening!.status == AnimationStatus.reverse) brim.leave();
+    brim.advance(passed);
+    if (!brim.busy) _brim = null;
+    return brim.busy;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = AppTheme.of(context);
+    return RepaintBoundary(
+      child: CustomPaint(
+        size: const Size.fromHeight(2 * Space.s8 + _BrimPainter.handle),
+        painter: _BrimPainter(
+          () => _brim,
+          panel: c.sheet,
+          line: c.line,
+          repaint: _clock,
+        ),
+      ),
+    );
+  }
+}
+
+class _BrimPainter extends CustomPainter {
+  _BrimPainter(
+    this.brim, {
+    required this.panel,
+    required this.line,
+    required super.repaint,
+  });
+
+  final InkBrim? Function() brim;
+  final Color panel, line;
+
+  static const double handle = 5;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final brim = this.brim();
+    if (brim != null) {
+      canvas.drawPath(brim.draw(size.width), Paint()..color = panel);
+    }
+    final up = Brims.handle * (brim?.height ?? 0);
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(
+        Rect.fromCenter(
+          center: size.center(Offset(0, -up)),
+          width: 36,
+          height: handle,
+        ),
+        const Radius.circular(3),
+      ),
+      Paint()..color = line,
+    );
+  }
+
+  @override
+  bool shouldRepaint(_BrimPainter old) => true;
 }
