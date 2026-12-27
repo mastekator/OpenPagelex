@@ -452,8 +452,10 @@ void main() {
     for (final (reason, handler) in <(SpeechResult, MockClientHandler)>[
       (SpeechResult.noNetwork, offline),
       (SpeechResult.wrongKey, status(403)),
+      (SpeechResult.unfitModel, status(404)),
+      (SpeechResult.unfitModel, (_) async => voiceAnswer(List.filled(60, 1))),
     ]) {
-      testWidgets('at once: ${reason.name}', (t) async {
+      testWidgets('at once: ${reason.name}, $handler', (t) async {
         final speech = await on(t, plain(20));
         respond = handler;
         speech.downloadLesson(lesson);
@@ -855,6 +857,59 @@ void main() {
         expect(sent, hasLength(1));
       }
       await change(speech);
+      respond = (request) async => good(request);
+      speech.downloadLesson(lesson);
+      await t.pump();
+      expect((sent.length, speech.download!.oneByOne), (2, 1));
+    });
+  });
+
+  group('a new model', () {
+    void change() => store.setSetting(Setting.voiceModel, 'made-up-tts');
+
+    for (final code in [404, 429, 500]) {
+      testWidgets('the old one gets $code: the batch is sent again', (t) async {
+        final speech = await on(t, plain(3));
+        final answers = hold();
+        speech.downloadLesson(lesson);
+        await t.pump();
+        change();
+        respond = (request) async => good(request);
+        answers.single.complete(http.Response('', code));
+        await untilEnd(t, speech);
+        expect(sent, [plain(3), plain(3)]);
+        final download = speech.download!;
+        expect((download.stoppedBy, download.fromBatches), (null, 3));
+        expect(speech.cloudFailure, isNull);
+      });
+    }
+
+    testWidgets('ends the minute of the old one and has its own', (t) async {
+      final speech = await on(t, numbered(1));
+      respond = status(429);
+      speech.downloadLesson(lesson);
+      await t.pump();
+      change();
+      await t.pump();
+      expect((sent.length, speech.download!.isRunning), (2, true));
+      expect(speech.download!.waitsUntil, isNotNull);
+      await pass(t, const Duration(minutes: 1));
+      expect(
+        (sent.length, speech.download!.stoppedBy),
+        (3, SpeechResult.limit),
+      );
+    });
+
+    testWidgets('is needed after one that does not fit', (t) async {
+      final speech = await on(t, numbered(1));
+      respond = status(404);
+      for (var i = 0; i < 2; i++) {
+        speech.downloadLesson(lesson);
+        await t.pump();
+        expect(speech.download!.stoppedBy, SpeechResult.unfitModel);
+        expect(sent, hasLength(1));
+      }
+      change();
       respond = (request) async => good(request);
       speech.downloadLesson(lesson);
       await t.pump();

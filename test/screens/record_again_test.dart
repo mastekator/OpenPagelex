@@ -254,6 +254,11 @@ void main() {
       (_) async => http.Response('', 403),
       'Google rejected the key.',
     ),
+    (
+      'the model does not fit',
+      (_) async => http.Response('', 404),
+      'This voice model doesn’t work.',
+    ),
     ('504', (_) async => http.Response('', 504), 'Google does not answer.'),
     ('no space', (_) async => voiceAnswer(), 'No space left on the phone.'),
   ]) {
@@ -273,6 +278,9 @@ void main() {
       respond = (_) async => voiceAnswer(better);
       // The same key works again.
       if (name == 'a wrong key') await speech.checkCloudKey('key-1');
+      if (name == 'the model does not fit') {
+        store.setSetting(Setting.voiceModel, 'made-up-tts');
+      }
       await tap(t, again);
       expect(news(t), ['The new recording is ready']);
       speech.stop();

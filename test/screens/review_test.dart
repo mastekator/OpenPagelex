@@ -473,6 +473,11 @@ void main() {
             ((_) async => http.Response('', 429), 'Gemini limit reached', true),
             ((_) async => http.Response('', 403), 'Voice key rejected', true),
             (
+              (_) async => http.Response('', 404),
+              'This voice model doesn’t work',
+              true,
+            ),
+            (
               (_) async => http.Response('', 500),
               'Gemini did not answer',
               false,

@@ -501,6 +501,20 @@ void main() {
       );
     });
 
+    testWidgets('no word was played, the model does not fit', (t) async {
+      // The other words are not sent.
+      codes = [404];
+      await dictate(t);
+      expect(codes, isEmpty);
+      expect(
+        find.textContaining(
+          'played: the voice model doesn’t work. '
+          'Choose another one in the voice settings.',
+        ),
+        findsOneWidget,
+      );
+    });
+
     testWidgets('no word was played, for different reasons', (t) async {
       codes = [0, 500, 0];
       await dictate(t);

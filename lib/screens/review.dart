@@ -269,6 +269,7 @@ class _ReviewScreenState extends State<ReviewScreen>
       SpeechResult.noNetwork,
       SpeechResult.limit,
       SpeechResult.wrongKey,
+      SpeechResult.unfitModel,
     }.contains(result);
     bool canPlay(Item item) =>
         result != SpeechResult.noVoice &&

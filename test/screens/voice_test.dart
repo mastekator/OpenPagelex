@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/cupertino.dart';
@@ -11,6 +12,7 @@ import 'package:http/testing.dart';
 import 'package:openpagelex/ai/ai_keys.dart';
 import 'package:openpagelex/data/models.dart';
 import 'package:openpagelex/data/store.dart';
+import 'package:openpagelex/screens/model.dart';
 import 'package:openpagelex/screens/no_voice.dart';
 import 'package:openpagelex/speech/speech.dart';
 import 'package:openpagelex/widgets/app_button.dart';
@@ -119,6 +121,12 @@ void main() {
         (w) => w is AppRow && ['Voice', 'Голос'].contains(w.title),
       ),
     );
+  }
+
+  /// Room for all rows: those below the screen are not built.
+  Future<void> makeTall(WidgetTester t) async {
+    t.view.physicalSize = const Size(320, 2000);
+    await t.pumpAndSettle();
   }
 
   Future<void> enter(WidgetTester t, String key) async {
@@ -329,8 +337,9 @@ void main() {
       await open(t, on: true, keys: const _BrokenKeys());
       await tapOn(t, button('Delete key'));
       await tapOn(t, button('Delete'));
-      expect((isChosen(t, system), isMarked()), (true, false));
       expect(field(t).error, contains('could not delete the key'));
+      await scrollTo(t, system);
+      expect((isChosen(t, system), isMarked()), (true, false));
       await hear(t);
       expect(sent, isEmpty);
     });
@@ -342,6 +351,7 @@ void main() {
       await tapOn(t, button('Check and save'));
       expect(field(t).error, contains('Google rejected this key'));
       expect(await saved(KeySlot.voice), 'google $_key');
+      await scrollTo(t, gemini);
       expect(isChosen(t, gemini), isTrue);
     });
 
@@ -404,7 +414,12 @@ void main() {
       (
         (_) async => Response('', 429),
         'Google limit reached, 2:20 PM.',
-        ' Next try after 2:35 PM.',
+        ' Next try after 2:35 PM. Another model may have its own limit.',
+      ),
+      (
+        (_) async => Response('', 404),
+        'This voice model doesn’t work, 2:20 PM.',
+        ' Choose another model.',
       ),
       ((_) => throw ClientException(''), 'No internet, 2:20 PM.', ''),
       ((_) async => Response('', 500), 'Gemini did not answer, 2:20 PM.', ''),
@@ -427,6 +442,17 @@ void main() {
           await tapOn(t, gemini);
           expect(find.byType(Note), findsOneWidget);
 
+          await makeTall(t);
+          final gap =
+              t.getTopLeft(row('Model')).dy -
+              t.getBottomLeft(find.byType(Note)).dy;
+          expect(gap, inInclusiveRange(0, 16), reason: 'right below the note');
+
+          if (text.contains('model')) {
+            store.setSetting(Setting.voiceModel, 'made-up-tts');
+            await t.pumpAndSettle();
+            expect(find.byType(Note), findsNothing);
+          }
           now = now.add(const Duration(minutes: 16));
           if (text.contains('key')) return;
           respond = (_) async => voiceAnswer();
@@ -447,7 +473,10 @@ void main() {
       expect(note(t), startsWith('Лимит Google исчерпан, 23:50.'));
       expect(
         note(t),
-        endsWith('Следующая попытка после 2 января 2030, 00:05.'),
+        endsWith(
+          'Следующая попытка после 2 января 2030, 00:05. '
+          'У другой модели может быть свой лимит.',
+        ),
       );
       now = DateTime(2030, 1, 2, 9);
       t.binding
@@ -458,8 +487,147 @@ void main() {
         note(t),
         startsWith('Лимит Google исчерпан, 1 января 2030, 23:50.'),
       );
-      expect(note(t), endsWith('Следующая попытка после 00:05.'));
+      expect(note(t), contains(' Следующая попытка после 00:05. '));
     });
+  });
+
+  group('the model', () {
+    const first = 'gemini-3.8-flash-tts', lite = 'gemini-3.8-flash-lite-tts';
+
+    Response list(List<String> names) => Response(
+      jsonEncode({
+        'models': [
+          for (final name in names) {'name': 'models/$name'},
+        ],
+      }),
+      200,
+    );
+    String? value(WidgetTester t) => t.widget<AppRow>(row('Model')).value;
+    List<String> names(WidgetTester t) => [
+      for (final row in t.widgetList<AppRow>(
+        find.descendant(
+          of: find.byType(ModelScreen),
+          matching: find.byType(AppRow),
+        ),
+      ))
+        row.title,
+    ];
+
+    testWidgets('is there only with Gemini', (t) async {
+      await open(t, on: true);
+      expect(value(t), first);
+      await tapOn(t, system);
+      expect(row('Model'), findsNothing);
+      await tapOn(t, gemini);
+      expect(row('Model'), findsOneWidget);
+    });
+
+    testWidgets('is chosen from the list for the key of the voice', (t) async {
+      respond = (_) async =>
+          list([first, 'gemini-3.8-flash', lite, 'other-2-tts-preview']);
+      await open(t, on: true, stored: {'google': _other});
+      await makeTall(t);
+      await tapOn(t, row('Model'));
+      expect(find.text('Voice model'), findsWidgets);
+      expect(names(t), [first, lite, 'other-2-tts-preview']);
+      final rows = t.widgetList<AppRow>(find.byType(AppRow));
+      expect(rows.first.value, 'Default');
+      expect(
+        find.text(
+          'A new model reads only words that have no recording yet. '
+          'Finished recordings stay.',
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.textContaining('This list comes from Google.'),
+        findsOneWidget,
+      );
+      expect(sent.single.headers, {'x-goog-api-key': _key});
+
+      await tapOn(t, row(lite));
+      expect(find.byType(ModelScreen), findsNothing);
+      expect(value(t), lite);
+      expect(store.setting(Setting.voiceModel), lite);
+      // The one for photos and texts is another choice.
+      expect(store.setting(Setting.model), isNull);
+
+      respond = (_) async => voiceAnswer();
+      await hear(t);
+      expect(sent.last.body, contains('"model":"$lite"'));
+    });
+
+    for (final (name, handler, text) in <(String, MockClientHandler, String)>[
+      (
+        'no internet',
+        (_) => throw ClientException(''),
+        'No internet. You can still choose a model above.',
+      ),
+      (
+        'a rejected key',
+        (_) async => Response('', 403),
+        'Google rejected the key. Check it in settings. '
+            'You can still choose a model above.',
+      ),
+      (
+        'no list',
+        (_) async => Response('', 500),
+        'The list did not arrive. Try again in a minute. '
+            'You can still choose a model above.',
+      ),
+      (
+        'removed',
+        (_) async => list([first]),
+        'made-up-tts is no longer offered. '
+            'Google has removed it from its list. Choose another one.',
+      ),
+    ]) {
+      testWidgets('the list: $name, the choice stays', (t) async {
+        respond = handler;
+        await open(t, on: true);
+        store.setSetting(Setting.voiceModel, 'made-up-tts');
+        await makeTall(t);
+        await tapOn(t, row('Model'));
+        final note = t.widget<Note>(find.byType(Note));
+        expect('${note.failure} ${note.text}', text);
+        expect(names(t), [first, 'made-up-tts']);
+        expect(isChosen(t, row('made-up-tts')), isTrue);
+        // The list says nothing about the words.
+        expect(speech.cloudFailure, isNull);
+        await tapOn(t, row(first));
+        expect(value(t), first);
+      });
+    }
+
+    for (final locale in ['en', 'ru']) {
+      for (final brightness in Brightness.values) {
+        for (final scale in [1.0, 3.0]) {
+          testWidgets('fits: $locale, ${brightness.name}, x$scale', (t) async {
+            t.platformDispatcher.localesTestValue = [Locale(locale)];
+            respond = (_) async => Response('', 404);
+            await open(
+              t,
+              on: true,
+              voice: false,
+              textScale: scale,
+              brightness: brightness,
+            );
+            store.setSetting(Setting.voiceModel, longWord);
+            await hear(t);
+            final model = row(locale == 'en' ? 'Model' : 'Модель');
+            await scrollTo(t, find.byType(Note));
+            await scrollTo(t, model);
+            expect(t.widget<AppRow>(model).value, longWord);
+            respond = (_) async => list([first, longWord, '$longWord-tts']);
+            await tapOn(t, model);
+            for (final name in [first, longWord, '$longWord-tts']) {
+              await scrollTo(t, row(name));
+              expect(row(name).hitTestable(), findsOneWidget);
+            }
+          });
+        }
+      }
+    }
   });
 
   group('no voice on the phone', () {

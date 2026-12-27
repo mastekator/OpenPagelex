@@ -363,7 +363,8 @@ class _VoiceDownloadCardState extends State<VoiceDownloadCard> {
     final AppScopeData(:languages) = AppScope.of(context);
     final learning = languages[_store!.learningLanguage!];
     final reason = _look == _Look.stopped ? _download!.stoppedBy : null;
-    final isWrongKey = reason == SpeechResult.wrongKey;
+    final needsSettings =
+        reason == SpeechResult.wrongKey || reason == SpeechResult.unfitModel;
     final size = _sizeOf(l10n, _all - _recorded);
     return AppCard(
       child: Semantics(
@@ -408,7 +409,7 @@ class _VoiceDownloadCardState extends State<VoiceDownloadCard> {
                 ],
               ]),
             ),
-            if (isWrongKey)
+            if (needsSettings)
               _OutlinedButton(
                 l10n.openVoiceScreen,
                 onTap: () => Navigator.of(context, rootNavigator: true).push(
@@ -417,7 +418,7 @@ class _VoiceDownloadCardState extends State<VoiceDownloadCard> {
                   ),
                 ),
               ),
-            if (isWrongKey)
+            if (needsSettings)
               AppButton(
                 l10n.continueDownload,
                 kind: AppButtonKind.quiet,
