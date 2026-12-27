@@ -96,20 +96,21 @@ const TD='Today';
 const plural = (n, one, few, many) => n % 10 === 1 && n % 100 !== 11 ? one : n % 10 > 1 && n % 10 < 5 && (n % 100 < 12 || n % 100 > 14) ? few : many;
 const cards = n => T(n === 1 ? 'card' : 'cards', plural(n, 'карточка', 'карточки', 'карточек'));
 // The steps of a day: cards left / cards the day started with. The viewer panel switches them
-const DAY = {today:[24,24], 'today-half':[12,24], 'today-few':[3,24], 'today-done':[0,24], 'today-200':[200,200], 'today-added':[29,41,.5], 'today-deferred':[5,24]};
+const DAY = {today:[24,24], 'today-half':[12,24], 'today-few':[3,24], 'today-done':[0,24], 'today-200':[200,200], 'today-added':[29,41,.5], 'today-deferred':[5,24], more:[20,20], 'more-half':[10,20], 'more-last':[7,7], 'more-one':[1,1]};
 // the third number is the lowest share already reached today: the blot never grows back
 const share = id => Math.min(DAY[id][0] / DAY[id][1], DAY[id][2] ?? 1);
 const BIG = +q.get('scale') > 1.2; // large system text: the number never fits inside
-const pool = (left, n, grew) => {
+const pool = (left, n, day) => {
   const inside = left >= .75 && n < 1000 && !BIG, num = n ? `<p class="num ${inside?'in':'out'}">${n}<small>${cards(n)}</small></p>` : '', m = left ? '' : 'good';
-  return `<div class="pool" style="--kin:${lerp(.68,1,left)}"><div class="p1"${left?'':' style="bottom:auto;top:120px"'}>${blob('pink', m)}</div><div class="p2">${blob('amber', m)}</div><div class="main" style="--k:${blotScale(left)}">${dayBlot(left, !inside)}${inside?num:''}</div>${inside?'':num}${n?'':`<p class="t late1" style="margin-top:20px">${T('All done for today','На сегодня всё')}</p><p class="sub late1 gap2">${T('24 cards reviewed. Tomorrow: 17.','Повторили 24 карточки. Завтра — 17.')}</p>${grew ? grewLine(grew) : ''}`}</div>`;
+  return `<div class="pool${n ? BIG ? ' big' : '' : ' fin'}" style="--kin:${lerp(.68,1,left)};--big:${blotScale(left)}"><div class="p1">${blob('pink', m)}</div><div class="p2">${blob('amber', m)}</div><div class="main" style="--k:${blotScale(left)}">${dayBlot(left, !inside)}${inside?num:''}</div>${inside?'':num}${n?'':`<p class="t late1" style="margin-top:20px">${T('All done for today','На сегодня всё')}</p><p class="sub late1 gap2">${reviewed(day.done)} ${tomorrow(day.next)}</p>${day.grew ? grewLine(day.grew) : ''}`}</div>`;
 };
 const H1 = `<h1 class="lt ctr">${T('Today','Сегодня')}</h1>`;
-const today = (id, lessons, fresh, extra = '', grew = 6) => page({nav:false, tab:0, body:`${H1}${pool(share(id), DAY[id][0], grew)}${DAY[id][0] ? B('p',T('Review','Повторять'),'review-q')+(fresh?`<p class="sub ctr gap2">${T(`${fresh} of them are new`,`Из них новых: ${fresh}`)}</p>`:'') + extra : moreCards()}
+// day: what a finished day tells, see DAY_DONE in more.js
+const today = (id, lessons, fresh, extra = '', day = DAY_DONE) => page({nav:false, tab:0, body:`${H1}${pool(share(id), DAY[id][0], day)}${DAY[id][0] ? B('p',T('Review','Повторять'),id.startsWith('more') ? 'mq-q' : 'review-q')+(fresh?`<p class="sub ctr gap2">${T(`${fresh} of them are new`,`Из них новых: ${fresh}`)}</p>`:'') + extra : moreCards(day)}
   <h2>${DAY[id][0] ? T('Review one lesson','Повторить один параграф') : T('Practice before class','Потренироваться перед уроком')}</h2>${[L3,L2,L1].slice(0, lessons).map(l => card(`<span class="hl" dir="auto">${l}</span>`, {to:DAY[id][0] ? 'review-q' : 'exercises'})).join('')}`});
-add(TD,'today','Start of the day: everything ahead', () => today('today',3,8));
-add(TD,'today-half','Half done', () => today('today-half',3,4));
-add(TD,'today-few','Almost done', () => today('today-few',1));
+add(TD,'today','Start of the day: everything ahead', () => today('today',3,20));
+add(TD,'today-half','Half done', () => today('today-half',3,10));
+add(TD,'today-few','Almost done', () => today('today-few',2));
 add(TD,'today-done','All done', () => today('today-done',3));
 add(TD,'today-added','A lesson was added at midday: more cards, the blot does not grow', () => today('today-added',3,20));
 add(TD,'today-200','Start of the day after a break: 200 cards, the same blot', () => today('today-200',3,20));

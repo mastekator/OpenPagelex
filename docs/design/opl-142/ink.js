@@ -94,6 +94,8 @@ const Ink = (() => {
     satellites(on) { if (on && !this.drops.some(d => d.home)) HOMES.forEach(h => this.drops.push({x:h[0] * .5, y:h[1] * .5, vx:0, vy:0, r:h[2], home:h, age:0})); if (!on) this.drops.forEach(d => { if (d.home) { d.home = null; d.back = 0; d.age = 0; } }); }
     // part of the blot runs down and soaks away: the size follows the lost area
     drain(from, n, floor) { for (let i = 0; i < n; i++) this.at(.1 + i * .13, () => { const a = Math.PI + [-.95, 1.05, -1.1, .9, -1][i], d = this.edge(a) - 9; this.drops.push({x:Math.sin(a) * d, y:-Math.cos(a) * d, vx:0, vy:26, r:1, to:9 - i, age:0, fall:1, floor, wet:1}); this.kick(a, 90, .35); this.size = Math.sqrt(lerp(from * from, 1, (i + 1) / n)); this.hot = 1; }); }
+    // more cards for today: the opposite of drain. Drops leave the pressed button at (x, y) and join one by one, the size follows the area that has arrived
+    fill(from, n, x, y, joined, done) { this.s = Math.min(this.s, from); this.size = from; let got = 0; for (let i = 0; i < n; i++) { const w = i - (n - 1) / 2; this.drops.push({x:x + w * 17, y, vx:w * 24, vy:-60, r:12 - 2 * (i % 2), age:-.06 - [2,0,3,1,4][i % 5] * .08, fly:.42, joined:() => { this.size = Math.sqrt(lerp(from * from, 1, ++got / n)); this.sv += .5; joined(got); if (got === n) { this.hop(90); done(); } }}); } }
     // app start: drops from all sides merge one by one
     gather(rx, ry, pose, done) {
       const n = 7, full = R * Math.sqrt(.9 / n); this.drops = []; Object.assign(this.p, {...pose, egg:0, arms:0, ...{lid:0, open:0, blush:0, mw:4}}); this.set({...pose, egg:0, arms:0, lid:0, open:0, blush:0, mw:4});

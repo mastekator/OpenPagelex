@@ -412,7 +412,10 @@ canvas.flow{position:absolute;pointer-events:none}
 /* all done */
 .grew{display:flex;align-items:center;justify-content:center;gap:var(--s2);margin-top:var(--s3);font:var(--headline)}.three{display:flex;flex:none}.three .lm+.lm{margin-left:-7px}
 /* exercises */
-.pool:has(.grew){min-height:0;padding-top:28px}
+.pool.fin{min-height:0;padding-top:28px;margin-bottom:var(--s5)}
+/* the pink blot ends where the big one ends: it never lies on the text below */
+.pool.fin .p1,.pool.big .p1{bottom:auto;top:calc(min(286px,73cqi)*var(--big) - min(92px,22cqi)*var(--kin))}.pool.fin .p1{margin-top:28px}
+.grew{flex-wrap:wrap}.grew>span:last-child{max-width:100%}.morec{padding-bottom:var(--s2)}
 .lead1{margin-bottom:var(--s4);hyphens:manual}
 .xc{background:var(--surf);border-radius:var(--blobby2);box-shadow:inset 0 0 0 2px var(--edge);padding:var(--s4)}.xc+.xc,.les.off0+.xc{margin-top:var(--s3)}
 .xh{display:flex;flex-wrap:wrap;align-items:center;gap:var(--s2) var(--s3);width:100%}.xh>.g{flex:1;min-width:0;overflow-wrap:anywhere}.xh .t,.xh .sub{display:block}.xh>svg{color:var(--ink2)}.xs{flex-basis:100%;min-width:0}

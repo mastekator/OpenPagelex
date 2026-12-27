@@ -6,7 +6,7 @@ root.lang = ru ? 'ru' : 'en';
 root.style.setProperty('--grow', +q.get('scale') || 1); root.style.fontSize = 17 * (+q.get('scale') || 1) + 'px';
 if (q.get('w')) root.dataset.w = q.get('w');
 const fresh = q.get('view') === 'new', all = fresh || q.get('view') === 'all', lab = q.get('view') === 'motion';
-const find = () => S.find(s => s.id === q.get('screen')) || S.find(s => s.id === 'lessons');
+const find = () => S.find(s => s.id === q.get('screen')) || S.find(s => s.id === 'today-done');
 let one = find();
 const url = o => { const n = new URLSearchParams(q); n.delete('typed'); if (!('pick' in o) && 'screen' in o) n.delete('pick'); for (const k in o) o[k] ? n.set(k, o[k]) : n.delete(k); return '?' + n; };
 const pick = (label, key, opts) => `<div role="group" aria-label="${label}">${opts.map(([v, t]) => `<a href="${url({[key]:v})}" data-key="${key}" data-v="${v}"${(q.get(key) || '') === v ? ' aria-current="true"' : ''}>${t}</a>`).join('')}</div>`;
@@ -20,11 +20,11 @@ const flick = () => { const b = document.querySelector('.phone [data-calm]'); b.
 const choose = b => { const was = b.parentElement.querySelector('.sel'); if (was === b) return; was.classList.remove('sel'); was.setAttribute('aria-checked', false); const tick = was.querySelector('.ti'); tick.classList.add('ti'); b.append(tick); b.classList.add('sel'); b.setAttribute('aria-checked', true); b.classList.toggle('ink0', Flow.on); Flow.spill(b); };
 const pickOpt = i => () => { const b = document.querySelectorAll('.phone [data-opt]')[i], r = b.getBoundingClientRect(); Flow.touch(r.left + r.width * .3, r.top + r.height / 2); choose(b); };
 const statesPanel = () => `<aside class="lab states s121">${inside()}</aside>`;
-const NEW = S.filter(s => PARTS140.includes(s.g)).map(s => s.id);
+const NEW = S.filter(s => s.g === P142).map(s => s.id);
 const LIST = fresh ? S.filter(s => NEW.includes(s.id)) : S;
 const steps = [['today',T('All ahead','Всё впереди')],['today-half',T('Half','Половина')],['today-few',T('Almost done','Почти всё')],['today-done',T('Done','Готово')]];
 const group = (label, list) => `<div role="group" aria-label="${label}">${list.map(([id, t]) => `<a href="${url({view:lab ? 'motion' : '', screen:id})}" data-step="${id}"${!all && one.id === id ? ' aria-current="true"' : ''}>${t}</a>`).join('')}</div>`;
-const viewer = () => `${pick(T('Screens','Экраны'),'view',[['',T('One screen','Один экран')],['new',T('New ones','Новые')],['all',T('All screens','Все экраны')],['motion',T('Motion','Анимации')]])}${pick(T('Theme','Тема'),'theme',[['','System'],['light','Light'],['dark','Dark']])}${pick(T('Language','Язык'),'lang',[['','RU'],['en','EN']])}${pick(T('Phone','Телефон'),'os',[['','iPhone'],['android','Android'],['android3',T('Android, 3 buttons','Android, 3 кнопки')]])}${all || !lab && one.g !== TD ? '' : `<div><button data-tilt></button></div>`}${pick(T('Text size','Размер шрифта'),'scale',[['',T('Regular text','Обычный шрифт')],['1.5',T('Large text','Крупный шрифт')],['3.1',T('Largest','Самый крупный')]])}${pick(T('Width','Ширина'),'w',[['','393 × 852'],['375','375 × 667'],['320','320 × 568']])}${lab || one.g === TD ? group(T('Blot on Today','Клякса на «Сегодня»'),steps) : ''}`;
+const viewer = () => `${pick(T('Screens','Экраны'),'view',[['',T('One screen','Один экран')],['new',T('New ones','Новые')],['all',T('All screens','Все экраны')],['motion',T('Motion','Анимации')]])}${pick(T('Theme','Тема'),'theme',[['','System'],['light','Light'],['dark','Dark']])}${pick(T('Language','Язык'),'lang',[['','RU'],['en','EN']])}${pick(T('Phone','Телефон'),'os',[['','iPhone'],['android','Android'],['android3',T('Android, 3 buttons','Android, 3 кнопки')]])}${all || !lab && !DAY[one.id] && !/^done-/.test(one.id) ? '' : `<div><button data-tilt></button></div>`}${pick(T('Text size','Размер шрифта'),'scale',[['',T('Regular text','Обычный шрифт')],['1.5',T('Large text','Крупный шрифт')],['3.1',T('Largest','Самый крупный')]])}${pick(T('Width','Ширина'),'w',[['','393 × 852'],['375','375 × 667'],['320','320 × 568']])}${lab || one.g === TD && one.id !== 'today-done' ? group(T('Blot on Today','Клякса на «Сегодня»'),steps) : ''}`;
 // a text: the same text stays where it was scrolled when only the voice changes; the card moves into the page when it would cover too much of it
 const DOCK_MAX = .45;
 const textOf = p => (p.querySelector('[data-text]') || {dataset:{}}).dataset.text;
@@ -77,6 +77,7 @@ const bars = root => root.querySelectorAll('.scroll').forEach(c => { c.querySele
 /* ---------- motion: what happens when a screen opens. Numbers are described in the design page, section "Motion" ---------- */
 const EASE = 'cubic-bezier(.16,1,.3,1)', anims = new Set();
 const move = (el, frames, duration, o = {}) => { if (!el || Ink.still && !o.soft) return; const a = el.animate(frames, {duration, easing:EASE, fill:'backwards', ...o}); a.playbackRate = Ink.rate; anims.add(a); a.finished.then(() => anims.delete(a), () => anims.delete(a)); return a; };
+let from142 = null; // where the pressed button was, the drops start there
 let shown = 1; // the share the Today blot was last drawn with
 const cues = {
   good:c => { c.blot.at(.02, () => { c.blot.hop(330); c.blot.burst(4, 460, -1.2, 1.2, 6); }); if (c.pink) c.pink.at(.08, () => { c.pink.hop(210); c.pink.burst(2, 330, -.8, .8, 6); }); },
@@ -92,19 +93,25 @@ const heard = (phone, from, to) => {
 const open_ = (phone, launch) => {
   const pool = phone.querySelector('.pool'), main = pool && pool.querySelector('.main .char'), to = main && +main.dataset.left, num = pool && pool.querySelectorAll('.num,.late1');
   const from = main && shown > to ? blotScale(shown) / blotScale(to) : 1, was = shown;
-  if (main) { shown = to; if (from > 1) main.dataset.from = from; if (launch) main.dataset.side = 720; }
+  if (main) { shown = to; if (from > 1) main.dataset.from = from; if (launch || !was && to) main.dataset.side = 720; }
   Sound.scene(launch ? '' : heard(phone, from, to));
   const ear = phone.querySelector('.say[data-say]'); if (ear) Sound.speak(ear.dataset.say); // a Listen card reads its word at once
   growTag(phone);
   Ink.enter(phone, c => {
     if (main) {
-      const b = c.blot; b.settle();
+      const b = c.blot, place = [b.x, b.y]; b.settle();
       if (launch) {
         num.forEach(n => n.style.opacity = 0);
         b.at(1.8, () => { b.mount(b.slot); b.hot = 1; }); // the start needs a canvas as large as the screen, the rest does not
         const u = 120 / b.px; b.gather(235 * u, 330 * u, b.pose, () => num.forEach(n => { n.style.opacity = ''; move(n, [{opacity:0, transform:'scale(.8)'}, {opacity:1, transform:'none'}], 260); }));
         [c.pink, c.amber].forEach((x, i) => { x.s = x.size = 0; x.at(.5 + i * .1, () => { x.size = 1; x.sv = 3; x.hot = 1; }); });
         if (!to) { b.drops = b.drops.filter(d => !d.home); b.at(.95, () => b.satellites(true)); }
+      } else if (!was && to) { // the day goes on: more cards were taken
+        const m = main.getBoundingClientRect(), p = phone.getBoundingClientRect(), k = 120 / b.px, end = b.pose, at = from142 ? [(from142.x - (m.left - p.left + m.width / 2)) * k, (from142.y - (m.top - p.top + m.height / 2)) * k] : [0, 100];
+        num.forEach(n => n.style.opacity = 0);
+        b.pose = Ink.day(0); b.satellites(true); b.settle(); [b.x, b.y] = place; b.drops.forEach(d => ['x','y','r'].forEach(v => d[v] *= blotScale(0) / blotScale(to))); b.satellites(false); // the happy star stays as it was until the first drop arrives, its own drops come home
+        b.fill(blotScale(0) / blotScale(to), 5, ...at, got => got === 1 && b.set(end), () => num.forEach(n => { n.style.opacity = ''; move(n, [{opacity:0, transform:'scale(.8)'}, {opacity:1, transform:'none'}], 260); }));
+        b.at(1.8, () => { b.mount(b.slot); b.hot = 1; }); [c.pink, c.amber].forEach((x, i) => x.at(.3 + i * .12, () => x.hop(160)));
       } else if (from > 1) {
         const end = b.pose; b.s = b.size = from; b.drops = []; b.pose = Ink.day(was, was < .75); Object.assign(b.p, b.pose); b.at(.1, () => b.set(end)); b.drain(from, was - to > .3 ? 5 : 4, to ? 96 : 62); // beside the number, or above the headline
         [c.pink, c.amber].forEach((x, i) => { x.settle(); x.at(.5 + i * .12, () => x.hop(to ? 90 : 260)); });
@@ -119,16 +126,18 @@ const open_ = (phone, launch) => {
 };
 // A new screen without reloading the page: the characters stay alive and flow into their new places
 const show = (o = {}) => {
-  Flow.leave(); const old = document.querySelector('body .phone'), at0 = old ? old.querySelector('.scroll').scrollTop : 0, had = old && old.querySelector('.sheet'), was = one, leftBy = old && old.isConnected ? Ink.leave(old) : null, res = old && old.querySelector('.res'), box = old && old.getBoundingClientRect(), tone = res && {top:res.getBoundingClientRect().top - box.top, css:getComputedStyle(res).backgroundColor, wave:WAVE};
+  Flow.leave(); const old = document.querySelector('body .phone'), more = old && old.querySelector('.morec .btn'), mr = more && more.getBoundingClientRect(), list0 = old && old.querySelector('.pool ~ h2'), y142 = list0 && list0.getBoundingClientRect().top; from142 = mr && {x:mr.left + mr.width / 2 - old.getBoundingClientRect().left, y:mr.top + mr.height / 2 - old.getBoundingClientRect().top};
+  const at0 = old ? old.querySelector('.scroll').scrollTop : 0, had = old && old.querySelector('.sheet'), was = one, leftBy = old && old.isConnected ? Ink.leave(old) : null, res = old && old.querySelector('.res'), box = old && old.getBoundingClientRect(), tone = res && {top:res.getBoundingClientRect().top - box.top, css:getComputedStyle(res).backgroundColor, wave:WAVE};
   one = find(); document.querySelector('.viewer').innerHTML = viewer(); tiltButton(); marks();
   const t = document.createElement('template'); t.innerHTML = render(); const phone = t.content.firstElementChild, kept = textOf(old) && textOf(old) === textOf(phone) ? old.querySelector('.scroll').scrollTop : 0; const inks = trailsOf(old); old.replaceWith(phone); bars(phone); flowTrails(phone, inks); if (kept) { phone.querySelector('.scroll').scrollTop = kept; } const openWord = old.querySelector('.ov[data-live]'); if (openWord && textOf(old) === textOf(phone)) { const w = old.querySelector('mark.on'), i = [...old.querySelectorAll('mark')].indexOf(w); phone.querySelectorAll('mark')[i].classList.add('on'); phone.append(openWord); }
   const play = !phone.matches('.work'), same = was.id.split('-')[0] === one.id.split('-')[0];
   Flow.enter(phone, {fresh:o.cut ? 0 : had ? 'same' : 1}); if (o.launch || one.id === was.id) Flow.wake();
   open_(phone, o.launch); aloud(phone);
   // focus: the result, or the start of the new screen; the viewer keeps its own button
-  const spot = o.step ? document.querySelector(`[data-step="${o.step}"]`) : phone.querySelector('.res h2, [data-typed]') || phone.querySelector('h1, .wx, .bub p'); if (spot && !o.script) { if (!spot.matches('a,input')) spot.tabIndex = -1; spot.focus({preventScroll:true}); }
+  const spot = o.step ? document.querySelector(`[data-step="${o.step}"]`) : mr && phone.querySelector('.num') || phone.querySelector('.res h2, [data-typed]') || phone.querySelector('h1, .wx, .bub p'); if (spot && !o.script) { if (!spot.matches('a,input')) spot.tabIndex = -1; spot.focus({preventScroll:true}); }
   if (!all && !o.step && innerWidth <= 860) document.querySelector('.bench').scrollIntoView();
   if (o.launch || o.cut || Ink.still) return;
+  const list1 = mr && phone.querySelector('.pool ~ h2'); if (list1) { const d = y142 - list1.getBoundingClientRect().top; if (d) phone.querySelectorAll('.pool ~ h2, .pool ~ .les').forEach(n => move(n, [{transform:`translateY(${d}px)`}, {transform:'none'}], 420)); } if (list1) phone.querySelectorAll('.pool ~ .sub').forEach(n => move(n, [{opacity:0}, {opacity:1}], 250, {delay:250})); // the lessons move to their new place
   // the old answer panel runs down behind the new question; the pressed button sinks after it. Nothing here takes touches
   if (tone && !phone.querySelector('.res')) { const g = document.createElement('div'); g.className = 'ghost'; g.setAttribute('aria-hidden', 'true'); g.style.cssText = `top:${tone.top}px;--rb:${tone.css}`; g.innerHTML = tone.wave; phone.prepend(g); const a = move(g, [{transform:'none'}, {transform:'translateY(100%)'}], 320, {easing:'cubic-bezier(.5,0,.8,.5)', fill:'forwards'}); a.finished.then(() => g.remove(), () => {}); }
   if (leftBy) { const {c, x, y} = leftBy; c.style.left = x + 'px'; c.style.top = y + 'px'; c.className = 'skin gone'; phone.prepend(c); const a = move(c, [{transform:'none', opacity:1}, {transform:'translateY(26px) scale(.72,.5)', opacity:0}], 260, {easing:'ease-in', fill:'forwards'}); a.finished.then(() => c.remove(), () => {}); }
