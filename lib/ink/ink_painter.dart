@@ -144,11 +144,11 @@ class InkPainter extends CustomPainter {
   void _drop(Canvas canvas, InkDrop d, Paint fill) {
     final r = max(.1, d.r), far = sqrt(d.x * d.x + d.y * d.y);
     final angle = atan2(d.x, -d.y), edge = body.edge(angle);
-    final gap = far - edge - r, reach = r * 2.4 + 5;
+    final gap = far - edge - r, reach = r * .7;
     // Round while joined, so the neck meets it exactly.
     final stretch =
         (sqrt(d.vx * d.vx + d.vy * d.vy) / 900).clamp(0.0, .5) *
-        ((gap - reach) / reach).clamp(0.0, 1.0);
+        ((gap - reach) / (r * 3)).clamp(0.0, 1.0);
     if (d.isDown) {
       // It gets wide and flat while it soaks away.
       final wide = 2 * r * sqrt(max(0, d.wet));
@@ -177,11 +177,11 @@ class InkPainter extends CustomPainter {
       ..restore();
     if (gap > reach || far < edge * .8) return;
 
-    // The neck: two curves from the edge to the drop, thinner with distance
-    // until it snaps. Both ends leave along the outline, so there are no corners.
-    final q = (1 - max(0.0, gap) / reach).clamp(0.0, 1.0);
+    // The neck: two curves from the edge to the drop, thinner with distance. It snaps while it is
+    // still thick, or it would be a line. Both ends leave along the outline, so there are no corners.
+    final q = 1 - max(0.0, gap) / (r * 1.2);
     final foot = min(.75, r * (.5 + .7 * q) / edge);
-    final top = 1.25 * sqrt(q), mid = r * q * q * .7;
+    final top = 1.25 * sqrt(q), mid = r * q * .7;
     final n1 = far - r * cos(top), m1 = r * sin(top);
     final l1 = max(0.0, m1 - mid * .6) / max(.4, cos(top)) * .8;
     List<Offset> side(int sign) {
