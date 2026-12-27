@@ -502,15 +502,19 @@ class _LessonTextScreenState extends State<LessonTextScreen> {
                     padding: EdgeInsets.only(
                       top: _isSeries ? Space.s8 : Space.s24,
                     ),
-                    child: LanguageText(
-                      key: _translations[i],
-                      text.translation,
-                      languages[text.translationLanguage],
-                      style: _isSeries
-                          ? AppText.body.copyWith(
-                              color: AppTheme.of(context).ink2,
-                            )
-                          : AppText.body,
+                    // See _BodyState.build.
+                    child: Semantics(
+                      container: true,
+                      child: LanguageText(
+                        key: _translations[i],
+                        text.translation,
+                        languages[text.translationLanguage],
+                        style: _isSeries
+                            ? AppText.body.copyWith(
+                                color: AppTheme.of(context).ink2,
+                              )
+                            : AppText.body,
+                      ),
                     ),
                   ),
                 ),
@@ -557,6 +561,7 @@ class _PartTitle extends StatelessWidget {
           child: isLarge
               ? Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
+                  textDirection: language.direction,
                   children: [
                     Text(
                       number,
@@ -568,6 +573,7 @@ class _PartTitle extends StatelessWidget {
                   ],
                 )
               : Row(
+                  textDirection: language.direction,
                   spacing: Space.s8,
                   children: [
                     Semantics(label: number, child: NumberDrop(part + 1)),
@@ -676,14 +682,18 @@ class _BodyState extends State<_Body> {
       );
     }
     add(chars.length);
-    return CustomPaint(
-      painter: MarkPainter(_paragraph, marks),
-      child: Text.rich(
-        key: _paragraph,
-        TextSpan(locale: widget.language.locale, children: spans),
-        locale: widget.language.locale,
-        textDirection: widget.language.direction,
-        style: AppText.reading,
+    // Without a node of its own a screen reader joins the texts of all parts and reads them first.
+    return Semantics(
+      container: true,
+      child: CustomPaint(
+        painter: MarkPainter(_paragraph, marks),
+        child: Text.rich(
+          key: _paragraph,
+          TextSpan(locale: widget.language.locale, children: spans),
+          locale: widget.language.locale,
+          textDirection: widget.language.direction,
+          style: AppText.reading,
+        ),
       ),
     );
   }

@@ -1748,6 +1748,57 @@ void main() {
       semantics.dispose();
     });
 
+    testWidgets('is read by a screen reader in the order of its parts', (
+      t,
+    ) async {
+      final semantics = t.ensureSemantics();
+      // The second part has no words of the lesson.
+      const plain = (title: 'Two', text: 'Nor.', translation: 'T2.');
+      respond = () async => seriesAnswer([part1, plain, part3]);
+      await open(t, items: many(91));
+      await write(t);
+      List<String> labels() => [
+        for (final node in t.semantics.simulatedAccessibilityTraversal())
+          node.label,
+      ];
+      const first = ['Part 1 of 3\nOne', 'Aba0', ', nor ', 'aba1', '.'];
+      const second = ['Part 2 of 3\nTwo', 'Nor.'];
+      const third = ['Part 3 of 3\nThree', 'Aba30', '.\nNor.'];
+      expect(labels(), containsAllInOrder([...first, ...second, ...third]));
+      await tapOn(t, find.text('Translation'));
+      expect(
+        labels(),
+        containsAllInOrder([
+          ...[...first, 'T1.'],
+          ...[...second, 'T2.'],
+          ...[...third, 'T3.\nT3.'],
+        ]),
+      );
+      semantics.dispose();
+    });
+
+    for (final scale in [1.0, 3.0]) {
+      testWidgets('from right to left: the number is by the title, x$scale', (
+        t,
+      ) async {
+        respond = () async => seriesAnswer(three);
+        final into = newStore()
+          ..setUpLanguages(learning: 'zz-Aaaa', hints: ['yy']);
+        await open(t, into: into, items: many(91), textScale: scale);
+        await write(t);
+        final title = t.getRect(find.text('One'));
+        if (scale == 1) {
+          final number = t.getRect(find.byType(NumberDrop).first);
+          expect(number.left - title.right, Space.s8);
+          expect(number.right, t.getRect(find.textContaining('nor')).right);
+        } else {
+          final number = t.getRect(find.text('Part 1 of 3'));
+          expect(number.right, title.right);
+          expect(number.bottom, title.top);
+        }
+      });
+    }
+
     for (final scale in [1.0, 1.5, 3.0]) {
       for (final long in [longPhrase, longWord]) {
         testWidgets('no overflow: ${long.length} characters, x$scale', (
