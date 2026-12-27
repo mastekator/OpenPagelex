@@ -1,0 +1,36 @@
+name: Text check
+
+# Texts of a whole lesson by the live model, measured for ADR-0012. Not a required check.
+# Every run spends the small free limit, so it runs only by hand.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# A cancelled run has already spent its requests.
+concurrency:
+  group: text-check
+  cancel-in-progress: false
+
+jobs:
+  text-check:
+    # From main only: another branch could hold a script nobody has reviewed.
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - run: python3 tool/text_check.py --self-test
+      - run: python3 -u tool/text_check.py
+        env:
+          GEMINI_TEST_KEY: ${{ secrets.GEMINI_TEST_KEY }}
+      # The answers hold common words only. Kept to change the counting without new requests.
+      - if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: text-check
+          path: text-check/
+          if-no-files-found: ignore
