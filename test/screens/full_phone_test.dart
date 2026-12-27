@@ -135,6 +135,7 @@ void main() {
 
   testWidgets('an answer can be given again', (t) async {
     store.createLesson('Lesson 1', words);
+    db.execute("DELETE FROM card WHERE direction <> 'recall'");
     final phone = FakePhoneVoice();
     await pumpApp(t, store: store, voice: phone, now: () => now);
     await tapOn(t, find.widgetWithText(AppButton, 'Review'));
@@ -144,6 +145,9 @@ void main() {
       return tapOn(t, find.text('I don’t know'));
     });
     expect(phone.sounds, ['drops/skip']);
+    await t.pump(const Duration(seconds: 1));
+    expect(phone.words, hasLength(1));
+    await phone.finished('spoken');
     expect(find.byType(ReviewScreen), findsOneWidget);
     expect(db.select('SELECT * FROM answer'), hasLength(1));
     expect(store.today(canSpeak: true).cards, hasLength(first));

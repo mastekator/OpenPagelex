@@ -23,8 +23,8 @@ void main() {
   const words = [
     ItemInput('lumeta', translations: {'yy': 'one'}),
     ItemInput('sirope', translations: {'yy': 'two'}),
-    ItemInput('ibi', translations: {'yy': 'three'}),
-    ItemInput('obo', translations: {'yy': 'four'}),
+    ItemInput('ibidola', translations: {'yy': 'three'}),
+    ItemInput('ramuka', translations: {'yy': 'four'}),
   ];
   late Database db;
   late Store store;
