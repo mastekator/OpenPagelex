@@ -27,7 +27,7 @@ STEP = 15  # s between the starts of requests, four a minute; the answers are wa
 TIME_LIMIT = 300  # s
 ANSWERS = 'text-check'
 
-# Model, words of the lesson, parts, is it a dialogue. At most six requests a run.
+# Model, words of the lesson, parts, is it a dialogue. CHECK_CASES="3 7" asks for these two only.
 CASES = [
     ('gemini-helium', 120, 4, False),
     ('gemini-helium', 120, 4, False),
@@ -35,6 +35,7 @@ CASES = [
     ('gemini-helium', 60, 2, False),
     ('gemini-helium', 30, 1, False),
     ('gemini-3.8-flash', 120, 4, False),
+    ('gemini-helium', 30, 1, True),
 ]
 
 # "tahu" is there twice on purpose: only the meaning tells the two apart.
@@ -262,6 +263,9 @@ def measure(answer, words):
         'parts': len(answer['parts']),
         'words in each part': [sum(len(s['text'].split()) for line in part['lines']
                                    for s in line['sentences']) for part in answer['parts']],
+        'speakers in each part': [''.join(line.get('speaker', '-')[0] for line in part['lines'])
+                                  for part in answer['parts']],
+        'names': answer.get('names'),
         'sentences': len(sentences),
         'longest sentences': lengths[-3:],
         'sentences without a translation': sum(not s['translation'].strip() for s in sentences),
@@ -274,13 +278,13 @@ def measure(answer, words):
     }
 
 
-def check(number, key, stop):
+def check(turn, number, key, stop):
     """Asks for one case and tells how it went. The second value is True if it is measured."""
     model, count, parts, is_dialogue = CASES[number]
     words = WORDS[:count]
     lines = [f'{number + 1}. {model}, {count} words, {parts} parts, '
              f'{"dialogue" if is_dialogue else "story"}']
-    if stop.wait(number * STEP):
+    if stop.wait(turn * STEP):
         return [*lines, 'not sent: the limit is over'], False
     start = time.monotonic()
     try:
@@ -308,11 +312,12 @@ def main():
     os.makedirs(ANSWERS, exist_ok=True)
     stop = threading.Event()
     good = 0
-    with ThreadPoolExecutor(len(CASES)) as pool:
-        for lines, is_good in pool.map(lambda i: check(i, key, stop), range(len(CASES))):
+    chosen = [int(n) - 1 for n in os.environ.get('CHECK_CASES', '').split()] or range(len(CASES))
+    with ThreadPoolExecutor(len(chosen)) as pool:
+        for lines, is_good in pool.map(lambda case: check(*case, key, stop), enumerate(chosen)):
             print('\n  '.join(lines), flush=True)
             good += is_good
-    print(f'{good} of {len(CASES)} answers are measured')
+    print(f'{good} of {len(chosen)} answers are measured')
     if not good:
         sys.exit(1)
 
