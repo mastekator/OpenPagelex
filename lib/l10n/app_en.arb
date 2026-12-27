@@ -310,7 +310,7 @@
     }
   },
   "loadingVoice": "Loading the voice",
-  "notHeard": "{reason, select, noNetwork{No internet} limit{Gemini limit reached} wrongKey{Voice key rejected} noAnswer{Gemini did not answer} other{Couldn’t play it}}",
+  "notHeard": "{reason, select, noNetwork{No internet} limit{Gemini limit reached} wrongKey{Voice key rejected} unfitModel{This voice model doesn’t work} noAnswer{Gemini did not answer} other{Couldn’t play it}}",
   "@notHeard": {
     "placeholders": {
       "reason": {
@@ -408,6 +408,18 @@
       }
     }
   },
+  "voiceModelUnfit": "This voice model doesn’t work, {time}.",
+  "@voiceModelUnfit": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "chooseOtherModel": "Choose another model.",
+  "otherModelLimit": "Another model may have its own limit.",
+  "voiceModel": "Voice model",
+  "voiceModelText": "A new model reads only words that have no recording yet. Finished recordings stay.",
   "systemVoiceReads": "Words without a recording are read by the system voice.",
   "nobodyReads": "Words without a recording can’t be played for now.",
   "nextTry": "Next try after {time}.",
@@ -558,7 +570,7 @@
     }
   },
   "reviewOneLesson": "Review one lesson",
-  "onlyListenLeft": "{reason, select, noNetwork{Only Listen cards are left: there was no internet last time.} limit{Only Listen cards are left: the Gemini limit was reached last time.} wrongKey{Only Listen cards are left: Google rejected the voice key last time.} noAnswer{Only Listen cards are left: Gemini did not answer last time.} other{Only Listen cards are left: they could not be played last time.}}",
+  "onlyListenLeft": "{reason, select, noNetwork{Only Listen cards are left: there was no internet last time.} limit{Only Listen cards are left: the Gemini limit was reached last time.} wrongKey{Only Listen cards are left: Google rejected the voice key last time.} unfitModel{Only Listen cards are left: the voice model didn’t work last time.} noAnswer{Only Listen cards are left: Gemini did not answer last time.} other{Only Listen cards are left: they could not be played last time.}}",
   "@onlyListenLeft": {
     "placeholders": {
       "reason": {
@@ -1064,7 +1076,7 @@
       }
     }
   },
-  "whyNotHeard": "{reason, select, noNetwork{no internet} limit{Gemini limit reached} wrongKey{Google rejected the voice key} noAnswer{Gemini did not answer} noVoice{no voice on the phone} other{the voice did not answer}}",
+  "whyNotHeard": "{reason, select, noNetwork{no internet} limit{Gemini limit reached} wrongKey{Google rejected the voice key} unfitModel{the voice model doesn’t work} noAnswer{Gemini did not answer} noVoice{no voice on the phone} other{the voice did not answer}}",
   "@whyNotHeard": {
     "description": "The why of skippedText and nothingPlayed, after a colon",
     "placeholders": {
@@ -1085,7 +1097,7 @@
     }
   },
   "dictationNeedsVoice": "Dictation needs a voice",
-  "nothingPlayed": "{reason, select, noNetwork{None of the words could be played: {why}. Try again when you are online.} limit{None of the words could be played: {why}. Try again later.} wrongKey{None of the words could be played: {why}. Check the key in the voice settings.} noVoice{None of the words could be played: {why}.} other{None of the words could be played: {why}. Try again a little later.}}",
+  "nothingPlayed": "{reason, select, noNetwork{None of the words could be played: {why}. Try again when you are online.} limit{None of the words could be played: {why}. Try again later.} wrongKey{None of the words could be played: {why}. Check the key in the voice settings.} unfitModel{None of the words could be played: {why}. Choose another one in the voice settings.} noVoice{None of the words could be played: {why}.} other{None of the words could be played: {why}. Try again a little later.}}",
   "@nothingPlayed": {
     "placeholders": {
       "reason": {
@@ -1262,7 +1274,7 @@
   "waitingForGoogleAloud": "Waiting for Google, about a minute",
   "minuteLimit": "Limit per minute, going on in",
   "keepAppOpen": "Keep the app open.",
-  "downloadStopped": "{reason, select, limit{Google limit reached} noNetwork{No internet} wrongKey{Google rejected the key} noSpace{No space left on the phone} other{Google does not answer}}",
+  "downloadStopped": "{reason, select, limit{Google limit reached} noNetwork{No internet} wrongKey{Google rejected the key} unfitModel{This voice model doesn’t work} noSpace{No space left on the phone} other{Google does not answer}}",
   "@downloadStopped": {
     "placeholders": {
       "reason": {
@@ -1270,7 +1282,7 @@
       }
     }
   },
-  "downloadStoppedText": "{reason, select, limit{Continue later or tomorrow, what is recorded stays.} noNetwork{Continue when you are back online.} wrongKey{Paste it again in the voice settings.} noSpace{Free up about {size} and continue.} other{Continue a little later.}}",
+  "downloadStoppedText": "{reason, select, limit{Continue later or tomorrow, what is recorded stays.} noNetwork{Continue when you are back online.} wrongKey{Paste it again in the voice settings.} unfitModel{Choose another one in the voice settings.} noSpace{Free up about {size} and continue.} other{Continue a little later.}}",
   "@downloadStoppedText": {
     "placeholders": {
       "reason": {

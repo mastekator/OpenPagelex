@@ -1,12 +1,16 @@
 import 'ai_answer.dart';
 import 'providers.dart';
 
-/// Names from the provider's list: [all] of them, and those that may read photos and write texts,
-/// in the order they are shown.
+/// Names from the provider's list: [all] of them, and those that may be [fit] for the task, in the
+/// order they are shown.
 typedef ModelList = ({Set<String> all, List<String> fit});
 
-/// Skips what it does not understand in the list. Returns null if nothing is left.
-ModelList? parseModelList(AiProvider provider, String body) {
+/// Skips what it does not understand in the list. Returns null if nothing is left. [isFit] gets an
+/// entry of the list and the name in it.
+ModelList? parseModelList(
+  String body,
+  bool Function(Object? entry, String name) isFit,
+) {
   final entries = switch (decodeJson(body)) {
     {'models': final List<Object?> list} => list,
     {'data': final List<Object?> list} => list,
@@ -23,13 +27,17 @@ ModelList? parseModelList(AiProvider provider, String body) {
     };
     if (!_name.hasMatch(name)) continue;
     all.add(name);
-    if (_isAble(entry) && _isFitName(provider, name)) fit.add(name);
+    if (isFit(entry, name)) fit.add(name);
   }
   return all.isEmpty ? null : (all: all, fit: [...fit]..sort(compareModels));
 }
 
 const _prefix = 'models/';
 final _name = RegExp(r'^\S+$');
+
+/// Whether a model of [provider] may read photos and write texts.
+bool isFitForAi(AiProvider provider, Object? entry, String name) =>
+    _isAble(entry) && _isFitName(provider, name);
 
 /// What the provider does not say is not a reason to hide a model.
 bool _isAble(Object? entry) => switch (entry) {
@@ -40,11 +48,13 @@ bool _isAble(Object? entry) => switch (entry) {
   _ => true,
 };
 
-/// Looks for whole parts between hyphens. A name that the user gave to a model of their own says
-/// nothing about it.
+/// A name that the user gave to a model of their own says nothing about it.
 bool _isFitName(AiProvider provider, String name) =>
     name.startsWith('ft:') ||
-    !provider.unfit.any((part) => '-$name-'.contains('-$part-'));
+    !provider.unfit.any((part) => hasPart(name, part));
+
+/// Looks for the whole [part] between hyphens.
+bool hasPart(String name, String part) => '-$name-'.contains('-$part-');
 
 /// Whether the provider has removed the model [name]. Its dated version also counts.
 bool isGone(ModelList list, String name) =>

@@ -431,6 +431,7 @@ void main() {
       (SpeechResult.noNetwork, 'there was no internet'),
       (SpeechResult.limit, 'the Gemini limit was reached'),
       (SpeechResult.wrongKey, 'Google rejected the voice key'),
+      (SpeechResult.unfitModel, 'the voice model didn’t work'),
       (SpeechResult.noAnswer, 'Gemini did not answer'),
     ]) {
       speech.postponedBecause = reason;

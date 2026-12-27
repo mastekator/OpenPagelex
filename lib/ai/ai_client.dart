@@ -173,7 +173,10 @@ class AiClient {
       timeLimit: listTimeLimit,
       cancel: cancel,
     );
-    return parseModelList(provider, body) ??
+    return parseModelList(
+          body,
+          (entry, name) => isFitForAi(provider, entry, name),
+        ) ??
         (throw const AiException(AiFailure.noAnswer));
   }
 

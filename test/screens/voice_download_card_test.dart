@@ -419,6 +419,11 @@ void main() {
     for (final (code, title, advice) in [
       (500, 'Google does not answer', 'Continue a little later.'),
       (403, 'Google rejected the key', 'Paste it again in the voice settings.'),
+      (
+        404,
+        'This voice model doesn’t work',
+        'Choose another one in the voice settings.',
+      ),
       (0, 'No internet', 'Continue when you are back online.'),
     ]) {
       testCard(title, (t) async {
@@ -435,7 +440,7 @@ void main() {
         expect(text('Words one at a time: 1.'), findsOneWidget);
         expect(button('Continue'), findsOneWidget);
         final settings = button('Open voice settings');
-        if (code != 403) return expect(settings, findsNothing);
+        if (code != 403 && code != 404) return expect(settings, findsNothing);
 
         expect(
           t.getTopLeft(settings).dy,

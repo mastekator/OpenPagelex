@@ -7,8 +7,11 @@ import 'package:openpagelex/data/models.dart';
 
 import '../helpers.dart';
 
+ModelList? _parseBody(AiProvider provider, String body) =>
+    parseModelList(body, (entry, name) => isFitForAi(provider, entry, name));
+
 ModelList? _parse(AiProvider provider, Object json) =>
-    parseModelList(provider, jsonEncode(json));
+    _parseBody(provider, jsonEncode(json));
 
 /// A list of [names] in the form OpenAI and Anthropic use.
 ModelList _named(
@@ -159,7 +162,7 @@ void main() {
       '{"data":[{"title":"x"},3]}',
     ]) {
       for (final provider in AiProvider.values) {
-        expect(parseModelList(provider, body), isNull, reason: body);
+        expect(_parseBody(provider, body), isNull, reason: body);
       }
     }
   });
