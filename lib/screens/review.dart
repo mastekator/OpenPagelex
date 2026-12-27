@@ -716,6 +716,7 @@ class _ReviewScreenState extends State<ReviewScreen>
                 scene: _pinkScene,
                 card: _card,
                 result: result,
+                isSayInPanel: _isCueGone || _isFull,
               )
             else
               _Question(
@@ -1001,7 +1002,7 @@ class _Question extends StatelessWidget {
         (result == null || result == _Result.postponed);
     Widget cue(String label) {
       final cue = Text(label, style: sub);
-      return isColumn ? _Cue(cue) : cue;
+      return isColumn ? _Cue((_) => cue) : cue;
     }
 
     Widget text(_Result? result) => Column(
@@ -1148,6 +1149,7 @@ class _SentenceQuestion extends StatelessWidget {
     required this.scene,
     required this.card,
     required this.result,
+    required this.isSayInPanel,
   });
 
   final AskedSentence sentence;
@@ -1156,6 +1158,9 @@ class _SentenceQuestion extends StatelessWidget {
   final InkScene? scene;
   final StudyCard card;
   final _Result? result;
+
+  /// Whether the answer panel has a button of its own.
+  final bool isSayInPanel;
 
   static final _space = RegExp(r'\s');
 
@@ -1192,7 +1197,7 @@ class _SentenceQuestion extends StatelessWidget {
         children: [
           _Cue(
             edge: cueKey,
-            Row(
+            (isGone) => Row(
               spacing: Space.s16,
               children: [
                 if (blotWidth != null)
@@ -1213,12 +1218,19 @@ class _SentenceQuestion extends StatelessWidget {
                 if (hasVoice)
                   KeyedSubtree(
                     key: cueKey,
-                    child: SpeakButton(
-                      term,
-                      // The answer ends the waiting that is seen, but the voice still comes.
-                      key: ValueKey((card.item.id, result == null)),
-                      itemId: card.item.id,
-                      reasonUnder: context,
+                    // Not a second button that nobody sees.
+                    child: ExcludeSemantics(
+                      excluding: isGone && isSayInPanel,
+                      child: IgnorePointer(
+                        ignoring: isGone && isSayInPanel,
+                        child: SpeakButton(
+                          term,
+                          // The answer ends the waiting that is seen, but the voice still comes.
+                          key: ValueKey((card.item.id, result == null)),
+                          itemId: card.item.id,
+                          reasonUnder: context,
+                        ),
+                      ),
                     ),
                   ),
               ],
@@ -1228,23 +1240,36 @@ class _SentenceQuestion extends StatelessWidget {
             coming,
             from: Motion.cardFrom,
             duration: Motion.card,
-            child: BlotObstacle(
-              child: SentenceCard(
-                sentence,
-                paragraph: sentenceKey,
-                inkLeaving: result == null
-                    ? kAlwaysDismissedAnimation
-                    : clock.drive(
-                        CurveTween(
-                          curve: Interval(
-                            0,
-                            Motion.dry.inMilliseconds /
-                                Motion.scene.inMilliseconds,
-                            curve: Motion.ease,
+            child: Stack(
+              clipBehavior: Clip.none,
+              fit: StackFit.passthrough,
+              children: [
+                BlotObstacle(
+                  child: SentenceCard(
+                    sentence,
+                    paragraph: sentenceKey,
+                    inkLeaving: result == null
+                        ? kAlwaysDismissedAnimation
+                        : clock.drive(
+                            CurveTween(
+                              curve: Interval(
+                                0,
+                                Motion.dry.inMilliseconds /
+                                    Motion.scene.inMilliseconds,
+                                curve: Motion.ease,
+                              ),
+                            ),
                           ),
-                        ),
-                      ),
-              ),
+                  ),
+                ),
+                // It points at the blot, so it fades together with it.
+                _Cue(
+                  edge: cueKey,
+                  (_) => CustomPaint(
+                    painter: SentenceTailPainter(AppTheme.of(context).surf),
+                  ),
+                ),
+              ],
             ),
           ),
         ],
@@ -1255,11 +1280,11 @@ class _SentenceQuestion extends StatelessWidget {
 
 /// What the question asks. It is not cut by the top bar: it fades when the page takes it there.
 class _Cue extends StatefulWidget {
-  const _Cue(this.child, {this.edge});
+  const _Cue(this.builder, {this.edge});
 
-  final Widget child;
+  final Widget Function(bool isGone) builder;
 
-  /// The part of [child] that the bar must not cut. Null for all of it.
+  /// The part of the child that the bar must not cut. Null for all of it.
   final GlobalKey? edge;
 
   @override
@@ -1295,7 +1320,7 @@ class _CueState extends State<_Cue> {
     opacity: _isGone ? 0 : 1,
     duration: AppScope.of(context).reduceMotion ? Duration.zero : Motion.cue,
     alwaysIncludeSemantics: true,
-    child: IgnorePointer(ignoring: _isGone, child: widget.child),
+    child: widget.builder(_isGone),
   );
 }
 

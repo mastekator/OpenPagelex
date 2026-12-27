@@ -76,43 +76,40 @@ class SentenceCard extends StatelessWidget {
       add(start + length, isWord: true);
     }
     add(chars.length);
-    return CustomPaint(
-      painter: _TailPainter(c.surf),
-      child: Container(
-        padding: _padding,
-        decoration: BoxDecoration(color: c.surf, borderRadius: Radii.sentence),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          spacing: Space.s8,
-          children: [
-            CustomPaint(
-              painter: MarkPainter(paragraph, marks, underline: c.onMark),
-              child: Text.rich(
-                key: paragraph,
-                TextSpan(locale: language.locale, children: spans),
-                locale: language.locale,
-                textDirection: language.direction,
-                style: AppText.sentence,
-              ),
+    return Container(
+      padding: _padding,
+      decoration: BoxDecoration(color: c.surf, borderRadius: Radii.sentence),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: Space.s8,
+        children: [
+          CustomPaint(
+            painter: MarkPainter(paragraph, marks, underline: c.onMark),
+            child: Text.rich(
+              key: paragraph,
+              TextSpan(locale: language.locale, children: spans),
+              locale: language.locale,
+              textDirection: language.direction,
+              style: AppText.sentence,
             ),
-            if (sentence.translation case final translation?
-                when hasTranslation(context))
-              InkCover(
-                translation,
-                languages[sentence.translationLanguage],
-                style: AppText.sub.copyWith(color: c.ink2),
-                leaving: inkLeaving,
-              ),
-          ],
-        ),
+          ),
+          if (sentence.translation case final translation?
+              when hasTranslation(context))
+            InkCover(
+              translation,
+              languages[sentence.translationLanguage],
+              style: AppText.sub.copyWith(color: c.ink2),
+              leaving: inkLeaving,
+            ),
+        ],
       ),
     );
   }
 }
 
-/// Points at the blot above the card.
-class _TailPainter extends CustomPainter {
-  _TailPainter(this.color);
+/// Points at the blot above the card. Its origin is the corner of the card.
+class SentenceTailPainter extends CustomPainter {
+  SentenceTailPainter(this.color);
 
   final Color color;
 
@@ -128,5 +125,5 @@ class _TailPainter extends CustomPainter {
   );
 
   @override
-  bool shouldRepaint(_TailPainter old) => color != old.color;
+  bool shouldRepaint(SentenceTailPainter old) => color != old.color;
 }

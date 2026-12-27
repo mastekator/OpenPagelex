@@ -206,6 +206,14 @@ void main() {
         t.getTopLeft(find.byWidget(button.widget)).dy > t.getRect(card).bottom,
   );
 
+  double cueOpacity(WidgetTester t, String cue) => t
+      .widget<AnimatedOpacity>(
+        find
+            .ancestor(of: text(cue), matching: find.byType(AnimatedOpacity))
+            .first,
+      )
+      .opacity;
+
   testWidgets('the word is highlighted in all its places and played alone', (
     t,
   ) async {
@@ -380,16 +388,7 @@ void main() {
   testWidgets('the button stays in the panel when the page is scrolled back, '
       'the row is seen again', (t) async {
     await open(t, storeOf(twoLines));
-    double opacity() => t
-        .widget<AnimatedOpacity>(
-          find
-              .ancestor(
-                of: text('What does the highlighted word mean?'),
-                matching: find.byType(AnimatedOpacity),
-              )
-              .first,
-        )
-        .opacity;
+    double opacity() => cueOpacity(t, 'What does the highlighted word mean?');
     expect(opacity(), 1);
     expect(isSayInPanel(t), isFalse);
     await t.tap(text('I don’t know'));
@@ -400,6 +399,115 @@ void main() {
     await t.pumpAndSettle();
     expect(opacity(), 1);
     expect(isSayInPanel(t), isTrue);
+  });
+
+  testWidgets('the tail of the card fades together with the row', (t) async {
+    await open(t, storeOf(twoLines));
+    reduceMotion(t, false);
+    await t.pumpAndSettle();
+    final tail = inSession(
+      find.byWidgetPredicate(
+        (widget) =>
+            widget is CustomPaint && widget.painter is SentenceTailPainter,
+      ),
+    );
+    double opacityOver(Finder finder) => t
+        .widget<FadeTransition>(
+          find
+              .ancestor(of: finder, matching: find.byType(FadeTransition))
+              .first,
+        )
+        .opacity
+        .value;
+    final row = text('What does the highlighted word mean?');
+    expect(opacityOver(tail), 1);
+    await t.tap(text('I don’t know'));
+    final seen = <double>{};
+    for (var i = 0; i < 100; i++) {
+      await t.pump(const Duration(milliseconds: 16));
+      expect(opacityOver(tail), opacityOver(row));
+      seen.add(opacityOver(tail));
+    }
+    expect(seen.length, greaterThan(4), reason: 'it is not cut at once');
+    expect(opacityOver(tail), 0);
+    page(t).jumpTo(0);
+    await t.pumpAndSettle();
+    expect(opacityOver(tail), 1);
+  });
+
+  testWidgets('a screen reader: a button that is not seen is left out only if '
+      'the panel has another one', (t) async {
+    final semantics = t.ensureSemantics();
+    const question = 'What does the highlighted word mean?';
+    List<SemanticsNode> buttons() => [
+      for (final node in t.semantics.simulatedAccessibilityTraversal())
+        if (node.label == 'Play: mirelo') node,
+    ];
+    void expectButtons(int count) {
+      expect(buttons(), hasLength(count));
+      for (final node in buttons()) {
+        expect(node.getSemanticsData().hasAction(SemanticsAction.tap), isTrue);
+      }
+    }
+
+    // Before the answer there is no other button.
+    await open(t, storeOf(twoLines), width: 320, height: 568);
+    page(t).jumpTo(page(t).maxScrollExtent);
+    await t.pumpAndSettle();
+    expect(cueOpacity(t, question), 0);
+    expectButtons(1);
+    await t.pumpWidget(const SizedBox());
+
+    // On a usual phone the row is still partly on the page after the answer.
+    await open(t, storeOf(twoLines));
+    await t.tap(text('I don’t know'));
+    await t.pumpAndSettle();
+    expect(cueOpacity(t, question), 0);
+    expect(isSayInPanel(t), isTrue);
+    expectButtons(1);
+    expect(
+      readingOrder(t).join(),
+      allOf(contains(question), contains('highlighted: mirelo')),
+    );
+    page(t).jumpTo(0);
+    await t.pumpAndSettle();
+    // Both are seen.
+    expect(cueOpacity(t, question), 1);
+    expectButtons(2);
+    await t.pumpWidget(const SizedBox());
+
+    // One column: only there the question fades.
+    final longTerms = [
+      twoLines.first,
+      for (final word in twoLines.skip(1))
+        ItemInput(
+          '${word.term} sirope dolanu vire kasomi tule',
+          translations: word.translations,
+        ),
+    ];
+    // "Recall" has its only button in the panel, "Listen" in the question.
+    for (final (direction, words, question, width, height) in [
+      (Direction.recall, longTerms, 'How do you say this?', 320.0, 568.0),
+      (Direction.listen, twoLines, 'What does this word mean?', 375.0, 740.0),
+    ]) {
+      final voice = await open(
+        t,
+        storeOf(words, direction: direction),
+        width: width,
+        height: height,
+      );
+      if (direction == Direction.listen) await voice.finished('spoken');
+      await t.pumpAndSettle();
+      await t.tap(text('I don’t know'));
+      await t.pumpAndSettle();
+      if (direction == Direction.recall) await voice.finished('spoken');
+      page(t).jumpTo(page(t).maxScrollExtent);
+      await t.pumpAndSettle();
+      expect(cueOpacity(t, question), 0, reason: question);
+      expectButtons(1);
+      await t.pumpWidget(const SizedBox());
+    }
+    semantics.dispose();
   });
 
   testWidgets('short: nothing moves and there is one button', (t) async {
