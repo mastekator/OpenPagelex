@@ -8,6 +8,7 @@ import 'package:sqlite3/sqlite3.dart';
 import '../study/answer_check.dart';
 import '../study/options.dart';
 import '../study/schedule.dart';
+import '../study/sentence_question.dart';
 import 'disk_full.dart';
 import 'models.dart';
 import 'schema.dart';
@@ -629,6 +630,54 @@ class Store extends ChangeNotifier {
       direction: card.direction,
       language: card.language,
       random: random,
+    );
+  }
+
+  /// The sentence to ask [card] in, with all places of the word there. Null for a question
+  /// without a sentence. Only for a review: an exercise never has one.
+  ///
+  /// `translation` is null if its language is no longer a hint language.
+  ({
+    String body,
+    List<TextSpot> places,
+    String? translation,
+    String translationLanguage,
+  })?
+  sentenceFor(StudyCard card) {
+    final id = card.item.id;
+    final marked = _db.select(
+      'SELECT sentence.body, sentence.translation, translation_lang '
+      'FROM sentence_word JOIN sentence USING (text_id, position) '
+      'JOIN lesson_text ON lesson_text.id = text_id '
+      'WHERE item_id = ? ORDER BY created_at, position',
+      [id],
+    );
+    if (marked.isEmpty) return null;
+    final lesson = _db.select(
+      'SELECT id, term FROM item '
+      'WHERE lesson_id = (SELECT lesson_id FROM item WHERE id = ?)',
+      [id],
+    );
+    final languages = hintLanguages;
+    final picked = pickSentence(
+      [for (final row in marked) row['body'] as String],
+      terms: [for (final row in lesson) row['term'] as String],
+      word: lesson.indexWhere((row) => row['id'] == id),
+      direction: card.direction,
+      progress: card.progress,
+      languages: languages.length,
+      today: dayNumber(_now()),
+    );
+    if (picked == null) return null;
+    final row = marked[picked.index];
+    final language = row['translation_lang'] as String;
+    return (
+      body: row['body'] as String,
+      places: picked.places,
+      translation: languages.contains(language)
+          ? row['translation'] as String
+          : null,
+      translationLanguage: language,
     );
   }
 

@@ -1,0 +1,122 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:openpagelex/data/models.dart';
+import 'package:openpagelex/study/sentence_question.dart';
+
+// All words are made up.
+void main() {
+  const today = 100;
+
+  /// The number of the sentence, or null for a question without one.
+  int? pick(
+    List<String> sentences, {
+    int streak = 0,
+    int languages = 2,
+    Direction direction = Direction.recognize,
+    bool lapsed = false,
+    int? lastOn,
+    List<String> terms = const ['aba'],
+  }) => pickSentence(
+    sentences,
+    terms: terms,
+    word: 0,
+    direction: direction,
+    progress: Progress(streak: streak, lapsed: lapsed, lastOn: lastOn),
+    languages: languages,
+    today: today,
+  )?.index;
+
+  List<int?> picks(Direction direction, {int count = 3, int languages = 2}) => [
+    for (var streak = 0; streak < 8 * count * languages; streak++)
+      pick(
+        List.filled(count, 'Aba.'),
+        streak: streak,
+        languages: languages,
+        direction: direction,
+      ),
+  ];
+
+  test('three sentences by right answers in a row', () {
+    expect(picks(Direction.recognize).take(8), [
+      0, 1, null, null, 2, 0, null, null, //
+    ]);
+    expect(picks(Direction.recall).take(8), [
+      1, null, 2, null, 0, null, 1, null, //
+    ]);
+  });
+
+  test('a sentence comes back only after all others', () {
+    for (var languages = 1; languages <= 4; languages++) {
+      for (var count = 1; count <= 6; count++) {
+        final starts = <int?>{};
+        for (final direction in [Direction.recognize, Direction.recall]) {
+          final asked = picks(
+            direction,
+            count: count,
+            languages: languages,
+          ).nonNulls.toList();
+          starts.add(asked.first);
+          for (var i = 0; i + count <= asked.length; i++) {
+            expect(
+              asked.skip(i).take(count).toSet(),
+              hasLength(count),
+              reason: '$direction, $languages languages, $count sentences',
+            );
+          }
+        }
+        expect(starts, hasLength(count == 1 ? 1 : 2));
+      }
+    }
+  });
+
+  test('no sentence on the day of a mistake', () {
+    expect(pick(['Aba.'], lapsed: true, lastOn: today), isNull);
+    expect(pick(['Aba.'], lapsed: true, lastOn: today - 1), 0);
+    expect(pick(['Aba.'], lastOn: today), 0);
+  });
+
+  test('no sentence for a heard word', () {
+    for (var streak = 0; streak < 8; streak++) {
+      expect(
+        pick(['Aba.'], streak: streak, direction: Direction.listen),
+        isNull,
+      );
+    }
+  });
+
+  test('no sentence if none is suitable', () {
+    expect(pick([]), isNull);
+    expect(pick(['Ebe.', 'Abanor.']), isNull);
+    // Those that are not suitable do not count.
+    expect(pick(['Ebe.', 'Aba.', 'Ebe.', 'Aba nor.'], streak: 1), 3);
+  });
+
+  test('the longest sentence', () {
+    String filled(String char, int count) => 'aba ${char * count}';
+    expect(pick([filled('o', 86)]), 0);
+    expect(pick([filled('o', 87)]), isNull);
+    // One visible character of several code units.
+    expect(pick([filled('e\u0301', 86)]), 0);
+    // Not wide.
+    expect(pick([filled('…', 86)]), 0);
+    for (final char in ['水', 'か', 'カ', 'ー', '한', '。', '「', '！']) {
+      expect(pick([filled(char, 43)]), 0, reason: char);
+      expect(pick([filled(char, 44)]), isNull, reason: char);
+    }
+    expect(pick(['水' * 45], terms: ['水']), 0);
+    expect(pick(['水' * 46], terms: ['水']), isNull);
+  });
+
+  test('all places of the word, but not inside a longer expression', () {
+    final picked = pickSentence(
+      ['Aba nor, aba «ABA».'],
+      terms: ['aba', 'aba nor'],
+      word: 0,
+      direction: Direction.recognize,
+      progress: const Progress(),
+      languages: 1,
+      today: today,
+    )!;
+    expect(picked.places, [(start: 9, length: 3), (start: 14, length: 3)]);
+    expect(pick(['Aba nor.'], terms: ['aba', 'aba nor']), isNull);
+  });
+}
