@@ -1,23 +1,21 @@
 import 'dart:math';
 
 import 'package:flutter/cupertino.dart';
-import 'package:flutter/gestures.dart';
 
-import '../app_scope.dart';
-import '../ink/ink_motion.dart';
 import '../ink/ink_skin.dart';
 import '../l10n/app_localizations.dart';
 import '../theme/theme.dart';
 import 'app_icon.dart';
 import 'measure_text.dart';
 import 'pressable.dart';
+import 'soft_edge.dart';
 import 'wait_ring.dart';
 
 enum AppButtonKind { primary, secondary, quiet, danger }
 
-/// Full-width button. Without [onTap] it is disabled. The edge of the main button
-/// of the study screens gives way under the finger.
-class AppButton extends StatefulWidget {
+/// Full-width button. Without [onTap] it is disabled. The edge of a raised one gives way under the
+/// finger.
+class AppButton extends StatelessWidget {
   const AppButton(
     this.label, {
     super.key,
@@ -48,88 +46,9 @@ class AppButton extends StatefulWidget {
   final VoidCallback? onTap;
 
   @override
-  State<AppButton> createState() => _AppButtonState();
-}
-
-class _AppButtonState extends State<AppButton>
-    with SingleTickerProviderStateMixin {
-  late final _clock = InkClock(this, _advance);
-  bool _still = false;
-
-  /// Null at rest.
-  InkSkin? _skin;
-
-  /// The finger that holds the button and where it came down.
-  PointerDownEvent? _finger;
-
-  bool get _isSoft =>
-      widget.kind == AppButtonKind.primary &&
-      !widget.work &&
-      widget.busy != true &&
-      widget.onTap != null &&
-      !_still;
-
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    _still = AppScope.of(context).reduceMotion;
-    if (!_isSoft) _calm();
-  }
-
-  @override
-  void didUpdateWidget(AppButton old) {
-    super.didUpdateWidget(old);
-    if (!_isSoft) _calm();
-  }
-
-  @override
-  void dispose() {
-    // The finger may still be down, and its events go on coming here.
-    _calm();
-    _clock.dispose();
-    super.dispose();
-  }
-
-  void _calm() {
-    _clock.stop();
-    _finger = null;
-    _skin = null;
-  }
-
-  bool _advance(Duration passed) {
-    final skin = _skin!..advance(passed);
-    if (!skin.busy && _finger == null) _skin = null;
-    return skin.busy;
-  }
-
-  void _onDown(PointerDownEvent event) {
-    if (!_isSoft || _finger != null) return;
-    _finger = event;
-    (_skin ??= InkSkin(context.size!)).press(event.localPosition);
-    _clock.start();
-  }
-
-  /// Lets go exactly when the tap is canceled: the finger went away or scrolls.
-  void _onMove(PointerMoveEvent event) {
-    if (event.pointer != _finger?.pointer) return;
-    final scrolls = Scrollable.maybeOf(context)?.position.isScrollingNotifier;
-    if ((event.position - _finger!.position).distance > kTouchSlop ||
-        (scrolls?.value ?? false)) {
-      _onUp(event);
-    }
-  }
-
-  void _onUp(PointerEvent event) {
-    if (event.pointer != _finger?.pointer) return;
-    _finger = null;
-    _skin!.release();
-    _clock.start();
-  }
-
-  @override
   Widget build(BuildContext context) {
-    final AppButton(:label, :kind, :icon, :work, :busy, :colors) = widget;
-    final onTap = busy ?? false ? null : widget.onTap;
+    final AppButton(:icon, :busy) = this;
+    final onTap = busy ?? false ? null : this.onTap;
     final c = AppTheme.of(context);
     final raised =
         kind == AppButtonKind.primary || kind == AppButtonKind.secondary;
@@ -177,73 +96,68 @@ class _AppButtonState extends State<AppButton>
         ],
       ),
     );
+    final flat = BoxDecoration(
+      color: onTap == null ? c.off : c.surf,
+      borderRadius: Radii.blobby,
+      border: onTap == null ? null : Border.all(color: c.line, width: 1.5),
+    );
+    final isFlat = work && kind == AppButtonKind.secondary;
+    final shape = isFlat
+        ? SoftPlate.shapeOf(flat)
+        : _RaisedPainter.shapeOf(c, kind, work: work);
     final button = Pressable(
       onTap: onTap,
-      sinks: !_isSoft,
+      sinks: !raised || !SoftEdge.isAllowed(context),
       child: !raised
           ? content
           : onTap == null
-          ? DecoratedBox(
-              decoration: BoxDecoration(
-                color: c.off,
-                borderRadius: Radii.blobby,
-              ),
-              child: content,
-            )
-          : work && kind == AppButtonKind.secondary
-          ? DecoratedBox(
-              decoration: BoxDecoration(
-                color: c.surf,
-                borderRadius: Radii.blobby,
-                border: Border.all(color: c.line, width: 1.5),
-              ),
-              child: content,
-            )
-          : Listener(
-              behavior: HitTestBehavior.opaque,
-              onPointerDown: _onDown,
-              onPointerMove: _onMove,
-              onPointerUp: _onUp,
-              onPointerCancel: _onUp,
-              child: RepaintBoundary(
-                child: ListenableBuilder(
-                  listenable: _clock,
-                  child: content,
-                  builder: (context, content) {
-                    final depth = _skin?.depth ?? 0;
-                    final shadow = c.shadowButton;
-                    return Transform.translate(
-                      offset: Offset(0, 2 * depth),
-                      child: DecoratedBox(
-                        decoration: BoxDecoration(
-                          borderRadius: Radii.blobby,
-                          boxShadow: work || colors != null
-                              ? null
-                              : [
-                                  shadow.copyWith(
-                                    color: shadow.color.withValues(
-                                      alpha:
-                                          shadow.color.a *
-                                          (1 - depth.clamp(0, 1)),
-                                    ),
-                                  ),
-                                ],
-                        ),
-                        child: CustomPaint(
-                          painter: _RaisedPainter(
-                            c,
-                            primary: kind == AppButtonKind.primary,
-                            work: work,
-                            colors: colors,
-                            skin: _skin,
-                          ),
-                          child: content,
-                        ),
+          ? DecoratedBox(decoration: flat, child: content)
+          : SoftEdge(
+              // Another button in the same place gets nothing from this one.
+              key: ValueKey(kind),
+              shape: shape,
+              builder: (context, edge) => isFlat
+                  ? SoftPlate(edge, decoration: flat, child: content)
+                  : RepaintBoundary(
+                      child: ListenableBuilder(
+                        listenable: edge.repaint,
+                        child: content,
+                        builder: (context, content) {
+                          final depth = edge.depth;
+                          final shadow = c.shadowButton;
+                          return Transform.translate(
+                            offset: Offset(0, 2 * depth),
+                            child: DecoratedBox(
+                              decoration: BoxDecoration(
+                                borderRadius: Radii.blobby,
+                                boxShadow: work || colors != null
+                                    ? null
+                                    : [
+                                        shadow.copyWith(
+                                          color: shadow.color.withValues(
+                                            alpha:
+                                                shadow.color.a *
+                                                (1 - depth.clamp(0, 1)),
+                                          ),
+                                        ),
+                                      ],
+                              ),
+                              child: CustomPaint(
+                                painter: _RaisedPainter(
+                                  c,
+                                  primary: kind == AppButtonKind.primary,
+                                  work: work,
+                                  colors: colors,
+                                  shape: shape,
+                                  edge: edge,
+                                ),
+                                child: content,
+                              ),
+                            ),
+                          );
+                        },
                       ),
-                    );
-                  },
-                ),
-              ),
+                    ),
             ),
     );
     return DisplayTextScale(child: button);
@@ -313,19 +227,33 @@ class _RaisedPainter extends CustomPainter {
     required this.primary,
     required this.work,
     required this.colors,
-    required this.skin,
-  });
+    required this.shape,
+    required this.edge,
+  }) : isMoving = edge.isMoving;
 
   final AppColors c;
   final bool primary, work;
   final ({Color face, Color text})? colors;
+  final SkinShape shape;
+  final SoftEdgeState edge;
+  final bool isMoving;
 
-  /// Not null while the edge is moving.
-  final InkSkin? skin;
+  /// In the dark theme a white button has an outline.
+  static SkinShape shapeOf(
+    AppColors c,
+    AppButtonKind kind, {
+    required bool work,
+  }) => (
+    radius: Radii.blobby,
+    border: EdgeInsets.all(
+      kind == AppButtonKind.secondary && c.edge.a > 0 ? 2 : 0,
+    ),
+    lip: work ? 4 : 5,
+  );
 
   @override
   void paint(Canvas canvas, Size size) {
-    final shape = Radii.blobby.toRRect(Offset.zero & size);
+    final outer = Radii.blobby.toRRect(Offset.zero & size);
     final face = Paint();
     final lip = Paint();
     if (colors case (face: final top, :final text)?) {
@@ -338,18 +266,20 @@ class _RaisedPainter extends CustomPainter {
         end: Alignment.bottomCenter,
         colors: [c.pri, Color.lerp(c.pri, c.lip, .2)!],
         stops: const [.62, 1],
-      ).createShader(shape.outerRect);
+      ).createShader(outer.outerRect);
     } else {
       face.color = c.surf;
       lip.color = c.track;
     }
     final hasRim = primary && !work && colors == null;
     final rim = Paint()..color = c.rim;
-    if (skin case final skin?) {
-      skin.fit(size);
+    final border = shape.border.top;
+    final outline = Paint()..color = c.edge;
+    if (edge.skinFor(size) case final skin?) {
       final top = skin.face;
+      if (border > 0) canvas.drawPath(skin.body, outline);
       canvas
-        ..drawPath(skin.body, lip)
+        ..drawPath(skin.bodyInBorder, lip)
         ..drawPath(top, face);
       if (hasRim) {
         final edge = Path()
@@ -362,25 +292,25 @@ class _RaisedPainter extends CustomPainter {
     }
     canvas
       ..save()
-      ..clipRRect(shape)
-      ..drawRRect(shape, lip)
-      ..drawRRect(shape.shift(Offset(0, work ? -4 : -InkSkin.lip)), face);
+      ..clipRRect(outer)
+      ..drawRRect(outer, lip)
+      ..drawRRect(outer.shift(Offset(0, -shape.lip)), face);
     if (hasRim) {
       canvas.drawDRRect(
-        shape.inflate(8),
-        shape.shift(const Offset(0, InkSkin.rim)),
+        outer.inflate(8),
+        outer.shift(const Offset(0, InkSkin.rim)),
         rim,
       );
-    } else if (!primary && colors == null && c.edge.a > 0) {
-      canvas.drawDRRect(shape, shape.deflate(2), Paint()..color = c.edge);
+    } else if (border > 0) {
+      canvas.drawDRRect(outer, outer.deflate(border), outline);
     }
     canvas.restore();
   }
 
   @override
   bool shouldRepaint(_RaisedPainter old) =>
-      skin != null ||
-      skin != old.skin ||
+      isMoving ||
+      old.isMoving ||
       c != old.c ||
       primary != old.primary ||
       work != old.work ||
