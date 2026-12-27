@@ -1,0 +1,63 @@
+# Contributing
+
+Bug reports, ideas and pull requests are welcome. By taking part you agree to the
+[code of conduct](CODE_OF_CONDUCT.md).
+
+## No textbook content
+
+**Never add photos, scans, PDFs, texts or word lists from a textbook**: not in code, tests, issues,
+pull requests or screenshots. They belong to their authors and publishers. Use made-up words and
+sentences instead.
+
+CI rejects images and PDFs outside the app icon folders and `assets/brand/`.
+
+## Before you start
+
+- For a small fix, open a pull request right away.
+- For a bigger change, open an issue first, so that we can agree on it before you spend time. The
+  [roadmap](ROADMAP.md) shows what is planned.
+- Report a vulnerability [privately](SECURITY.md), not in an issue.
+
+## Build the app
+
+You need [Flutter](https://docs.flutter.dev/get-started/install) 3.47.9, plus Xcode for iPhone or the
+Android SDK for Android.
+
+```sh
+flutter pub get
+flutter run
+```
+
+This is for a simulator or an emulator.
+
+To install the app on your own phone, follow the guide for [iPhone](docs/install-ios.md) or
+[Android](docs/install-android.md). Read the part about your data first: some commands delete it.
+
+## Run the checks
+
+CI runs the same three, and builds the app:
+
+```sh
+dart format --output=none --set-exit-if-changed .
+flutter analyze
+flutter test
+```
+
+You do not need an AI key: the tests use a fake client.
+
+## Pull requests
+
+- Write code, comments, commits and pull requests in English.
+- Keep one change in one pull request, and make it as small as it can be.
+- Explain what changed and how to check it. The template has a checklist.
+- `Closes OPL-` in the template and `OPL-` numbers in titles are for the maintainers' own tracker.
+  You do not need them: delete that line.
+- Test logic that is not trivial.
+- Take colors, sizes and text styles from `lib/theme/theme.dart`.
+- Languages are data in `assets/languages.json`. Do not write a language into the code.
+- Texts of the interface are in `lib/l10n`, in English and Russian. Both files need the same keys.
+- Never commit AI keys, signing keys or your own signing values.
+
+## License
+
+The project is under [AGPL-3.0](LICENSE). Your contribution is accepted under the same license.
