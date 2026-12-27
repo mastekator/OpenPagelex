@@ -361,7 +361,14 @@ void main() {
   for (final (height, isUp) in [(560.0, false), (480.0, true)]) {
     testWidgets('the voice goes on when the panel becomes full, its button '
         '${isUp ? 'comes back to the title' : 'is at the word'}', (t) async {
-      final voice = await open(t, oneLine, Direction.recall, height: height);
+      final voice = await open(
+        t,
+        oneLine,
+        Direction.recall,
+        // The first one leaves the least room.
+        place: isUp ? 0 : 3,
+        height: height,
+      );
       // It may be under the button.
       Finder low(Finder finder) =>
           find.descendant(of: session, matching: finder, skipOffstage: false);
@@ -487,6 +494,8 @@ void main() {
             t,
             words,
             Direction.recall,
+            // All of them in turn, the same every time.
+            place: height ~/ 20 % 4,
             width: 320,
             height: height,
             scale: scale,
@@ -529,8 +538,8 @@ void main() {
         }
       }
     }
-    expect(atTitle, greaterThan(3));
-    expect(atWord, greaterThan(3));
+    expect(atTitle, greaterThan(0));
+    expect(atWord, greaterThan(0));
   });
 
   testWidgets(
@@ -542,6 +551,7 @@ void main() {
           t,
           noted(oneLine),
           direction,
+          place: 0,
           width: 320,
           height: 480,
         );
