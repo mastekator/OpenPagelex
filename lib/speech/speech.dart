@@ -147,6 +147,13 @@ class Speech extends ChangeNotifier {
   /// Those of [recordAgain], also by the path.
   final _again = <String, Future<SpeechResult?>>{};
 
+  /// These are about the key or the model, not about the network or the phone.
+  static const _refusals = {
+    SpeechResult.limit,
+    SpeechResult.wrongKey,
+    SpeechResult.unfitModel,
+  };
+
   /// The limit is used up, the key is wrong or the model does not fit. The key is here so that a
   /// new one works at once. A new model leaves only a wrong key here.
   ({String key, CloudFailure failure})? _refusal;
@@ -179,6 +186,7 @@ class Speech extends ChangeNotifier {
     _cloudKey = key;
     _cloudFailure = null;
     _endLimitWait();
+    if (_refusals.contains(_download?.stoppedBy)) closeDownload();
   });
 
   /// Recordings stay: a new model reads only the words that have none.
@@ -188,6 +196,10 @@ class Speech extends ChangeNotifier {
     if (_cloudFailure?.reason != SpeechResult.wrongKey) _cloudFailure = null;
     if (_refusal?.failure.reason != SpeechResult.wrongKey) _refusal = null;
     _endLimitWait();
+    final stoppedBy = _download?.stoppedBy;
+    if (stoppedBy != SpeechResult.wrongKey && _refusals.contains(stoppedBy)) {
+      closeDownload();
+    }
   });
 
   /// The limit was of the old key or model.
@@ -618,11 +630,7 @@ class Speech extends ChangeNotifier {
               error.failure == AiFailure.timedOut);
     }
 
-    final isRefused = const {
-      SpeechResult.limit,
-      SpeechResult.wrongKey,
-      SpeechResult.unfitModel,
-    }.contains(reason);
+    final isRefused = _refusals.contains(reason);
     // The provider has done its part even if there is no space.
     final failure = reason == null || reason == SpeechResult.noSpace
         ? null

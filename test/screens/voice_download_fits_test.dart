@@ -92,7 +92,7 @@ void main() {
             );
             store.setSetting(Setting.voiceModel, longWord);
             answer = 200;
-            await agree('Continue', 'Продолжить');
+            await agree('Download audio', 'Скачать озвучку');
             await expectTitle('Audio downloaded', 'Озвучка скачана');
             await t.pump(const Duration(minutes: 2));
           });
