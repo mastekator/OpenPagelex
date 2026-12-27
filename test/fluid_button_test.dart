@@ -1,16 +1,21 @@
 import 'package:flutter/cupertino.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:openpagelex/theme/theme.dart';
 import 'package:openpagelex/widgets/app_button.dart';
+import 'package:openpagelex/widgets/dialogs.dart';
 import 'package:openpagelex/widgets/pressable.dart';
+import 'package:openpagelex/widgets/soft_edge.dart';
 
 import 'helpers.dart';
 
 const frame = Duration(milliseconds: 16);
 
+final _button = find.byType(AppButton).first;
+
 /// How far the label has gone down with the button.
 double sunk(WidgetTester t) =>
-    t.getTopLeft(find.byType(Text).first).dy -
-    t.getTopLeft(find.byType(AppButton).first).dy;
+    t.getTopLeft(find.descendant(of: _button, matching: find.byType(Text))).dy -
+    t.getTopLeft(_button).dy;
 
 Future<void> frames(WidgetTester t, int count) async {
   for (var i = 0; i < count; i++) {
@@ -53,31 +58,44 @@ void main() {
 
   Offset center(WidgetTester t) => t.getCenter(find.byType(AppButton).first);
 
-  testWidgets('sinks with a spring, acts at once and comes to rest', (t) async {
-    await show(t, button());
-    final rest = sunk(t);
-    final size = t.getSize(find.byType(AppButton));
-    final finger = await t.startGesture(center(t));
-    await t.pump();
-    expect(sunk(t), rest);
-    await frames(t, 3);
-    expect(sunk(t), inExclusiveRange(rest, rest + 2));
-    await frames(t, 60);
-    expect(sunk(t), moreOrLessEquals(rest + 2, epsilon: .05));
-    expect(t.getSize(find.byType(AppButton)), size);
-    // Held and calm: no more frames.
-    expect(t.binding.hasScheduledFrame, isFalse);
-    expect(taps, 0);
+  for (final (name, content) in [
+    ('of a study screen', button()),
+    ('of a work screen', button(work: true)),
+    ('that is second', button(kind: AppButtonKind.secondary)),
+    (
+      'that is second at work',
+      button(kind: AppButtonKind.secondary, work: true),
+    ),
+  ]) {
+    testWidgets(
+      'a button $name sinks with a spring, acts at once and comes to rest',
+      (t) async {
+        await show(t, content);
+        final rest = sunk(t);
+        final size = t.getSize(find.byType(AppButton));
+        final finger = await t.startGesture(center(t));
+        await t.pump();
+        expect(sunk(t), rest);
+        await frames(t, 3);
+        expect(sunk(t), inExclusiveRange(rest, rest + 2));
+        await frames(t, 60);
+        expect(sunk(t), moreOrLessEquals(rest + 2, epsilon: .05));
+        expect(t.getSize(find.byType(AppButton)), size);
+        // Held and calm: no more frames.
+        expect(t.binding.hasScheduledFrame, isFalse);
+        expect(taps, 0);
 
-    await finger.up();
-    expect(taps, 1);
-    await frames(t, 2);
-    expect(sunk(t), greaterThan(rest));
-    await frames(t, 120);
-    expect(sunk(t), rest);
-    expect(t.binding.hasScheduledFrame, isFalse);
-    expect(taps, 1);
-  });
+        await finger.up();
+        expect(taps, 1);
+        await frames(t, 2);
+        expect(sunk(t), greaterThan(rest));
+        await frames(t, 120);
+        expect(sunk(t), rest);
+        expect(t.binding.hasScheduledFrame, isFalse);
+        expect(taps, 1);
+      },
+    );
+  }
 
   testWidgets('a quick tap inside a list moves the edge too', (t) async {
     await show(t, ListView(children: [button()]));
@@ -181,21 +199,86 @@ void main() {
     });
   }
 
-  testWidgets('other buttons keep the usual press', (t) async {
-    for (final other in [
-      button(work: true),
-      button(kind: AppButtonKind.secondary),
-      button(kind: AppButtonKind.quiet),
-    ]) {
-      await show(t, other);
-      final rest = sunk(t);
-      final finger = await t.startGesture(center(t));
-      await t.pump(const Duration(milliseconds: 120));
-      expect(sunk(t), rest + 2);
-      expect(t.binding.hasScheduledFrame, isFalse);
-      await finger.up();
-      await t.pumpAndSettle();
+  /// Sinks at once and asks for no frames.
+  Future<void> expectUsual(WidgetTester t) async {
+    final rest = sunk(t);
+    final finger = await t.startGesture(center(t));
+    await t.pump(const Duration(milliseconds: 120));
+    expect(sunk(t), rest + 2);
+    expect(t.binding.hasScheduledFrame, isFalse);
+    await finger.up();
+    await t.pumpAndSettle();
+  }
+
+  testWidgets('buttons without a plate keep the usual press', (t) async {
+    for (final kind in [AppButtonKind.quiet, AppButtonKind.danger]) {
+      await show(t, button(kind: kind));
+      await expectUsual(t);
     }
+  });
+
+  testWidgets('so does every button of a question in a window', (t) async {
+    for (final kind in AppButtonKind.values) {
+      await show(t, const SizedBox());
+      showAppAlert<void>(
+        t.element(find.byType(SizedBox).last),
+        title: 'Really?',
+        buttons: (_) => [button(kind: kind, work: true)],
+      ).ignore();
+      await t.pumpAndSettle();
+      await expectUsual(t);
+      expect(taps, 1);
+      taps = 0;
+      await t.pumpWidget(const SizedBox());
+    }
+  });
+
+  testWidgets('a button that starts to wait comes to rest by itself and takes '
+      'no new touch', (t) async {
+    late StateSetter update;
+    var isWaiting = false;
+    const plate = BoxDecoration(
+      color: Color(0xFF000000),
+      borderRadius: Radii.blobbyCard,
+    );
+    await show(
+      t,
+      Center(
+        child: StatefulBuilder(
+          builder: (context, setState) {
+            update = setState;
+            return SoftEdge(
+              shape: SoftPlate.shapeOf(plate),
+              isEnabled: !isWaiting,
+              builder: (context, edge) => SoftPlate(
+                edge,
+                decoration: plate,
+                child: const SizedBox(width: 300, height: 74),
+              ),
+            );
+          },
+        ),
+      ),
+    );
+    final edge = t.state<SoftEdgeState>(find.byType(SoftEdge));
+    final place = t.getCenter(find.byType(SoftEdge));
+    final finger = await t.startGesture(place);
+    await frames(t, 20);
+    final depth = edge.depth;
+    expect(depth, greaterThan(.9));
+    update(() => isWaiting = true);
+    await t.pump(Duration.zero);
+    expect(edge.depth, depth);
+    await frames(t, 2);
+    expect(edge.depth, inExclusiveRange(.2, depth));
+    await frames(t, 100);
+    expect(edge.isMoving, isFalse);
+    expect(t.binding.hasScheduledFrame, isFalse);
+    await finger.up();
+    final other = await t.startGesture(place);
+    await t.pump(frame);
+    expect(edge.isMoving, isFalse);
+    await other.up();
   });
 
   testWidgets('the label, the tap area and long texts stay as they are', (

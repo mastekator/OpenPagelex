@@ -31,6 +31,8 @@ import 'package:openpagelex/widgets/glass.dart';
 import 'package:openpagelex/widgets/ink_bars.dart';
 import 'package:openpagelex/widgets/running_drop.dart';
 import 'package:openpagelex/widgets/segments.dart';
+import 'package:openpagelex/widgets/soft_edge.dart';
+import 'package:openpagelex/widgets/typed_answer.dart';
 import 'package:openpagelex/widgets/wait_ring.dart';
 import 'package:sqlite3/sqlite3.dart' show sqlite3;
 
@@ -155,7 +157,7 @@ class _Gallery extends StatelessWidget {
 }
 
 /// The waiting bar, the waiting rings, the progress of a download and of a session, the drops of the
-/// tabs, of the menu and of a switch. They go on by themselves.
+/// tabs, of the menu and of a switch, the color of two answers. They go on by themselves.
 class _Bars extends StatefulWidget {
   const _Bars();
 
@@ -184,6 +186,35 @@ class _BarsState extends State<_Bars> {
     super.dispose();
   }
 
+  /// An option that is answered every other time.
+  Widget _answer(
+    BuildContext context,
+    BorderRadius radius, {
+    required bool isRight,
+  }) {
+    final c = AppTheme.of(context);
+    final isAnswered = _done.isOdd;
+    final plate = answerDecoration(
+      color: !isAnswered
+          ? c.surf
+          : isRight
+          ? c.good
+          : c.bad,
+      border: isAnswered ? c.onGood : c.line,
+      radius: radius,
+    );
+    return SoftEdge(
+      shape: SoftPlate.shapeOf(plate),
+      isColored: isAnswered,
+      builder: (context, edge) => SoftPlate(
+        edge,
+        decoration: plate,
+        under: c.surf,
+        child: const SizedBox(height: Sizes.option),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) => Column(
     spacing: Space.s24,
@@ -210,6 +241,13 @@ class _BarsState extends State<_Bars> {
         const ['Words · 12', 'Texts · 3'],
         selected: _done % 2,
         onSelect: (_) {},
+      ),
+      Row(
+        spacing: Space.s12,
+        children: [
+          for (final (i, radius) in Radii.options.indexed)
+            Expanded(child: _answer(context, radius, isRight: i == 0)),
+        ],
       ),
       // The drop of the menu runs over blurred glass.
       SizedBox(

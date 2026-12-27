@@ -6,6 +6,7 @@ import '../app_scope.dart';
 import '../l10n/app_localizations.dart';
 import '../theme/theme.dart';
 import 'app_button.dart';
+import 'soft_edge.dart';
 
 /// Question or notice in the middle of the screen. Closes only with its buttons or the
 /// system "back"; a button passes the answer to [Navigator.pop].
@@ -61,7 +62,12 @@ Future<T?> showAppAlert<T>(
                     ),
                   ],
                   const SizedBox(height: Space.s8),
-                  ...buttons(context),
+                  FirmEdges(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: buttons(context),
+                    ),
+                  ),
                 ],
               ),
             ),

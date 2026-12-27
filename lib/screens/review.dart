@@ -30,6 +30,7 @@ import '../widgets/nav_bar.dart';
 import '../widgets/pressable.dart';
 import '../widgets/note.dart';
 import '../widgets/sentence_card.dart';
+import '../widgets/soft_edge.dart';
 import '../widgets/speak_button.dart';
 import '../widgets/try_save.dart';
 import '../widgets/typed_answer.dart';
@@ -131,6 +132,9 @@ class _ReviewScreenState extends State<ReviewScreen>
   // The card on the screen. It stays while the screen is closing after the last one.
   late StudyCard _card;
   late List<Item> _options;
+
+  /// Of this question: the same card may come again, and its options start anew.
+  late Key _asked;
 
   /// Null for a question without a sentence. An exercise never has one.
   AskedSentence? _sentence;
@@ -239,6 +243,7 @@ class _ReviewScreenState extends State<ReviewScreen>
     _sentence = widget.exercise == null
         ? AppScope.of(context).store.sentenceFor(_card)
         : null;
+    _asked = UniqueKey();
     _number = _total - _queue!.length + 1;
     _result = null;
     _picked = null;
@@ -770,6 +775,7 @@ class _ReviewScreenState extends State<ReviewScreen>
                 duration: Motion.options,
                 child: _Options(
                   _options,
+                  key: _asked,
                   card: _card,
                   result: result,
                   picked: _picked,
@@ -1390,73 +1396,87 @@ class _PlayButton extends StatelessWidget {
     final l10n = AppLocalizations.of(context);
     final c = AppTheme.of(context);
     final icon = AppIcon('say', color: c.onLink);
+    final plate = BoxDecoration(color: c.link, borderRadius: Radii.blobbyCard);
     return Stack(
       fit: StackFit.passthrough,
       children: [
         Pressable(
           label: isWaiting ? l10n.loadingVoice : l10n.playAgain,
           onTap: onTap,
+          sinks: isWaiting || !SoftEdge.isAllowed(context),
           child: ExcludeSemantics(
-            child: Container(
-              constraints: BoxConstraints(minHeight: height),
-              padding: const EdgeInsets.all(Space.s8),
-              alignment: Alignment.center,
-              decoration: BoxDecoration(
-                color: c.link,
-                borderRadius: Radii.blobbyCard,
-              ),
-              // Both take their place at once, so that nothing jumps when the waiting starts.
-              child: IndexedStack(
-                index: isWaiting ? 1 : 0,
-                alignment: Alignment.center,
-                children: [
-                  icon,
-                  LayoutBuilder(
-                    builder: (context, constraints) {
-                      final style = AppText.card.copyWith(color: c.onLink);
-                      final word =
-                          measureText(context, l10n.loadingVoice, style).word +
-                          1;
-                      final room = constraints.maxWidth;
-                      final isStacked =
-                          word > room - Sizes.ringLarge - Space.s8;
-                      final size = style.fontSize!;
-                      final scaler = MediaQuery.textScalerOf(context);
-                      return Flex(
-                        direction: isStacked ? Axis.vertical : Axis.horizontal,
-                        mainAxisSize: MainAxisSize.min,
-                        spacing: Space.s8,
-                        children: [
-                          SizedBox.square(
-                            dimension: Sizes.ringLarge,
-                            child: isWaiting
-                                ? WaitRing(
-                                    size: Sizes.ringLarge,
-                                    color: c.onLink,
-                                    child: icon,
-                                  )
-                                : null,
-                          ),
-                          Flexible(
-                            flex: isStacked ? 0 : 1,
-                            child: Text(
-                              l10n.loadingVoice,
-                              textAlign: isStacked ? TextAlign.center : null,
-                              style: style,
-                              // Smaller only when a word does not fit even in the whole width.
-                              textScaler: scaler.clamp(
-                                maxScaleFactor:
-                                    scaler.scale(size) /
-                                    size *
-                                    min(1, room / word),
+            child: SoftEdge(
+              shape: SoftPlate.shapeOf(plate),
+              isEnabled: !isWaiting,
+              builder: (context, edge) => SoftPlate(
+                edge,
+                decoration: plate,
+                child: Container(
+                  constraints: BoxConstraints(minHeight: height),
+                  padding: const EdgeInsets.all(Space.s8),
+                  alignment: Alignment.center,
+                  // Both take their place at once, so that nothing jumps when the waiting starts.
+                  child: IndexedStack(
+                    index: isWaiting ? 1 : 0,
+                    alignment: Alignment.center,
+                    children: [
+                      icon,
+                      LayoutBuilder(
+                        builder: (context, constraints) {
+                          final style = AppText.card.copyWith(color: c.onLink);
+                          final word =
+                              measureText(
+                                context,
+                                l10n.loadingVoice,
+                                style,
+                              ).word +
+                              1;
+                          final room = constraints.maxWidth;
+                          final isStacked =
+                              word > room - Sizes.ringLarge - Space.s8;
+                          final size = style.fontSize!;
+                          final scaler = MediaQuery.textScalerOf(context);
+                          return Flex(
+                            direction: isStacked
+                                ? Axis.vertical
+                                : Axis.horizontal,
+                            mainAxisSize: MainAxisSize.min,
+                            spacing: Space.s8,
+                            children: [
+                              SizedBox.square(
+                                dimension: Sizes.ringLarge,
+                                child: isWaiting
+                                    ? WaitRing(
+                                        size: Sizes.ringLarge,
+                                        color: c.onLink,
+                                        child: icon,
+                                      )
+                                    : null,
                               ),
-                            ),
-                          ),
-                        ],
-                      );
-                    },
+                              Flexible(
+                                flex: isStacked ? 0 : 1,
+                                child: Text(
+                                  l10n.loadingVoice,
+                                  textAlign: isStacked
+                                      ? TextAlign.center
+                                      : null,
+                                  style: style,
+                                  // Smaller only when a word does not fit even in the whole width.
+                                  textScaler: scaler.clamp(
+                                    maxScaleFactor:
+                                        scaler.scale(size) /
+                                        size *
+                                        min(1, room / word),
+                                  ),
+                                ),
+                              ),
+                            ],
+                          );
+                        },
+                      ),
+                    ],
                   ),
-                ],
+                ),
               ),
             ),
           ),
@@ -1491,6 +1511,7 @@ class _TailPainter extends CustomPainter {
 class _Options extends StatelessWidget {
   const _Options(
     this.items, {
+    super.key,
     required this.card,
     required this.result,
     required this.picked,
@@ -1561,7 +1582,7 @@ class _Options extends StatelessWidget {
       for (final (i, item) in items.indexed)
         _Option(
           LanguageText(_textOf(item, card), language, style: AppText.answer),
-          key: switch (lookOf(item)) {
+          measureKey: switch (lookOf(item)) {
             _OptionLook.right => rightKey,
             _OptionLook.wrong => wrongKey,
             _ => null,
@@ -1613,7 +1634,7 @@ enum _OptionLook { open, right, wrong, dim }
 class _Option extends StatelessWidget {
   const _Option(
     this.text, {
-    super.key,
+    required this.measureKey,
     required this.look,
     required this.tagClock,
     required this.isExplained,
@@ -1623,6 +1644,9 @@ class _Option extends StatelessWidget {
   });
 
   final LanguageText text;
+
+  /// Appears together with the answer. It is under [SoftEdge], which has to go on moving.
+  final GlobalKey? measureKey;
   final _OptionLook look;
 
   /// Draws the mark of a row, which is a [_Tag] on its border: the row keeps its height. Null in
@@ -1656,21 +1680,24 @@ class _Option extends StatelessWidget {
       _ => null,
     };
     final isShort = look == _OptionLook.right && !isExplained;
+    final isOpen = look == _OptionLook.open;
     final tagClock = this.tagClock;
-    final card = Container(
+    final plate = answerDecoration(
+      color: back,
+      border: border,
+      radius: radius,
+      isRaised: look != _OptionLook.dim,
+    );
+    final content = Container(
       constraints: BoxConstraints(minHeight: minHeight),
-      padding: tagClock == null
-          ? _padding
-          : _padding.copyWith(
-              top: max(_padding.top, _Tag.heightOf(context) / 2 + Space.s4),
-              // The pale border below is thinner by as much.
-              bottom: Sizes.optionUnder + (look == _OptionLook.dim ? 4 : 0),
-            ),
-      decoration: answerDecoration(
-        color: back,
-        border: border,
-        radius: radius,
-        isRaised: look != _OptionLook.dim,
+      padding: plate.padding.add(
+        tagClock == null
+            ? _padding
+            : _padding.copyWith(
+                top: max(_padding.top, _Tag.heightOf(context) / 2 + Space.s4),
+                // The pale border below is thinner by as much.
+                bottom: Sizes.optionUnder + (look == _OptionLook.dim ? 4 : 0),
+              ),
       ),
       child: DefaultTextStyle.merge(
         textAlign: TextAlign.center,
@@ -1687,30 +1714,51 @@ class _Option extends StatelessWidget {
         ),
       ),
     );
-    return look == _OptionLook.open
-        ? Pressable(onTap: onTap, child: card)
-        : Semantics(
-            container: true,
-            child: tagClock == null || mark == null
-                ? card
-                : Stack(
-                    clipBehavior: Clip.none,
-                    children: [
-                      SizedBox(width: double.infinity, child: card),
-                      PositionedDirectional(
-                        start: _Tag.start,
-                        top: _Tag.topOf(context),
-                        child: _Tag(
-                          mark,
-                          isShort: isShort,
-                          isRight: look == _OptionLook.right,
-                          colors: (face: color, text: back!),
-                          clock: tagClock,
+    Widget build(SoftEdgeState edge) {
+      final card = SoftPlate(
+        edge,
+        decoration: plate,
+        under: c.surf,
+        sinksChild: isOpen,
+        child: content,
+      );
+      return isOpen
+          ? Pressable(
+              onTap: onTap,
+              sinks: !SoftEdge.isAllowed(context),
+              child: card,
+            )
+          : Semantics(
+              container: true,
+              child: tagClock == null || mark == null
+                  ? card
+                  : Stack(
+                      clipBehavior: Clip.none,
+                      children: [
+                        SizedBox(width: double.infinity, child: card),
+                        PositionedDirectional(
+                          start: _Tag.start,
+                          top: _Tag.topOf(context),
+                          child: _Tag(
+                            mark,
+                            isShort: isShort,
+                            isRight: look == _OptionLook.right,
+                            colors: (face: color, text: back!),
+                            clock: tagClock,
+                          ),
                         ),
-                      ),
-                    ],
-                  ),
-          );
+                      ],
+                    ),
+            );
+    }
+
+    return SoftEdge(
+      shape: SoftPlate.shapeOf(plate),
+      isEnabled: isOpen,
+      isColored: mark != null,
+      builder: (context, edge) =>
+          KeyedSubtree(key: measureKey, child: build(edge)),
+    );
   }
 }
 
