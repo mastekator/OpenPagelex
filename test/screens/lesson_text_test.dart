@@ -17,6 +17,7 @@ import 'package:openpagelex/screens/model.dart';
 import 'package:openpagelex/screens/new_text.dart';
 import 'package:openpagelex/theme/theme.dart';
 import 'package:openpagelex/widgets/app_button.dart';
+import 'package:openpagelex/widgets/app_card.dart';
 import 'package:openpagelex/widgets/choice_card.dart';
 import 'package:openpagelex/widgets/dialogs.dart';
 import 'package:openpagelex/widgets/number_drop.dart';
@@ -1777,6 +1778,224 @@ void main() {
         ]),
       );
       semantics.dispose();
+    });
+
+    group('that is saved', () {
+      LessonText part(
+        String title, {
+        String body = 'Aba nor.',
+        int used = 1,
+        bool isMarked = true,
+      }) => LessonText(
+        title: title,
+        body: body,
+        translation: 'It rains.',
+        translationLanguage: 'yy',
+        length: TextLength.short,
+        used: used,
+        total: 3,
+        sentences: [
+          Sentence(
+            line: 0,
+            body: body,
+            translation: 'It rains.',
+            words: isMarked ? store.items(lessonId()).take(1).toList() : [],
+          ),
+        ],
+      );
+
+      /// Adds a series with a part for each of [titles] while its lesson is open.
+      Future<void> add(WidgetTester t, List<String> titles) async {
+        store.addSeries(lessonId(), [
+          for (final (i, title) in titles.indexed) part(title, used: i + 1),
+        ]);
+        await t.pumpAndSettle();
+      }
+
+      Finder cardOf(String title) =>
+          find.ancestor(of: find.text(title), matching: find.byType(AppCard));
+
+      final screen = find.byType(LessonTextScreen);
+      final isNext = find.textContaining('Next: ');
+
+      testWidgets('is one card, two series are two', (t) async {
+        await open(t, text: saved);
+        // All the cards at once.
+        t.view.physicalSize = const Size(320, 1400);
+        await add(t, ['One', 'Two', 'Three']);
+        await add(t, ['Four', 'Five']);
+        expect(find.text('Texts · 6'), findsOneWidget);
+        expect(find.text('Medium, 2 of 3 words'), findsOneWidget);
+        expect(find.byType(NumberDrop), findsNWidgets(5));
+        expect(find.text('Story, part 2 of 3\n2 of 3 words'), findsOneWidget);
+        final cards = [
+          for (final title in ['Old title', 'One', 'Two', 'Three', 'Four'])
+            t.element(cardOf(title)),
+        ];
+        expect(cards.toSet(), hasLength(3));
+        expect(cards.sublist(1, 4).toSet(), hasLength(1));
+        expect(t.element(cardOf('Five')), cards.last);
+      });
+
+      testWidgets('leads from part to part, "back" to the lesson', (t) async {
+        await open(t);
+        await add(t, ['One', 'Two', 'Three', 'Four']);
+        // It is not a part of this series.
+        await add(t, ['Five', 'Six']);
+        store.deleteText(texts()[1].id!);
+        await t.pumpAndSettle();
+        expect(find.textContaining('part 3 of 4'), findsOneWidget);
+
+        await tapOn(t, find.text('One'));
+        expect(
+          find.text('Story, part 1 of 4\n1 of 3 words used'),
+          findsOneWidget,
+        );
+        expect(find.text('Next: part 3 of 4'), findsOneWidget);
+        await tapOn(t, find.text('Three'));
+        expect(find.textContaining('Story, part 3 of 4'), findsOneWidget);
+        await tapOn(t, find.text('Four'));
+        expect(find.textContaining('Story, part 4 of 4'), findsOneWidget);
+        expect(isNext, findsNothing);
+        await back(t);
+        expect(screen, findsNothing);
+        expect(find.text('Texts · 5'), findsOneWidget);
+
+        // Without the last part the one before it is the last.
+        store.deleteText(texts()[2].id!);
+        await t.pumpAndSettle();
+        await tapOn(t, find.text('Three'));
+        expect(isNext, findsNothing);
+      });
+
+      testWidgets('a part opened from another one can be deleted', (t) async {
+        await open(t);
+        await add(t, ['One', 'Two', 'Three']);
+        await tapOn(t, find.text('Two'));
+        await tapOn(t, find.text('Three'));
+        await tapOn(t, find.text('Delete'));
+        expect(find.text('Delete part 3?'), findsOneWidget);
+        await tapOn(t, find.text('Delete').last);
+        expect(screen, findsNothing);
+        expect(find.text('Three'), findsNothing);
+        expect(find.text('Texts · 2'), findsOneWidget);
+        expect(find.textContaining('part 2 of 3'), findsOneWidget);
+      });
+
+      testWidgets('the question before deleting tells what will go', (t) async {
+        const leaves = 'Its sentences will leave your review.';
+        const others = 'The other parts and the words of the lesson will stay.';
+        const words = 'The words of the lesson will stay.';
+        await open(t, text: saved);
+        await add(t, ['One', 'Two']);
+        store.addText(lessonId(), part('Alone'));
+        await t.pumpAndSettle();
+        Future<void> check(String title, String question, String text) async {
+          await tapOn(t, find.text(title));
+          await tapOn(t, find.text('Delete'));
+          expect(find.text(question), findsOneWidget);
+          expect(find.text(text), findsOneWidget);
+        }
+
+        Future<void> cancel() async {
+          await tapOn(t, find.text('Cancel'));
+          await back(t);
+        }
+
+        await check('Old title', 'Delete this text?', words);
+        await cancel();
+        await check('Alone', 'Delete this text?', '$leaves $words');
+        await cancel();
+        await check('One', 'Delete part 1?', '$leaves $others');
+        await tapOn(t, find.text('Delete').last);
+        await check('Two', 'Delete part 2?', '$leaves $words');
+        await cancel();
+        // No word is marked any more.
+        store.deleteItem(store.items(lessonId()).first.id);
+        await t.pumpAndSettle();
+        await check('Two', 'Delete part 2?', words);
+      });
+
+      testWidgets('a tap on the next part only closes the panel', (t) async {
+        await open(t);
+        await add(t, ['One', 'Two']);
+        await tapOn(t, find.text('One'));
+        await tapWord(t, 'Aba');
+        final panel = find.byType(AppSheet);
+        expect(panel, findsOneWidget);
+        final next = t.getCenter(isNext);
+        expect(next.dy, lessThan(t.getTopLeft(panel).dy));
+        await t.tapAt(next);
+        await t.pumpAndSettle();
+        expect(panel, findsNothing);
+        expect(find.textContaining('Story, part 1 of 2'), findsOneWidget);
+        await tapOn(t, isNext);
+        expect(find.textContaining('Story, part 2 of 2'), findsOneWidget);
+      });
+
+      testWidgets('the voice stops on the way to the next part', (t) async {
+        await open(t);
+        await add(t, ['One', 'Two']);
+        await tapOn(t, find.text('One'));
+        await tapOn(t, find.bySemanticsLabel('Play the text'));
+        expect(find.text('Stop'), findsOneWidget);
+        final stops = phone.count('stop');
+        await tapOn(t, isNext);
+        expect(phone.count('stop'), greaterThan(stops));
+        expect(find.text('Stop'), findsNothing);
+      });
+
+      testWidgets('tells a screen reader the number of a part', (t) async {
+        final semantics = t.ensureSemantics();
+        await open(t);
+        await add(t, ['One', 'Two']);
+        const row = 'Two\nStory, part 2 of 2\n2 of 3 words';
+        expect(
+          t.getSemantics(find.text('Two')),
+          isSemantics(label: row, isButton: true, hasTapAction: true),
+        );
+        await tapOn(t, find.text('One'));
+        expect(
+          t.getSemantics(isNext),
+          isSemantics(label: 'Next: part 2 of 2\nTwo', isButton: true),
+        );
+        semantics.dispose();
+      });
+
+      for (final learning in ['xx', 'zz-Aaaa']) {
+        for (final scale in [1.0, 1.5, 3.0]) {
+          for (final long in [longPhrase, longWord]) {
+            testWidgets(
+              'no overflow: ${long.length} characters, $learning, x$scale',
+              (t) async {
+                await open(
+                  t,
+                  into: newStore()
+                    ..setUpLanguages(learning: learning, hints: ['yy']),
+                  textScale: scale,
+                );
+                await add(t, [long, '${long}2']);
+                await scrollTo(t, find.text(long));
+                expect(
+                  find.byType(NumberDrop),
+                  scale > 1.6 ? findsNothing : findsAny,
+                );
+                expect(t.takeException(), isNull);
+                await tapOn(t, find.text(long));
+                await tapOn(t, find.text('Translation'));
+                await tapOn(t, isNext);
+                await scrollTo(t, find.textContaining('Story, part 2 of 2'));
+                expect(
+                  find.textContaining('Story, part 2 of 2'),
+                  findsOneWidget,
+                );
+                await tapOn(t, find.text('Delete'));
+                expect(t.takeException(), isNull);
+              },
+            );
+          }
+        }
+      }
     });
 
     for (final scale in [1.0, 3.0]) {

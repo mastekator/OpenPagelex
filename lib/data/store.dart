@@ -513,6 +513,13 @@ class Store extends ChangeNotifier {
         length: TextLength.values.byName(row['length'] as String),
         used: row['used'] as int,
         total: row['total'] as int,
+        part: row['series'] == null
+            ? null
+            : (
+                series: row['series'] as int,
+                number: row['part'] as int,
+                count: row['parts'] as int,
+              ),
       ),
   ];
 
@@ -542,6 +549,12 @@ class Store extends ChangeNotifier {
     'SELECT 1 FROM sentence JOIN lesson_text ON id = text_id '
     'WHERE lesson_id = ? LIMIT 1',
     [lessonId],
+  ).isNotEmpty;
+
+  /// Whether a word is marked in the text, so a review can ask it in a sentence from there.
+  bool isInReview(int textId) => _db.select(
+    'SELECT 1 FROM sentence_word WHERE text_id = ? LIMIT 1',
+    [textId],
   ).isNotEmpty;
 
   /// Inside a transaction.

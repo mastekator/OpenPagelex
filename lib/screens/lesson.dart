@@ -14,6 +14,8 @@ import '../widgets/app_page_route.dart';
 import '../widgets/dialogs.dart';
 import '../widgets/language_text.dart';
 import '../widgets/nav_bar.dart';
+import '../widgets/part_summary.dart';
+import '../widgets/pressable.dart';
 import '../widgets/row_group.dart';
 import '../widgets/segments.dart';
 import '../widgets/speak_button.dart';
@@ -258,29 +260,66 @@ class _LessonScreenState extends State<LessonScreen> {
     final l10n = AppLocalizations.of(context);
     final sub = AppText.sub.copyWith(color: AppTheme.of(context).ink2);
     final language = AppScope.of(context).languages[store.learningLanguage!];
+    void open(LessonText text) => _push(LessonTextScreen(widget.id, [text]));
+    // The parts of a series are next to each other and share a card.
+    final cards = <List<LessonText>>[];
+    for (final text in _texts) {
+      final series = text.part?.series;
+      if (series != null && series == cards.lastOrNull?.last.part?.series) {
+        cards.last.add(text);
+      } else {
+        cards.add([text]);
+      }
+    }
     return [
       if (_texts.isEmpty) Text(l10n.noTexts, style: sub),
-      for (final text in _texts)
+      for (final texts in cards)
         Padding(
-          key: ValueKey(text.id),
+          key: ValueKey(texts.first.id),
           padding: const EdgeInsets.only(bottom: Space.s8),
-          child: AppCard(
-            onTap: () => _push(LessonTextScreen(widget.id, [text])),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                LanguageText(text.name, language, style: AppText.wordM),
-                Text(
-                  l10n.textSummary(
-                    lengthName(l10n, text.length),
-                    text.used,
-                    text.total,
+          child: texts.first.part == null
+              ? AppCard(
+                  onTap: () => open(texts.single),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      LanguageText(
+                        texts.single.name,
+                        language,
+                        style: AppText.wordM,
+                      ),
+                      Text(
+                        l10n.textSummary(
+                          lengthName(l10n, texts.single.length),
+                          texts.single.used,
+                          texts.single.total,
+                        ),
+                        style: sub,
+                      ),
+                    ],
                   ),
-                  style: sub,
+                )
+              : AppCard(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      for (final (i, text) in texts.indexed) ...[
+                        if (i > 0) const Hairline(),
+                        Pressable(
+                          onTap: () => open(text),
+                          child: Padding(
+                            // The card has the same space at its edges.
+                            padding: EdgeInsets.only(
+                              top: i == 0 ? 0 : Space.s12,
+                              bottom: i == texts.length - 1 ? 0 : Space.s12,
+                            ),
+                            child: PartSummary(text),
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
                 ),
-              ],
-            ),
-          ),
         ),
       AppButton(
         l10n.newText,

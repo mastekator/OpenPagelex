@@ -1301,6 +1301,39 @@
       }
     }
   },
+  "storyPart": "Story, part {part} of {total}",
+  "@storyPart": {
+    "placeholders": {
+      "part": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "nextPart": "Next: part {part} of {total}",
+  "@nextPart": {
+    "placeholders": {
+      "part": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "partWords": "{used} of {total, plural, =1{1 word} other{{total} words}}",
+  "@partWords": {
+    "placeholders": {
+      "used": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
   "saveToLesson": "Save to lesson",
   "saveSeries": "Save all parts",
   "translation": "Translation",
@@ -1324,6 +1357,17 @@
   "textStaysHere": "The text is still on the screen.",
   "deleteTextQuestion": "Delete this text?",
   "deleteTextText": "The words of the lesson will stay.",
+  "textLeavesReview": "Its sentences will leave your review.",
+  "deletePartQuestion": "Delete part {part}?",
+  "@deletePartQuestion": {
+    "placeholders": {
+      "part": {
+        "type": "int"
+      }
+    }
+  },
+  "partLeavesReview": "Its sentences will leave your review.",
+  "otherPartsStay": "The other parts and the words of the lesson will stay.",
   "geminiConsentLesson": "All words of a lesson without a recording go only when you press “Download audio” and confirm it.",
   "geminiSends": "Words go to Google one at a time, when you listen to them. All words of a lesson without a recording go only when you press “Download audio” and confirm it.",
   "countOf": "{count} of {total}",
