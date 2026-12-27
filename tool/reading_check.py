@@ -211,13 +211,19 @@ def differences(expected, heard):
 
 
 def listen():
+    import numpy
     from faster_whisper import WhisperModel
     model = WhisperModel('medium', device='cpu', compute_type='int8')
     for number, (lines, _, _) in enumerate(CASES, 1):
         path = os.path.join(RECORDINGS, f'{number}.wav')
         if not os.path.exists(path):
             continue
-        pieces = list(model.transcribe(path, language='id')[0])
+        with open(path, 'rb') as file:
+            samples, rate = read(file.read())
+        # At 16 kHz, as the model wants it. Its own reader of files breaks with the newest PyAV.
+        sound = numpy.interp(numpy.arange(0, len(samples), rate / 16000),
+                             numpy.arange(len(samples)), samples).astype('float32') / 32768
+        pieces = list(model.transcribe(sound, language='id')[0])
         print(f'{number}. heard, with the start in seconds:')
         for piece in pieces:
             print(f'  {piece.start:.1f} {piece.text.strip()}')
