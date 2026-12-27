@@ -572,7 +572,89 @@ void main() {
       setLimit(20);
       store.createLesson('Two', words(5, prefix: 'x'));
       expect(today(), isNotEmpty);
+      expect(minLeft(), 1);
+      expect(notifications, 2, reason: 'only the limit and the lesson');
+    });
+
+    test('starts again from 1 for every set after a finished day', () {
+      store.createLesson('One', words(6));
+      setLimit(4);
+      answerAll();
       expect(minLeft(), 0);
+
+      setLimit(8);
+      expect(minLeft(), 1);
+      for (final left in [0.75, 0.5]) {
+        answer(today().first);
+        expect(minLeft(), left);
+      }
+      answer(today().first, correct: false);
+      setLimit(10);
+      expect(minLeft(), 0.5, reason: 'this set is not finished');
+      answerAll();
+      expect(minLeft(), 0);
+
+      store.createLesson('Two', words(2, prefix: 'x'));
+      setLimit(14);
+      expect(today(), hasLength(4));
+      expect(minLeft(), 1);
+      answer(today().first);
+      expect(minLeft(), 0.75);
+      answerAll();
+      final overview = store.overview(canSpeak: true);
+      expect(overview.minLeft, 0);
+      expect(overview.isFinished, isTrue);
+      expect(overview.done, 14, reason: 'all cards of the day');
+    });
+
+    test('starts from 1 after a day that had nothing to review', () {
+      setLimit(0);
+      store.createLesson('One', words(2));
+      expect(minLeft(), 0);
+      setLimit(4);
+      expect(minLeft(), 1);
+      answer(today().first);
+      expect(minLeft(), 0.75);
+    });
+
+    test('is never more than 1 when words of an earlier set are deleted', () {
+      final one = store.createLesson('One', words(2));
+      answerAll();
+      store.createLesson('Two', words(4, prefix: 'x'));
+      setLimit(10);
+      expect(minLeft(), 1);
+      store.deleteLesson(one);
+      expect(minLeft(), 1);
+      answer(today().first);
+      expect(minLeft(), inInclusiveRange(0, 1));
+      answerAll();
+      expect(minLeft(), 0);
+    });
+
+    test('of a new set survives a restart', () {
+      final folder = Directory.systemTemp.createTempSync('openpagelex');
+      addTearDown(() => folder.deleteSync(recursive: true));
+      final path = '${folder.path}/test.db';
+      final before = Store(sqlite3.open(path), now: () => now)
+        ..addHintLanguage('aa')
+        ..createLesson('One', words(4))
+        ..setSetting(Setting.newPerDay, '4');
+      void answerFirst(int count) {
+        for (final card in before.today(canSpeak: true).cards.take(count)) {
+          before.answer(card, correct: true, canSpeak: true);
+        }
+      }
+
+      answerFirst(4);
+      before.setSetting(Setting.newPerDay, '8');
+      expect(before.overview(canSpeak: true).minLeft, 1);
+      answerFirst(2);
+      before.dispose();
+
+      store = open(sqlite3.open(path));
+      expect(minLeft(), 0.5);
+      answer(today().first);
+      expect(minLeft(), 0.25);
     });
 
     test('reaches 0 while another card waits for more words', () {

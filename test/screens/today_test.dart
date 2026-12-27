@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/cupertino.dart' show CupertinoPicker;
 import 'package:flutter/rendering.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -303,6 +304,47 @@ void main() {
     expect(blot(t).width, width);
     expect(find.bySemanticsLabel('17 cards'), findsOneWidget);
     expect(t.getTopLeft(review).dy, top, reason: 'the button stays');
+  });
+
+  testWidgets('a higher limit after a finished day fills the blot again', (
+    t,
+  ) async {
+    final store = readyStore()..createLesson('Lesson 1', words(10));
+    store.setSetting(Setting.newPerDay, '10');
+    await pumpApp(t, store: store, width: 393, height: 852);
+    final full = blot(t).width;
+    // Through a review: its movement must not come back with the new cards.
+    await tapOn(t, review);
+    answer(store, 10);
+    await closeReview(t);
+    expect(find.text('All done for today'), findsOneWidget);
+    expect(blot(t).pose, InkPose.day(0, numberOutside: true));
+    expect(blot(t).width, lessThan(full));
+
+    await tapOn(t, find.text('Settings').last);
+    await tapOn(t, find.text('New cards per day'));
+    await t.drag(find.byType(CupertinoPicker), const Offset(0, -5000));
+    await t.pumpAndSettle();
+    await tapOn(t, find.text('Done'));
+    await tapOn(t, find.text('Today').last);
+    expect(find.text('All done for today'), findsNothing);
+    expect(review, findsOneWidget);
+    expect(blot(t).pose, InkPose.day(1, numberOutside: false));
+    expect(blot(t).width, full);
+    expect(
+      find.descendant(of: find.byType(Stack), matching: find.text('20')),
+      findsWidgets,
+    );
+
+    answer(store, 10);
+    await t.pumpAndSettle();
+    expect(store.overview(canSpeak: true).minLeft, .5);
+    expect(blot(t).width, lessThan(full));
+    answer(store, 10);
+    await t.pumpAndSettle();
+    expect(find.text('All done for today'), findsOneWidget);
+    expect(find.textContaining('30 cards'), findsOneWidget);
+    expect(blot(t).pose, InkPose.day(0, numberOutside: true));
   });
 
   testWidgets('a finished day tells about tomorrow', (t) async {
