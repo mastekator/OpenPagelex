@@ -17,9 +17,9 @@ import 'package:openpagelex/screens/model.dart';
 import 'package:openpagelex/screens/new_text.dart';
 import 'package:openpagelex/theme/theme.dart';
 import 'package:openpagelex/widgets/app_button.dart';
+import 'package:openpagelex/widgets/choice_card.dart';
 import 'package:openpagelex/widgets/dialogs.dart';
 import 'package:openpagelex/widgets/number_drop.dart';
-import 'package:openpagelex/widgets/row_group.dart';
 import 'package:sqlite3/sqlite3.dart';
 
 import '../helpers.dart';
@@ -1420,8 +1420,10 @@ void main() {
         .rows;
 
     bool isChosen(WidgetTester t) => t
-        .widget<AppRow>(find.ancestor(of: row, matching: find.byType(AppRow)))
-        .selected!;
+        .widget<ChoiceCard>(
+          find.ancestor(of: row, matching: find.byType(ChoiceCard)),
+        )
+        .isSelected;
 
     for (final (count, parts) in [
       (30, null),

@@ -5,6 +5,7 @@ import 'package:flutter/widgets.dart';
 import '../theme/theme.dart';
 import 'app_icon.dart';
 import 'app_switch.dart';
+import 'drawn_mark.dart';
 import 'measure_text.dart';
 import 'pressable.dart';
 import 'wait_ring.dart';
@@ -168,12 +169,16 @@ class AppRow extends StatelessWidget {
   final VoidCallback? onTap;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => selected == null
+      ? _row(context, null)
+      : ChoiceMark(isSelected: selected!, builder: _row);
+
+  Widget _row(BuildContext context, Widget? check) {
     final row = Container(
       constraints: const BoxConstraints(minHeight: Sizes.row),
       padding: const EdgeInsets.symmetric(vertical: Space.s12),
       child: LayoutBuilder(
-        builder: (context, box) => _content(context, box.maxWidth),
+        builder: (context, box) => _content(context, box.maxWidth, check),
       ),
     );
     return onTap == null
@@ -186,7 +191,7 @@ class AppRow extends StatelessWidget {
           );
   }
 
-  Widget _content(BuildContext context, double width) {
+  Widget _content(BuildContext context, double width, Widget? check) {
     final c = AppTheme.of(context);
     final sub = AppText.sub.copyWith(color: c.ink2);
     final subtitle = this.subtitle;
@@ -208,7 +213,7 @@ class AppRow extends StatelessWidget {
     final buttons = actions.isEmpty
         ? null
         : Row(mainAxisSize: MainAxisSize.min, children: actions);
-    final hasCheck = buttons == null && (selected ?? false);
+    final hasCheck = buttons == null && check != null;
     final hasArrow =
         buttons == null &&
         selected == null &&
@@ -241,7 +246,6 @@ class AppRow extends StatelessWidget {
             isStacked ||
             word + Space.s12 + aside > width ||
             (valueSize?.word ?? 0) > width / 2);
-    final check = hasCheck ? AppIcon('ok', color: c.link) : null;
 
     return Row(
       spacing: Space.s12,
@@ -268,7 +272,7 @@ class AppRow extends StatelessWidget {
                 const SizedBox(height: Space.s12),
                 buttons,
               ],
-              if (check != null && isStacked) ...[
+              if (hasCheck && isStacked) ...[
                 const SizedBox(height: Space.s12),
                 check,
               ],
@@ -282,7 +286,7 @@ class AppRow extends StatelessWidget {
           ),
         if (toggle != null && !below) toggle,
         if (buttons != null && !isStacked) buttons,
-        if (check != null && !isStacked) check,
+        if (hasCheck && !isStacked) check,
         if (hasArrow && !isStacked) AppIcon('chevron_right', color: c.ink2),
       ],
     );

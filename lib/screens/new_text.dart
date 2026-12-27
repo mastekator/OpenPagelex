@@ -11,6 +11,7 @@ import '../theme/theme.dart';
 import '../widgets/app_button.dart';
 import '../widgets/app_page.dart';
 import '../widgets/app_page_route.dart';
+import '../widgets/choice_card.dart';
 import '../widgets/language_text.dart';
 import '../widgets/nav_bar.dart';
 import '../widgets/row_group.dart';
@@ -69,23 +70,25 @@ class _NewTextScreenState extends State<NewTextScreen> {
       children: [
         Text(l10n.newTextIntro, style: AppText.body),
         GroupTitle(l10n.textLength),
-        RowGroup(
+        Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          spacing: Space.s8,
           children: [
             for (final length in TextLength.values)
-              AppRow(
+              ChoiceCard(
                 lengthName(l10n, length),
                 subtitle: l10n.aboutWords(length.words),
-                selected: !_isSeries && length == _length,
+                isSelected: !_isSeries && length == _length,
                 onTap: () => setState(() {
                   _isSeries = false;
                   _length = length;
                 }),
               ),
             if (_parts > 1)
-              AppRow(
+              ChoiceCard(
                 l10n.series,
                 subtitle: l10n.seriesParts(_parts),
-                selected: _isSeries,
+                isSelected: _isSeries,
                 onTap: () => setState(() => _isSeries = true),
               ),
           ],
