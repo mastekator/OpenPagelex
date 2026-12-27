@@ -11,6 +11,7 @@ import '../data/disk_full.dart';
 import '../data/languages.dart';
 import '../data/models.dart';
 import '../l10n/app_localizations.dart';
+import '../speech/speech.dart';
 import '../study/find_words.dart';
 import '../theme/theme.dart';
 import '../widgets/app_button.dart';
@@ -20,26 +21,44 @@ import '../widgets/dialogs.dart';
 import '../widgets/language_text.dart';
 import '../widgets/mark_painter.dart';
 import '../widgets/nav_bar.dart';
+import '../widgets/number_drop.dart';
 import '../widgets/speak_button.dart';
 import '../widgets/try_save.dart';
 import 'new_text.dart';
 
-/// The panel of a word and the place it shows, which changes while the panel is open.
-typedef _OpenPanel = ({GlobalKey key, ValueNotifier<FoundWords> place});
+/// A word in one of the texts on the screen.
+typedef _Place = ({int part, FoundWords found});
 
-/// A text of the AI to read, saved or not saved yet. An unsaved one lives only here.
+/// The panel of a word and the place it shows, which changes while the panel is open.
+typedef _OpenPanel = ({GlobalKey key, ValueNotifier<_Place> place});
+
+/// A text of the AI to read, saved or not saved yet, or a series that is not saved. What is not
+/// saved lives only here.
 class LessonTextScreen extends StatefulWidget {
-  const LessonTextScreen(this.lessonId, this.text, {super.key});
+  const LessonTextScreen(
+    this.lessonId,
+    this.texts, {
+    super.key,
+    this.askedParts = 1,
+  });
 
   final int lessonId;
-  final LessonText text;
+
+  /// Several are the parts of a series.
+  final List<LessonText> texts;
+
+  /// How many parts the AI was asked for: it may have written another number.
+  final int askedParts;
 
   @override
   State<LessonTextScreen> createState() => _LessonTextScreenState();
 }
 
 class _LessonTextScreenState extends State<LessonTextScreen> {
-  late LessonText _text = widget.text;
+  late final List<LessonText> _texts = [...widget.texts];
+
+  /// The screen of a saved series closes at once.
+  bool _isSeriesSaved = false;
   bool _isTranslated = false;
   bool _isReading = false;
 
@@ -52,13 +71,21 @@ class _LessonTextScreenState extends State<LessonTextScreen> {
   /// Empty space under the text, so its last lines can move above the panel.
   double _room = 0;
 
-  final _body = GlobalKey<_BodyState>();
-  final _translation = GlobalKey();
+  late final _bodies = [for (final _ in _texts) GlobalKey<_BodyState>()];
+  late final _translations = [for (final _ in _texts) GlobalKey()];
+
+  bool get _isSeries => _texts.length > 1;
+
+  /// Only for a single text.
+  LessonText get _text => _texts.single;
+
+  /// Any place inside the list.
+  BuildContext get _listContext => _bodies.first.currentContext!;
 
   /// Where the bottom buttons start on the screen.
   double get _footerTop =>
       MediaQuery.sizeOf(context).height -
-      MediaQuery.paddingOf(_body.currentContext!).bottom;
+      MediaQuery.paddingOf(_listContext).bottom;
 
   Future<void> _scrollTo(double offset) async {
     final position = PrimaryScrollController.of(context).position;
@@ -75,13 +102,44 @@ class _LessonTextScreenState extends State<LessonTextScreen> {
     }
   }
 
+  /// Shows or hides the translations under all parts. The part in the middle of the screen stays
+  /// where it is.
+  void _toggleTranslations() {
+    // In very large text the titles above may leave no room for the parts.
+    if (_bodies.first.currentContext == null) {
+      return setState(() => _isTranslated = !_isTranslated);
+    }
+    RenderBox boxOf(GlobalKey key) =>
+        key.currentContext!.findRenderObject()! as RenderBox;
+    double topOf(GlobalKey key) => boxOf(key).localToGlobal(Offset.zero).dy;
+    final barBottom = MediaQuery.paddingOf(_listContext).top;
+    final middle = (barBottom + _footerTop) / 2;
+    var read = max(0, _bodies.lastIndexWhere((body) => topOf(body) < middle));
+    // Only its translation may be seen, and it is about to leave.
+    if (read < _bodies.length - 1 &&
+        topOf(_bodies[read]) + boxOf(_bodies[read]).size.height <= barBottom) {
+      read++;
+    }
+    // A hidden translation has its height too.
+    final above = [
+      for (final translation in _translations.take(read))
+        Space.s8 + boxOf(translation).size.height,
+    ].fold(0.0, (sum, height) => sum + height);
+    setState(() => _isTranslated = !_isTranslated);
+    if (above == 0) return;
+    final position = PrimaryScrollController.of(context).position;
+    // Before the layout, so that no frame shows the part in another place.
+    position.jumpTo(max(0, position.pixels + (_isTranslated ? above : -above)));
+  }
+
   Future<void> _toggleTranslation() async {
     setState(() => _isTranslated = !_isTranslated);
     if (!_isTranslated) return;
     await WidgetsBinding.instance.endOfFrame;
     // The new label may change the height of the buttons, which the page learns a frame later.
     await WidgetsBinding.instance.endOfFrame;
-    final box = _translation.currentContext?.findRenderObject() as RenderBox?;
+    final box =
+        _translations.single.currentContext?.findRenderObject() as RenderBox?;
     if (!mounted || box == null) return;
     final top = box.localToGlobal(Offset.zero).dy;
     final line =
@@ -90,25 +148,30 @@ class _LessonTextScreenState extends State<LessonTextScreen> {
     // The start of the translation is high enough here to show two lines.
     final lowest = _footerTop - min(box.size.height, line * 2);
     if (top <= lowest) return;
-    final barBottom = MediaQuery.paddingOf(_body.currentContext!).top;
+    final barBottom = MediaQuery.paddingOf(_listContext).top;
     final goal = max(barBottom, min(lowest, (barBottom + _footerTop) / 2));
     await _scrollTo(PrimaryScrollController.of(context).offset + top - goal);
   }
 
   Future<void> _read() async {
     setState(() => _isReading = true);
-    // Without the id of a word the text never goes to the cloud voice.
-    await AppScope.of(context).speech
-        .speak(_text.body, owner: ModalRoute.of(context));
+    final speech = AppScope.of(context).speech;
+    final owner = ModalRoute.of(context);
+    // One part at a time: the voice of Android takes no more than 4000 characters.
+    for (final text in _texts) {
+      // Without the id of a word the text never goes to the cloud voice.
+      final result = await speech.speak(text.body, owner: owner);
+      if (result != SpeechResult.spoken) break;
+    }
     if (mounted) setState(() => _isReading = false);
   }
 
   void _stop() =>
       AppScope.of(context).speech.stop(owner: ModalRoute.of(context));
 
-  Future<void> _openWords(FoundWords place, List<Item> items) async {
+  Future<void> _openWords(_Place place, List<Item> items) async {
     if (_open case final open?) {
-      if (place.spot == open.place.value.spot) return;
+      if (_isSame(place, open.place.value)) return;
       // The observer stops the voice only when a panel opens or closes.
       AppScope.of(context).speech.stop();
       setState(() => open.place.value = place);
@@ -118,7 +181,7 @@ class _LessonTextScreenState extends State<LessonTextScreen> {
     setState(() => _open = open);
     final closed = showAppSheet<void>(
       context,
-      title: items[place.words.first].term,
+      title: items[place.found.words.first].term,
       under: GestureDetector(
         excludeFromSemantics: true,
         onTap: _closePanel,
@@ -132,9 +195,10 @@ class _LessonTextScreenState extends State<LessonTextScreen> {
           key: open.key,
           valueListenable: open.place,
           // With the key a new word does not get the waiting or the failure of the last one.
-          builder: (_, place, _) => _WordPanel(key: ValueKey(place.spot), [
-            for (final i in place.words) items[i],
-          ]),
+          builder: (_, place, _) => _WordPanel(
+            key: ValueKey((place.part, place.found.spot)),
+            [for (final i in place.found.words) items[i]],
+          ),
         );
         return AppScope.of(context).reduceMotion
             ? panel
@@ -157,6 +221,9 @@ class _LessonTextScreenState extends State<LessonTextScreen> {
     if (mounted && _open == null) setState(() => _room = 0);
   }
 
+  bool _isSame(_Place a, _Place? b) =>
+      a.part == b?.part && a.found.spot == b?.found.spot;
+
   /// A tap above the panel that has not chosen a word. If it has stopped the text, that is all.
   void _closePanel() {
     if (_open == null || _metMotion) return;
@@ -166,7 +233,7 @@ class _LessonTextScreenState extends State<LessonTextScreen> {
   /// Passes a touch above the panel on to the text, which scrolls and finds the word by itself.
   /// The buttons of the page get nothing.
   void _touchPage(PointerDownEvent event) {
-    final scrollable = Scrollable.of(_body.currentContext!);
+    final scrollable = Scrollable.of(_listContext);
     final list = scrollable.context.findRenderObject();
     final page = context.findRenderObject()! as RenderBox;
     List<HitTestEntry> hits([double dy = 0]) {
@@ -234,7 +301,7 @@ class _LessonTextScreenState extends State<LessonTextScreen> {
     }
     // A low panel leaves a part of the bottom buttons above it.
     final top = min(screen - height, footerTop);
-    final bottom = _body.currentState!.bottomOf(place);
+    final bottom = _bodies[place.part].currentState!.bottomOf(place.found);
     if (bottom <= top) return;
     final position = PrimaryScrollController.of(context).position;
     await _scrollTo(position.pixels + bottom - (top - Space.s12));
@@ -243,12 +310,17 @@ class _LessonTextScreenState extends State<LessonTextScreen> {
   /// Returns false if the text could not be saved and the user went on reading.
   Future<bool> _save() async {
     final store = AppScope.of(context).store;
-    // Null after a second tap in a row: it is saved already.
-    while (_text.id == null) {
+    // Saved already after a second tap in a row.
+    while (!_isSeriesSaved && _texts.first.id == null) {
       final bool isFull;
       try {
-        final id = store.addText(widget.lessonId, _text);
-        setState(() => _text = _text.withId(id));
+        if (_isSeries) {
+          store.addSeries(widget.lessonId, _texts);
+          _isSeriesSaved = true;
+        } else {
+          final id = store.addText(widget.lessonId, _text);
+          setState(() => _texts[0] = _text.withId(id));
+        }
         return true;
       } on Exception catch (error, stack) {
         isFull = isDiskFullFor('a text of the AI', error, stack);
@@ -257,6 +329,11 @@ class _LessonTextScreenState extends State<LessonTextScreen> {
       if (!again || !mounted) return false;
     }
     return true;
+  }
+
+  Future<void> _saveSeries() async {
+    if (_isSeriesSaved || !await _save() || !mounted) return;
+    Navigator.pop(context);
   }
 
   Future<bool> _askToRetry({required bool isFull}) async {
@@ -287,8 +364,8 @@ class _LessonTextScreenState extends State<LessonTextScreen> {
     final l10n = AppLocalizations.of(context);
     final save = await askToSave(
       context,
-      title: l10n.saveTextQuestion,
-      text: l10n.saveTextText,
+      title: _isSeries ? l10n.saveSeriesQuestion : l10n.saveTextQuestion,
+      text: _isSeries ? l10n.saveSeriesText(_texts.length) : l10n.saveTextText,
       canSave: true,
       stay: l10n.keepReading,
     );
@@ -315,8 +392,12 @@ class _LessonTextScreenState extends State<LessonTextScreen> {
   void _rewrite() => Navigator.push(
     context,
     AppPageRoute<void>(
-      builder: (_) =>
-          SendWordsScreen(widget.lessonId, _text.length, isRewrite: true),
+      builder: (_) => SendWordsScreen(
+        widget.lessonId,
+        _texts.first.length,
+        parts: widget.askedParts,
+        isRewrite: true,
+      ),
     ),
   );
 
@@ -328,7 +409,11 @@ class _LessonTextScreenState extends State<LessonTextScreen> {
     );
     final learning = languages[store.learningLanguage!];
     final items = store.items(widget.lessonId);
-    final isSaved = _text.id != null;
+    final isSaved = _texts.first.id != null;
+    final terms = [for (final item in items) item.term];
+    final open = _open?.place.value;
+    final places = [for (final text in _texts) findWords(text.body, terms)];
+    final title = _isSeries ? l10n.seriesTitle(_texts.length) : _text.name;
     final translate = _isTranslated ? l10n.hideTranslation : l10n.translation;
     final last = isSaved ? l10n.delete : l10n.rewrite;
     final buttons = ButtonPair(
@@ -339,7 +424,7 @@ class _LessonTextScreenState extends State<LessonTextScreen> {
           translate,
           kind: AppButtonKind.secondary,
           work: true,
-          onTap: _toggleTranslation,
+          onTap: _isSeries ? _toggleTranslations : _toggleTranslation,
         ),
         AppButton(
           last,
@@ -355,8 +440,10 @@ class _LessonTextScreenState extends State<LessonTextScreen> {
         if (!didPop) _leave();
       },
       child: AppPage(
-        title: _text.name,
-        heading: LanguageText(_text.name, learning, style: AppText.wordL),
+        title: title,
+        heading: _isSeries
+            ? DisplayTextScale(child: Text(title, style: AppText.title))
+            : LanguageText(title, learning, style: AppText.wordL),
         work: true,
         leading: NavButton.back(l10n.texts),
         trailing: !(hasSystemVoice ?? false)
@@ -369,13 +456,22 @@ class _LessonTextScreenState extends State<LessonTextScreen> {
             : Column(
                 spacing: Space.s12,
                 children: [
-                  AppButton(l10n.saveToLesson, work: true, onTap: _save),
+                  _isSeries
+                      ? AppButton(
+                          l10n.saveSeries,
+                          work: true,
+                          onTap: _saveSeries,
+                        )
+                      : AppButton(l10n.saveToLesson, work: true, onTap: _save),
                   buttons,
                 ],
               ),
         children: [
           Text(
-            l10n.wordsUsed(_text.used, _text.total),
+            l10n.wordsUsed(
+              _isSeries ? usedWords(places) : _text.used,
+              _texts.first.total,
+            ),
             style: AppText.sub.copyWith(color: AppTheme.of(context).ink2),
           ),
           const SizedBox(height: Space.s16),
@@ -383,29 +479,102 @@ class _LessonTextScreenState extends State<LessonTextScreen> {
           Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              _Body(
-                key: _body,
-                _text.body,
-                learning,
-                places: findWords(_text.body, [
-                  for (final item in items) item.term,
-                ]),
-                open: _open?.place.value,
-                onTap: (place) => _openWords(place, items),
-              ),
-              if (_isTranslated) ...[
-                const SizedBox(height: Space.s24),
-                LanguageText(
-                  key: _translation,
-                  _text.translation,
-                  languages[_text.translationLanguage],
-                  style: AppText.body,
+              for (final (i, text) in _texts.indexed) ...[
+                if (_isSeries)
+                  _PartTitle(
+                    text.name,
+                    learning,
+                    part: i,
+                    parts: _texts.length,
+                  ),
+                _Body(
+                  key: _bodies[i],
+                  text.body,
+                  learning,
+                  places: places[i],
+                  open: open?.part == i ? open!.found : null,
+                  onTap: (found) => _openWords((part: i, found: found), items),
+                ),
+                // Laid out while it is hidden too, see _toggleTranslations.
+                Offstage(
+                  offstage: !_isTranslated,
+                  child: Padding(
+                    padding: EdgeInsets.only(
+                      top: _isSeries ? Space.s8 : Space.s24,
+                    ),
+                    child: LanguageText(
+                      key: _translations[i],
+                      text.translation,
+                      languages[text.translationLanguage],
+                      style: _isSeries
+                          ? AppText.body.copyWith(
+                              color: AppTheme.of(context).ink2,
+                            )
+                          : AppText.body,
+                    ),
+                  ),
                 ),
               ],
               SizedBox(height: _room),
             ],
           ),
         ],
+      ),
+    );
+  }
+}
+
+/// The number and the title of a part of a series.
+class _PartTitle extends StatelessWidget {
+  const _PartTitle(
+    this.title,
+    this.language, {
+    required this.part,
+    required this.parts,
+  });
+
+  final String title;
+  final Language language;
+
+  /// From 0.
+  final int part;
+  final int parts;
+
+  @override
+  Widget build(BuildContext context) {
+    final number = AppLocalizations.of(context).partOf(part + 1, parts);
+    final name = LanguageText(title, language, style: AppText.answer);
+    // In very large text the title needs the whole width.
+    final isLarge = MediaQuery.textScalerOf(context).scale(1) > 1.6;
+    return Padding(
+      padding: EdgeInsets.only(
+        top: part == 0 ? Space.s8 : Space.s24,
+        bottom: Space.s8,
+      ),
+      child: MergeSemantics(
+        child: Semantics(
+          header: true,
+          child: isLarge
+              ? Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      number,
+                      style: AppText.sub.copyWith(
+                        color: AppTheme.of(context).ink2,
+                      ),
+                    ),
+                    name,
+                  ],
+                )
+              : Row(
+                  spacing: Space.s8,
+                  children: [
+                    Semantics(label: number, child: NumberDrop(part + 1)),
+                    Expanded(child: name),
+                  ],
+                ),
+        ),
       ),
     );
   }

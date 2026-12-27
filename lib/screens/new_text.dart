@@ -35,6 +35,14 @@ class NewTextScreen extends StatefulWidget {
 class _NewTextScreenState extends State<NewTextScreen> {
   var _length = TextLength.short;
 
+  /// Chosen beforehand if a review cannot take sentences from the texts of the lesson yet.
+  late bool _isSeries =
+      _parts > 1 && !AppScope.of(context).store.hasSentences(widget.lessonId);
+
+  late final _parts = partsOfSeries(
+    AppScope.of(context).store.items(widget.lessonId).length,
+  );
+
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
@@ -48,7 +56,13 @@ class _NewTextScreenState extends State<NewTextScreen> {
         onTap: () => Navigator.push(
           context,
           AppPageRoute<void>(
-            builder: (_) => SendWordsScreen(widget.lessonId, _length),
+            builder: (_) => _isSeries
+                ? SendWordsScreen(
+                    widget.lessonId,
+                    TextLength.short,
+                    parts: _parts,
+                  )
+                : SendWordsScreen(widget.lessonId, _length),
           ),
         ),
       ),
@@ -61,8 +75,18 @@ class _NewTextScreenState extends State<NewTextScreen> {
               AppRow(
                 lengthName(l10n, length),
                 subtitle: l10n.aboutWords(length.words),
-                selected: length == _length,
-                onTap: () => setState(() => _length = length),
+                selected: !_isSeries && length == _length,
+                onTap: () => setState(() {
+                  _isSeries = false;
+                  _length = length;
+                }),
+              ),
+            if (_parts > 1)
+              AppRow(
+                l10n.series,
+                subtitle: l10n.seriesParts(_parts),
+                selected: _isSeries,
+                onTap: () => setState(() => _isSeries = true),
               ),
           ],
         ),
@@ -77,11 +101,15 @@ class SendWordsScreen extends StatelessWidget {
     this.lessonId,
     this.length, {
     super.key,
+    this.parts = 1,
     this.isRewrite = false,
   });
 
   final int lessonId;
   final TextLength length;
+
+  /// More than one is a series, where each part has this [length].
+  final int parts;
 
   /// Opened over a text that is not saved. It is replaced only when there is a new one.
   final bool isRewrite;
@@ -97,7 +125,9 @@ class SendWordsScreen extends StatelessWidget {
     );
     final learning = languages[store.learningLanguage!];
     final hint = languages[store.hintLanguages.first];
-    return AiRequestScreen<TextAnswer>(
+    final isSeries = parts > 1;
+    final terms = [for (final item in items) item.term];
+    return AiRequestScreen<List<TextAnswer>>(
       data: [
         GroupTitle(
           other.isNotEmpty
@@ -120,22 +150,36 @@ class SendWordsScreen extends StatelessWidget {
         GroupTitle(l10n.languagesAndLength),
         Text(
           '${learning.label} → ${hint.label}, '
-          '${lengthName(l10n, length).toLowerCase()}',
+          '${isSeries ? l10n.ofParts(parts) : lengthName(l10n, length).toLowerCase()}',
           style: AppText.body,
         ),
+        if (isSeries)
+          Text(
+            l10n.oneRequest,
+            style: AppText.sub.copyWith(color: AppTheme.of(context).ink2),
+          ),
         GroupTitle(l10n.instructions),
         Instruction(
-          other.isEmpty ? l10n.textTask : l10n.textTaskTwoLists,
+          isSeries
+              ? other.isEmpty
+                    ? l10n.seriesTask(parts)
+                    : l10n.seriesTaskTwoLists(parts)
+              : other.isEmpty
+              ? l10n.textTask
+              : l10n.textTaskTwoLists,
           full: textInstruction(
             learning.englishName,
             hint.englishName,
             length,
             twoLists: other.isNotEmpty,
+            parts: parts,
           ),
         ),
       ],
-      waiting: l10n.writingText,
-      waitingText: l10n.writingTextWait,
+      waiting: isSeries ? l10n.writingSeries : l10n.writingText,
+      waitingText: isSeries
+          ? l10n.writingSeriesWait(parts)
+          : l10n.writingTextWait,
       noKeyText: l10n.noKeyForText,
       unfitModelText: l10n.unfitModelForText,
       closesAll: !isRewrite,
@@ -147,26 +191,22 @@ class SendWordsScreen extends StatelessWidget {
         learning: learning.englishName,
         hint: (code: hint.code, name: hint.englishName),
         length: length,
+        parts: parts,
         cancel: cancel,
       ),
-      next: (answer) => LessonTextScreen(
-        lessonId,
-        LessonText(
-          title: answer.title,
-          body: answer.text,
-          translation: answer.translation,
-          translationLanguage: hint.code,
-          length: length,
-          used: {
-            for (final place in findWords(answer.text, [
-              for (final item in items) item.term,
-            ]))
-              ...place.words,
-          }.length,
-          total: items.length,
-          sentences: answer.sentences,
-        ),
-      ),
+      next: (answers) => LessonTextScreen(lessonId, askedParts: parts, [
+        for (final answer in answers)
+          LessonText(
+            title: answer.title,
+            body: answer.text,
+            translation: answer.translation,
+            translationLanguage: hint.code,
+            length: length,
+            used: usedWords([findWords(answer.text, terms)]),
+            total: items.length,
+            sentences: answer.sentences,
+          ),
+      ]),
     );
   }
 }

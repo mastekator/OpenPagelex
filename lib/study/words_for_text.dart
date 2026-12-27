@@ -1,5 +1,11 @@
+import 'dart:math';
+
 import '../data/models.dart';
 import 'find_words.dart';
+
+/// How many parts a series of short texts for a lesson of [words] has. There is no series if this
+/// is less than 2: one text is enough.
+int partsOfSeries(int words) => min((words / 30).ceil(), 4);
 
 /// Splits [items] for a new text by how many of [texts] each word is already in. [main] are the
 /// rarest words in the order of the lesson, [other] are all the rest, the rarer first.

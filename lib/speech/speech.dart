@@ -605,6 +605,7 @@ class Speech extends ChangeNotifier {
         AiFailure.wrongKey => SpeechResult.wrongKey,
         AiFailure.unfitModel => SpeechResult.unfitModel,
         AiFailure.noAnswer ||
+        AiFailure.brokenText ||
         AiFailure.timedOut ||
         AiFailure.noKey ||
         AiFailure.cancelled => SpeechResult.noAnswer,

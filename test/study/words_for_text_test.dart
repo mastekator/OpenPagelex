@@ -29,6 +29,16 @@ import 'package:openpagelex/study/words_for_text.dart';
 void main() {
   const words = ['aba', 'ebe', 'ibi', 'obo'];
 
+  test('a series has a part for every 30 words, four at most', () {
+    expect(
+      {
+        for (final words in [1, 30, 31, 60, 61, 90, 91, 120, 500])
+          words: partsOfSeries(words),
+      },
+      {1: 1, 30: 1, 31: 2, 60: 2, 61: 3, 90: 3, 91: 4, 120: 4, 500: 4},
+    );
+  });
+
   test('without texts there is one list', () {
     expect(split(words, []), ('aba ebe ibi obo', '', false));
     expect(split([], ['Aba.']), ('', '', false));

@@ -28,6 +28,7 @@ enum _Problem {
   offline,
   limit,
   noAnswer,
+  brokenText,
   unfitModel,
   timedOut,
   nothingFound,
@@ -200,6 +201,7 @@ class _AiRequestScreenState<T extends Object>
         AiFailure.noNetwork => _Problem.offline,
         AiFailure.limit => _Problem.limit,
         AiFailure.noAnswer => _Problem.noAnswer,
+        AiFailure.brokenText => _Problem.brokenText,
         AiFailure.unfitModel => _Problem.unfitModel,
         AiFailure.timedOut => _Problem.timedOut,
         AiFailure.cancelled => null,
@@ -338,6 +340,7 @@ class _AiRequestScreenState<T extends Object>
       _Problem.offline => (l10n.offline, l10n.offlineText),
       _Problem.limit => (l10n.limitReached, l10n.limitReachedText),
       _Problem.noAnswer => (l10n.noAnswer, l10n.noAnswerText),
+      _Problem.brokenText => (l10n.brokenText, l10n.brokenTextHelp),
       _Problem.unfitModel => (l10n.unfitModel, widget.unfitModelText(model)),
       _Problem.timedOut => (
         l10n.timedOut,
@@ -393,6 +396,7 @@ class _AiRequestScreenState<T extends Object>
           ],
           _Problem.offline ||
           _Problem.noAnswer ||
+          _Problem.brokenText ||
           _Problem.timedOut => [button(l10n.tryAgain, again)],
           _Problem.noSpace ||
           _Problem.notSaved => [button(l10n.tryAgain, _save)],

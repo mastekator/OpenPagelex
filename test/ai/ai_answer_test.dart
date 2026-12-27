@@ -263,8 +263,18 @@ void main() {
       ],
     };
 
+    List<TextAnswer>? parseSeries(
+      Object? parts, {
+      bool isCut = false,
+      bool isSeries = true,
+    }) => parseText(
+      (content: jsonEncode({'parts': parts}), isCut: isCut),
+      words,
+      isSeries: isSeries,
+    );
+
     TextAnswer? parseParts(Object? parts, {bool isCut = false}) =>
-        parseText((content: jsonEncode({'parts': parts}), isCut: isCut), words);
+        parseSeries(parts, isCut: isCut, isSeries: false)?.single;
 
     /// The text of one paragraph.
     String? joined(List<String> sentences) => parseParts([
@@ -400,6 +410,48 @@ void main() {
       expect(
         (answer.title, answer.text, answer.translation),
         ('One', 'Mirelo.\nLuno.', 'River.\nMoon.'),
+      );
+    });
+
+    test('a part of a series is a text of its own', () {
+      final parts = [
+        part(title: 'One', [
+          [
+            sentence('Mirelo.', 'River.', [1]),
+          ],
+          [sentence('Sota.', 'Stone.')],
+        ]),
+        part(title: null, [
+          [
+            sentence('Saya tahu.', 'I know.', [4]),
+          ],
+        ]),
+      ];
+      final [one, two] = parseSeries(parts)!;
+      expect(
+        (one.title, one.text, one.translation),
+        ('One', 'Mirelo.\nSota.', 'River.\nStone.'),
+      );
+      expect(
+        (two.title, two.text, two.translation),
+        ('', 'Saya tahu.', 'I know.'),
+      );
+      // Paragraphs are counted from 0 in each part.
+      expect([for (final s in one.sentences) s.line], [0, 1]);
+      expect(two.sentences.single.line, 0);
+      expect(two.sentences.single.words.single.id, 14);
+      expect(parseSeries(parts.take(1).toList()), hasLength(1));
+
+      expect(parseSeries(parts, isCut: true), isNull);
+      expect(parseSeries([...parts, part([])]), isNull);
+      expect(
+        parseSeries([
+          ...parts,
+          part([
+            [sentence('Luno.', '')],
+          ]),
+        ]),
+        isNull,
       );
     });
 
