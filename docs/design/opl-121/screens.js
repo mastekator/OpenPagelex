@@ -1,4 +1,6 @@
 // The viewer panel writes these: ?screen=<id> &view=all (gallery) | new (gallery of OPL-95) | table (what flows and what does not) | motion (motion lab) &os=android|android3 (three buttons) &theme=light|dark &lang=en &scale=1.5|3.1 (Dynamic Type) &w=320 (narrow phone)
+// on a real phone the browser bars take a part of the height: the page gets wider until all 852 points of the drawn phone fit, otherwise the screen would show another layout
+if (innerWidth <= 440) document.querySelector('meta[name=viewport]').content = `width=${Math.max(innerWidth, Math.round(innerWidth * 868 / innerHeight))}`;
 let q = new URLSearchParams(location.search); const ru = q.get('lang') !== 'en';
 const T = (en, r) => ru ? r : en;
 const OS = q.get('os') || '', DEV = (ios, android) => OS ? android : ios; // one design, only system words and system bars differ
@@ -9,7 +11,7 @@ const P = {
   cam:'<path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/>',
   pic:'<path d="M4 5h16v14H4zM4 16l5-5 4 4 2-2 5 5"/><circle cx="15.5" cy="9" r="1"/>',
   pen:'<path d="m4 20 1-4L16 5l3 3L8 19zM14 7l3 3"/>', say:'<path d="M4 10v4h3l5 4V6l-5 4zM15.5 9a4 4 0 0 1 0 6M18 6.5a8 8 0 0 1 0 11"/>',
-  ok:'<path d="m5 12.5 4.5 4.5L19 7.5"/>', x:'<path d="M6 6l12 12M18 6 6 18"/>', r:'<path d="m9 5 7 7-7 7"/>', l:'<path d="m15 5-7 7 7 7"/>',
+  ok:'<path d="m5 12.5 4.5 4.5L19 7.5"/>', x:'<path d="M6 6l12 12M18 6 6 18"/>', d:'<path d="m5 9 7 7 7-7"/>', r:'<path d="m9 5 7 7-7 7"/>', l:'<path d="m15 5-7 7 7 7"/>',
   plus:'<path d="M12 5v14M5 12h14"/>', bin:'<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5"/>', crop:'<path d="M7 2v15h15M2 7h15v15"/>',
   drag:'<path d="M5 9h14M5 15h14"/>', find:'<circle cx="11" cy="11" r="6"/><path d="m16 16 4 4"/>', warn:'<path d="M12 4 2.5 20h19zM12 10v4M12 17v.01"/>',
   more:'<circle cx="5" cy="12" r="1.2"/><circle cx="12" cy="12" r="1.2"/><circle cx="19" cy="12" r="1.2"/>',
@@ -47,7 +49,7 @@ const STATUS = '<div class="status" aria-hidden="true"><span>9:41</span><i></i><
 const NAV3 = OS === 'android3' ? `<div class="nav3"><button data-sysback aria-label="${T('Android Back button','Кнопка «Назад» Android')}"><svg viewBox="0 0 24 24"><path d="M17 5v14L6 12z"/></svg></button><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="6.5"/></svg><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6h12v12H6z"/></svg></div>` : '';
 // o.work: a working screen, calm and without characters. o.res: answer panel. o.tone: colours the bottom bar like the panel
 const page = o => `<div class="phone ${o.work?'work':''} ${OS?'and':''} ${OS==='android3'?'and3':''}"><div class="scroll"><header class="top">${STATUS}${o.bar||(o.nav===false?'':`<div class="nav"><span>${o.left||''}</span>${o.title?`<h1>${o.title}</h1>`:`<span class="late" aria-hidden="true" dir="auto">${o.large||''}</span>`}<span>${o.right||''}</span></div>`)}</header>
-<main>${o.large?`<h1 class="lt" dir="auto">${o.large}</h1>`:''}${o.body}${o.tab!=null&&o.foot?`<div class="gap">${o.foot}</div>`:''}</main>${o.res||''}<div class="dock ${o.tab!=null?'tabbed':''} ${o.tone||''}">${o.tab!=null?tabs(o.tab):o.foot?`<footer>${o.foot}</footer>`:''}${o.kbd?KBD:''}${HOME}</div></div>${o.over||''}${NAV3}</div>`;
+<main>${o.large?`<h1 class="lt" dir="auto">${o.large}</h1>`:''}${o.body}${o.tab!=null&&o.foot?`<div class="gap">${o.foot}</div>`:''}</main>${o.res||''}<div class="dock ${o.tab!=null?'tabbed':''} ${o.tone||''}">${o.tab!=null?tabs(o.tab):o.foot?`<footer>${o.foot}</footer>`:''}${o.more||''}${o.kbd?KBD:''}${HOME}</div></div>${o.over||''}${NAV3}</div>`;
 const sheet = s => `<div class="ov"><div class="sheet" role="dialog" aria-modal="true" aria-label="${(s.match(/<(?:p class="t"|h1)>([^<]+)/) || [])[1] || ''}">${s}</div></div>`;
 const alert_ = (t, s, b) => `<div class="ov mid"><div class="alert" role="alertdialog" aria-modal="true" aria-label="${t}"><p class="hl">${t}</p><p class="sub gap2">${s}</p><div class="gap2">${b}</div></div></div>`;
 const empty = (t, s, art = duo()) => `<div class="mid0">${art}<p class="t">${t}</p><p class="sub">${s}</p></div>`;
@@ -206,13 +208,16 @@ const RV='Review';
 const esc = s => s.replace(/[&<>"]/g, c => `&#${c.charCodeAt()};`);
 const bar = (n, m, to, done) => `<div class="nav run">${IB('x',T('End session','Закончить'),to)}<div class="bar" role="progressbar" aria-label="${T('Progress','Прогресс')}" aria-valuenow="${n}" aria-valuemax="${m}"><i style="width:${(Flow.on && !done ? n - 1 : n)/m*100}%"></i></div><span class="cnt">${T(`${n} of ${m}`,`${n} из ${m}`)}</span></div>`;
 const fit = s => s.length > 45 ? ' l' : s.length > 14 ? ' m' : '';
-const big = (s, html) => `<p class="wx${fit(s)}" dir="auto">${html || s}</p>`;
+const big = (s, html) => `<p class="wx${steady && s.length > 24 ? ' l' : fit(s)}" dir="auto">${html || s}</p>`;
 const WAVE = `<svg class="wave" viewBox="0 0 786 26" preserveAspectRatio="none" aria-hidden="true"><path d="M0 27V8C30 0 60 0 95 12S165 26 205 12 290 2 320 12 370 20 393 8C423 0 453 0 488 12S558 26 598 12 683 2 713 12 763 20 786 8V27Z"/></svg>`;
 const bubble = (mood, hint, body, end = '') => `<div class="ask">${blob('pink', mood)}<div class="bub"><div><p class="sub">${hint}</p>${body}</div>${end}</div></div>`;
 const NOTES = on => !on && NOTE === NOTE0 ? '' : `<p class="sub">${T('Note: ','Заметка: ')}${NOTE}</p>`;
 const nextB = to => B('p',T('Next','Дальше'),to);
 // the panel under every answer. r: good | bad | idk
 const panel_ = (r, title, body, calm) => `<section class="res ${r}">${WAVE}<div class="act">${blob('blot', r === 'idk' || calm ? '' : r, calm ? 'typo' : r)}</div><div role="status"><h2 tabindex="-1">${title}</h2>${body}</div></section>`;
+// one column (OPL-121): the panel never repeats what stands above it. The question keeps its card, the right answer its row; a screen reader still gets everything, in the old order
+// .all: the word and every translation. It is drawn only when the question has left the screen (class "full"), and is always read aloud. .brief: what is not visible above
+const slim = (r, w, brief, note, say) => `<section class="res slim ${r}">${WAVE}<div class="act">${blob('blot', r === 'idk' ? '' : r, r)}</div><div role="status"><div class="hd"><h2 tabindex="-1">${TITLES[r]}</h2>${say}${r === 'good' ? '' : `<p class="sub${say ? ' own' : ''}" aria-hidden="true">${T('We’ll ask again','Скоро повторим')}</p><p class="vh">${BACK}</p>`}</div><div class="all">${wordLine(w)}${TR(w[1])}</div>${brief ? `<div class="brief" aria-hidden="true">${brief}</div>` : ''}${note}</div></section>`;
 const TITLES = {good:T('Correct!','Верно!'), bad:T('Incorrect','Неверно'), idk:T('Here it is','Вот ответ')};
 /* a word inside a sentence (OPL-90). '#' in t marks every place of the word. Ink covers what is not known yet: the word itself or the translation */
 const SENMAX = 90, TRPANEL = 1.3; // the longest sentence, a wide letter counts as two; from this text size the translation moves into the panel, no ink is drawn
@@ -224,10 +229,11 @@ const senAsk = (mood, D, w, r, opts) => { const s = D.s, big_ = SCALE > TRPANEL,
 const senTr = s => s && s.tr && SCALE > TRPANEL ? `<p class="gap2">${SENTR}<span dir="auto">${s.tr}</span></p>` : '';
 const wordLine = (w, html) => `<div class="ans">${big(w[0], html)}${SAY(w[0])}</div>`;
 
+let steady = 0; // options in one column: Listen keeps the height of its card after the answer
 const DIR = {
   q: {n:6, right:6, wrong:[3,2,1], next:'recall-q', hint:T('What does this mean?','Что это значит?'), body:w => big(w[0]), end:w => SAY(w[0]), opt:w => Object.values(w[1])[0]},
   recall: {n:7, right:0, wrong:[2,4,3], next:'listen-q', hint:T('How do you say this?','Как это сказать?'), body:w => big(w[1].RU) + `<p class="sub">${Object.values(w[1]).slice(1).map(v => `<span dir="auto">${v}</span>`).join('<br>')}</p>`, opt:w => w[0], show:1},
-  listen: {n:8, right:5, wrong:[1,3,2], next:'type-q', hint:T('What does this word mean?','Что значит это слово?'), body:(w, r) => r === 'skip' ? `<p class="silent">${I('mute')}${WHY[VO.st]}</p>` : r ? big(w[0]) : playBtn(w[0]), end:(w, r) => r && r !== 'skip' ? SAY(w[0]) : '', opt:w => Object.values(w[1])[0]}
+  listen: {n:8, right:5, wrong:[1,3,2], next:'type-q', hint:T('What does this word mean?','Что значит это слово?'), body:(w, r) => r === 'skip' ? `<p class="silent">${I('mute')}${WHY[VO.st]}</p>` : steady && !BEFORE && r !== 'skip' ? `<div class="hold${r ? '' : ' ask0'}"><div${r ? ' inert' : ''}>${playBtn(w[0])}</div><div class="said"${r ? '' : ' inert'}>${big(w[0])}${SAY(w[0])}</div></div>` : steady ? `<div class="hold"><div${r ? ' inert' : ''}>${playBtn(w[0])}</div>${r ? big(w[0]) : ''}</div>` : r ? big(w[0]) : playBtn(w[0]), end:(w, r) => r && r !== 'skip' && !steady ? SAY(w[0]) : '', opt:w => Object.values(w[1])[0]}
 };
 // words that make the options stand in one column. col: translations, colr: the word itself, with the tallest panel; ar: another script
 const withW = (words, f) => (...a) => { const keep = W; W = words; try { return f(...a); } finally { W = keep; } };
@@ -235,30 +241,42 @@ const COL = [['pelancong',{RU:'путешественник',EN:'traveller'}],['
 const COLR = [['memperkenalkan',{RU:'представлять друзей',EN:'to introduce'}],['mempertimbangkan',{RU:'обдумывать',EN:'to think over',DE:'überlegen'}],['membaca',{RU:'читать',EN:'to read'}],['menunggu',{RU:'ждать',EN:'to wait'}]];
 const COLL = [['menonton hujan',{RU:'сидеть у окна и смотреть, как над рекой медленно собирается большой летний дождь',EN:'to sit by the window'}],['pabrik',{RU:'сельскохозяйственномашиностроительнейший',EN:'an invented long word'}],['payung',{RU:'зонт',EN:'umbrella'}],['tamu',{RU:'гость',EN:'guest'}]];
 const COLA = [['محطة القطار المركزية في المدينة',{RU:'вокзал',EN:'station'}],['مظلة المطر الكبيرة',{RU:'большой зонт',EN:'large umbrella'}],['نافذة',{RU:'окно',EN:'window'}],['ضيف',{RU:'гость',EN:'guest'}]];
+// OPL-121. Every length in every direction: [word, translations], the first one is the right answer
+const LEN121 = {
+  one:[['pendatang',{RU:'приезжий',EN:'newcomer'}],['mempertanggungjawabkan',{RU:'отвечать за поступок',EN:'to answer for'}],['pelancong',{RU:'путешественник',EN:'traveller'}],['menunggu',{RU:'ждать',EN:'to wait'}]],
+  mix:[['berteduh',{RU:'пережидать дождь под навесом или деревом',EN:'to take shelter from the rain'}],['bergegas',{RU:'торопиться, чтобы успеть на последний автобус',EN:'to hurry'}],['tersesat',{RU:'заблудиться',EN:'to get lost'}],['berkelana sendirian ke luar kota',{RU:'долго странствовать без определённой цели',EN:'to wander'}]],
+  two:[['menunggu hujan reda di bawah atap toko',{RU:'ждать под крышей магазина, пока не кончится дождь',EN:'to wait under the roof of a shop until the rain is over'}],['berlari mengejar bus yang sudah berangkat',{RU:'бежать за автобусом, который уже уехал',EN:'to run after a bus that has left'}],['menjemur pakaian basah di halaman belakang',{RU:'сушить мокрую одежду на заднем дворе',EN:'to dry wet clothes in the back yard'}],['menyeberangi jembatan sambil memegang payung',{RU:'переходить мост, держа в руке зонт',EN:'to cross a bridge with an umbrella'}]],
+  note:[['menunggu hujan reda',{RU:'ждать под крышей магазина или на остановке, пока на улице не кончится сильный дождь',EN:'to wait until the rain is over',DE:'warten, bis der Regen vorbei ist'}],['mengejar bus yang berangkat',{RU:'бежать за автобусом, который уже уехал',EN:'to run after a bus'}],['menjemur pakaian',{RU:'сушить мокрую одежду на заднем дворе',EN:'to dry clothes'}],['menyeberang',{RU:'переходить',EN:'to cross'}]],
+  edge:[['menunggu hujan deras reda di bawah atap toko buku tua dekat jembatan kayu besar ini',{RU:'ждать под крышей старого книжного магазина у моста, пока не кончится сильный ливень',EN:'to wait under the roof of an old bookshop near the bridge until the downpour is over',DE:'Regenschirmständerabdeckungsherstellungen',KA:'დიდი ქოლგა'}],['pertanggungjawabankeberlangsunganhidupnya',{RU:'сельскохозяйственномашиностроительнейший',EN:'an invented long word'}],['payung',{RU:'зонт',EN:'umbrella'}],['tamu',{RU:'гость',EN:'guest'}]],
+  rtl:[['انتظار توقف المطر تحت سقف المحل القديم',{RU:'ждать под крышей, пока не кончится дождь',AR:'انتظار نهاية المطر'}],['مظلة المطر الكبيرة',{RU:'большой зонт',AR:'مظلة'}],['نافذة',{RU:'окно',AR:'شباك'}],['ضيف',{RU:'гость',AR:'زائر'}]]
+};
 const col = {right:1, wrong:[0,2,3]};
 Object.assign(DIR, {col:{...DIR.q, ...col, n:6, next:'colr-q'}, colr:{...DIR.recall, ...col, n:7, next:'coll-q'}, coll:{...DIR.q, ...col, n:8, next:'cola-q'}, cola:{...DIR.recall, ...col, n:9, next:'col-q'}});
 // the width of the phone in points and the text size, for the two rules of the app: one column if the text is large or a word does not fit
-const SCALE = +q.get('scale') || 1, PHONE = innerWidth <= 440 ? innerWidth : +q.get('w') || 393, INNER = PHONE - 32, NARROW = INNER < 2 * 137 * SCALE + 12;
+const SCALE = +q.get('scale') || 1, PHONE = +q.get('w') || 393, INNER = PHONE - 32, NARROW = INNER < 2 * 137 * SCALE + 12;
 const wide = (() => { const x = document.createElement('canvas').getContext('2d'); return t => { x.font = `600 ${19.04 * SCALE}px -apple-system, system-ui, sans-serif`; return Math.max(...t.split(' ').map(v => x.measureText(v).width)) > (INNER - 12) / 2 - 36; }; })();
 let BEFORE = sessionStorage.getItem('before') === '1'; // the column as it is in the app today
 const BACK = T('This word will come back in this session.','Слово ещё вернётся в этом повторении.');
+for (const [k, from, n, next] of [['cq','q',6,'cr-q'],['cr','recall',7,'cl-q'],['cl','listen',8,'cq-q']]) DIR[k] = {...DIR[from], n, next, right:0, wrong:[1,2,3], c121:1};
+const AT = () => Math.min(3, Math.max(0, (+q.get('at') || 4) - 1)), PICK = at => q.get('pick') ? +q.get('pick') : at ? 0 : 3; // the place of the right answer; the wrong one that was pressed
 const choice = (d, r, count = 4) => {
-  const D = DIR[d], w = W[D.right], list = [D.wrong[0], D.right, D.wrong[1], D.wrong[2]].slice(0, count), id = d === 'q' ? 'review' : d;
-  const long = list.some(i => D.opt(W[i]).length > 24 || !NARROW && wide(D.opt(W[i]))), inCol = (long || NARROW) && !BEFORE;
-  const o = i => {
-    const k = !r ? '' : r === 'skip' ? 'dim' : i === D.right ? 'good' : r === 'bad' && i === D.wrong[0] ? 'bad' : 'dim';
+  const D = DIR[d], at = AT(), three = [...D.wrong], list = (D.c121 ? (three.splice(at, 0, D.right), three) : [D.wrong[0], D.right, D.wrong[1], D.wrong[2]]).slice(0, count), w = W[D.right], id = d === 'q' ? 'review' : d, wrong = D.c121 ? list[PICK(at)] : D.wrong[0];
+  const long = list.some(i => D.opt(W[i]).length > 24 || !NARROW && wide(D.opt(W[i]))), inCol = long || NARROW, fit121 = inCol && !BEFORE && !D.s && r !== 'skip'; steady = inCol && !D.s;
+  const o = (i, n) => {
+    const k = !r ? '' : r === 'skip' ? 'dim' : i === D.right ? 'good' : r === 'bad' && i === wrong ? 'bad' : 'dim';
     const word = k === 'bad' ? T('Your answer','Ваш ответ') : k === 'good' && r !== 'good' ? T('Correct answer','Верный ответ') : '';
     if (inCol) { // the mark sits on the border, in the space that is there before the answer too
       const tag = k === 'good' || k === 'bad' ? `<span class="mk ${k}">${I(k === 'good' ? 'ok' : 'x')}${word ? `<span>${word}</span>` : `<span class="vh">${T('Correct answer','Верный ответ')}</span>`}</span>` : '', t = `<span dir="auto">${D.opt(W[i])}</span>`;
-      return `<div class="row1">${r ? `<div class="op ${k}">${t}</div>${tag}` : `<button class="op"${go(`${id}-${i === D.right ? 'ok' : 'bad'}`)}>${t}</button>`}</div>`;
+      return `<div class="row1">${r ? `<div class="op ${k}">${t}</div>${tag}` : `<button class="op"${go(`${id}-${i === D.right ? 'ok' : 'bad'}`)} data-pick121="${n}">${t}</button>`}</div>`;
     }
     const t = `<span dir="auto">${D.opt(W[i])}${k === 'bad' ? `<small>${T('Your answer','Ваш ответ')}</small>` : k === 'good' && r !== 'good' ? `<small>${T('Correct answer','Верный ответ')}</small>` : ''}</span>${k === 'good' ? I('ok') : k === 'bad' ? I('x') : ''}`;
     return r ? `<div class="op ${k}">${t}</div>` : `<button class="op"${go(`${id}-${i === D.right ? 'ok' : 'bad'}`)}>${t}</button>`;
   };
-  const skip = r === 'skip', n = skip && VO.n;
-  return page({bar:bar(D.n, D.m || 24, skip ? 'today-deferred' : 'today-half', r), tone:skip ? 'idk' : r,
-    body:(D.s ? senAsk(r === 'good' ? r : '', D, w, r, 1) : bubble(r === 'good' ? r : '', D.hint, D.body(w, r), D.end ? D.end(w, r) : '')) + `<div class="opts${long ? ' long' : NARROW ? ' low' : ' two'}${inCol ? ' col' : ''}">${list.map(o).join('')}</div>${r ? '' : `<div class="peek">${blob('blot','')}</div>`}`,
-    res:skip ? panel_('idk', n ? T(`${n} cards for later`,`Отложим ${n} ${plural(n,'карточку','карточки','карточек')}`) : T('Let’s keep it for later','Отложим это слово'), `<p>${n ? T('These words can’t be played right now. You’ll hear them in your next review.','Эти слова сейчас не озвучить. Спросим их на слух в следующем повторении.') : T('This word can’t be played right now. You’ll hear it in your next review.','Это слово сейчас не озвучить. Спросим его на слух в следующем повторении.')}</p><p class="sub">${T('This is not a mistake.','Это не ошибка.')}</p>`) : r && panel_(r, TITLES[r], (D.s ? (D.show ? wordLine(w) : '') + TR(w[1]) + senTr(D.s) + NOTES() + (r === 'good' ? '' : `<p class="sub">${BACK}</p>`) : (r === 'good' ? '' : `<p>${BACK}</p>`) + (D.show ? wordLine(w) : '') + TR(w[1]) + NOTES(d === 'q' || d.startsWith('col')))),
+  const skip = r === 'skip', n = skip && VO.n, rest = Object.entries(w[1]).slice(D.show ? 9 : 1), notes = D.c121 ? (q.get('len') === 'note' ? `<p class="sub">${T('Note: ','Заметка: ')}${T('also about waiting at a bus stop when the bus is late','говорят и про ожидание на остановке, когда автобус опаздывает')}</p>` : '') : NOTES(d === 'q' || d.startsWith('col'));
+  const compact = fit121 && r && slim(r, w, rest.length ? TR(Object.fromEntries(rest)) : '', notes, D.show ? SAY(w[0]) : '');
+  return page({bar:bar(D.n, D.m || 24, skip ? 'today-deferred' : 'today-half', r), tone:skip ? 'idk' : r, more:compact ? `<button class="mor" data-more tabindex="-1" aria-hidden="true"><span>${T('More','Ещё')}${I('d')}</span></button>` : '',
+    body:(D.s ? senAsk(r === 'good' ? r : '', D, w, r, 1) : bubble(r === 'good' ? r : '', D.hint, D.body(w, r), D.end ? D.end(w, r) : '')) + `<div class="opts${long ? ' long' : NARROW ? ' low' : ' two'}${inCol ? ' col' : ''}${inCol && BEFORE ? ' was' : ''}">${list.map(o).join('')}</div>${r ? '' : `<div class="peek">${blob('blot','')}</div>`}`,
+    res:skip ? panel_('idk', n ? T(`${n} cards for later`,`Отложим ${n} ${plural(n,'карточку','карточки','карточек')}`) : T('Let’s keep it for later','Отложим это слово'), `<p>${n ? T('These words can’t be played right now. You’ll hear them in your next review.','Эти слова сейчас не озвучить. Спросим их на слух в следующем повторении.') : T('This word can’t be played right now. You’ll hear it in your next review.','Это слово сейчас не озвучить. Спросим его на слух в следующем повторении.')}</p><p class="sub">${T('This is not a mistake.','Это не ошибка.')}</p>`) : compact ? compact : r && panel_(r, TITLES[r], (D.s ? (D.show ? wordLine(w) : '') + TR(w[1]) + senTr(D.s) + NOTES() + (r === 'good' ? '' : `<p class="sub">${BACK}</p>`) : (r === 'good' ? '' : `<p>${BACK}</p>`) + (D.show ? wordLine(w) : '') + TR(w[1]) + notes)),
     foot:r ? nextB(D.next) : B('s',T('I don’t know','Не знаю'),`${id}-idk`)});
 };
 for (const [d, id, name] of [['q','review','Recognize'],['recall','recall','Recall'],['listen','listen','Listen']]) {
@@ -267,6 +285,8 @@ for (const [d, id, name] of [['q','review','Recognize'],['recall','recall','Reca
   add(RV, `${id}-bad`, `${name}: mistake`, () => choice(d, 'bad'));
   add(RV, `${id}-idk`, `${name}: I don’t know`, () => choice(d, 'idk'));
 }
+const FIT121 = 'The answer fits (OPL-121)', withLen = f => () => withW(LEN121[q.get('len')] || LEN121.two, f)();
+for (const [d, name] of [['cq','Recognize'],['cr','Recall'],['cl','Listen']]) for (const [k, r, n] of [['q','','question'],['ok','good','correct'],['bad','bad','mistake'],['idk','idk','I don’t know']]) add(FIT121, `${d}-${k}`, `${name}: ${n}`, withLen(() => choice(d, r)));
 const CL = 'One column (OPL-111)', NAMES = {col:'Options in one column', colr:'The same, the tallest panel', coll:'80 characters and a word of 40 letters', cola:'Another script, right to left'};
 for (const [d, words] of Object.entries({col:COL, colr:COLR, coll:COLL, cola:COLA})) for (const [k, r, name] of [['q','','before the answer'],['ok','good','correct'],['bad','bad','mistake'],['idk','idk','I don’t know']]) add(CL, `${d}-${k}`, `${NAMES[d]}: ${name}`, withW(words, () => choice(d, r)));
 const w0 = i => () => W[i][0];
@@ -800,46 +820,33 @@ root.lang = ru ? 'ru' : 'en';
 root.style.fontSize = 17 * (+q.get('scale') || 1) + 'px';
 if (q.get('w')) root.dataset.w = q.get('w');
 const fresh = q.get('view') === 'new', all = fresh || q.get('view') === 'all', lab = q.get('view') === 'motion';
-const find = () => S.find(s => s.id === q.get('screen')) || S.find(s => s.id === 'l5');
+const find = () => S.find(s => s.id === q.get('screen')) || S.find(s => s.id === 'cq-q');
 let one = find();
-const url = o => { const n = new URLSearchParams(q); n.delete('typed'); for (const k in o) o[k] ? n.set(k, o[k]) : n.delete(k); return '?' + n; };
+const url = o => { const n = new URLSearchParams(q); n.delete('typed'); if (!('pick' in o) && 'screen' in o) n.delete('pick'); for (const k in o) o[k] ? n.set(k, o[k]) : n.delete(k); return '?' + n; };
 const pick = (label, key, opts) => `<div role="group" aria-label="${label}">${opts.map(([v, t]) => `<a href="${url({[key]:v})}" data-key="${key}" data-v="${v}"${(q.get(key) || '') === v ? ' aria-current="true"' : ''}>${t}</a>`).join('')}</div>`;
 // every control that flows: a button opens its screen and plays it once, then the phone is free to press. [button, what to do by hand, screen, script]
-const DEMOS = [
-  [T('From the start','Сценарий с начала'), T('The lesson has just been saved. Press “Create texts” and go on to the review.','Параграф только что сохранён. Нажмите «Создать тексты» и идите дальше, до повторения.'), 'l5'],
-  [T('Old texts only','Есть только прежние тексты'), T('The offer says why a new text is needed.','Блок объясняет, зачем нужен новый текст.'), 'l5-old'],
-  [T('With the audio card','Вместе с озвучкой'), T('Two offers in one lesson.','Два предложения в одном параграфе.'), 'l5-both'],
-  [T('Kind and length','Вид и длина'), T('One screen for this task and for dialogues. The series is chosen beforehand.','Один экран для этой задачи и для диалогов. Серия выбрана заранее.'), 'ser-new'],
-  [T('Four parts','Четыре части'), T('Press “Translation”: it opens under each part.','Нажмите «Перевод»: он откроется под каждой частью.'), 'ser-draft'],
-  [T('A dialogue in parts','Диалог из частей'), T('The same people in all parts.','Во всех частях те же двое.'), 'serd-draft'],
-  [T('In the list','В списке текстов'), T('Open a part: the next one waits at the end.','Откройте часть: в конце ждёт следующая.'), 'ser-texts'],
-  [T('Part 2 is deleted','Часть 2 удалена'), T('The numbers of the others stay.','Номера остальных не меняются.'), 'ser-texts-3'],
-  [T('Recognize','Узнавание'), T('Choose an answer: the ink flows away and shows the translation, the options stay in place.','Выберите ответ: чернила стекут и откроют перевод, варианты останутся на месте.'), 'sen-q'],
-  [T('Recall, options','Вспоминание, варианты'), T('The word appears where the ink was.','Слово появится там, где была клякса.'), 'gap-q'],
-  [T('Recall, typing','Вспоминание, ввод'), T('Type “ember”, “embr” or anything else.','Введите «ember», «embr» или что угодно.'), 'gtype-q'],
-  [T('The word twice','Слово дважды'), T('Every place is marked.','Выделены все места.'), 'sen2-q'],
-  [T('Two gaps','Два пропуска'), T('The same word in both.','В обоих одно и то же слово.'), 'gap2-q'],
-  [T('No sentence','Без предложения'), T('Every other round, and when no sentence fits: the question as it is now.','Каждый второй круг и когда предложения нет: вопрос как сейчас.'), 'plain-q'],
-  [T('Longest sentence','Самое длинное предложение'), T('90 characters.','90 знаков.'), 'elims-q'],
-  [T('80 characters','80 знаков'), T('A long phrase and 4 translation languages.','Длинное выражение и 4 языка перевода.'), 'ep80g-q'],
-  [T('40-letter word','Слово из 40 букв'), T('It wraps, nothing moves aside.','Переносится, соседей не сдвигает.'), 'ew40s-bad'],
-  [T('Right to left','Справа налево'), T('The sentence follows its own direction.','Предложение идёт в свою сторону.'), 'earg-q'],
-  [T('Wide letters','Иероглифы'), T('A wide letter counts as two: 45 at most.','Широкий знак считается за два: не больше 45.'), 'ejas-q']
-];
-const PACKS = {0:T('Offer in a lesson','Предложение в параграфе'), 3:T('Series of texts','Серия текстов'), 8:T('Questions','Вопросы'), 14:T('Difficult cases','Трудные случаи')};
+const LENS121 = [['one',T('One line','В одну строку')],['mix',T('A word, long translations','Слово и длинные переводы')],['','' + T('All in two lines','Все в две строки')],['note',T('Three lines, note, 3 languages','Три строки, заметка, 3 языка')],['edge',T('80 characters, 4 languages','80 знаков, 4 языка')],['rtl',T('Right to left','Справа налево')]];
+const DEMOS = [];
+const choiceOf = (title, key, list) => `<h3>${title}</h3><div class="seg121" role="group" aria-label="${title}">${list.map(([v, t]) => `<button data-set="${key}" data-v="${v}" aria-pressed="${(key === 'screen' ? one.id : q.get(key) || '') === v}">${t}</button>`).join('')}</div>`;
+const my = () => /^c[qrl]-/.test(one.id) ? one.id.split('-') : ['cq','q'];
 let demoAt = -1;
 const spotSwitch = () => document.querySelector('.phone [data-calm]').scrollIntoView({block:'center'});
 const flick = () => { const b = document.querySelector('.phone [data-calm]'); b.setAttribute('aria-checked', b.getAttribute('aria-checked') !== 'true'); Flow.wake(); };
 const choose = b => { const was = b.parentElement.querySelector('.sel'); if (was === b) return; was.classList.remove('sel'); was.setAttribute('aria-checked', false); const tick = was.querySelector('.ti'); tick.classList.add('ti'); b.append(tick); b.classList.add('sel'); b.setAttribute('aria-checked', true); b.classList.toggle('ink0', Flow.on); Flow.spill(b); };
 const pickOpt = i => () => { const b = document.querySelectorAll('.phone [data-opt]')[i], r = b.getBoundingClientRect(); Flow.touch(r.left + r.width * .3, r.top + r.height / 2); choose(b); };
-const statesPanel = () => `<aside class="lab states"><h2>${T('What to look at','Что посмотреть')}</h2><p>${T('Go down the list. A button plays the control once, then press on the phone yourself.','Идите по списку сверху вниз. Кнопка показывает элемент один раз, дальше нажимайте на телефоне сами.')}</p>
-  <div class="opts2"><button data-slow aria-pressed="false">${T('4× slower','В 4 раза медленнее')}</button><button data-still aria-pressed="${Ink.still}">${T('Reduce Motion','Уменьшить движение')}</button></div>
-  <div class="cues" role="group" aria-label="${T('Controls','Элементы')}">${DEMOS.map(([n], i) => `${PACKS[i] ? `<h3>${PACKS[i]}</h3>` : ''}<button data-demo="${i}" aria-pressed="${one.id === DEMOS[i][2] && !i}">${n}</button>`).join('')}</div><p class="tip" role="status"></p></aside>`;
-const NEW = S.filter(s => [SQ,SR,SX].includes(s.g) || s.id === 'text-new-series' || /^(word40|phrase80)-(l5|ser)/.test(s.id)).map(s => s.id);
+const inside = () => { const [d, k] = my(); return `<h2>${T('The answer without scrolling','Ответ без прокрутки')}</h2><p>${T('Choose an option on the phone or a state here.','Выберите вариант на телефоне или состояние здесь.')}</p>
+  <h3>${T('Compare','Сравнить')}</h3><div class="seg121" role="group" aria-label="${T('Compare','Сравнить')}"><button data-before="1" aria-pressed="${BEFORE}">${T('Before','Было')}</button><button data-before="" aria-pressed="${!BEFORE}">${T('After','Стало')}</button></div>
+  ${choiceOf(T('State','Состояние'),'screen',[[d+'-q',T('Question','Вопрос')],[d+'-ok',T('Correct','Верно')],[d+'-bad',T('Mistake','Ошибка')],[d+'-idk',T('I don’t know','Не знаю')]])}
+  ${choiceOf(T('Direction','Направление'),'screen',[['cq-'+k,T('Recognize','Узнавание')],['cr-'+k,T('Recall','Вспомнить')],['cl-'+k,T('Listen','На слух')]])}
+  ${choiceOf(T('The right answer is','Верный ответ стоит'),'at',[['1','1'],['2','2'],['3','3'],['','4']])}
+  ${choiceOf(T('Options','Варианты'),'len',LENS121)}
+  <div class="opts2"><button data-slow aria-pressed="${Ink.rate !== 1}">${T('4× slower','В 4 раза медленнее')}</button><button data-still aria-pressed="${Ink.still}">${T('Reduce Motion','Уменьшить движение')}</button></div>`; };
+const statesPanel = () => `<aside class="lab states s121">${inside()}</aside>`;
+const NEW = S.filter(s => s.g === FIT121).map(s => s.id);
 const LIST = fresh ? S.filter(s => NEW.includes(s.id)) : S;
 const steps = [['today',T('All ahead','Всё впереди')],['today-half',T('Half','Половина')],['today-few',T('Almost done','Почти всё')],['today-done',T('Done','Готово')]];
 const group = (label, list) => `<div role="group" aria-label="${label}">${list.map(([id, t]) => `<a href="${url({view:lab ? 'motion' : '', screen:id})}" data-step="${id}"${!all && one.id === id ? ' aria-current="true"' : ''}>${t}</a>`).join('')}</div>`;
-const viewer = () => `${pick(T('Screens','Экраны'),'view',[['',T('One screen','Один экран')],['new',T('New ones','Новые')],['all',T('All screens','Все экраны')],['motion',T('Motion','Анимации')]])}${pick(T('Theme','Тема'),'theme',[['','System'],['light','Light'],['dark','Dark']])}${pick(T('Language','Язык'),'lang',[['','RU'],['en','EN']])}${pick(T('Phone','Телефон'),'os',[['','iPhone'],['android','Android'],['android3',T('Android, 3 buttons','Android, 3 кнопки')]])}${all || !lab && one.g !== TD ? '' : `<div><button data-tilt></button></div>`}${pick(T('Text size','Размер шрифта'),'scale',[['',T('Regular text','Обычный шрифт')],['1.5',T('Large text','Крупный шрифт')],['3.1',T('Largest','Самый крупный')]])}${pick(T('Width','Ширина'),'w',[['','393'],['320','320']])}${lab || one.g === TD ? group(T('Blot on Today','Клякса на «Сегодня»'),steps) : ''}`;
+const viewer = () => `${pick(T('Screens','Экраны'),'view',[['',T('One screen','Один экран')],['new',T('New ones','Новые')],['all',T('All screens','Все экраны')],['motion',T('Motion','Анимации')]])}${pick(T('Theme','Тема'),'theme',[['','System'],['light','Light'],['dark','Dark']])}${pick(T('Language','Язык'),'lang',[['','RU'],['en','EN']])}${pick(T('Phone','Телефон'),'os',[['','iPhone'],['android','Android'],['android3',T('Android, 3 buttons','Android, 3 кнопки')]])}${all || !lab && one.g !== TD ? '' : `<div><button data-tilt></button></div>`}${pick(T('Text size','Размер шрифта'),'scale',[['',T('Regular text','Обычный шрифт')],['1.5',T('Large text','Крупный шрифт')],['3.1',T('Largest','Самый крупный')]])}${pick(T('Width','Ширина'),'w',[['','393 × 852'],['375','375 × 667'],['320','320 × 568']])}${lab || one.g === TD ? group(T('Blot on Today','Клякса на «Сегодня»'),steps) : ''}`;
 // a text: the same text stays where it was scrolled when only the voice changes; the card moves into the page when it would cover too much of it
 const DOCK_MAX = .45;
 const textOf = p => (p.querySelector('[data-text]') || {dataset:{}}).dataset.text;
@@ -856,6 +863,16 @@ const render = () => { const typed = q.get('typed'), key = one.id.split('-')[0];
 // one column, after an answer. The page moves by the empty space above the question. By more only for two reasons: a marked row would stay under the button,
 // or the text is larger than ASK_KEEPS and the title of the panel would stay hidden. Never so far that the mark of the right answer goes under the bar
 const ASK_KEEPS = 1.3;
+// OPL-121. The page moves only as far as the end of the panel needs, at most to the word of the question: its label may leave, the word stays.
+// When that is not enough (small phone, large text, a note): the marked rows, the title and the first line under it, and the tag "More" above the button
+const restAt121 = (c, res) => {
+  const y = e => e.getBoundingClientRect().top - c.getBoundingClientRect().top + c.scrollTop, head = c.querySelector('.top').offsetHeight, room = c.clientHeight - c.querySelector('.dock').offsetHeight, show = (e, air) => y(e) + e.offsetHeight + air - room;
+  const most = c.scrollHeight - c.clientHeight, label = y(c.querySelector('.ask .wx')) - head - 12, cap = y(c.querySelector('.op.good')) - head - 14;
+  if (most <= label) return most;
+  return Math.min(most, cap, Math.max(0, label, ...[...c.querySelectorAll('.op.good,.op.bad')].map(e => show(e, 8)), show(res.querySelector(res.matches('.full') ? '.ans' : '.brief .tr>span,.hd'), 32)));
+};
+// the blot and the wave take the place that is free above the panel, and give it back when it is needed for text
+const roomy = (c, res) => { const o = c.querySelector('.opts').getBoundingClientRect().bottom, free = Math.max(0, res.getBoundingClientRect().top - o - 20); res.style.setProperty('--act', Math.min(80, 72 + free) + 'px'); res.style.setProperty('--wave', Math.min(26, 8 + free) + 'px'); };
 const restAt = (c, res) => {
   const y = e => e.getBoundingClientRect().top - c.getBoundingClientRect().top + c.scrollTop, room = c.clientHeight - c.querySelector('.dock').offsetHeight, show = (e, air) => y(e) + e.offsetHeight + air - room;
   const spare = y(c.querySelector('.ask')) - c.querySelector('.top').offsetHeight, marks = [...c.querySelectorAll('.op.good,.op.bad')].map(e => show(e, 8));
@@ -864,12 +881,17 @@ const restAt = (c, res) => {
 };
 // a question with a sentence is taller. First the blot behind the button leaves, then the options get lower. The same before and after the answer
 const PEEK = 84;
-const fitSen = c => { const o = c.querySelector('.sen ~ .opts'); if (!o) return; const need = () => o.getBoundingClientRect().bottom - c.getBoundingClientRect().top + c.scrollTop + 8, room = c.clientHeight - c.querySelector('.dock').offsetHeight; c.classList.toggle('nopeek', need() + PEEK > room); c.classList.toggle('tight', need() > room); };
+const fitSen = c => { const o = c.querySelector('.sen ~ .opts,.opts.col:not(.was)'); if (!o) return; const need = () => o.getBoundingClientRect().bottom - c.getBoundingClientRect().top + c.scrollTop + 8, room = c.clientHeight - c.querySelector('.dock').offsetHeight; c.classList.toggle('nopeek', need() + PEEK > room); c.classList.toggle('tight', !!c.querySelector('.sen') && need() > room); };
 const bars = root => root.querySelectorAll('.scroll').forEach(c => { fitCard(c.closest('.phone')); fitSen(c);
   c.onscroll = () => { c.classList.toggle('scrolled', c.scrollTop > 4); c.classList.toggle('more', c.scrollTop + c.clientHeight < c.scrollHeight - 4); }; c.onscroll();
   const spot = c.querySelector('[data-spot]'); if (spot) c.scrollTop = spot.offsetTop - c.clientHeight * .4; // the state this screen is about
-  const res = c.querySelector('.res'); if (!res || c.scrollHeight <= c.clientHeight) return; // fits
-  if (BEFORE || !c.querySelector('.opts.col,.sen ~ .opts')) return void (c.scrollTop = Math.min(res.offsetTop - c.clientHeight * .3, c.scrollHeight));
+  const res = c.querySelector('.res'); if (res && res.matches('.slim')) {
+    c.scrollTop = restAt121(c, res); const top = c.getBoundingClientRect().top + c.querySelector('.top').offsetHeight, seen = e => e.getBoundingClientRect().top >= top;
+    if (!seen(c.querySelector('.ask .wx'))) { res.classList.add('full'); c.scrollTop = restAt121(c, res); }
+    roomy(c, res); const calm = c.onscroll, label = c.querySelector('.bub .sub'); (c.onscroll = () => { calm(); label.classList.toggle('gone1', !seen(label)); })(); return;
+  }
+  if (!res || c.scrollHeight <= c.clientHeight) return; // fits
+  if (!c.querySelector('.opts.col,.sen ~ .opts')) return void (c.scrollTop = Math.min(res.offsetTop - c.clientHeight * .3, c.scrollHeight));
   c.scrollTop = restAt(c, res);
 });
 
@@ -917,7 +939,7 @@ const open_ = (phone, launch) => {
 };
 // A new screen without reloading the page: the characters stay alive and flow into their new places
 const show = (o = {}) => {
-  Flow.leave(); const old = document.querySelector('body .phone'), had = old && old.querySelector('.sheet'), was = one, leftBy = old && old.isConnected ? Ink.leave(old) : null, res = old && old.querySelector('.res'), box = old && old.getBoundingClientRect(), tone = res && {top:res.getBoundingClientRect().top - box.top, css:getComputedStyle(res).backgroundColor, wave:WAVE};
+  Flow.leave(); const old = document.querySelector('body .phone'), at0 = old ? old.querySelector('.scroll').scrollTop : 0, had = old && old.querySelector('.sheet'), was = one, leftBy = old && old.isConnected ? Ink.leave(old) : null, res = old && old.querySelector('.res'), box = old && old.getBoundingClientRect(), tone = res && {top:res.getBoundingClientRect().top - box.top, css:getComputedStyle(res).backgroundColor, wave:WAVE};
   one = find(); document.querySelector('.viewer').innerHTML = viewer(); tiltButton(); marks();
   const t = document.createElement('template'); t.innerHTML = render(); const phone = t.content.firstElementChild, kept = textOf(old) && textOf(old) === textOf(phone) ? old.querySelector('.scroll').scrollTop : 0; old.replaceWith(phone); bars(phone); if (kept) { phone.querySelector('.scroll').scrollTop = kept; } const openWord = old.querySelector('.ov[data-live]'); if (openWord && textOf(old) === textOf(phone)) { const w = old.querySelector('mark.on'), i = [...old.querySelectorAll('mark')].indexOf(w); phone.querySelectorAll('mark')[i].classList.add('on'); phone.append(openWord); }
   const play = !phone.matches('.work'), same = was.id.split('-')[0] === one.id.split('-')[0];
@@ -931,11 +953,13 @@ const show = (o = {}) => {
   if (tone && !phone.querySelector('.res')) { const g = document.createElement('div'); g.className = 'ghost'; g.setAttribute('aria-hidden', 'true'); g.style.cssText = `top:${tone.top}px;--rb:${tone.css}`; g.innerHTML = tone.wave; phone.prepend(g); const a = move(g, [{transform:'none'}, {transform:'translateY(100%)'}], 320, {easing:'cubic-bezier(.5,0,.8,.5)', fill:'forwards'}); a.finished.then(() => g.remove(), () => {}); }
   if (leftBy) { const {c, x, y} = leftBy; c.style.left = x + 'px'; c.style.top = y + 'px'; c.className = 'skin gone'; phone.prepend(c); const a = move(c, [{transform:'none', opacity:1}, {transform:'translateY(26px) scale(.72,.5)', opacity:0}], 260, {easing:'ease-in', fill:'forwards'}); a.finished.then(() => c.remove(), () => {}); }
   const panel = phone.querySelector('.res');
+  if (panel && panel.matches('.slim')) { const y = phone.querySelector('.scroll').scrollTop - at0; if (y) phone.querySelectorAll('.ask,.opts').forEach(n => move(n, [{transform:`translateY(${y}px)`}, {transform:'none'}], 420)); } // the page moves together with the panel, it does not jump
   if (panel) { move(panel, [{transform:'translateY(56px)'}, {transform:'none'}], 420); move(panel.querySelector('.wave'), [{transform:'translateX(-50%)'}, {transform:'none'}], 1100); }
   else if (play && !same) phone.querySelectorAll('.bub,.opts,.field').forEach((n, i) => move(n, [{transform:`translate(${i ? 0 : 18}px,${i ? 22 : 0}px)`, opacity:.2}, {transform:'none', opacity:1}], 300 + i * 60));
 };
 // before: the panel only slides up, as in the app today
-const marks = () => document.querySelectorAll('[data-demo]').forEach((b, i) => { const on = demoAt < 0 ? DEMOS[i][2] === one.id && DEMOS.findIndex(d => d[2] === one.id) === i : demoAt === i; b.setAttribute('aria-pressed', on); if (on) document.querySelector('.tip').textContent = DEMOS[i][1]; });
+const marks = () => panel121();
+const panel121 = () => { const p = document.querySelector('.s121'); if (!p) return; const f = p.contains(document.activeElement) && document.activeElement, key = f && (f.dataset.set || 'before' in f.dataset && 'before') , v = f && (f.dataset.v ?? f.dataset.before); p.innerHTML = inside(); if (key) { const n = [...p.querySelectorAll('button')].find(b => key === 'before' ? b.dataset.before === v : b.dataset.set === key && b.getAttribute('aria-pressed') === 'true'); n && n.focus({preventScroll:true}); } };
 const nav = (o, how = {}) => { history[how.script ? 'replaceState' : 'pushState'](null, '', url({view:lab ? 'motion' : '', ...o})); q = new URLSearchParams(location.search); show(how); };
 
 /* ---------- motion lab ---------- */
@@ -1039,6 +1063,7 @@ document.addEventListener('click', e => {
     return;
   }
   if (e.target.closest('.phone')) demoAt = -1;
+  const mor = e.target.closest('[data-more]'); if (mor) { const c = mor.closest('.scroll'); return void c.scrollTo({top:c.scrollHeight, behavior:Ink.still ? 'auto' : 'smooth'}); }
   if (e.target.closest('[data-tilt]')) return void (tilt === 'on' ? tiltOff() : tiltOn());
   const loud = e.target.closest('[data-sounds]'); // turning sounds on plays one at once
   if (loud) { Sound.on = loud.getAttribute('aria-checked') !== 'true'; loud.setAttribute('aria-checked', Sound.on); Flow.wake(); Sound.scene(Sound.on ? 'good' : ''); return soundState(); }
@@ -1062,6 +1087,7 @@ document.addEventListener('click', e => {
     if (l.dataset.lab) { Ink.reset(); if (innerWidth <= 860) document.querySelector('.bench').scrollIntoView(); return void script(LAB[l.dataset.lab][1]); }
     if (l.dataset.rate) { Ink.rate = +l.dataset.rate; anims.forEach(a => a.playbackRate = Ink.rate); document.querySelectorAll('[data-rate]').forEach(b => b.setAttribute('aria-pressed', b === l)); return; }
     if (l.dataset.demo) { const [, , screen, play] = DEMOS[demoAt = +l.dataset.demo]; job = null; have = 7; shown = 1; if (innerWidth <= 860) document.querySelector('.bench').scrollIntoView(); return void script([() => nav({screen}, {cut:1}), ...(play ? play() : [])]); }
+    if (l.dataset.set) return nav({screen:/^c[qrl]-/.test(one.id) ? one.id : 'cq-q', [l.dataset.set]:l.dataset.v}, {step:0});
     if (l.dataset.before != null) { setBefore(!!l.dataset.before); return show({script:1, cut:1}); }
     if (l.matches('[data-slow]')) { Ink.rate = Ink.rate === 1 ? .25 : 1; anims.forEach(a => a.playbackRate = Ink.rate); return l.setAttribute('aria-pressed', Ink.rate !== 1); }
     ++run; return calm(!Ink.still);
@@ -1081,7 +1107,7 @@ document.addEventListener('click', e => {
   if (fig) return fig.scrollIntoView({behavior:'smooth',inline:'center'});
   if (all) return void (location = url({view:'', screen:goal}));
   if (b.dataset.pick) { sessionStorage.setItem(b.dataset.pick, b.dataset.name); MODEL = picked('m', REC[0]); VMODEL = picked('vm', VREC[0]); }
-  const me = ++run; if (!b.dataset.via) return nav({screen:goal});
+  const me = ++run; if (!b.dataset.via) return nav({screen:goal, ...(b.dataset.pick121 ? {pick:b.dataset.pick121} : {})});
   nav({screen:b.dataset.via}); setTimeout(() => { if (run !== me || one.id !== b.dataset.via) return; nav({screen:goal}, {script:1}); if (b.matches('[data-again]')) Sound.speak(W[0][0]); }, 1100); // the list takes a moment
 });
 // self-check: every link leads to a real screen, ids are unique, the blot only gets smaller
