@@ -1,7 +1,7 @@
 import 'dart:async';
 import 'dart:math';
 
-import 'package:flutter/foundation.dart' show clampDouble, listEquals;
+import 'package:flutter/foundation.dart' show clampDouble;
 import 'package:flutter/gestures.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/widgets.dart';
@@ -18,6 +18,7 @@ import '../widgets/app_page.dart';
 import '../widgets/app_page_route.dart';
 import '../widgets/dialogs.dart';
 import '../widgets/language_text.dart';
+import '../widgets/mark_painter.dart';
 import '../widgets/nav_bar.dart';
 import '../widgets/speak_button.dart';
 import '../widgets/try_save.dart';
@@ -456,7 +457,8 @@ class _BodyState extends State<_Body> {
       start: from,
       end: from + chars.getRange(start, start + length).string.length,
     );
-    return text.localToGlobal(_markLines(text, range).last.bottomLeft).dy;
+    return text.localToGlobal(textLines(text, range).last.bottomLeft).dy +
+        MarkPainter.edge;
   }
 
   TapGestureRecognizer _tap(int index) {
@@ -474,7 +476,7 @@ class _BodyState extends State<_Body> {
     final c = AppTheme.of(context);
     final chars = widget.text.characters.toList();
     final spans = <TextSpan>[];
-    final marks = <({TextRange range, Color color})>[];
+    final marks = <TextMark>[];
     var next = 0, offset = 0;
     void add(int end, {Color? color, Color? mark, TapGestureRecognizer? tap}) {
       final text = chars.sublist(next, end).join();
@@ -506,7 +508,7 @@ class _BodyState extends State<_Body> {
     }
     add(chars.length);
     return CustomPaint(
-      painter: _MarkPainter(_paragraph, marks),
+      painter: MarkPainter(_paragraph, marks),
       child: Text.rich(
         key: _paragraph,
         TextSpan(locale: widget.language.locale, children: spans),
@@ -516,48 +518,6 @@ class _BodyState extends State<_Body> {
       ),
     );
   }
-}
-
-/// The mark under [range], a rectangle for each line.
-List<Rect> _markLines(RenderParagraph text, TextRange range) {
-  // A space may come from another font and be a box of its own: one mark for each line.
-  final lines = <Rect>[];
-  for (final box in text.getBoxesForSelection(
-    TextSelection(baseOffset: range.start, extentOffset: range.end),
-  )) {
-    final rect = box.toRect();
-    if (lines.isNotEmpty && rect.top < lines.last.bottom) {
-      lines.last = lines.last.expandToInclude(rect);
-    } else {
-      lines.add(rect);
-    }
-  }
-  return [for (final line in lines) line.inflate(Space.s4 / 2)];
-}
-
-/// Paints under the text and not with a text style, which has no round corners.
-class _MarkPainter extends CustomPainter {
-  _MarkPainter(this.paragraph, this.marks);
-
-  final GlobalKey paragraph;
-  final List<({TextRange range, Color color})> marks;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final text =
-        paragraph.currentContext!.findRenderObject()! as RenderParagraph;
-    for (final (:range, :color) in marks) {
-      for (final line in _markLines(text, range)) {
-        canvas.drawRRect(
-          RRect.fromRectAndRadius(line, const Radius.circular(Radii.mark)),
-          Paint()..color = color,
-        );
-      }
-    }
-  }
-
-  @override
-  bool shouldRepaint(_MarkPainter old) => !listEquals(marks, old.marks);
 }
 
 /// The words behind one mark: usually one, more if they are spelled the same.

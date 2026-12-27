@@ -34,6 +34,7 @@ class AppColors {
     required this.warnSoft,
     required this.mark,
     required this.onMark,
+    required this.smear,
     required this.blot,
     required this.blotLo,
     required this.pink,
@@ -79,6 +80,9 @@ class AppColors {
 
   /// Highlighted word in a text.
   final Color mark, onMark;
+
+  /// Ink over a text that is not to be seen yet.
+  final Color smear;
   final Color blot, blotLo, pink, pinkLo, amber, amberLo;
   final Color onBlot;
 
@@ -120,6 +124,7 @@ const lightColors = AppColors(
   warnSoft: Color(0xFFFFE6BD),
   mark: Color(0xFFFFDF85),
   onMark: Color(0xFF2A1000),
+  smear: Color(0xFFCFE0FF),
   blot: Color(0xFF2F66F6),
   blotLo: Color(0xFF1B45BE),
   pink: Color(0xFFFF7FB2),
@@ -174,6 +179,7 @@ const darkColors = AppColors(
   warnSoft: Color(0xFF5A3A3E),
   mark: Color(0xFF57456E),
   onMark: Color(0xFFFFE3A8),
+  smear: Color(0xFF4E62C8),
   blot: Color(0xFF3F6DEE),
   blotLo: Color(0xFF2F55CC),
   pink: Color(0xFFFF7FB2),
@@ -343,6 +349,9 @@ abstract final class Motion {
   static const rise = Duration(milliseconds: 420);
   static const leave = Duration(milliseconds: 320);
   static const card = Duration(milliseconds: 300);
+
+  /// The ink leaves the translation of a sentence.
+  static const dry = Duration(milliseconds: 500);
   static const options = Duration(milliseconds: 360);
 
   /// The label of a question fades before the top bar cuts it.
@@ -386,6 +395,11 @@ abstract final class Sizes {
   static const double emptyBlot = 170, emptyPink = 64;
   static const double downloadBlot = 52;
   static const double askBlot = 92, askBlotSmall = 64, answerBlot = 112;
+
+  /// A question with a sentence: its blot, from the blot to the card, over the text of the card,
+  /// and the line under the word.
+  static const double sentenceBlot = 72, sentenceBlotSmall = 52;
+  static const double sentenceGap = 6, sentenceTop = 14, underline = 3;
 
   /// An answer option: in two columns, in one, and with a long text. A typed answer.
   static const double option = 100, optionLow = 84, optionLong = 60;
@@ -474,6 +488,20 @@ abstract final class Radii {
     bottomRight: Radius.elliptical(36, 30),
     bottomLeft: Radius.elliptical(12, 12),
   );
+  static const sentence = BorderRadius.only(
+    topLeft: Radius.elliptical(26, 30),
+    topRight: Radius.elliptical(32, 28),
+    bottomRight: Radius.elliptical(30, 34),
+    bottomLeft: Radius.elliptical(34, 28),
+  );
+
+  /// Ink over one line of text.
+  static const smear = BorderRadius.only(
+    topLeft: Radius.circular(9),
+    topRight: Radius.circular(12),
+    bottomRight: Radius.circular(8),
+    bottomLeft: Radius.circular(11),
+  );
   static const bubbleBelow = BorderRadius.only(
     topLeft: Radius.elliptical(12, 12),
     topRight: Radius.elliptical(34, 34),
@@ -551,6 +579,11 @@ abstract final class AppText {
     fontSize: 20,
     fontWeight: FontWeight.w700,
     height: 1.28,
+  );
+  static const sentence = TextStyle(
+    fontSize: 20.4,
+    fontWeight: FontWeight.w500,
+    height: 1.45,
   );
   static const answer = TextStyle(
     fontSize: 19,

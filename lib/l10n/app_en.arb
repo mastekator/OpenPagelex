@@ -616,6 +616,10 @@
     }
   },
   "whatDoesItMean": "What does this mean?",
+  "whatDoesMarkedWordMean": "What does the highlighted word mean?",
+  "whatDoesMarkedPhraseMean": "What does the highlighted phrase mean?",
+  "highlighted": "highlighted:",
+  "sentenceTranslation": "Sentence translation:",
   "howDoYouSay": "How do you say this?",
   "whatDoesWordMean": "What does this word mean?",
   "playAgain": "Play again",
