@@ -41,7 +41,7 @@ Measured against the same answers without the tag, 1584 states: on 393 x 852 wit
 
 ## Motion
 
-- The word grew after a correct answer: a drop of 14 leaves the blue blot after 220 ms, flies 420 ms round the answers along the edge of the screen, then the mark grows on a spring (180, 11).
+- The word grew after a correct answer: a drop of 14 leaves the blue blot after 220 ms, flies 420 ms on a curve (52 to the right, 24 up) past the text of the options, then the mark grows on a spring (180, 11).
 - The level went down, or the first answer was a mistake: no drop, after 300 ms the mark flows to its new shape (90, 19), no sound.
 - The tube flows to its new state on a spring (60, 14).
 - Reduce Motion: the new state at once.
