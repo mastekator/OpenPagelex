@@ -687,7 +687,8 @@ void main() {
       final all = paragraph.text.toPlainText(includeSemanticsLabels: false);
       return [
         for (final (i, char) in all.split('').indexed)
-          if (char == '\u3012')
+          // Before it there is one without any room.
+          if (char == '\u3012' && i > 0 && all[i - 1] == '\u2060')
             ...textLines(paragraph, TextRange(start: i, end: i + 1)),
       ];
     }
@@ -736,7 +737,7 @@ void main() {
         widths.addAll([for (final gap in gaps(t)) gap.width]);
         expect(
           sentence(t).text.toPlainText(includeSemanticsLabels: false),
-          'Ebe \u3012, \u3012!',
+          'Ebe \u3012\u2060\u3012, \u3012\u2060\u3012!',
         );
         await t.pumpWidget(const SizedBox());
       }
@@ -754,7 +755,7 @@ void main() {
           );
           final paragraph = sentence(t);
           final all = paragraph.text.toPlainText(includeSemanticsLabels: false);
-          final place = all.indexOf('\u3012');
+          final place = all.lastIndexOf('\u3012');
           double top(int i) => paragraph
               .getBoxesForSelection(
                 TextSelection(baseOffset: i, extentOffset: i + 1),
@@ -762,7 +763,7 @@ void main() {
               .first
               .top;
           final gap = gaps(t).single;
-          for (final i in [place + 1, if (before != '') place - 1]) {
+          for (final i in [place + 1, if (before != '') place - 3]) {
             expect(
               (top(i) - gap.bottom).abs(),
               lessThan(AppText.sentence.fontSize! * 1.45),
@@ -773,6 +774,62 @@ void main() {
         }
       }
     });
+
+    for (final width in [320.0, 393.0]) {
+      for (final scale in [1.0, 2.2, 3.1]) {
+        testWidgets('$width, x$scale: at the start of a line the ink is at its '
+            'very edge, and the point after it is on the card', (t) async {
+          const arabic = [
+            ItemInput('ملوتي', translations: {'yy': 'гость'}),
+            ItemInput('سيروب', translations: {'yy': 'река'}),
+          ];
+          for (final isArabic in [false, true]) {
+            var wrapped = 0;
+            for (var count = 0; count < 9; count++) {
+              await open(
+                t,
+                storeOf(
+                  isArabic ? arabic : grid,
+                  body: isArabic
+                      ? '${'كاسو ' * count}ملوتي، دولان.'
+                      : '${'sato ' * count}mirelo, vire.',
+                  learning: isArabic ? 'zz-Aaaa' : 'xx',
+                  hints: ['yy'],
+                  direction: Direction.recall,
+                ),
+                width: width,
+                scale: scale,
+              );
+              final paragraph = sentence(t);
+              final place = paragraph.text
+                  .toPlainText(includeSemanticsLabels: false)
+                  .lastIndexOf('\u3012');
+              Rect at(int i) =>
+                  textLines(paragraph, TextRange(start: i, end: i + 1)).single;
+              final gap = at(place), point = at(place + 1);
+              final right = paragraph.size.width;
+              final reason = '$count: $gap $point ${paragraph.size}';
+              // The last letter before the ink, a space and the lead.
+              if (count == 0 ||
+                  at(place - 4).bottom < gap.bottom - 20 * scale) {
+                if (count > 0) wrapped++;
+                expect(
+                  isArabic ? gap.right : gap.left,
+                  moreOrLessEquals(isArabic ? right : 0, epsilon: .5),
+                  reason: reason,
+                );
+              }
+              for (final rect in [gap, point]) {
+                expect(rect.left, greaterThan(-.5), reason: reason);
+                expect(rect.right, lessThan(right + .5), reason: reason);
+              }
+              await t.pumpWidget(const SizedBox());
+            }
+            expect(wrapped, greaterThan(0));
+          }
+        });
+      }
+    }
 
     testWidgets('between letters without spaces a line may end at the ink', (
       t,

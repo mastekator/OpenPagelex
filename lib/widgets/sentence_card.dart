@@ -51,6 +51,13 @@ class SentenceCard extends StatelessWidget {
   /// Stands for the word. A line may end before and after it, but not between it and a point.
   static const _missing = '\u3012';
 
+  /// Goes before it, without any room and never on another line: at the start of a line half of
+  /// the spacing of the first character moves the line, and here there is none.
+  static const _lead = '$_missing\u2060';
+
+  /// Only the room is needed: the characters themselves have no size.
+  static const _roomSize = .01;
+
   /// The sentence with the word in all its places, or with room for ink there.
   Widget _text(BuildContext context, {required bool isMissing, Key? key}) {
     final c = AppTheme.of(context);
@@ -70,28 +77,26 @@ class SentenceCard extends StatelessWidget {
       final isGap = isWord && isMissing;
       final text = isGap ? _missing : chars.sublist(next, end).join();
       if (isWord) {
-        final range = TextRange(start: offset, end: offset + text.length);
-        marks.add((range: range, color: Color.lerp(c.blot, c.mark, coming)!));
-      }
-      if (isWord && !isGap) {
         spans.add(
           // Only read aloud.
           TextSpan(
-            text: '',
-            semanticsLabel: '${l10n.highlighted} ',
+            text: isGap ? _lead : '',
+            semanticsLabel: isGap ? l10n.missingWord : '${l10n.highlighted} ',
             locale: locale,
+            style: isGap ? const TextStyle(fontSize: _roomSize) : null,
           ),
         );
+        if (isGap) offset += _lead.length;
+        final range = TextRange(start: offset, end: offset + text.length);
+        marks.add((range: range, color: Color.lerp(c.blot, c.mark, coming)!));
       }
       spans.add(
         TextSpan(
           text: text,
-          semanticsLabel: isGap ? l10n.missingWord : null,
-          locale: isGap ? locale : null,
+          semanticsLabel: isGap ? '' : null,
           style: isGap
-              // Only the room: the character itself has no size.
               ? TextStyle(
-                  fontSize: .01,
+                  fontSize: _roomSize,
                   letterSpacing: size * (Sizes.missing + 2 * Sizes.missingSide),
                 )
               : isWord
@@ -122,6 +127,12 @@ class SentenceCard extends StatelessWidget {
         TextSpan(locale: language.locale, children: spans),
         locale: language.locale,
         textDirection: language.direction,
+        // A line with nothing but the ink is as high as any other.
+        strutStyle: isMissing
+            ? StrutStyle.fromTextStyle(
+                DefaultTextStyle.of(context).style.merge(AppText.sentence),
+              )
+            : null,
         style: AppText.sentence,
       ),
     );
