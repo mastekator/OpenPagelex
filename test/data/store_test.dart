@@ -712,6 +712,68 @@ void main() {
         expect((count('sentence'), count('sentence_word')), (0, 0));
       });
 
+      /// The series, the number of the part and how many there were, in the order of the list.
+      List<List<Object?>> parts() => db
+          .select(
+            'SELECT series, part, parts FROM lesson_text ORDER BY created_at',
+          )
+          .rows;
+
+      test('in a series are saved with the numbers of their parts', () {
+        final other = store.createLesson('Two', const []);
+        final before = notifications;
+        store
+          ..addSeries(lesson, [
+            withSentences(),
+            withSentences(second: 'Ebe.'),
+            withSentences(second: 'Ibi.'),
+          ])
+          ..addText(lesson, withSentences(second: 'Obo.'))
+          ..addSeries(lesson, [withSentences(), withSentences()])
+          ..addSeries(other, [withSentences(words: store.items(lesson))]);
+        expect(notifications, before + 4);
+        expect(parts(), [
+          [1, 1, 3],
+          [1, 2, 3],
+          [1, 3, 3],
+          [null, null, null],
+          [2, 1, 2],
+          [2, 2, 2],
+          [1, 1, 1],
+        ]);
+        expect(
+          [for (final text in store.texts(lesson)) text.body.split('\n').last],
+          ['Arfa.', 'Ebe.', 'Ibi.', 'Obo.', 'Arfa.', 'Arfa.'],
+        );
+        // The words of the other lesson are not marked.
+        expect(marks(), [for (var i = 0; i < 6; i++) ...aa]);
+      });
+
+      test('in a series are saved all or none', () {
+        store.addText(lesson, text('Before'));
+        expect(
+          () => store.addSeries(lesson, [
+            withSentences(),
+            withSentences(),
+            withSentences(second: ''),
+          ]),
+          throwsA(isA<SqliteException>()),
+        );
+        expect(store.texts(lesson).single.title, 'Before');
+        expect((count('sentence'), count('sentence_word')), (0, 0));
+      });
+
+      test('are told apart from older texts', () {
+        final other = store.createLesson('Two', const []);
+        store.addText(lesson, text('Before'));
+        expect(store.hasSentences(lesson), isFalse);
+        final id = store.addText(lesson, withSentences());
+        expect(store.hasSentences(lesson), isTrue);
+        expect(store.hasSentences(other), isFalse);
+        store.deleteText(id);
+        expect(store.hasSentences(lesson), isFalse);
+      });
+
       test('another spelling drops all marks of the word', () {
         store
           ..addText(lesson, withSentences())

@@ -517,7 +517,35 @@ class Store extends ChangeNotifier {
   ];
 
   /// Returns the id of the saved text. A word that has changed since it was sent is not marked.
-  int addText(int lessonId, LessonText text) => _write(() {
+  int addText(int lessonId, LessonText text) =>
+      _write(() => _insertText(lessonId, text));
+
+  /// Saves all [parts] of a series in their order, or none of them.
+  void addSeries(int lessonId, List<LessonText> parts) => _write(() {
+    final series =
+        1 +
+        _int(
+          'SELECT coalesce(max(series), 0) FROM lesson_text WHERE lesson_id = ?',
+          [lessonId],
+        );
+    for (final (i, part) in parts.indexed) {
+      final id = _insertText(lessonId, part);
+      _db.execute(
+        'UPDATE lesson_text SET series = ?, part = ?, parts = ? WHERE id = ?',
+        [series, i + 1, parts.length, id],
+      );
+    }
+  });
+
+  /// Whether a review can take a sentence from a text of the lesson: older texts have none.
+  bool hasSentences(int lessonId) => _db.select(
+    'SELECT 1 FROM sentence JOIN lesson_text ON id = text_id '
+    'WHERE lesson_id = ? LIMIT 1',
+    [lessonId],
+  ).isNotEmpty;
+
+  /// Inside a transaction.
+  int _insertText(int lessonId, LessonText text) {
     // Later than any other text even if the phone clock went back: this is the display order.
     final last = _int('SELECT coalesce(max(created_at), 0) FROM lesson_text');
     final id = _insertWithId(
@@ -559,7 +587,7 @@ class Store extends ChangeNotifier {
       }
     }
     return id;
-  });
+  }
 
   void deleteText(int id) => _write(() {
     _db.execute('DELETE FROM lesson_text WHERE id = ?', [id]);

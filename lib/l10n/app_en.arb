@@ -1144,6 +1144,15 @@
   "textLength": "Length",
   "shortText": "Short",
   "mediumText": "Medium",
+  "series": "A series for the whole lesson",
+  "seriesParts": "{count} short parts that share a plot",
+  "@seriesParts": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "aboutWords": "About {count} words",
   "@aboutWords": {
     "placeholders": {
@@ -1227,12 +1236,69 @@
     }
   },
   "languagesAndLength": "Languages and length",
+  "ofParts": "a series of {count} parts",
+  "@ofParts": {
+    "description": "After the languages of a new text, instead of its length",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "oneRequest": "One request, all parts come together.",
+  "seriesTask": "Write a story in {count} short parts with these words, different ones in each part. Translate each sentence, list the numbers of the words in it and give each part a title. The words are sent with numbers in order.",
+  "@seriesTask": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "seriesTaskTwoLists": "Write a story in {count} short parts with as many words from the first list as possible, different ones in each part, and from the second only when needed. Translate each sentence, list the numbers of the words in it and give each part a title. The words are sent with numbers in order.",
+  "@seriesTaskTwoLists": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "textTask": "Write a text with these words, translate each sentence, list the numbers of the words in it and give the text a title. The words are sent with numbers in order.",
   "textTaskTwoLists": "Write a text with as many words from the first list as possible, and from the second only when needed. Translate each sentence, list the numbers of the words in it and give the text a title. The words are sent with numbers in order.",
   "writingText": "Writing a text",
   "writingTextWait": "This can take a few minutes.",
+  "writingSeries": "Writing a series",
+  "writingSeriesWait": "{count} parts. This can take a few minutes.",
+  "@writingSeriesWait": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "brokenText": "The text didn’t work out",
+  "brokenTextHelp": "The AI’s answer is incomplete. Ask it to write the text again.",
   "noKeyForText": "Add a key and the AI will write a text. A free Google key is enough.",
+  "seriesTitle": "A series: {count} parts",
+  "@seriesTitle": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "partOf": "Part {part} of {total}",
+  "@partOf": {
+    "placeholders": {
+      "part": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
   "saveToLesson": "Save to lesson",
+  "saveSeries": "Save all parts",
   "translation": "Translation",
   "hideTranslation": "Hide translation",
   "rewrite": "Rewrite",
@@ -1240,6 +1306,15 @@
   "stopReading": "Stop",
   "saveTextQuestion": "Save the text?",
   "saveTextText": "If you don’t, it will be lost.",
+  "saveSeriesQuestion": "Save the series?",
+  "saveSeriesText": "{count, plural, =2{If you don’t, both parts will be lost.} other{If you don’t, all {count} parts will be lost.}}",
+  "@saveSeriesText": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "keepReading": "Keep reading",
   "textNotSaved": "The text could not be saved",
   "textStaysHere": "The text is still on the screen.",

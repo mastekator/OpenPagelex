@@ -265,7 +265,7 @@ class _LessonScreenState extends State<LessonScreen> {
           key: ValueKey(text.id),
           padding: const EdgeInsets.only(bottom: Space.s8),
           child: AppCard(
-            onTap: () => _push(LessonTextScreen(widget.id, text)),
+            onTap: () => _push(LessonTextScreen(widget.id, [text])),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [

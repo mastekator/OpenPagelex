@@ -18,6 +18,8 @@ import 'package:openpagelex/screens/new_text.dart';
 import 'package:openpagelex/theme/theme.dart';
 import 'package:openpagelex/widgets/app_button.dart';
 import 'package:openpagelex/widgets/dialogs.dart';
+import 'package:openpagelex/widgets/number_drop.dart';
+import 'package:openpagelex/widgets/row_group.dart';
 import 'package:sqlite3/sqlite3.dart';
 
 import '../helpers.dart';
@@ -30,6 +32,17 @@ http.Response answer(
   String translation = 'It rains.',
   List<int> words = const [],
   bool cut = false,
+}) => seriesAnswer(
+  [(title: title, text: text, translation: translation)],
+  words: words,
+  cut: cut,
+);
+
+/// The same for a series. Only the first sentence of every part has [words].
+http.Response seriesAnswer(
+  List<({String title, String text, String translation})> parts, {
+  List<int> words = const [],
+  bool cut = false,
 }) => http.Response.bytes(
   utf8.encode(
     jsonEncode({
@@ -39,21 +52,22 @@ http.Response answer(
           'message': {
             'content': jsonEncode({
               'parts': [
-                {
-                  'title': title,
-                  'lines': [
-                    for (final (i, line) in text.trim().split('\n').indexed)
-                      {
-                        'sentences': [
-                          {
-                            'text': line,
-                            'translation': translation,
-                            'words': i == 0 ? words : <int>[],
-                          },
-                        ],
-                      },
-                  ],
-                },
+                for (final (:title, :text, :translation) in parts)
+                  {
+                    'title': title,
+                    'lines': [
+                      for (final (i, line) in text.trim().split('\n').indexed)
+                        {
+                          'sentences': [
+                            {
+                              'text': line,
+                              'translation': translation,
+                              'words': i == 0 ? words : <int>[],
+                            },
+                          ],
+                        },
+                    ],
+                  },
               ],
             }),
           },
@@ -1237,8 +1251,19 @@ void main() {
         (
           'a cut text',
           () => answer('Aba.', cut: true),
+          'The text didn’t work out',
+        ),
+        (
+          'a sentence without a translation',
+          () => answer('Aba.', translation: ''),
+          'The text didn’t work out',
+        ),
+        (
+          'no answer in the response',
+          () => http.Response('{}', 200),
           'The provider did not answer',
         ),
+        ('503', () => http.Response('', 503), 'The provider did not answer'),
       ]) {
     testWidgets('$name: the reason without a word about photos', (t) async {
       respond = () async => fail();
@@ -1249,6 +1274,12 @@ void main() {
       expect(find.text(title), findsOneWidget);
       expect(find.textContaining('photo'), findsNothing);
       expect(find.text('Enter by hand'), findsNothing);
+      // Nothing is sent again by itself.
+      expect(sent, hasLength(1));
+      expect(
+        find.text('Try again'),
+        title.contains('key') ? findsAny : findsOne,
+      );
       await tapOn(t, find.text('Close'));
       expect(find.byType(LessonScreen), findsOneWidget);
       expect(find.text('Texts · 0'), findsOneWidget);
@@ -1358,6 +1389,462 @@ void main() {
       await tapWord(t, 'Aba');
       expect(find.bySemanticsLabel('Play: aba'), findsNothing);
     });
+  });
+
+  group('a series', () {
+    const part1 = (title: 'One', text: 'Aba0, nor aba1.', translation: 'T1.');
+    const part2 = (title: 'Two', text: 'Aba1 aba2.', translation: 'T2.');
+    const part3 = (title: 'Three', text: 'Aba30.\nNor.', translation: 'T3.');
+    const three = [part1, part2, part3];
+    final row = find.text('A series for the whole lesson');
+
+    List<ItemInput> many(int count) => [
+      for (var i = 0; i < count; i++)
+        ItemInput('aba$i', translations: {'yy': 'one$i'}),
+    ];
+
+    Database? db;
+    Store kept() {
+      db = sqlite3.openInMemory();
+      final store = Store(db!, now: testNow)
+        ..setUpLanguages(learning: 'xx', hints: ['yy']);
+      addTearDown(store.dispose);
+      return store;
+    }
+
+    /// The series, the part and how many there were, for every saved text.
+    List<List<Object?>> numbers() => db!
+        .select(
+          'SELECT series, part, parts, used FROM lesson_text ORDER BY created_at',
+        )
+        .rows;
+
+    bool isChosen(WidgetTester t) => t
+        .widget<AppRow>(find.ancestor(of: row, matching: find.byType(AppRow)))
+        .selected!;
+
+    for (final (count, parts) in [
+      (30, null),
+      (31, 2),
+      (60, 2),
+      (61, 3),
+      (90, 3),
+      (91, 4),
+    ]) {
+      testWidgets('of $count words has parts: $parts', (t) async {
+        await open(t, items: many(count));
+        await tapOn(t, find.text('New text'));
+        if (parts == null) {
+          expect(row, findsNothing);
+          return;
+        }
+        expect(find.text('$parts short parts that share a plot'), findsOne);
+        expect(isChosen(t), isTrue);
+        await tapOn(t, find.text('Next'));
+        await scrollTo(t, find.textContaining('a series of $parts parts'));
+        expect(find.textContaining('a series of $parts parts'), findsOne);
+      });
+    }
+
+    testWidgets('is chosen beforehand until there are sentences', (t) async {
+      await open(t, items: many(31), text: saved);
+      await tapOn(t, find.text('New text'));
+      expect(isChosen(t), isTrue);
+      await tapOn(t, find.text('Short'));
+      expect(isChosen(t), isFalse);
+      await tapOn(t, row);
+      expect(isChosen(t), isTrue);
+      await tapOn(t, find.text('Medium'));
+      await tapOn(t, find.text('Next'));
+      await scrollTo(t, find.textContaining('medium'));
+      expect(find.textContaining('medium'), findsOne);
+      expect(find.textContaining('One request'), findsNothing);
+      await send(t);
+      await t.pumpAndSettle();
+      await tapOn(t, find.text('Save to lesson'));
+      await back(t);
+
+      await tapOn(t, find.text('New text'));
+      expect(isChosen(t), isFalse);
+      await tapOn(t, find.text('Next'));
+      await scrollTo(t, find.textContaining('short'));
+      expect(find.textContaining('short'), findsOne);
+    });
+
+    testWidgets('goes in one request as shown and is saved as a whole', (
+      t,
+    ) async {
+      final screenOn = <Object?>[];
+      respond = () async => seriesAnswer(three, words: [1]);
+      await open(t, into: kept(), items: many(91), text: saved);
+      t.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        const MethodChannel('openpagelex/screen'),
+        (call) async {
+          screenOn.add(call.arguments);
+          return null;
+        },
+      );
+      await openSend(t);
+      final instruction = textInstruction(
+        'Xaxish',
+        'Yoyish',
+        TextLength.short,
+        parts: 4,
+      );
+      await scrollTo(t, find.text('One request, all parts come together.'));
+      await tapOn(t, find.text('Show in full'));
+      expect(find.text(instruction), findsOneWidget);
+      final wait = Completer<http.Response>();
+      respond = () => wait.future;
+      await send(t);
+      expect(find.text('Writing a series'), findsOne);
+      expect(find.text('4 parts. This can take a few minutes.'), findsOne);
+      expect(screenOn, [true]);
+      wait.complete(seriesAnswer(three, words: [1]));
+      await t.pumpAndSettle();
+      expect(screenOn, [true, false]);
+      final body = jsonDecode(sent.single.body) as Map<String, Object?>;
+      expect((body['messages']! as List).first, {
+        'role': 'system',
+        'content': instruction,
+      });
+
+      // Three parts instead of four: no warning. "aba1" counts once.
+      expect(find.text('A series: 3 parts'), findsWidgets);
+      expect(find.text('4 of 91 words used'), findsOne);
+      final tops = [
+        for (final title in ['One', 'Two', 'Three'])
+          t.getTopLeft(find.text(title, skipOffstage: false)).dy,
+      ];
+      expect(tops, [...tops]..sort());
+      expect(numbers(), [
+        [null, null, null, 2],
+      ]);
+      await t.tap(find.text('Save all parts'));
+      await t.tap(find.text('Save all parts'), warnIfMissed: false);
+      await t.pumpAndSettle();
+      expect(find.byType(LessonScreen), findsOne);
+      expect(find.text('Texts · 4'), findsOne);
+      expect(numbers(), [
+        [null, null, null, 2],
+        [1, 1, 3, 2],
+        [1, 2, 3, 2],
+        [1, 3, 3, 1],
+      ]);
+      expect(
+        [for (final text in texts().skip(1)) text.title],
+        ['One', 'Two', 'Three'],
+      );
+
+      // Another series, now with two lists of words.
+      respond = () async => seriesAnswer(three);
+      await tapOn(t, find.text('New text'));
+      await tapOn(t, row);
+      await tapOn(t, find.text('Next'));
+      expect(find.text('Not in texts yet: 87'), findsOne);
+      await scrollTo(t, find.textContaining('in 4 short parts'));
+      expect(find.textContaining('from the first list'), findsOne);
+      await send(t);
+      await t.pumpAndSettle();
+      await tapOn(t, find.text('Save all parts'));
+      expect(numbers().last, [2, 3, 3, 1]);
+      expect(sent, hasLength(2));
+    });
+
+    testWidgets(
+      'of one part is an ordinary text, "Rewrite" asks for a series',
+      (t) async {
+        respond = () async => seriesAnswer([part1]);
+        await open(t, into: kept(), items: many(31));
+        await write(t);
+        expect(find.text('One'), findsWidgets);
+        expect(find.textContaining('A series'), findsNothing);
+        await tapOn(t, find.text('Rewrite'));
+        await scrollTo(t, find.textContaining('a series of 2 parts'));
+        expect(find.textContaining('a series of 2 parts'), findsOne);
+        await tapOn(t, find.text('Cancel'));
+        await tapOn(t, find.text('Save to lesson'));
+        expect(find.text('Delete'), findsOne);
+        expect(numbers(), [
+          [null, null, null, 2],
+        ]);
+      },
+    );
+
+    testWidgets('stays until "Rewrite" gives another one', (t) async {
+      respond = () async => seriesAnswer(three);
+      await open(t, items: many(91));
+      await write(t);
+      await tapOn(t, find.text('Rewrite'));
+      await tapOn(t, find.text('Cancel'));
+      expect(find.text('A series: 3 parts'), findsWidgets);
+      respond = () async =>
+          seriesAnswer([part1, (title: 'X', text: 'Nor.', translation: '')]);
+      await tapOn(t, find.text('Rewrite'));
+      await send(t);
+      await t.pumpAndSettle();
+      expect(find.text('The text didn’t work out'), findsOne);
+      await tapOn(t, find.text('Close'));
+      expect(find.text('A series: 3 parts'), findsWidgets);
+
+      // More parts than asked for are all shown.
+      respond = () async => seriesAnswer([...three, part1, part2]);
+      await tapOn(t, find.text('Rewrite'));
+      await scrollTo(t, find.textContaining('a series of 4 parts'));
+      expect(find.textContaining('a series of 4 parts'), findsOne);
+      await send(t);
+      await t.pumpAndSettle();
+      expect(find.text('A series: 5 parts'), findsWidgets);
+      expect(sent, hasLength(3));
+      await tapOn(t, find.text('Save all parts'));
+      expect(find.byType(LessonTextScreen, skipOffstage: false), findsNothing);
+      expect(texts(), hasLength(5));
+    });
+
+    testWidgets('that is not saved asks on the way out', (t) async {
+      respond = () async => seriesAnswer(three);
+      await open(t, items: many(91));
+      await write(t);
+      await back(t);
+      expect(find.text('Save the series?'), findsOne);
+      expect(find.text('If you don’t, all 3 parts will be lost.'), findsOne);
+      await tapOn(t, find.text('Keep reading'));
+      expect(texts(), isEmpty);
+      await back(t);
+      await tapOn(t, find.text('Save'));
+      expect(find.byType(LessonScreen), findsOne);
+      expect(texts(), hasLength(3));
+    });
+
+    testWidgets('stays on a full phone and none of it is saved', (t) async {
+      respond = () async => seriesAnswer([
+        part1,
+        (title: 'Long', text: '$longPhrase\n' * 200, translation: 'T.'),
+      ]);
+      await open(t, into: kept(), items: many(31));
+      await write(t);
+      final pages = db!.select('PRAGMA page_count').single.values.single;
+      db!.execute('PRAGMA max_page_count = $pages');
+      await tapOn(t, find.text('Save all parts'));
+      expect(find.text('Not enough space on the phone'), findsOne);
+      expect(texts(), isEmpty);
+      db!.execute('PRAGMA max_page_count = 100000');
+      await tapOn(t, find.text('Try again'));
+      expect(find.byType(LessonTextScreen), findsNothing);
+      expect(texts(), hasLength(2));
+    });
+
+    testWidgets('has words with a panel in every part', (t) async {
+      respond = () async => seriesAnswer(three);
+      await open(t, items: many(91));
+      await write(t);
+      await tapWord(t, 'Aba30');
+      expect(find.text('one30'), findsOne);
+      expect(chosen(t), ['Aba30']);
+      // The same place in another part is another word.
+      await tapWord(t, 'Aba0');
+      expect(find.text('one0'), findsOne);
+      expect(find.text('one30'), findsNothing);
+      expect(chosen(t), ['Aba0']);
+      await tapWord(t, 'Aba1');
+      expect(chosen(t), ['Aba1']);
+      await back(t);
+      expect(chosen(t), isEmpty);
+    });
+
+    testWidgets('translations do not move the part that is read', (t) async {
+      respond = () async => seriesAnswer([
+        for (final name in ['One', 'Two', 'Three', 'Four'])
+          (title: name, text: 'nor ' * 120, translation: 'it rains ' * 60),
+      ]);
+      await open(t, items: many(91));
+      await write(t);
+      final bodies = find.textContaining(
+        'nor nor',
+        findRichText: true,
+        skipOffstage: false,
+      );
+      ScrollPosition position() =>
+          Scrollable.of(t.element(bodies.first)).position;
+      double top(int part) => t.getTopLeft(bodies.at(part)).dy;
+      for (final part in [0, 1, 3]) {
+        position().jumpTo(part == 0 ? 0 : position().pixels + top(part) - 150);
+        await t.pumpAndSettle();
+        final before = top(part);
+        await t.tap(find.text('Translation'));
+        // In the very first frame.
+        await t.pump();
+        expect(top(part), closeTo(before, .01), reason: 'part $part');
+        await t.pumpAndSettle();
+        expect(top(part), closeTo(before, .01), reason: 'part $part');
+        expect(
+          find.textContaining('it rains', skipOffstage: true),
+          findsNWidgets(4),
+        );
+
+        await t.tap(find.text('Hide translation'));
+        await t.pumpAndSettle();
+        expect(top(part), closeTo(before, .01), reason: 'part $part, back');
+        expect(find.textContaining('it rains'), findsNothing);
+      }
+
+      // Only the translation of a part is seen: the next part takes its place.
+      position().jumpTo(0);
+      await tapOn(t, find.text('Translation'));
+      position().jumpTo(position().pixels + top(1) - 500);
+      await t.pumpAndSettle();
+      final next = top(1);
+      await t.tap(find.text('Hide translation'));
+      await t.pumpAndSettle();
+      expect(top(1), closeTo(next, .01));
+      expect(position().outOfRange, isFalse);
+    });
+
+    testWidgets('is read part by part until "Stop" or the end', (t) async {
+      respond = () async => seriesAnswer(three);
+      await open(t, items: many(91));
+      await write(t);
+      final play = find.bySemanticsLabel('Play the text');
+      Future<void> spoken() async {
+        await phone.started();
+        await phone.finished('spoken');
+        await t.pumpAndSettle();
+      }
+
+      await tapOn(t, play);
+      expect(phone.words, [part1.text]);
+      await spoken();
+      expect(phone.words, [part1.text, part2.text]);
+      await phone.started();
+      await tapOn(t, find.text('Stop'));
+      expect(play, findsOne);
+      expect(phone.words, hasLength(2));
+
+      await tapOn(t, play);
+      await spoken();
+      await spoken();
+      expect(find.text('Stop'), findsOne);
+      await spoken();
+      expect(play, findsOne);
+      expect(phone.words.skip(2), [for (final part in three) part.text]);
+
+      // Leaving stops all of it.
+      await tapOn(t, play);
+      await phone.started();
+      await back(t);
+      await tapOn(t, find.text('Don’t save'));
+      expect(phone.words, hasLength(6));
+    });
+
+    testWidgets('tells a screen reader the number and the title', (t) async {
+      final semantics = t.ensureSemantics();
+      respond = () async => seriesAnswer(three);
+      await open(t, items: many(91));
+      await write(t);
+      expect(
+        t.getSemantics(find.text('Two')),
+        isSemantics(label: 'Part 2 of 3\nTwo', isHeader: true),
+      );
+      semantics.dispose();
+    });
+
+    testWidgets('is read by a screen reader in the order of its parts', (
+      t,
+    ) async {
+      final semantics = t.ensureSemantics();
+      // The second part has no words of the lesson.
+      const plain = (title: 'Two', text: 'Nor.', translation: 'T2.');
+      respond = () async => seriesAnswer([part1, plain, part3]);
+      await open(t, items: many(91));
+      await write(t);
+      List<String> labels() => [
+        for (final node in t.semantics.simulatedAccessibilityTraversal())
+          node.label,
+      ];
+      const first = ['Part 1 of 3\nOne', 'Aba0', ', nor ', 'aba1', '.'];
+      const second = ['Part 2 of 3\nTwo', 'Nor.'];
+      const third = ['Part 3 of 3\nThree', 'Aba30', '.\nNor.'];
+      expect(labels(), containsAllInOrder([...first, ...second, ...third]));
+      await tapOn(t, find.text('Translation'));
+      expect(
+        labels(),
+        containsAllInOrder([
+          ...[...first, 'T1.'],
+          ...[...second, 'T2.'],
+          ...[...third, 'T3.\nT3.'],
+        ]),
+      );
+      semantics.dispose();
+    });
+
+    for (final scale in [1.0, 3.0]) {
+      testWidgets('from right to left: the number is by the title, x$scale', (
+        t,
+      ) async {
+        respond = () async => seriesAnswer(three);
+        final into = newStore()
+          ..setUpLanguages(learning: 'zz-Aaaa', hints: ['yy']);
+        await open(t, into: into, items: many(91), textScale: scale);
+        await write(t);
+        final title = t.getRect(find.text('One'));
+        if (scale == 1) {
+          final number = t.getRect(find.byType(NumberDrop).first);
+          expect(number.left - title.right, Space.s8);
+          expect(number.right, t.getRect(find.textContaining('nor')).right);
+        } else {
+          final number = t.getRect(find.text('Part 1 of 3'));
+          expect(number.right, title.right);
+          expect(number.bottom, title.top);
+        }
+      });
+    }
+
+    for (final scale in [1.0, 1.5, 3.0]) {
+      for (final long in [longPhrase, longWord]) {
+        testWidgets('no overflow: ${long.length} characters, x$scale', (
+          t,
+        ) async {
+          respond = () async => seriesAnswer([
+            for (var i = 0; i < 4; i++)
+              (title: long, text: '$long$i nor. ' * 2, translation: long),
+          ]);
+          await open(
+            t,
+            textScale: scale,
+            items: [
+              for (var i = 0; i < 91; i++)
+                ItemInput('$long$i', translations: {'yy': long}),
+            ],
+          );
+          await tapOn(t, find.text('New text'));
+          await tapOn(t, find.text('Next'));
+          await tapOn(t, find.text('Show in full'));
+          await send(t);
+          expect(t.takeException(), isNull);
+          await t.pumpAndSettle();
+          await tapOn(t, find.text('Translation'));
+          expect(
+            find.byType(NumberDrop),
+            scale > 1.6 ? findsNothing : findsAny,
+          );
+          expect(marks(t), hasLength(8));
+          // The second word is chosen while the panel of the first one is open.
+          for (final mark in [marks(t).first, marks(t).last]) {
+            mark.$2.onTap!();
+            await t.pumpAndSettle();
+            expect(t.takeException(), isNull);
+          }
+          expect(find.byType(AppSheet), findsOne);
+          await back(t);
+          await back(t);
+          await t.ensureVisible(find.text('Save'));
+          await t.pumpAndSettle();
+          await tapOn(t, find.text('Save'));
+          expect(texts(), hasLength(4));
+          expect(t.takeException(), isNull);
+        });
+      }
+    }
   });
 
   for (final brightness in Brightness.values) {

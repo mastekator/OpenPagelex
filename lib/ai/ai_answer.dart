@@ -68,22 +68,30 @@ WordsAnswer? parseWords(Completion completion, Map<String, String> languages) {
 /// Returns null unless every sentence and its translation are whole. A missing title or wrong
 /// numbers of words are not an error: the request has already spent the limit.
 ///
-/// [words] are in the order of their numbers, which start from 1. Several parts are one text.
-TextAnswer? parseText(Completion completion, List<Item> words) {
+/// [words] are in the order of their numbers, which start from 1. Every part of a series is a
+/// text, however many have come. Otherwise several parts are one text.
+List<TextAnswer>? parseText(
+  Completion completion,
+  List<Item> words, {
+  bool isSeries = false,
+}) {
   if (completion.isCut) return null;
   if (decodeJson(completion.content) case {'parts': final List<Object?> parts}
       when parts.isNotEmpty) {
     final terms = [for (final word in words) word.term];
-    final sentences = <Sentence>[];
-    var line = 0;
+    final texts = <({String title, List<Sentence> sentences})>[];
     for (final part in parts) {
       if (part is! Map<String, Object?>) return null;
       final lines = part['lines'];
       if (lines is! List<Object?>) return null;
+      if (isSeries || texts.isEmpty) {
+        texts.add((title: _text(part['title']), sentences: []));
+      }
+      final sentences = texts.last.sentences;
       final before = sentences.length;
       for (final paragraph in lines) {
         if (paragraph case {'sentences': final List<Object?> list}) {
-          final start = sentences.length;
+          final line = sentences.isEmpty ? 0 : sentences.last.line + 1;
           for (final json in list) {
             final sentence = _sentence(json, line, words, terms);
             if (sentence.body.isEmpty != sentence.translation.isEmpty) {
@@ -91,19 +99,21 @@ TextAnswer? parseText(Completion completion, List<Item> words) {
             }
             if (sentence.body.isNotEmpty) sentences.add(sentence);
           }
-          if (sentences.length > start) line++;
         } else {
           return null;
         }
       }
       if (sentences.length == before) return null;
     }
-    return (
-      title: _text((parts.first! as Map<String, Object?>)['title']),
-      text: _join(sentences, (sentence) => sentence.body),
-      translation: _join(sentences, (sentence) => sentence.translation),
-      sentences: sentences,
-    );
+    return [
+      for (final (:title, :sentences) in texts)
+        (
+          title: title,
+          text: _join(sentences, (sentence) => sentence.body),
+          translation: _join(sentences, (sentence) => sentence.translation),
+          sentences: sentences,
+        ),
+    ];
   }
   return null;
 }

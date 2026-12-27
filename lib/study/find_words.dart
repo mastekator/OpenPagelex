@@ -48,6 +48,12 @@ List<FoundWords> findWords(String text, List<String> words) {
   return found;
 }
 
+/// How many different words are in [texts].
+int usedWords(List<List<FoundWords>> texts) => {
+  for (final places in texts)
+    for (final place in places) ...place.words,
+}.length;
+
 bool _isWordAt(List<String> text, int start, List<String> word) {
   final end = start + word.length;
   if (end > text.length) return false;
