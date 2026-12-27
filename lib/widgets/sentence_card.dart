@@ -1,3 +1,5 @@
+import 'package:flutter/foundation.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/widgets.dart';
 
 import '../app_scope.dart';
@@ -5,15 +7,19 @@ import '../l10n/app_localizations.dart';
 import '../study/sentence_question.dart';
 import '../theme/theme.dart';
 import 'ink_cover.dart';
+import 'language_text.dart';
 import 'mark_painter.dart';
 
-/// A sentence with its word highlighted and its translation under ink.
+/// A sentence with its word highlighted, or with ink in its place, and its translation, which is
+/// under ink too or comes with the answer.
 class SentenceCard extends StatelessWidget {
   const SentenceCard(
     this.sentence, {
     super.key,
     required this.paragraph,
+    required this.isAnswered,
     required this.inkLeaving,
+    required this.wordComing,
   });
 
   final AskedSentence sentence;
@@ -21,8 +27,14 @@ class SentenceCard extends StatelessWidget {
   /// Of the sentence without its translation.
   final GlobalKey paragraph;
 
-  /// See [InkCover.leaving].
-  final Animation<double> inkLeaving;
+  final bool isAnswered;
+
+  /// See [InkCover.leaving]. Null if there is no place for the translation before the answer.
+  final Animation<double>? inkLeaving;
+
+  /// From 0, only ink, to 1, the word in its place after the answer. Null if the word is seen
+  /// from the beginning.
+  final Animation<double>? wordComing;
 
   /// With a larger text the translation would push the answers off the screen: the answer panel
   /// has it instead.
@@ -36,34 +48,54 @@ class SentenceCard extends StatelessWidget {
     Space.s16,
   );
 
-  @override
-  Widget build(BuildContext context) {
+  /// Stands for the word. A line may end before and after it, but not between it and a point.
+  static const _missing = '\u3012';
+
+  /// The sentence with the word in all its places, or with room for ink there.
+  Widget _text(BuildContext context, {required bool isMissing, Key? key}) {
     final c = AppTheme.of(context);
     final AppScopeData(:store, :languages) = AppScope.of(context);
     final language = languages[store.learningLanguage!];
+    final l10n = AppLocalizations.of(context);
+    final locale = Localizations.localeOf(context);
+    final size = MediaQuery.textScalerOf(context)
+        .scale(AppText.sentence.fontSize!);
+    final coming = isMissing ? 1.0 : wordComing?.value ?? 1;
+    final onMark = c.onMark.withValues(alpha: coming);
     final chars = sentence.body.characters.toList();
     final spans = <TextSpan>[];
     final marks = <TextMark>[];
     var next = 0, offset = 0;
     void add(int end, {bool isWord = false}) {
-      final text = chars.sublist(next, end).join();
+      final isGap = isWord && isMissing;
+      final text = isGap ? _missing : chars.sublist(next, end).join();
       if (isWord) {
+        final range = TextRange(start: offset, end: offset + text.length);
+        marks.add((range: range, color: Color.lerp(c.blot, c.mark, coming)!));
+      }
+      if (isWord && !isGap) {
         spans.add(
           // Only read aloud.
           TextSpan(
             text: '',
-            semanticsLabel: '${AppLocalizations.of(context).highlighted} ',
-            locale: Localizations.localeOf(context),
+            semanticsLabel: '${l10n.highlighted} ',
+            locale: locale,
           ),
         );
-        final range = TextRange(start: offset, end: offset + text.length);
-        marks.add((range: range, color: c.mark));
       }
       spans.add(
         TextSpan(
           text: text,
-          style: isWord
-              ? TextStyle(color: c.onMark, fontWeight: FontWeight.w700)
+          semanticsLabel: isGap ? l10n.missingWord : null,
+          locale: isGap ? locale : null,
+          style: isGap
+              // Only the room: the character itself has no size.
+              ? TextStyle(
+                  fontSize: .01,
+                  letterSpacing: size * (Sizes.missing + 2 * Sizes.missingSide),
+                )
+              : isWord
+              ? TextStyle(color: onMark, fontWeight: FontWeight.w700)
               : null,
         ),
       );
@@ -76,6 +108,31 @@ class SentenceCard extends StatelessWidget {
       add(start + length, isWord: true);
     }
     add(chars.length);
+    return CustomPaint(
+      painter: isMissing
+          ? _MissingPainter(
+              paragraph,
+              [for (final mark in marks) mark.range],
+              ink: c.spark,
+              line: c.ink,
+            )
+          : MarkPainter(paragraph, marks, underline: onMark),
+      child: Text.rich(
+        key: key,
+        TextSpan(locale: language.locale, children: spans),
+        locale: language.locale,
+        textDirection: language.direction,
+        style: AppText.sentence,
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = AppTheme.of(context);
+    final languages = AppScope.of(context).languages;
+    final wordComing = this.wordComing;
+    final subStyle = AppText.sub.copyWith(color: c.ink2);
     return Container(
       padding: _padding,
       decoration: BoxDecoration(color: c.surf, borderRadius: Radii.sentence),
@@ -83,28 +140,103 @@ class SentenceCard extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         spacing: Space.s8,
         children: [
-          CustomPaint(
-            painter: MarkPainter(paragraph, marks, underline: c.onMark),
-            child: Text.rich(
-              key: paragraph,
-              TextSpan(locale: language.locale, children: spans),
-              locale: language.locale,
-              textDirection: language.direction,
-              style: AppText.sentence,
+          if (wordComing == null || !isAnswered)
+            _text(context, key: paragraph, isMissing: wordComing != null)
+          else
+            Stack(
+              children: [
+                AnimatedBuilder(
+                  animation: wordComing,
+                  builder: (context, _) =>
+                      _text(context, key: paragraph, isMissing: false),
+                ),
+                // With a short word there may be fewer lines: the card keeps its height.
+                Opacity(opacity: 0, child: _text(context, isMissing: true)),
+              ],
             ),
-          ),
           if (sentence.translation case final translation?
               when hasTranslation(context))
-            InkCover(
-              translation,
-              languages[sentence.translationLanguage],
-              style: AppText.sub.copyWith(color: c.ink2),
-              leaving: inkLeaving,
-            ),
+            if (inkLeaving case final leaving?)
+              InkCover(
+                translation,
+                languages[sentence.translationLanguage],
+                style: subStyle,
+                leaving: leaving,
+              )
+            else if (isAnswered)
+              LanguageText(
+                translation,
+                languages[sentence.translationLanguage],
+                style: subStyle,
+              ),
         ],
       ),
     );
   }
+}
+
+/// Ink on a line in the place of every missing word.
+class _MissingPainter extends CustomPainter {
+  _MissingPainter(
+    this.paragraph,
+    this.places, {
+    required this.ink,
+    required this.line,
+  });
+
+  final GlobalKey paragraph;
+  final List<TextRange> places;
+  final Color ink, line;
+
+  /// The width and the height that the shapes are drawn in.
+  static const _box = Size(74, 30);
+  static final _blot = Path()
+    ..moveTo(14, 24)
+    ..cubicTo(5, 23, 4, 13, 12, 11)
+    ..cubicTo(12, 3, 22, 1, 27, 6)
+    ..cubicTo(32, 0, 42, 0, 45, 6)
+    ..cubicTo(52, 1, 63, 5, 60, 12)
+    ..cubicTo(67, 15, 63, 24, 55, 23)
+    ..cubicTo(50, 26, 44, 22, 38, 24)
+    ..cubicTo(31, 27, 22, 26, 14, 24)
+    ..close()
+    ..addOval(Rect.fromCircle(center: const Offset(69.5, 8), radius: 2.6));
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final text =
+        paragraph.currentContext!.findRenderObject()! as RenderParagraph;
+    for (final place in places) {
+      for (final room in textLines(text, place)) {
+        final em = room.width / (Sizes.missing + 2 * Sizes.missingSide);
+        canvas
+          ..save()
+          // The room has no height and lies on the line of the text.
+          ..translate(
+            room.left + Sizes.missingSide * em,
+            room.bottom - Sizes.missingOver * em,
+          )
+          ..scale(
+            Sizes.missing * em / _box.width,
+            (Sizes.missingOver + Sizes.missingUnder) * em / _box.height,
+          )
+          ..drawLine(
+            const Offset(2, 27.5),
+            const Offset(72, 27.5),
+            Paint()
+              ..color = line
+              ..strokeWidth = 3
+              ..strokeCap = StrokeCap.round,
+          )
+          ..drawPath(_blot, Paint()..color = ink)
+          ..restore();
+      }
+    }
+  }
+
+  @override
+  bool shouldRepaint(_MissingPainter old) =>
+      ink != old.ink || line != old.line || !listEquals(places, old.places);
 }
 
 /// Points at the blot above the card. Its origin is the corner of the card.

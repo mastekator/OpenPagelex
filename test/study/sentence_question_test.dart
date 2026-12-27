@@ -90,6 +90,33 @@ void main() {
     expect(pick(['Ebe.', 'Aba.', 'Ebe.', 'Aba nor.'], streak: 1), 3);
   });
 
+  test('the word is also inside a longer expression: "Recall" has no such '
+      'sentence, it would be seen there', () {
+    const terms = ['aba', 'aba nor'];
+    for (final (sentence, isForRecall) in [
+      ('Aba nor, aba.', false),
+      ('Aba, ABA NOR.', false),
+      ('Aba, aba.', true),
+      // Another word.
+      ('Aba, abanor.', true),
+    ]) {
+      expect(pick([sentence], terms: terms), 0);
+      expect(
+        pick([sentence], terms: terms, direction: Direction.recall),
+        isForRecall ? 0 : isNull,
+        reason: sentence,
+      );
+    }
+    expect(
+      pick(
+        ['Aba nor, aba.', 'Ebe aba.'],
+        terms: terms,
+        direction: Direction.recall,
+      ),
+      1,
+    );
+  });
+
   test('the longest sentence', () {
     String filled(String char, int count) => 'aba ${char * count}';
     expect(pick([filled('o', 86)]), 0);

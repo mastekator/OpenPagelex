@@ -12,10 +12,12 @@ import 'package:openpagelex/ink/ink_stage.dart';
 import 'package:openpagelex/screens/review.dart';
 import 'package:openpagelex/theme/theme.dart';
 import 'package:openpagelex/widgets/app_button.dart';
+import 'package:openpagelex/widgets/app_field.dart';
 import 'package:openpagelex/widgets/ink_cover.dart';
 import 'package:openpagelex/widgets/mark_painter.dart';
 import 'package:openpagelex/widgets/sentence_card.dart';
 import 'package:openpagelex/widgets/speak_button.dart';
+import 'package:sqlite3/sqlite3.dart' show sqlite3;
 
 import '../helpers.dart';
 
@@ -142,8 +144,11 @@ void main() {
     String learning = 'xx',
     List<String> hints = const ['yy', 'zz-Aaaa'],
     Direction direction = Direction.recognize,
+    bool isTyped = false,
   }) {
-    final store = newStore()..setUpLanguages(learning: learning, hints: hints);
+    final db = sqlite3.openInMemory();
+    final store = newStore(db: db)
+      ..setUpLanguages(learning: learning, hints: hints);
     final lesson = store.createLesson('Lesson 1', words);
     addSentence(
       store,
@@ -157,8 +162,11 @@ void main() {
         store.answer(card, correct: true, canSpeak: true);
       }
     }
+    if (isTyped) db.execute('UPDATE card SET streak = 4');
     return store;
   }
+
+  late FakePhoneVoice phone;
 
   Future<FakePhoneVoice> open(
     WidgetTester t,
@@ -167,7 +175,7 @@ void main() {
     double height = 852,
     double scale = 1,
   }) async {
-    final voice = FakePhoneVoice();
+    final voice = phone = FakePhoneVoice();
     await pumpApp(
       t,
       store: store,
@@ -492,7 +500,8 @@ void main() {
     ]) {
       final voice = await open(
         t,
-        storeOf(words, direction: direction),
+        // The text does not have the word, so the question has no sentence.
+        storeOf(words, direction: direction, body: 'Ebe.'),
         width: width,
         height: height,
       );
@@ -622,38 +631,489 @@ void main() {
     expect(requests, 0);
   });
 
-  testWidgets('"Recall", "Listen" and an exercise have no sentence', (t) async {
-    final store = storeOf(grid, direction: Direction.recall);
-    expect(
-      store.sentenceFor(store.today(canSpeak: true).cards.single),
-      isNotNull,
-    );
-    await open(t, store);
-    expect(text('How do you say this?'), findsOneWidget);
-    expect(card, findsNothing);
-    await t.pumpWidget(const SizedBox());
-
+  testWidgets('"Listen" and an exercise have no sentence', (t) async {
     final voice = await open(t, storeOf(grid, direction: Direction.listen));
     await voice.finished('spoken');
     expect(text('What does this word mean?'), findsOneWidget);
     expect(card, findsNothing);
     await t.pumpWidget(const SizedBox());
 
-    await pumpApp(t, store: storeOf(grid));
+    // The cards of "Spelling" are those of "Recall", and there is a sentence for them.
+    final store = storeOf(grid, direction: Direction.recall);
+    expect(
+      store.sentenceFor(store.today(canSpeak: true).cards.single),
+      isNotNull,
+    );
+    await pumpApp(t, store: store);
     await tapOn(t, find.text('Lessons').last);
     await tapOn(t, find.text('Lesson 1'));
     await tapOn(t, find.widgetWithText(AppButton, 'Exercises'));
     await tapOn(t, find.text('Spelling'));
     expect(session, findsOneWidget);
     expect(card, findsNothing);
+    expect(inSession(find.textContaining('Type it in')), findsOneWidget);
+  });
+
+  group('"Recall": the word is missing', () {
+    /// Options in one column, in one line each and in two.
+    List<ItemInput> column(String tail) => [
+      grid.first,
+      for (final word in grid.skip(1))
+        ItemInput('${word.term} $tail', translations: word.translations),
+    ];
+    final columnOneLine = column('sirope dolanu vire teku');
+    final columnTwoLines = column('sirope dolanu vire teku kasomi tule ramuka');
+    final field = inSession(find.byType(AppField));
+    final check = find.widgetWithText(AppButton, 'Check');
+
+    Store recall(
+      List<ItemInput> words, {
+      String body = long,
+      String translation = longTranslation,
+      String language = 'yy',
+      bool isTyped = false,
+    }) => storeOf(
+      words,
+      body: body,
+      translation: translation,
+      language: language,
+      direction: Direction.recall,
+      isTyped: isTyped,
+    );
+
+    /// The room for ink in the sentence, one in a line at most.
+    List<Rect> gaps(WidgetTester t) {
+      final paragraph = sentence(t);
+      final all = paragraph.text.toPlainText(includeSemanticsLabels: false);
+      return [
+        for (final (i, char) in all.split('').indexed)
+          if (char == '\u3012')
+            ...textLines(paragraph, TextRange(start: i, end: i + 1)),
+      ];
+    }
+
+    /// The options, without the word in the sentence and in the panel.
+    Finder option(ItemInput word) => find
+        .ancestor(of: text(word.term).last, matching: find.byType(Container))
+        .first;
+
+    String label(WidgetTester t) => t.semantics
+        .simulatedAccessibilityTraversal()
+        .map(
+          (node) =>
+              node.label.replaceAll(RegExp('[\u2066-\u2069\u202A-\u202E]'), ''),
+        )
+        .firstWhere((label) => label.contains('Ebe'));
+
+    /// The answer sounds by itself.
+    Future<void> answer(WidgetTester t, Finder button) async {
+      await scrollTo(t, button);
+      await t.tap(button.hitTestable());
+      await t.pumpAndSettle();
+      await hearAnswer(t, phone);
+    }
+
+    Future<void> typeIn(WidgetTester t, String typed) async {
+      await t.enterText(find.byType(EditableText), typed);
+      await t.pump();
+      await answer(t, check);
+    }
+
+    testWidgets('the ink has one width for any word and covers all places', (
+      t,
+    ) async {
+      final widths = <double>{};
+      for (final term in ['mu', 'mirelo', longWord]) {
+        await open(
+          t,
+          recall([
+            ItemInput(term, translations: grid.first.translations),
+            ...grid.skip(1),
+          ], body: 'Ebe $term, $term!'),
+        );
+        expect(text('What’s missing?'), findsOneWidget);
+        expect(gaps(t), hasLength(2));
+        widths.addAll([for (final gap in gaps(t)) gap.width]);
+        expect(
+          sentence(t).text.toPlainText(includeSemanticsLabels: false),
+          'Ebe \u3012, \u3012!',
+        );
+        await t.pumpWidget(const SizedBox());
+      }
+      // 3.5 of the text size and the room on both sides.
+      expect(widths, everyElement(moreOrLessEquals(20.4 * 3.7, epsilon: .1)));
+    });
+
+    testWidgets('a line never ends between the ink and a point', (t) async {
+      for (final (before, after) in [('', '.'), ('', '…'), ('(', ')')]) {
+        for (var width = 320.0; width < 480; width += 7) {
+          await open(
+            t,
+            recall(grid, body: 'Sato lumeta vasu ${before}mirelo$after Teku.'),
+            width: width,
+          );
+          final paragraph = sentence(t);
+          final all = paragraph.text.toPlainText(includeSemanticsLabels: false);
+          final place = all.indexOf('\u3012');
+          double top(int i) => paragraph
+              .getBoxesForSelection(
+                TextSelection(baseOffset: i, extentOffset: i + 1),
+              )
+              .first
+              .top;
+          final gap = gaps(t).single;
+          for (final i in [place + 1, if (before != '') place - 1]) {
+            expect(
+              (top(i) - gap.bottom).abs(),
+              lessThan(AppText.sentence.fontSize! * 1.45),
+              reason: '$before$after at $width',
+            );
+          }
+          await t.pumpWidget(const SizedBox());
+        }
+      }
+    });
+
+    testWidgets('between letters without spaces a line may end at the ink', (
+      t,
+    ) async {
+      final lines = <int>{};
+      for (var count = 8; count < 16; count++) {
+        await open(
+          t,
+          recall([
+            const ItemInput('みれろ', translations: {'yy': 'гость'}),
+            ...grid.skip(1),
+          ], body: '${'さ' * count}みれろ${'は' * 6}'),
+          width: 320,
+        );
+        final gap = gaps(t).single;
+        lines.add((gap.bottom / (20.4 * 1.45)).floor());
+        expect(gap.right, lessThan(320 - 64 + .1));
+        await t.pumpWidget(const SizedBox());
+      }
+      expect(lines, {0, 1});
+    });
+
+    testWidgets('a screen reader hears the whole sentence, and nothing tells '
+        'the word before the answer', (t) async {
+      final semantics = t.ensureSemantics();
+      for (final isTyped in [false, true]) {
+        await open(
+          t,
+          recall(grid, body: 'Ebe mirelo, mirelo teku.', isTyped: isTyped),
+        );
+        expect(
+          label(t),
+          '${isTyped ? 'Type what’s missing' : 'What’s missing?'}\n'
+          'гость\nguest\n'
+          'Ebe missing word, missing word teku.',
+        );
+        expect(say, findsNothing);
+        final spoken = readingOrder(t).join('\n');
+        expect(spoken, isNot(contains(longTranslation)));
+        // Only among the options.
+        expect('mirelo'.allMatches(spoken), hasLength(isTyped ? 0 : 1));
+        final node = t.semantics.simulatedAccessibilityTraversal().firstWhere(
+          (node) => node.label.contains('Ebe'),
+        );
+        expect({
+          for (final attribute
+              in node.attributedLabel.attributes
+                  .whereType<LocaleStringAttribute>())
+            attribute.range.textInside(node.label): attribute.locale
+                .toLanguageTag(),
+        }, containsPair('missing word', 'en'));
+
+        await answer(t, text('I don’t know'));
+        expect(
+          label(t),
+          contains('Ebe highlighted: mirelo, highlighted: mirelo teku.'),
+        );
+        expect(
+          readingOrder(t).where((label) => label == 'Play: mirelo'),
+          hasLength(1),
+        );
+        await t.pumpWidget(const SizedBox());
+      }
+      semantics.dispose();
+    });
+
+    testWidgets('the word comes in the place of the ink, at once with reduced '
+        'motion', (t) async {
+      Color under() => t
+          .widgetList<CustomPaint>(
+            find.descendant(of: card, matching: find.byType(CustomPaint)),
+          )
+          .map((paint) => paint.painter)
+          .whereType<MarkPainter>()
+          .single
+          .marks
+          .single
+          .color;
+      for (final isReduced in [false, true]) {
+        await open(t, recall(grid));
+        reduceMotion(t, isReduced);
+        await t.pump();
+        await t.tap(text('I don’t know'));
+        await t.pump();
+        expect(under(), isReduced ? lightColors.mark : lightColors.blot);
+        await t.pump(const Duration(milliseconds: 440));
+        expect(under(), lightColors.mark);
+        await hearAnswer(t, phone);
+        await t.pumpWidget(const SizedBox());
+      }
+    });
+
+    testWidgets('the answer sounds by itself', (t) async {
+      await open(t, recall(grid));
+      expect(phone.words, isEmpty);
+      await answer(t, text('I don’t know'));
+      expect(phone.words, ['mirelo']);
+    });
+
+    for (final (name, words) in [
+      ('a grid', grid),
+      ('one line', columnOneLine),
+      ('two lines', columnTwoLines),
+    ]) {
+      for (final (picked, title) in [
+        (0, 'Correct!'),
+        (1, 'Incorrect'),
+        (null, 'Here it is'),
+      ]) {
+        testWidgets('$name, "$title": the sentence, its translation, the '
+            'title and the button are seen', (t) async {
+          await open(t, recall(words));
+          List<double> tops() => [
+            for (final word in words)
+              t.getRect(option(word)).top + page(t).pixels,
+          ];
+          final before = tops(), height = t.getSize(card).height;
+          await answer(
+            t,
+            picked == null
+                ? text('I don’t know')
+                : text(words[picked].term).last,
+          );
+          expect(t.getSize(card).height, moreOrLessEquals(height));
+          expect(tops().skip(1), [
+            for (final top in before.skip(1))
+              moreOrLessEquals(top, epsilon: .01),
+          ]);
+          final bar = barOf(t), button = t.getRect(next).top;
+          expect(
+            t.getRect(card).top + Sizes.sentenceTop,
+            greaterThan(bar - .01),
+          );
+          expect(t.getRect(translation).bottom, lessThan(button));
+          expect(t.getRect(text(title)).bottom, lessThanOrEqualTo(button - 16));
+          final rect = t.getRect(say);
+          expect(rect.top, greaterThan(bar));
+          expect(rect.bottom, lessThan(button));
+        });
+      }
+    }
+
+    for (final (width, height) in [(375.0, 667.0), (320.0, 568.0)]) {
+      for (final (words, name) in [
+        (grid, 'grid'),
+        (columnTwoLines, 'column'),
+      ]) {
+        testWidgets('$width x $height, $name: the translations are kept until '
+            'the answer, then the panel has them', (t) async {
+          // The right answer in the first row stays in sight and hides the button (OPL-126).
+          do {
+            await t.pumpWidget(const SizedBox());
+            await open(t, recall(words), width: width, height: height);
+          } while (words
+              .skip(1)
+              .every(
+                (word) =>
+                    t.getRect(option(words.first)).top <=
+                    t.getRect(option(word)).top,
+              ));
+          page(t).jumpTo(page(t).maxScrollExtent);
+          await t.pumpAndSettle();
+          expect(cueOpacity(t, 'What’s missing?'), 1);
+          await answer(t, text('I don’t know'));
+          expect(cueOpacity(t, 'What’s missing?'), 0);
+          expect(say, findsOneWidget);
+          expect(t.getRect(say).bottom, lessThanOrEqualTo(t.getRect(next).top));
+          // One in the question and one in the panel, not a hidden copy too.
+          expect(text('гость'), findsNWidgets(2));
+          expect(
+            find.ancestor(
+              of: text('гость').last,
+              matching: find.byWidgetPredicate(
+                (widget) => widget is Opacity && widget.opacity == 0,
+              ),
+            ),
+            findsNothing,
+          );
+          expect(
+            find
+                .bySemanticsLabel('This word will come back in this session.')
+                .evaluate()
+                .length,
+            1,
+          );
+        });
+      }
+    }
+
+    testWidgets('a shorter or a longer word: the card is not lower', (t) async {
+      for (final (term, body) in [
+        ('mu', 'Sato mu lumeta mu sirope mu vire mu.'),
+        (longWord, 'Sato $longWord, $longWord.'),
+      ]) {
+        await open(
+          t,
+          recall([
+            ItemInput(term, translations: grid.first.translations),
+            ...grid.skip(1),
+          ], body: body),
+        );
+        final height = t.getSize(card).height;
+        await answer(t, text('I don’t know'));
+        expect(t.getSize(card).height, greaterThanOrEqualTo(height));
+        await t.pumpWidget(const SizedBox());
+      }
+    });
+
+    testWidgets('no translation if its language was removed', (t) async {
+      final store = recall(grid, language: 'zz-Aaaa')
+        ..removeHintLanguage('zz-Aaaa');
+      await open(t, store);
+      expect(gaps(t), hasLength(1));
+      expect(translation, findsNothing);
+      await answer(t, text('I don’t know'));
+      expect(find.textContaining('Sentence translation'), findsNothing);
+    });
+
+    for (final (typed, title) in [
+      ('mirelo', 'Correct!'),
+      ('mirel', 'Correct, with a typo'),
+      ('ibi', 'Incorrect'),
+      (null, 'Here it is'),
+    ]) {
+      testWidgets('typed, "$title": the translation comes without ink', (
+        t,
+      ) async {
+        await open(t, recall(grid, isTyped: true));
+        expect(text('Type what’s missing'), findsOneWidget);
+        expect(gaps(t), hasLength(1));
+        expect(field, findsOneWidget);
+        expect(text(longTranslation), findsNothing);
+        if (typed != null) {
+          await typeIn(t, typed);
+        } else {
+          await answer(t, text('I don’t know'));
+        }
+        expect(text(title), findsOneWidget);
+        expect(gaps(t), isEmpty);
+        expect(translation, findsNothing);
+        expect(text(longTranslation), findsOneWidget);
+        expect(say, findsOneWidget);
+      });
+    }
+
+    testWidgets('typed: another right word leaves the ink', (t) async {
+      final words = [
+        grid.first,
+        ItemInput('ibi', translations: grid.first.translations),
+        ...grid.skip(2),
+      ];
+      await open(t, recall(words, isTyped: true));
+      await typeIn(t, 'ibi');
+      expect(inSession(find.textContaining('also correct')), findsOneWidget);
+      expect(gaps(t), hasLength(1));
+      await typeIn(t, 'mirelo');
+      expect(text('Correct!'), findsOneWidget);
+    });
+
+    testWidgets('typed: with the keyboard the sentence, the field and the '
+        'buttons can be reached', (t) async {
+      await open(t, recall(grid, isTyped: true), width: 320, height: 568);
+      t.view.viewInsets = const FakeViewPadding(bottom: 216);
+      await t.pumpAndSettle();
+      final bar = barOf(t), button = t.getRect(check).top;
+      expect(t.getRect(check).bottom, lessThanOrEqualTo(568 - 216));
+      page(t).jumpTo(page(t).maxScrollExtent);
+      await t.pumpAndSettle();
+      expect(cueOpacity(t, 'Type what’s missing'), 1);
+      expect(t.getRect(find.byType(EditableText)).bottom, lessThan(button));
+      // Every line of the sentence can be between the bar and the buttons.
+      final line = AppText.sentence.fontSize! * AppText.sentence.height!;
+      page(t).jumpTo(0);
+      await t.pumpAndSettle();
+      final sentenceTop = t.getRect(card).top + Sizes.sentenceTop;
+      expect(sentenceTop + line - page(t).maxScrollExtent, lessThan(button));
+      expect(
+        t.getRect(card).bottom - page(t).maxScrollExtent,
+        lessThan(button),
+      );
+      expect(button - bar, greaterThan(2 * line));
+    });
+
+    for (final (scale, isInCard) in [(1.3, true), (1.5, false), (3.1, false)]) {
+      for (final isTyped in [false, true]) {
+        testWidgets('x$scale, ${isTyped ? 'typed' : 'options'}: the '
+            'translation is in the ${isInCard ? 'card' : 'panel'}', (t) async {
+          await open(t, recall(grid, isTyped: isTyped), scale: scale);
+          expect(
+            text(longTranslation),
+            findsNWidgets(isInCard && !isTyped ? 1 : 0),
+          );
+          await answer(t, text('I don’t know'));
+          expect(
+            find.descendant(of: card, matching: find.text(longTranslation)),
+            findsNWidgets(isInCard ? 1 : 0),
+          );
+          final line = inSession(find.textContaining('Sentence translation:'));
+          if (isTyped) expect(line, findsNWidgets(isInCard ? 0 : 1));
+          if (!isInCard) {
+            expect(
+              find.ancestor(
+                of: line,
+                matching: find.byWidgetPredicate(
+                  (widget) => widget is Opacity && widget.opacity == 0,
+                ),
+              ),
+              findsNothing,
+            );
+          }
+        });
+      }
+    }
+
+    testWidgets('a long translation is smaller, not split', (t) async {
+      final word = longWord.substring(0, 28);
+      await open(
+        t,
+        recall([
+          ItemInput('mirelo', translations: {'yy': word}),
+          ...grid.skip(1),
+        ]),
+        width: 320,
+      );
+      final paragraph = t.renderObject<RenderParagraph>(
+        find.descendant(of: text(word), matching: find.byType(RichText)),
+      );
+      expect(
+        textLines(paragraph, TextRange(start: 0, end: word.length)),
+        hasLength(1),
+      );
+    });
   });
 
   group('extreme data', () {
     // The word is within 90 characters with the longest texts around it.
     final phrase = 'Mirelo${longPhrase.substring(6)}';
-    final cases = <String, Store Function()>{
-      'long': () => storeOf(twoLines),
-      '80 characters': () => storeOf(
+    final cases = <String, Store Function(Direction, bool)>{
+      'long': (direction, isTyped) =>
+          storeOf(twoLines, direction: direction, isTyped: isTyped),
+      '80 characters': (direction, isTyped) => storeOf(
         [
           ItemInput(
             phrase,
@@ -664,16 +1124,20 @@ void main() {
         ],
         body: 'Ebe $phrase.',
         translation: '$longWord $longPhrase',
+        direction: direction,
+        isTyped: isTyped,
       ),
-      '40 letters': () => storeOf(
+      '40 letters': (direction, isTyped) => storeOf(
         [
           ItemInput(longWord, translations: {'yy': longWord}),
           ...grid.skip(1),
         ],
         body: 'Ebe $longWord, $longWord.',
         translation: longWord,
+        direction: direction,
+        isTyped: isTyped,
       ),
-      'right to left': () => storeOf(
+      'right to left': (direction, isTyped) => storeOf(
         const [
           ItemInput('ملوتي', translations: {'yy': 'гость'}),
           ItemInput('سيروب', translations: {'yy': 'река'}),
@@ -682,34 +1146,52 @@ void main() {
         translation: 'كاسو دولان فير تول رموك نور فاس تيك رانو سيروب.',
         learning: 'zz-Aaaa',
         hints: ['yy'],
+        direction: direction,
+        isTyped: isTyped,
       ),
-      'no spaces': () => storeOf(
+      'no spaces': (direction, isTyped) => storeOf(
         const [
           ItemInput('みれろ', translations: {'yy': 'гость'}),
           ItemInput('いび', translations: {'yy': 'река'}),
         ],
         body: 'さとはみれろをるめたしろぺのどらぬにびれかそみつれらむかのりばす。',
         hints: ['yy'],
+        direction: direction,
+        isTyped: isTyped,
       ),
     };
     for (final MapEntry(key: name, value: create) in cases.entries) {
-      for (final (width, scale) in [
-        (320.0, 1.0),
-        (320.0, 1.3),
-        (320.0, 1.5),
-        (320.0, 3.1),
-        (393.0, 3.1),
+      for (final (direction, isTyped) in [
+        (Direction.recognize, false),
+        (Direction.recall, false),
+        (Direction.recall, true),
       ]) {
-        testWidgets('$name, $width, x$scale: no overflow', (t) async {
-          await open(t, create(), width: width, height: 640, scale: scale);
-          expect(card, findsOneWidget);
-          expect(t.takeException(), isNull);
-          await tapOn(t, text('I don’t know'));
-          page(t).jumpTo(page(t).maxScrollExtent);
-          await t.pumpAndSettle();
-          expect(t.takeException(), isNull);
-          expect(text('Here it is'), findsOneWidget);
-        });
+        for (final (width, scale) in [
+          (320.0, 1.0),
+          (320.0, 1.3),
+          (320.0, 1.5),
+          (320.0, 3.1),
+          (393.0, 3.1),
+        ]) {
+          testWidgets('$name, ${direction.name}${isTyped ? ' typed' : ''}, '
+              '$width, x$scale: no overflow', (t) async {
+            await open(
+              t,
+              create(direction, isTyped),
+              width: width,
+              height: 640,
+              scale: scale,
+            );
+            expect(card, findsOneWidget);
+            expect(t.takeException(), isNull);
+            await tapOn(t, text('I don’t know'));
+            await hearAnswer(t, phone);
+            page(t).jumpTo(page(t).maxScrollExtent);
+            await t.pumpAndSettle();
+            expect(t.takeException(), isNull);
+            expect(text('Here it is'), findsOneWidget);
+          });
+        }
       }
     }
   });

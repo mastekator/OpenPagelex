@@ -619,6 +619,12 @@
   "whatDoesMarkedWordMean": "What does the highlighted word mean?",
   "whatDoesMarkedPhraseMean": "What does the highlighted phrase mean?",
   "highlighted": "highlighted:",
+  "whatIsMissing": "What’s missing?",
+  "typeWhatIsMissing": "Type what’s missing",
+  "missingWord": "missing word",
+  "@missingWord": {
+    "description": "A screen reader says it in the place of the word that a sentence is asked without"
+  },
   "sentenceTranslation": "Sentence translation:",
   "howDoYouSay": "How do you say this?",
   "whatDoesWordMean": "What does this word mean?",
