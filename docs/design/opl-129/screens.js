@@ -219,7 +219,9 @@ const panel_ = (r, title, body, calm) => FIXED || GROW ? panel0(r, title + (FIXE
 const panel0 = (r, title, body, calm) => `<section class="res ${r}">${WAVE}<div class="act">${blob('blot', r === 'idk' || calm ? '' : r, calm ? 'typo' : r)}</div><div role="status"><h2 tabindex="-1">${title}</h2>${body}</div></section>`;
 // one column (OPL-121): the panel never repeats what stands above it. The question keeps its card, the right answer its row; a screen reader still gets everything, in the old order
 // .all: the word and every translation. It is drawn only when the question has left the screen (class "full"), and is always read aloud. .brief: what is not visible above
-const slim = (r, w, brief, note, say) => `<section class="res slim ${r}">${WAVE}<div class="act">${blob('blot', r === 'idk' ? '' : r, r)}</div><div role="status"><div class="hd"><h2 tabindex="-1">${TITLES[r]}</h2>${say}${r === 'good' ? '' : `<p class="sub${say ? ' own' : ''}" aria-hidden="true">${T('We’ll ask again','Скоро повторим')}</p><p class="vh">${BACK}</p>`}${news()}</div><div class="all">${wordLine(w)}${TR(w[1])}</div>${brief ? `<div class="brief" aria-hidden="true">${brief}</div>` : ''}${note}</div></section>`;
+// .late (OPL-129): what the row above the sentence says, drawn in the panel only when that row has left the screen (class "cueout")
+const slim = (r, w, brief, note, say, st = '') => `<section class="res slim ${r}${st && ' st'}">${WAVE}<div class="act">${blob('blot', r === 'idk' ? '' : r, r)}</div><div role="status"><div class="hd"><h2 tabindex="-1">${TITLES[r]}</h2>${say}${r === 'good' ? '' : `<p class="sub${st ? ' early' : say ? ' own' : ''}" aria-hidden="true">${SOON}</p><p class="vh">${BACK}</p>`}${news()}</div><div class="all">${wordLine(w)}${TR(w[1])}</div>${brief ? `<div class="brief" aria-hidden="true">${brief}</div>` : ''}${note}${st && r !== 'good' ? `<p class="sub late" aria-hidden="true">${SOON}</p>` : ''}</div></section>`;
+const SOON = T('We’ll ask again','Скоро повторим');
 const TITLES = {good:T('Correct!','Верно!'), bad:T('Incorrect','Неверно'), idk:T('Here it is','Вот ответ')};
 /* a word inside a sentence (OPL-90). '#' in t marks every place of the word. Ink covers what is not known yet: the word itself or the translation */
 const SENMAX = 90, TRPANEL = 1.3; // the longest sentence, a wide letter counts as two; from this text size the translation moves into the panel, no ink is drawn
@@ -262,8 +264,8 @@ const BACK = T('This word will come back in this session.','Слово ещё в
 for (const [k, from, n, next] of [['cq','q',6,'cr-q'],['cr','recall',7,'cl-q'],['cl','listen',8,'cq-q']]) DIR[k] = {...DIR[from], n, next, right:0, wrong:[1,2,3], c121:1};
 const AT = () => Math.min(3, Math.max(0, (+q.get('at') || 4) - 1)), PICK = at => q.get('pick') ? +q.get('pick') : at ? 0 : 3; // the place of the right answer; the wrong one that was pressed
 const choice = (d, r, count = 4) => {
-  const D = DIR[d], at = AT(), three = [...D.wrong], list = (D.c121 ? (three.splice(at, 0, D.right), three) : [D.wrong[0], D.right, D.wrong[1], D.wrong[2]]).slice(0, count), w = W[D.right], id = d === 'q' ? 'review' : d, wrong = D.c121 ? list[PICK(at)] : D.wrong[0];
-  const long = list.some(i => D.opt(W[i]).length > 24 || !NARROW && wide(D.opt(W[i]))), inCol = long || NARROW, fit121 = inCol && !BEFORE && !D.s && r !== 'skip'; steady = inCol && !D.s;
+  const D = DIR[d], at = AT(), three = [...D.wrong], list = (D.c121 || D.lens ? (three.splice(at, 0, D.right), three) : [D.wrong[0], D.right, D.wrong[1], D.wrong[2]]).slice(0, count), w = W[D.right], id = d === 'q' ? 'review' : d, wrong = D.c121 || D.lens ? list[PICK(at)] : D.wrong[0];
+  const long = list.some(i => D.opt(W[i]).length > 24 || !NARROW && wide(D.opt(W[i]))), inCol = long || NARROW, fit121 = inCol && !BEFORE && r !== 'skip'; steady = inCol && !D.s;
   const o = (i, n) => {
     const k = !r ? '' : r === 'skip' ? 'dim' : i === D.right ? 'good' : r === 'bad' && i === wrong ? 'bad' : 'dim';
     const word = k === 'bad' ? T('Your answer','Ваш ответ') : k === 'good' && r !== 'good' ? T('Correct answer','Верный ответ') : '';
@@ -276,10 +278,10 @@ const choice = (d, r, count = 4) => {
   };
   const skip = r === 'skip', n = skip && VO.n, rest = Object.entries(w[1]).slice(D.show ? 9 : 1), notes = D.c121 ? (q.get('len') === 'note' ? `<p class="sub">${T('Note: ','Заметка: ')}${T('also about waiting at a bus stop when the bus is late','говорят и про ожидание на остановке, когда автобус опаздывает')}</p>` : '') : NOTES(d === 'q' || d.startsWith('col'));
   GROW = r && D.grow && D.grow[r]; FIXED = r === 'good' && D.fixed;
-  const compact = fit121 && r && slim(r, w, rest.length ? TR(Object.fromEntries(rest)) : '', notes, D.show ? SAY(w[0]) : '');
-  return page({bar:bar(D.n, D.m || 24, skip ? 'today-deferred' : 'today-half', r), tone:skip ? 'idk' : r, more:compact ? `<button class="mor" data-more tabindex="-1" aria-hidden="true"><span>${T('More','Ещё')}${I('d')}</span></button>` : '',
+  const compact = fit121 && r && (D.s ? slim(r, w, D.show ? `<div class="late">${TR(w[1])}</div>` : rest.length ? TR(Object.fromEntries(rest)) : '', senTr(D.s) + NOTES(D.lens), `<span class="${D.show ? '' : 'late'}">${SAY(w[0])}</span>`, 1) : slim(r, w, rest.length ? TR(Object.fromEntries(rest)) : '', notes, D.show ? SAY(w[0]) : ''));
+  return page({bar:bar(D.n, D.m || 24, skip ? 'today-deferred' : 'today-half', r), tone:skip ? 'idk' : r, more:compact || r && D.s ? `<button class="mor" data-more tabindex="-1" aria-hidden="true"><span>${T('More','Ещё')}${I('d')}</span></button>` : '',
     body:(D.s ? senAsk(r === 'good' ? r : '', D, w, r, 1) : bubble(r === 'good' ? r : '', D.hint, D.body(w, r), D.end ? D.end(w, r) : '')) + `<div class="opts${long ? ' long' : NARROW ? ' low' : ' two'}${inCol ? ' col' : ''}${inCol && BEFORE ? ' was' : ''}">${list.map(o).join('')}</div>${r ? '' : `<div class="peek">${blob('blot','')}</div>`}`,
-    res:skip ? panel_('idk', n ? T(`${n} cards for later`,`Отложим ${n} ${plural(n,'карточку','карточки','карточек')}`) : T('Let’s keep it for later','Отложим это слово'), `<p>${n ? T('These words can’t be played right now. You’ll hear them in your next review.','Эти слова сейчас не озвучить. Спросим их на слух в следующем повторении.') : T('This word can’t be played right now. You’ll hear it in your next review.','Это слово сейчас не озвучить. Спросим его на слух в следующем повторении.')}</p><p class="sub">${T('This is not a mistake.','Это не ошибка.')}</p>`) : compact ? compact : r && panel_(r, TITLES[r], (D.s ? (D.show ? wordLine(w) : '') + TR(w[1]) + senTr(D.s) + NOTES() + (r === 'good' ? '' : `<p class="sub">${BACK}</p>`) : (r === 'good' ? '' : `<p>${BACK}</p>`) + (D.show ? wordLine(w) : '') + TR(w[1]) + notes)),
+    res:skip ? panel_('idk', n ? T(`${n} cards for later`,`Отложим ${n} ${plural(n,'карточку','карточки','карточек')}`) : T('Let’s keep it for later','Отложим это слово'), `<p>${n ? T('These words can’t be played right now. You’ll hear them in your next review.','Эти слова сейчас не озвучить. Спросим их на слух в следующем повторении.') : T('This word can’t be played right now. You’ll hear it in your next review.','Это слово сейчас не озвучить. Спросим его на слух в следующем повторении.')}</p><p class="sub">${T('This is not a mistake.','Это не ошибка.')}</p>`) : compact ? compact : r && panel_(r, TITLES[r], (D.s ? `<span class="sayt${D.show ? '' : ' late'}">${SAY(w[0])}</span><div class="gone">${wordLine(w)}</div>` + TR(w[1]) + senTr(D.s) + NOTES() + (r === 'good' ? '' : `<p class="sub">${BACK}</p>`) : (r === 'good' ? '' : `<p>${BACK}</p>`) + (D.show ? wordLine(w) : '') + TR(w[1]) + notes)),
     foot:r ? nextB(D.next) : B('s',T('I don’t know','Не знаю'),`${id}-idk`)});
 };
 for (const [d, id, name] of [['q','review','Recognize'],['recall','recall','Recall'],['listen','listen','Listen']]) {
@@ -539,7 +541,8 @@ const HS = w => /\s/.test(w[0].trim()) ? T('What does the highlighted phrase mea
 const HG = T('What’s missing?','Что пропущено?');
 const SEN = {hide:{t:'Kucing itu # di balik antena.', tr:'Кошка прячется за антенной.'}, roof:{t:'Seekor kucing duduk di atas # dan tidak bisa turun.', tr:'Кошка сидит на крыше и не может спуститься.'}, bucket:{t:'Pelan-pelan ia masuk ke dalam #.', tr:'Потихоньку она залезает в ведро.'},
   twice:{t:'Pak Budi membawa #, tetapi # itu terlalu pendek.', tr:'Пак Буди приносит лестницу, но она слишком короткая.'}, long:{t:'Mereka menurunkan # dengan hati-hati supaya kucing yang lapar itu tidak jatuh lagi.', tr:'Они осторожно опускают ведро, чтобы эта голодная кошка снова не упала.'}};
-const ask5 = (id, how, s, right, wrong, n, next, words = W5, count = 4) => { const w = words[right]; DIR[id] = {n, m:20, right, wrong, next, how, s, hint:how === 'gap' ? HG : HS(w), show:how === 'gap', opt:how === 'gap' ? x => x[0] : x => Object.values(x[1])[0]}; return r => withW(words, () => choice(id, r, count))(); };
+const g129 = id => /^s[qg]$/.test(id);
+const ask5 = (id, how, s, right, wrong, n, next, words = W5, count = 4) => { const w = words[right]; DIR[id] = {n, m:20, right, wrong, next, how, s, lens:g129(id), hint:how === 'gap' ? HG : HS(w), show:how === 'gap', opt:how === 'gap' ? x => x[0] : x => Object.values(x[1])[0]}; return r => withW(words, () => choice(id, r, count))(); };
 const four = (g, id, name, f) => [['q','','the question'],['ok','good','correct'],['bad','bad','mistake'],['idk','idk','I don’t know']].forEach(([k, r, n]) => add(g, `${id}-${k}`, `${name}: ${n}`, () => f(r)));
 four(SQ,'sen','Recognize', ask5('sen','word',SEN.hide,SEMBUNYI,[PANGGIL,JATUH,BERANI],1,'gap-q'));
 four(SQ,'gap','Recall with options', ask5('gap','gap',SEN.roof,ATAP,[EMBER,TANGGA,TETANGGA],2,'gtype-q'));
@@ -553,6 +556,14 @@ add(SQ,'sen-wait','Voice: waiting', withVO({w:() => W5[SEMBUNYI][0],st:'wait'}, 
 add(SQ,'sen-silent','Voice: 🔊 pressed, nothing to play', withVO({w:() => W5[SEMBUNYI][0],st:'net'}, () => withW(W5, () => choice('sen'))()));
 const NOTR = ask5('sennt','word',{...SEN.hide,tr:''},SEMBUNYI,[PANGGIL,JATUH,BERANI],1,'gap-q');
 add(SQ,'sennt-ok','The language of the translation was deleted: a sentence without it', () => NOTR('good'));
+
+/* OPL-129. After the answer a question with a sentence: how long the options are, how long the sentence is, where the right one stands */
+const SC = 'A sentence, after the answer (OPL-129)', O129 = {
+  '':[['pendatang',{RU:'приезжий',EN:'newcomer'}],['tersesat',{RU:'заблудиться',EN:'to get lost'}],['pelancong',{RU:'путешественник',EN:'traveller'}],['menunggu',{RU:'ждать',EN:'to wait'}]],
+  two:[['pendatang',{RU:'человек, который недавно приехал в чужой город',EN:'a person who has just come to live in another town'}],['pelancong',{RU:'тот, кто долго странствует без определённой цели',EN:'someone who wanders for a long time with no goal'}],['penjaga',{RU:'сторож, который всю ночь не спит у ворот',EN:'a guard who stays awake at the gate all night'}],['pedagang',{RU:'продавец, который возит товар на лодке по реке',EN:'a seller who carries goods along the river by boat'}]],
+  grid:[['pendatang',{RU:'приезжий',EN:'newcomer'}],['tamu',{RU:'гость',EN:'guest'}],['penjaga',{RU:'сторож',EN:'guard'}],['tetangga',{RU:'сосед',EN:'neighbour'}]]};
+const S129 = {'':{t:'Seorang # berdiri lama di depan rumah tua itu karena ia belum mengenal siapa pun.', tr:'Приезжий долго стоит перед тем старым домом, потому что ещё никого не знает.'}, short:{t:'Ada # di depan rumah.', tr:'Перед домом стоит приезжий.'}};
+for (const [d, how, n, name] of [['sq','word',6,'Recognize'],['sg','gap',7,'Recall']]) four(SC, d, name, r => { const f = ask5(d, how, S129[q.get('sen') || ''], 0, [1,2,3], n, d === 'sq' ? 'sg-q' : 'sq-q', O129[q.get('opt') || '']); DIR[d]; return f(r); });
 
 /* the hardest data */
 const SX = 'Edge data: sentences', E = {

@@ -1,4 +1,33 @@
-# OPL-140: levels of words, progress of a lesson, exercises in batches, words to fix
+# OPL-129: a sentence stays in sight after the answer
+
+A continuation of the OPL-140 prototype. The page opens with a "Recognize" question asked in a sentence. The panel beside the phone switches the state, the direction, the options, the length of the sentence and the place of the right answer.
+
+## The rule: `restAt121`, `bars` in `run.js`
+
+For every question with a sentence, options in a grid or in one column:
+
+1. Everything fits: the page does not move.
+2. It does not: the page moves exactly as far as needed, but the sentence stays at least 12 below the top bar. The row with the pink blot, the question and "Say" may leave. As soon as "Say" touches the bar, the whole row fades (0.2 s) and "Say" appears beside the title of the panel.
+3. Still not enough: the sentence may come up to the edge of the bar, so that the title of the panel ends at least 16 above "Next". The rest is behind "More".
+4. Not even that: the full panel of OPL-121 (word, "Say", every translation).
+
+The place of "Say" is decided once, when the page has settled, not while the user scrolls. The fade above "Next" is 36 high, but never touches the title.
+
+## The panel
+
+- One column: title, the other translations, note. "We'll ask again" stands in the title row; when "Say" is there, it goes to the last line.
+- Grid: title, every translation, note, "This word will come back" as the last line.
+- Text over 1.3: "Sentence translation: ..." comes after the translations.
+
+## Sizes
+
+Options in a grid: 100, never lower. Card to the first option in one column: 16. Padding of a row in one column: as in OPL-121.
+
+The mark of a level from OPL-140 is not shown on these questions.
+
+---
+
+# Earlier: OPL-140, levels of words, progress of a lesson, exercises in batches, words to fix
 
 A continuation of the OPL-121 prototype. The page opens with the list of lessons; everything on the phone can be pressed. The panel beside the phone jumps to a state. "New ones" in the bar at the top shows all new screens in three parts, the same three parts as in development.
 

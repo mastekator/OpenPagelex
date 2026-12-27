@@ -6,7 +6,7 @@ root.lang = ru ? 'ru' : 'en';
 root.style.setProperty('--grow', +q.get('scale') || 1); root.style.fontSize = 17 * (+q.get('scale') || 1) + 'px';
 if (q.get('w')) root.dataset.w = q.get('w');
 const fresh = q.get('view') === 'new', all = fresh || q.get('view') === 'all', lab = q.get('view') === 'motion';
-const find = () => S.find(s => s.id === q.get('screen')) || S.find(s => s.id === 'lessons');
+const find = () => S.find(s => s.id === q.get('screen')) || S.find(s => s.id === 'sq-q');
 let one = find();
 const url = o => { const n = new URLSearchParams(q); n.delete('typed'); if (!('pick' in o) && 'screen' in o) n.delete('pick'); for (const k in o) o[k] ? n.set(k, o[k]) : n.delete(k); return '?' + n; };
 const pick = (label, key, opts) => `<div role="group" aria-label="${label}">${opts.map(([v, t]) => `<a href="${url({[key]:v})}" data-key="${key}" data-v="${v}"${(q.get(key) || '') === v ? ' aria-current="true"' : ''}>${t}</a>`).join('')}</div>`;
@@ -43,11 +43,14 @@ const render = () => { const typed = q.get('typed'), key = one.id.split('-')[0];
 const ASK_KEEPS = 1.3;
 // OPL-121. The page moves only as far as the end of the panel needs, at most to the word of the question: its label may leave, the word stays.
 // When that is not enough (small phone, large text, a note): the marked rows, the title and the first line under it, and the tag "More" above the button
+// OPL-129: with a sentence the same, also for the grid. What stays is the sentence, not the row above it. It rests 12 below the bar, closer only when the title needs it
+const KEPT = c => c.querySelector('.ask .stn') || c.querySelector('.ask .wx');
 const restAt121 = (c, res) => {
   const y = e => e.getBoundingClientRect().top - c.getBoundingClientRect().top + c.scrollTop, head = c.querySelector('.top').offsetHeight, room = c.clientHeight - c.querySelector('.dock').offsetHeight, show = (e, air) => y(e) + e.offsetHeight + air - room;
-  const most = c.scrollHeight - c.clientHeight, label = y(c.querySelector('.ask .wx')) - head - 12, cap = y(c.querySelector('.op.good')) - head - 14;
+  const most = c.scrollHeight - c.clientHeight, label = y(KEPT(c)) - head - 12, cap = y(c.querySelector('.op.good')) - head - 14;
   if (most <= label) return most;
-  return Math.min(most, cap, Math.max(0, label, ...[...c.querySelectorAll('.op.good,.op.bad')].map(e => show(e, 8)), show(res.querySelector(res.matches('.full') ? '.ans' : '.brief .tr>span,.hd'), 32)));
+  const line = c.querySelector('.ask .stn') && !res.matches('.full') ? res.querySelector('h2') : [...res.querySelectorAll(res.matches('.full') ? '.ans' : '.brief .tr>span,.hd,.tr>span,h2')].find(e => e.offsetHeight > 1 && !e.closest('.slim:not(.full) .all'));
+  return Math.min(most, cap, Math.max(0, label, ...[...c.querySelectorAll('.op.good,.op.bad')].map(e => show(e, 8)), show(line, c.querySelector('.ask .stn') && !res.matches('.full') ? 16 : 32)));
 };
 // the blot and the wave take the place that is free above the panel, and give it back when it is needed for text
 const roomy = (c, res) => { const o = c.querySelector('.opts').getBoundingClientRect().bottom, free = Math.max(0, res.getBoundingClientRect().top - o - 20); res.style.setProperty('--act', Math.min(80, 72 + free) + 'px'); res.style.setProperty('--wave', Math.min(26, 8 + free) + 'px'); };
@@ -63,11 +66,15 @@ const fitSen = c => { const o = c.querySelector('.sen ~ .opts,.opts.col:not(.was
 const bars = root => root.querySelectorAll('.scroll').forEach(c => { c.querySelectorAll('[data-trail]').forEach(e => Lv.trail(e)); fitCard(c.closest('.phone')); fitSen(c);
   c.onscroll = () => { c.classList.toggle('scrolled', c.scrollTop > 4); c.classList.toggle('more', c.scrollTop + c.clientHeight < c.scrollHeight - 4); }; c.onscroll();
   const spot = c.querySelector('[data-spot]'); if (spot) c.scrollTop = spot.offsetTop - c.clientHeight * .4; // the state this screen is about
-  const res = c.querySelector('.res'); if (res && res.matches('.slim')) {
+  const res = c.querySelector('.res'); if (res && res.matches('.slim') || res && c.querySelector('.ask.sen .stn') && c.querySelector('.opts')) {
     c.scrollTop = restAt121(c, res); const top = c.getBoundingClientRect().top + c.querySelector('.top').offsetHeight, seen = e => e.getBoundingClientRect().top >= top;
-    if (!seen(c.querySelector('.ask .wx'))) { res.classList.add('full'); c.scrollTop = restAt121(c, res); }
+    const cue = c.querySelector('.ask.sen .cue'), row = c.querySelector('.ask.sen > .ib,.ask.sen > .sayw') || cue; // OPL-129: "Say" of the question, or the translations of the gap
+    if (cue && !seen(row)) { res.classList.add('cueout'); c.scrollTop = restAt121(c, res); }
+    if (!seen(KEPT(c))) { res.classList.add('full'); c.scrollTop = restAt121(c, res); }
     placeTag(c, res, () => c.scrollTop = restAt121(c, res));
-    roomy(c, res); const calm = c.onscroll, label = c.querySelector('.bub .sub'); (c.onscroll = () => { calm(); label.classList.toggle('gone1', !seen(label)); })(); return;
+    if (res.matches('.slim')) roomy(c, res);
+    c.style.setProperty('--fade', Math.min(36, Math.max(8, c.querySelector('.dock').getBoundingClientRect().top - res.querySelector('h2').getBoundingClientRect().bottom)) + 'px'); // the fade never touches the title
+    const calm = c.onscroll, labels = cue ? [...c.querySelectorAll('.ask.sen > :not(.bub)')] : [c.querySelector('.bub .sub')]; mark = cue ? row : labels[0], limit = c.scrollTop + mark.getBoundingClientRect().top - top; (c.onscroll = () => { calm(); const out = c.scrollTop > limit; labels.forEach(e => e.classList.toggle('gone1', out)); })(); return;
   }
   if (!res) return;
   const rest = () => { if (c.scrollHeight > c.clientHeight) c.scrollTop = c.querySelector('.opts.col,.sen ~ .opts') ? restAt(c, res) : Math.min(res.offsetTop - c.clientHeight * .3, c.scrollHeight); };
@@ -267,7 +274,7 @@ document.addEventListener('click', e => {
     if (l.dataset.lab) { Ink.reset(); if (innerWidth <= 860) document.querySelector('.bench').scrollIntoView(); return void script(LAB[l.dataset.lab][1]); }
     if (l.dataset.rate) { Ink.rate = +l.dataset.rate; anims.forEach(a => a.playbackRate = Ink.rate); document.querySelectorAll('[data-rate]').forEach(b => b.setAttribute('aria-pressed', b === l)); return; }
     if (l.dataset.demo) { const [, , screen, play] = DEMOS[demoAt = +l.dataset.demo]; job = null; have = 7; shown = 1; if (innerWidth <= 860) document.querySelector('.bench').scrollIntoView(); return void script([() => nav({screen}, {cut:1}), ...(play ? play() : [])]); }
-    if (l.dataset.set) return nav({screen:/^[cl][qrl]-/.test(one.id) ? one.id : 'lq-ok', [l.dataset.set]:l.dataset.v}, {step:0});
+    if (l.dataset.set) return nav({screen:/^([cl][qrl]|s[qg])-/.test(one.id) ? one.id : 'lq-ok', [l.dataset.set]:l.dataset.v}, {step:0});
     if (l.dataset.before != null) { setBefore(!!l.dataset.before); return show({script:1, cut:1}); }
     if (l.matches('[data-slow]')) { Ink.rate = Ink.rate === 1 ? .25 : 1; anims.forEach(a => a.playbackRate = Ink.rate); return l.setAttribute('aria-pressed', Ink.rate !== 1); }
     ++run; return calm(!Ink.still);

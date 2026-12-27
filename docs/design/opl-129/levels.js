@@ -202,10 +202,20 @@ console.assert([SMALL, MID, EARLY, BEGUN, MOST].every(c => [3,2,1,0].every((l, i
 
 /* the panel beside the phone */
 const listB = (t, l) => `<h3>${t}</h3><div class="seg121" role="group" aria-label="${t}">${l.map(([v, n]) => `<button data-set="screen" data-v="${v}" aria-pressed="${one.id === v}">${n}</button>`).join('')}</div>`;
-const inside = () => { const ans = /^l[qrlf]-/.test(one.id), k = ans ? one.id.slice(0, 2) : 'lq'; return `<h2>${T('A word grows like ink','Слово растёт, как чернила')}</h2><p>${T('Everything on the phone can be pressed. Or jump to a state here.','На телефоне всё нажимается. Или выберите состояние здесь.')}</p>
+const inside140 = () => { const ans = /^l[qrlf]-/.test(one.id), k = ans ? one.id.slice(0, 2) : 'lq'; return `<h2>${T('A word grows like ink','Слово растёт, как чернила')}</h2><p>${T('Everything on the phone can be pressed. Or jump to a state here.','На телефоне всё нажимается. Или выберите состояние здесь.')}</p>
   ${listB(T('1. Levels: the answer','1. Уровни: ответ'), [['lq-q',T('Question','Вопрос')],['lq-ok',T('Growing','Стало «Крепнет»')],['lr-ok',T('Learned','Стало «Выучено»')],['ll-ok',T('First answer','Первый ответ')],['lr-bad',T('Mistake','Ошибка')],['today-done',T('All done','На сегодня всё')]])}
   ${ans ? choiceOf(T('Length of the options','Длина вариантов'), 'len', [['',T('Short','Короткие')],['one',T('One line','В строку')],['two',T('Two lines','Две строки')],['edge',T('80 characters','80 знаков')],['rtl',T('Right to left','Справа налево')]]) : ''}
   ${listB(T('1. Levels: the lesson','1. Уровни: параграф'), [['lessons',T('List','Список')],['l4-zero',T('Not started','Не начат')],['l4-early',T('First days','Первые дни')],['l4','42 / 120'],['l4-begun',T('All started','Начат весь')],['l4-most',T('60 learned','Выучено 60')],['l4-done',T('All learned','Выучен')],['wd',T('A word','Слово')]])}
   ${listB(T('2. Exercises','2. Упражнения'), [['ex',T('Exercises','Экран')],['ew',T('Words','Список слов')],['er',T('Result, 2 mistakes','Итог, 2 ошибки')],['er-fix',T('After fixing','После доработки')],['er-clean',T('No mistakes','Без ошибок')],['ex-today',T('All for today','На сегодня всё')],['ex-all',T('All correct','Всё верно')]])}
   ${listB(T('3. To fix','3. Доработка'), [['l4-many',T('In the lesson','В параграфе')],['fx',T('List','Список')],['f1-ok',T('Fixed','Доработано')],['lf-ok',T('Fixed in review','То же в повторении')],['fx-today',T('All for today','На сегодня всё')],['fx-voice',T('No voice','Нет голоса')],['wd-fix',T('A word','Слово')]])}
   <div class="opts2 gapv"><button data-slow aria-pressed="${Ink.rate !== 1}">${T('4× slower','В 4 раза медленнее')}</button><button data-still aria-pressed="${Ink.still}">${T('Reduce Motion','Уменьшить движение')}</button></div>`; };
+
+// OPL-129: a question with a sentence after the answer
+PARTS140.push(SC);
+const inside = () => { if (one.g !== SC) return inside140(); const k = one.id.split('-')[0];
+  return `<h2>${T('A sentence stays in sight','Предложение остаётся на экране')}</h2><p>${T('Press an answer on the phone, or jump to a state here. The panel shows only what has left the screen.','Нажмите ответ на телефоне или выберите состояние здесь. Панель показывает только то, что ушло с экрана.')}</p>`
+    + choiceOf(T('State','Состояние'),'screen',[[k+'-q',T('Question','Вопрос')],[k+'-ok',T('Correct','Верно')],[k+'-bad',T('Mistake','Ошибка')],[k+'-idk',T('I don’t know','Не знаю')]])
+    + choiceOf(T('Direction','Направление'),'screen',[[one.id.replace(/^s./,'sq'),T('Recognize','Узнавание')],[one.id.replace(/^s./,'sg'),T('Recall','Вспоминание')]])
+    + choiceOf(T('Options','Варианты'),'opt',[['grid',T('Grid','Сетка')],['',T('One line','В одну строку')],['two',T('Two lines','В две строки')]])
+    + choiceOf(T('Sentence','Предложение'),'sen',[['short',T('One line','Одна строка')],['',T('Three lines','Три строки')]])
+    + choiceOf(T('Place of the right answer','Место верного ответа'),'at',[['1','1'],['2','2'],['3','3'],['','4']]); };
