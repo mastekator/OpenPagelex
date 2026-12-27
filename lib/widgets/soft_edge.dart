@@ -14,6 +14,7 @@ class SoftEdge extends StatefulWidget {
     required this.shape,
     this.isEnabled = true,
     this.isColored = false,
+    this.isFirm = false,
     required this.builder,
   });
 
@@ -24,6 +25,9 @@ class SoftEdge extends StatefulWidget {
 
   /// When it becomes true, the new color spreads from the last touch or from the middle.
   final bool isColored;
+
+  /// The edge stays as it is, only the color moves.
+  final bool isFirm;
   final Widget Function(BuildContext context, SoftEdgeState edge) builder;
 
   /// Whether edges move here at all: not with reduced motion and not in a [FirmEdges].
@@ -120,7 +124,7 @@ class SoftEdgeState extends State<SoftEdge>
   void _release() {
     if (_finger == null) return;
     _finger = null;
-    _skin!.release();
+    _skin?.release();
     _clock.start();
   }
 
@@ -128,6 +132,7 @@ class SoftEdgeState extends State<SoftEdge>
     if (!_isAllowed || !widget.isEnabled || _finger != null) return;
     _finger = event;
     _touch = null;
+    if (widget.isFirm) return;
     (_skin ??= InkSkin(context.size!, widget.shape)).press(event.localPosition);
     _clock.start();
   }

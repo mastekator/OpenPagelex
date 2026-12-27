@@ -23,6 +23,7 @@ import '../widgets/app_field.dart';
 import '../widgets/app_icon.dart';
 import '../widgets/app_page.dart';
 import '../widgets/app_page_route.dart';
+import '../widgets/drawn_mark.dart';
 import '../widgets/ink_bars.dart';
 import '../widgets/language_text.dart';
 import '../widgets/measure_text.dart';
@@ -1789,6 +1790,14 @@ class _Tag extends StatelessWidget {
   );
   static final _maxScale = Sizes.tagText / _style.fontSize!;
 
+  static final _stroke = CurveTween(
+    curve: Interval(
+      0,
+      Motion.stroke.inMicroseconds / Motion.scene.inMicroseconds,
+      curve: Curves.easeOut,
+    ),
+  );
+
   static double _textSizeOf(BuildContext context) =>
       MediaQuery.textScalerOf(context)
           .clamp(maxScaleFactor: _maxScale)
@@ -1833,10 +1842,11 @@ class _Tag extends StatelessWidget {
               children: [
                 CustomPaint(
                   size: Size.square(icon),
-                  painter: _MarkPainter(
-                    clock,
-                    isRight: isRight,
+                  painter: MarkStroke(
+                    clock.drive(_stroke),
+                    isTick: isRight,
                     color: colors.text,
+                    width: 3.2,
                   ),
                 ),
                 if (!isWordless)
@@ -1852,45 +1862,6 @@ class _Tag extends StatelessWidget {
       },
     ),
   );
-}
-
-/// Draws the tick or the cross with a pen. The same shapes as in `assets/icons/`.
-class _MarkPainter extends CustomPainter {
-  _MarkPainter(this.clock, {required this.isRight, required this.color})
-    : super(repaint: clock);
-
-  final Animation<double> clock;
-  final bool isRight;
-  final Color color;
-
-  static final _tick = Path()
-    ..moveTo(5, 12.5)
-    ..lineTo(9.5, 17)
-    ..lineTo(19, 7.5);
-  static final _cross = Path()
-    ..moveTo(6, 6)
-    ..lineTo(18, 18)
-    ..moveTo(18, 6)
-    ..lineTo(6, 18);
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final done = _progress(clock, Motion.stroke, Curves.easeOut);
-    final pen = Paint()
-      ..color = color
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 3.2
-      ..strokeCap = StrokeCap.round
-      ..strokeJoin = StrokeJoin.round;
-    canvas.scale(size.width / 24);
-    for (final line in (isRight ? _tick : _cross).computeMetrics()) {
-      canvas.drawPath(line.extractPath(0, line.length * done), pen);
-    }
-  }
-
-  @override
-  bool shouldRepaint(_MarkPainter old) =>
-      clock != old.clock || isRight != old.isRight || color != old.color;
 }
 
 /// Everything about the word after an answer, or why it is postponed.
