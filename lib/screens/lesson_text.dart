@@ -682,9 +682,10 @@ class _BodyState extends State<_Body> {
       );
     }
     add(chars.length);
-    // Without a node of its own a screen reader joins the texts of all parts and reads them first.
+    // Without a node of its own a screen reader joins the plain texts of all parts and reads them
+    // first. Text with words has nodes already, and one more breaks Flutter when a word is chosen.
     return Semantics(
-      container: true,
+      container: widget.places.isEmpty,
       child: CustomPaint(
         painter: MarkPainter(_paragraph, marks),
         child: Text.rich(

@@ -1828,8 +1828,12 @@ void main() {
             scale > 1.6 ? findsNothing : findsAny,
           );
           expect(marks(t), hasLength(8));
-          marks(t).last.$2.onTap!();
-          await t.pumpAndSettle();
+          // The second word is chosen while the panel of the first one is open.
+          for (final mark in [marks(t).first, marks(t).last]) {
+            mark.$2.onTap!();
+            await t.pumpAndSettle();
+            expect(t.takeException(), isNull);
+          }
           expect(find.byType(AppSheet), findsOne);
           await back(t);
           await back(t);
