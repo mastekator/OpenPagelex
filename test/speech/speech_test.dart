@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/services.dart';
@@ -10,6 +11,7 @@ import 'package:http/testing.dart';
 import 'package:openpagelex/ai/ai_client.dart' show AiException;
 import 'package:openpagelex/ai/ai_keys.dart';
 import 'package:openpagelex/data/models.dart';
+import 'package:openpagelex/data/schema.dart';
 import 'package:openpagelex/data/store.dart';
 import 'package:openpagelex/speech/speech.dart';
 
@@ -384,12 +386,12 @@ void main() {
             (_) async => http.Response('Your credit balance is too low', 400),
             SpeechResult.limit,
           ),
-          ('404', (_) async => http.Response('', 404), SpeechResult.noAnswer),
+          ('404', (_) async => http.Response('', 404), SpeechResult.unfitModel),
           ('504', (_) async => http.Response('', 504), SpeechResult.noAnswer),
           (
             'nonsense instead of a sound',
             (_) async => voiceAnswer(List.filled(60, 1)),
-            SpeechResult.noAnswer,
+            SpeechResult.unfitModel,
           ),
         ]) {
       testWidgets('$name: the phone reads', (t) async {
@@ -919,6 +921,194 @@ void main() {
       },
     );
 
+    group('the model', () {
+      const first = 'gemini-3.8-flash-tts', other = 'made-up-tts';
+
+      String modelOf(http.Request request) =>
+          (jsonDecode(request.body) as Map)['model'] as String;
+      List<String> asked() => [for (final request in sent) modelOf(request)];
+      void choose(String? model) => store.setSetting(Setting.voiceModel, model);
+
+      testWidgets('the recommended one, then the chosen one', (t) async {
+        final (phone, speech) = await on(t);
+        await hear(t, phone, speech, 'aba');
+        choose(other);
+        expect(speech.cloudModel, other);
+        // The recording stays.
+        await hear(t, phone, speech, 'aba');
+        expect(asked(), [first]);
+        await hear(t, phone, speech, 'ebe');
+        expect(asked(), [first, other]);
+        expect(phone.played, hasLength(3));
+        // After a restart.
+        expect(create().cloudModel, other);
+      });
+
+      testWidgets('one that does not fit is not asked again', (t) async {
+        respond = (_) async => http.Response('', 404);
+        final (phone, speech) = await on(t);
+        await hear(t, phone, speech, 'aba');
+        now = now.add(const Duration(days: 1));
+        await hear(t, phone, speech, 'ebe');
+        expect(sent, hasLength(1));
+        expect(phone.words, ['aba', 'ebe']);
+        expect(speech.cloudFailure?.reason, SpeechResult.unfitModel);
+
+        // The same one chosen by name.
+        choose(first);
+        await hear(t, phone, speech, 'ebe');
+        expect(sent, hasLength(1));
+        expect(speech.cloudFailure, isNotNull);
+
+        // Neither a good check of the key.
+        respond = (_) async => http.Response('{}', 200);
+        await speech.checkCloudKey('key-1');
+        expect(speech.cloudFailure, isNotNull);
+        sent.clear();
+
+        respond = (_) async => voiceAnswer();
+        await const AiKeys().writeVoice('google', 'key-2');
+        await speech.readCloudKey();
+        expect(speech.cloudFailure, isNull);
+        await hear(t, phone, speech, 'ebe');
+        expect(sent, hasLength(1));
+      });
+
+      for (final status in [404, 429, 500]) {
+        testWidgets('a new one is asked at once after $status', (t) async {
+          respond = (request) async => modelOf(request) == first
+              ? http.Response('', status)
+              : voiceAnswer();
+          final (phone, speech) = await on(t);
+          await hear(t, phone, speech, 'aba');
+          expect(speech.cloudFailure, isNotNull);
+          choose(other);
+          expect(speech.cloudFailure, isNull);
+          await hear(t, phone, speech, 'aba');
+          expect(asked(), [first, other]);
+          expect(phone.played, hasLength(1));
+        });
+      }
+
+      testWidgets('a new one does not make a wrong key right', (t) async {
+        respond = (_) async => http.Response('', 401);
+        final (phone, speech) = await on(t);
+        await hear(t, phone, speech, 'aba');
+        choose(other);
+        expect(speech.cloudFailure?.reason, SpeechResult.wrongKey);
+        await hear(t, phone, speech, 'aba');
+        expect(sent, hasLength(1));
+      });
+
+      testWidgets('changed on the way: the recording is kept', (t) async {
+        final answer = Completer<http.Response>();
+        respond = (_) => answer.future;
+        final (phone, speech) = await on(t);
+        sayWord(speech, 'aba');
+        await t.pump();
+        choose(other);
+        answer.complete(voiceAnswer());
+        await t.pump();
+        expect((sent.length, phone.played.length), (1, 1));
+        await phone.finished('spoken');
+      });
+
+      for (final (status, isLater) in [
+        for (final status in [404, 429, 500])
+          for (final isLater in [false, true]) (status, isLater),
+      ]) {
+        testWidgets('changed on the way, then $status, a tap '
+            '${isLater ? 'after' : 'before'} it: the new one is asked', (
+          t,
+        ) async {
+          final answer = Completer<http.Response>();
+          respond = (_) => answer.future;
+          final (phone, speech) = await on(t);
+          sayWord(speech, 'aba');
+          await t.pump(const Duration(seconds: 1));
+          choose(other);
+          if (isLater) sayWord(speech, 'aba');
+          await t.pump(const Duration(seconds: 1));
+          respond = (_) async => voiceAnswer();
+          answer.complete(http.Response('', status));
+          await t.pump();
+          expect(asked(), [first, other]);
+          expect(speech.cloudFailure, isNull);
+          expect([phone.played.length, phone.words], [1, isEmpty]);
+          await phone.finished('spoken');
+        });
+      }
+
+      testWidgets('changed on the way: a wrong key is still wrong', (t) async {
+        final answer = Completer<http.Response>();
+        respond = (_) => answer.future;
+        final (phone, speech) = await on(t);
+        sayWord(speech, 'aba');
+        await t.pump();
+        choose(other);
+        answer.complete(http.Response('', 401));
+        await t.pump();
+        expect(speech.cloudFailure?.reason, SpeechResult.wrongKey);
+        await phone.finished('spoken');
+        await hear(t, phone, speech, 'ebe');
+        expect(sent, hasLength(1));
+      });
+
+      testWidgets('both share the 4 seconds, the old one is not blamed', (
+        t,
+      ) async {
+        final answer = Completer<http.Response>();
+        respond = (_) => answer.future;
+        final (phone, speech) = await on(t);
+        sayWord(speech, 'aba');
+        await t.pump(const Duration(seconds: 3));
+        choose(other);
+        // Waits for the old one, for as long as any word.
+        sayWord(speech, 'aba');
+        await t.pump(const Duration(milliseconds: 3900));
+        expect(phone.words, isEmpty);
+        await t.pump(const Duration(milliseconds: 100));
+        expect(phone.words, ['aba']);
+        expect(speech.cloudFailure, isNull);
+        // The phone is reading already: nothing more is asked.
+        answer.complete(http.Response('', 500));
+        await t.pump();
+        expect(sent, hasLength(1));
+        expect(speech.cloudFailure, isNull);
+        await phone.finished('spoken');
+      });
+
+      testWidgets('comes with a backup, which does not turn the voice on', (
+        t,
+      ) async {
+        final files = newFolder();
+        final path = File('${files.path}/old.sqlite');
+        store = Store(openDatabase(path.path), now: testNow)
+          ..setUpLanguages(learning: 'xx', hints: const ['yy'])
+          ..createLesson('Lesson 1', const [ItemInput('aba')]);
+        addTearDown(store.dispose);
+        choose(other);
+        final copy = File('${files.path}/copy.sqlite');
+        store.exportTo(copy);
+        choose(null);
+
+        // The key is here, but the user has not turned the voice on.
+        final phone = FakePhoneVoice();
+        final speech = create();
+        await t.pump();
+        store.replaceWith(copy);
+        await t.pump();
+        expect((speech.cloudModel, speech.hasCloudVoice), (other, false));
+        await hear(t, phone, speech, 'aba');
+        expect(sent, isEmpty);
+        expect(phone.words, ['aba']);
+
+        await speech.setCloudOn(true);
+        await hear(t, phone, speech, 'aba');
+        expect(asked(), [other]);
+      });
+    });
+
     group('record again', () {
       final better = wavOf(record([10, 50, 10], rate: 1000), rate: 1000);
 
@@ -975,6 +1165,11 @@ void main() {
             ),
             ('504', (_) async => http.Response('', 504), SpeechResult.noAnswer),
             (
+              '404',
+              (_) async => http.Response('', 404),
+              SpeechResult.unfitModel,
+            ),
+            (
               'a file that is cut short',
               (_) async => voiceAnswer(better.sublist(0, better.length - 2)),
               SpeechResult.noAnswer,
@@ -1026,16 +1221,32 @@ void main() {
         expect(speech.cloudFailure, isNull);
       });
 
-      testWidgets('a rejected key is not sent again', (t) async {
+      for (final (status, reason) in [
+        (403, SpeechResult.wrongKey),
+        (404, SpeechResult.unfitModel),
+      ]) {
+        testWidgets('${reason.name}: nothing is sent again', (t) async {
+          final (_, speech) = await recorded(t);
+          respond = (_) async => http.Response('', status);
+          for (var i = 0; i < 2; i++) {
+            expect(await speech.recordAgain(idOf('aba'), 'aba'), reason);
+          }
+          expect(sent, hasLength(1));
+        });
+      }
+
+      testWidgets('a new model on the way: it is asked instead', (t) async {
         final (_, speech) = await recorded(t);
-        respond = (_) async => http.Response('', 403);
-        for (var i = 0; i < 2; i++) {
-          expect(
-            await speech.recordAgain(idOf('aba'), 'aba'),
-            SpeechResult.wrongKey,
-          );
-        }
-        expect(sent, hasLength(1));
+        final answer = Completer<http.Response>();
+        respond = (_) => answer.future;
+        final result = speech.recordAgain(idOf('aba'), 'aba');
+        await t.pump();
+        store.setSetting(Setting.voiceModel, 'made-up-tts');
+        respond = (_) async => voiceAnswer(better);
+        answer.complete(http.Response('', 429));
+        expect(await result, isNull);
+        expect(sent, hasLength(2));
+        expect(file('aba').readAsBytesSync(), better);
       });
 
       testWidgets('waits for a request that is on its way', (t) async {

@@ -21,6 +21,7 @@ import '../widgets/note.dart';
 import '../widgets/row_group.dart';
 import '../widgets/try_save.dart';
 import 'ai_settings.dart';
+import 'model.dart';
 import 'no_voice.dart';
 
 /// Turns the cloud voice on: at once if its key is saved, which means there is a consent too,
@@ -51,7 +52,7 @@ Future<void> turnOnCloudVoice(
   );
 }
 
-/// Which voice reads words, and the key of the cloud one.
+/// Which voice reads words, and the model and the key of the cloud one.
 class VoiceScreen extends StatelessWidget {
   const VoiceScreen({super.key, required this.back});
 
@@ -75,7 +76,8 @@ class VoiceScreen extends StatelessWidget {
         AppScope.of(context);
     final foot = AppText.foot.copyWith(color: AppTheme.of(context).ink2);
     return ListenableBuilder(
-      listenable: speech,
+      // The model is in the store.
+      listenable: Listenable.merge([speech, store]),
       builder: (context, _) {
         final isCloudOn = speech.hasCloudVoice ?? false;
         final failure = speech.cloudFailure;
@@ -145,8 +147,23 @@ class VoiceScreen extends StatelessWidget {
                   const SizedBox(height: Space.s16),
                   _FailureNote(failure),
                 ],
-                const SizedBox(height: Space.s16),
+                SizedBox(height: failure == null ? Space.s16 : Space.s8),
                 if (isCloudOn) ...[
+                  RowGroup(
+                    children: [
+                      AppRow(
+                        l10n.model,
+                        value: speech.cloudModel,
+                        onTap: () => Navigator.push(
+                          context,
+                          AppPageRoute<void>(
+                            builder: (_) => const ModelScreen(isVoice: true),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: Space.s8),
                   Text(l10n.geminiSends, style: foot),
                   const SizedBox(height: Space.s8),
                 ],
@@ -205,12 +222,16 @@ class _FailureNote extends StatelessWidget {
         SpeechResult.limit => l10n.voiceLimitReached(time),
         SpeechResult.noNetwork => l10n.voiceOffline(time),
         SpeechResult.wrongKey => l10n.voiceKeyStopped(time),
+        SpeechResult.unfitModel => l10n.voiceModelUnfit(time),
         _ => l10n.voiceNoAnswer(time),
       },
       [
         hasSystemVoice ?? true ? l10n.systemVoiceReads : l10n.nobodyReads,
-        if (reason == SpeechResult.limit)
+        if (reason == SpeechResult.limit) ...[
           l10n.nextTry(when(at.add(Speech.limitPause))),
+          l10n.otherModelLimit,
+        ],
+        if (reason == SpeechResult.unfitModel) l10n.chooseOtherModel,
       ].join(' '),
     );
   }

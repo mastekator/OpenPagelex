@@ -10,6 +10,9 @@ enum Setting {
   reduceMotion,
   provider,
   model,
+
+  /// Of the cloud voice.
+  voiceModel,
   exportedAt,
   aiNoticeSeen,
 

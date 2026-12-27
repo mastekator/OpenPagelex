@@ -84,6 +84,14 @@ void main() {
             answer = 200;
             // The same key works again.
             await speech.checkCloudKey('key-1');
+            answer = 404;
+            await agree('Continue', 'Продолжить');
+            await expectTitle(
+              'This voice model doesn’t work',
+              'Модель голоса не подходит',
+            );
+            store.setSetting(Setting.voiceModel, longWord);
+            answer = 200;
             await agree('Continue', 'Продолжить');
             await expectTitle('Audio downloaded', 'Озвучка скачана');
             await t.pump(const Duration(minutes: 2));

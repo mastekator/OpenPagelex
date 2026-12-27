@@ -22,57 +22,70 @@ void main() {
   Future<List<int>> request(http.Response response) => requestVoice(
     answering(response),
     key: 'key-1',
+    model: 'made-up-tts',
     word: 'mirelo ñ',
     language: 'Xaxish',
   );
+
+  Future<List<int>> requestBatch(http.Response response, List<String> words) =>
+      requestVoices(
+        answering(response),
+        key: 'key-1',
+        model: 'made-up-tts',
+        words: words,
+        language: 'Xaxish',
+      );
 
   Matcher fails(AiFailure failure) => throwsA(
     isA<AiException>().having((error) => error.failure, 'failure', failure),
   );
 
-  test('gets only the word, the language and the instruction', () async {
-    expect(await request(voiceAnswer()), testWav());
-    final post = sent.single;
-    expect(post.method, 'POST');
-    expect(
-      '${post.url}',
-      'https://generativelanguage.googleapis.com/v1beta/interactions',
-    );
-    expect(post.headers, {
-      'x-goog-api-key': 'key-1',
-      'content-type': 'application/json',
-    });
-    expect(post.followRedirects, isFalse);
-    expect(jsonDecode(post.body), {
-      'model': 'gemini-3.8-flash-tts',
-      'store': false,
-      'input': [
-        {
-          'type': 'user_input',
-          'content': [
-            {
-              'type': 'text',
-              'text': 'mirelo ñ',
-              'annotations': [
-                {
-                  'type': 'speech_metadata',
-                  'style':
-                      'The text is in Xaxish. Pronounce it clearly, '
-                      'as a native speaker of Xaxish does.',
-                },
-              ],
-            },
+  test(
+    'gets only the word, the language, the instruction and the model',
+    () async {
+      expect(await request(voiceAnswer()), testWav());
+      final post = sent.single;
+      expect(post.method, 'POST');
+      expect(
+        '${post.url}',
+        'https://generativelanguage.googleapis.com/v1beta/interactions',
+      );
+      expect(post.headers, {
+        'x-goog-api-key': 'key-1',
+        'content-type': 'application/json',
+      });
+      expect(post.followRedirects, isFalse);
+      expect(jsonDecode(post.body), {
+        'model': 'made-up-tts',
+        'store': false,
+        'input': [
+          {
+            'type': 'user_input',
+            'content': [
+              {
+                'type': 'text',
+                'text': 'mirelo ñ',
+                'annotations': [
+                  {
+                    'type': 'speech_metadata',
+                    'style':
+                        'The text is in Xaxish. Pronounce it clearly, '
+                        'as a native speaker of Xaxish does.',
+                  },
+                ],
+              },
+            ],
+          },
+        ],
+        'response_format': {'type': 'audio'},
+        'generation_config': {
+          'speech_config': [
+            {'voice': 'Kore'},
           ],
         },
-      ],
-      'response_format': {'type': 'audio'},
-      'generation_config': {
-        'speech_config': [
-          {'voice': 'Kore'},
-        ],
-      },
-    });
-  });
+      });
+    },
+  );
 
   test('a failure has only its kind', () async {
     for (final (status, body, failure) in [
@@ -80,6 +93,10 @@ void main() {
       (403, '', AiFailure.wrongKey),
       (429, '', AiFailure.limit),
       (500, '', AiFailure.noAnswer),
+      (400, '{"status":"FAILED_PRECONDITION"}', AiFailure.noAnswer),
+      (404, '', AiFailure.unfitModel),
+      (403, '{"code":"model_not_found"}', AiFailure.unfitModel),
+      (400, '{"status":"INVALID_ARGUMENT"}', AiFailure.unfitModel),
     ]) {
       await expectLater(request(http.Response(body, status)), fails(failure));
     }
@@ -96,7 +113,6 @@ void main() {
       good.replaceFirst('model_output', 'thought'),
       good.replaceFirst('"data":"', '"data":"?'),
       voiceAnswer(testWav(44)).body,
-      voiceAnswer(List.filled(60, 1)).body,
       voiceAnswer([]).body,
     ]) {
       await expectLater(
@@ -107,13 +123,33 @@ void main() {
     }
   });
 
-  Future<List<int>> requestBatch(http.Response response, List<String> words) =>
-      requestVoices(
-        answering(response),
-        key: 'key-1',
-        words: words,
-        language: 'Xaxish',
-      );
+  test(
+    'a finished sound that is not a WAV file: the model does not fit',
+    () async {
+      for (final sound in [
+        List.filled(60, 1),
+        [1],
+        [...latin1.encode('RIFF1234AVI '), ...List.filled(60, 0)],
+      ]) {
+        final answer = voiceAnswer(sound);
+        await expectLater(request(answer), fails(AiFailure.unfitModel));
+        await expectLater(
+          requestBatch(answer, ['mire', 'solu']),
+          fails(AiFailure.unfitModel),
+        );
+        // It may have been cut short.
+        await expectLater(
+          request(
+            http.Response(
+              answer.body.replaceFirst('completed', 'incomplete'),
+              200,
+            ),
+          ),
+          fails(AiFailure.noAnswer),
+        );
+      }
+    },
+  );
 
   test('several words go in one request, each with a stop of its own', () async {
     await request(voiceAnswer());
@@ -169,7 +205,6 @@ void main() {
       '',
       '{"status":"completed","steps":[]}',
       good.replaceFirst('completed', 'incomplete'),
-      voiceAnswer(List.filled(60, 1)).body,
       two,
     ]) {
       await expectLater(
@@ -194,6 +229,7 @@ void main() {
           (client) => requestVoice(
             client,
             key: 'key-1',
+            model: 'made-up-tts',
             word: 'mire',
             language: 'Xaxish',
           ),
@@ -204,6 +240,7 @@ void main() {
           (client) => requestVoices(
             client,
             key: 'key-1',
+            model: 'made-up-tts',
             words: ['mire', 'solu'],
             language: 'Xaxish',
           ),
@@ -292,4 +329,54 @@ void main() {
       fails(AiFailure.wrongKey),
     );
   });
+
+  test(
+    'the list has every model with the word "tts", nothing else is sent',
+    () async {
+      final list = await listVoiceModels(
+        answering(
+          http.Response(
+            jsonEncode({
+              'models': [
+                for (final (name, method) in [
+                  ('gemini-2-tts-preview', 'generateContent'),
+                  // The voice is asked in another way, so the methods do not matter.
+                  ('gemini-3-tts', 'countTokens'),
+                  ('gemini-3', 'generateContent'),
+                  ('gemini-3-ttsx', 'generateContent'),
+                ])
+                  {
+                    'name': 'models/$name',
+                    'supportedGenerationMethods': [method],
+                  },
+                {'name': 'models/tts-1'},
+              ],
+            }),
+            200,
+          ),
+        ),
+        'key-1',
+      );
+      expect(list.fit, ['gemini-3-tts', 'gemini-2-tts-preview', 'tts-1']);
+      expect(list.all, hasLength(5));
+      final get = sent.single;
+      expect((get.method, get.body), ('GET', ''));
+      expect(
+        '${get.url}',
+        'https://generativelanguage.googleapis.com/v1beta/models?pageSize=1000',
+      );
+      expect(get.headers, {'x-goog-api-key': 'key-1'});
+      for (final (status, failure) in [
+        (200, AiFailure.noAnswer),
+        (403, AiFailure.wrongKey),
+        // Not about a model: none is named.
+        (404, AiFailure.noAnswer),
+      ]) {
+        await expectLater(
+          listVoiceModels(answering(http.Response('{}', status)), 'key-1'),
+          fails(failure),
+        );
+      }
+    },
+  );
 }

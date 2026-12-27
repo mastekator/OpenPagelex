@@ -4,6 +4,7 @@ import 'dart:typed_data';
 import 'package:http/http.dart' as http;
 
 import '../ai/ai_client.dart' show AiException, AiFailure, sendRequest;
+import '../ai/model_list.dart';
 
 // Everything about the provider of the cloud voice is in this file. To change the provider,
 // rewrite it and the texts that name the provider.
@@ -14,6 +15,9 @@ const voiceProvider = 'google';
 
 /// Names for the user: of the voice and of the company behind it.
 const voiceTitle = 'Google Gemini', voiceCompany = 'Google';
+
+/// Recommended ones. The first one is used until the user chooses another one.
+const voiceModels = ['gemini-3.8-flash-tts'];
 
 const _url = 'https://generativelanguage.googleapis.com/v1beta';
 
@@ -63,12 +67,14 @@ List<Map<int, String>> voiceBatches(Map<int, String> words) {
 Future<Uint8List> requestVoice(
   http.Client client, {
   required String key,
+  required String model,
   required String word,
   required String language,
 }) async {
   final answer = await _send(
     client,
     key: key,
+    model: model,
     text: word,
     style:
         'The text is in $language. Pronounce it clearly, '
@@ -85,12 +91,14 @@ Future<Uint8List> requestVoice(
 Future<Uint8List> requestVoices(
   http.Client client, {
   required String key,
+  required String model,
   required List<String> words,
   required String language,
 }) async {
   final answer = await _send(
     client,
     key: key,
+    model: model,
     text: [
       for (final word in words) _sentenceEnd.hasMatch(word) ? word : '$word.',
     ].join(' <long pause> '),
@@ -109,6 +117,7 @@ Future<Uint8List> requestVoices(
 Future<String> _send(
   http.Client client, {
   required String key,
+  required String model,
   required String text,
   required String style,
   required Duration timeLimit,
@@ -119,7 +128,7 @@ Future<String> _send(
   key: key,
   headers: {'x-goog-api-key': key},
   body: {
-    'model': 'gemini-3.8-flash-tts',
+    'model': model,
     // Google keeps the request and the answer otherwise.
     'store': false,
     'input': [
@@ -164,8 +173,32 @@ Future<void> checkVoiceKey(
   );
 }
 
-/// The sound of a finished answer, or null if it is not a WAV file. With [single] also null if
-/// there are several sounds.
+/// Asks for the names of all models of the voice. Sends nothing but the [key] and costs nothing.
+///
+/// Throws an [AiException].
+Future<ModelList> listVoiceModels(
+  http.Client client,
+  String key, {
+  Future<void>? cancel,
+}) async {
+  final body = await sendRequest(
+    client,
+    'GET',
+    Uri.parse('$_url/models?pageSize=1000'),
+    key: key,
+    headers: {'x-goog-api-key': key},
+    timeLimit: _timeLimit,
+    cancel: cancel,
+  );
+  // The methods in the list are not those of the request above, so only the name counts.
+  return parseModelList(body, (_, name) => hasPart(name, 'tts')) ??
+      (throw const AiException(AiFailure.noAnswer));
+}
+
+/// The sound of a finished answer, or null if there is none. With [single] also null if there are
+/// several sounds.
+///
+/// Throws an [AiException] if the sound is not a WAV file: the model answers in its own way.
 Uint8List? _parse(String answer, {bool single = false}) {
   try {
     if (jsonDecode(answer) case {
@@ -182,16 +215,18 @@ Uint8List? _parse(String answer, {bool single = false}) {
               if (part case {'type': 'audio', 'data': final String data}) data,
       ];
       if (single && sounds.length > 1) return null;
-      final wav = base64Decode(sounds.lastOrNull ?? '');
-      // The header alone is 44 bytes long.
-      if (wav.length > 44 &&
-          latin1.decode(wav.sublist(0, 4)) == 'RIFF' &&
-          latin1.decode(wav.sublist(8, 12)) == 'WAVE') {
-        return wav;
+      final sound = base64Decode(sounds.lastOrNull ?? '');
+      if (sound.isEmpty) return null;
+      if (!_wavStart.hasMatch(latin1.decode(sound.take(12).toList()))) {
+        throw const AiException(AiFailure.unfitModel);
       }
+      // The header alone is 44 bytes long.
+      if (sound.length > 44) return sound;
     }
   } on FormatException {
     // Not JSON or not base64.
   }
   return null;
 }
+
+final _wavStart = RegExp('^RIFF.{4}WAVE', dotAll: true);
