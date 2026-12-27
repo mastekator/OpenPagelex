@@ -2,6 +2,7 @@ import 'package:flutter/cupertino.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:openpagelex/theme/theme.dart';
 import 'package:openpagelex/widgets/ink_bars.dart';
+import 'package:openpagelex/widgets/wait_ring.dart';
 
 import 'helpers.dart';
 
@@ -76,6 +77,57 @@ void main() {
       expect(length(t), closeTo(before + (320 - 12) / 24, .01));
     });
 
+    testWidgets(
+      'parts on their way: pale, the edge moves until they are here',
+      (t) async {
+        final way = ValueNotifier((done: 5, requested: 10, asks: true));
+        addTearDown(way.dispose);
+        reduceMotion(t, true);
+        await pumpApp(
+          t,
+          home: Center(
+            child: ValueListenableBuilder(
+              valueListenable: way,
+              builder: (context, value, _) => FillBar(
+                done: value.done,
+                of: 20,
+                requested: value.requested,
+                asks: value.asks,
+                track: AppTheme.of(context).trackCard,
+              ),
+            ),
+          ),
+        );
+        double end(int parts) => 12 + (320 - 12) * parts / 20;
+        double pale() => drawn(t, FillBar)[1].$1.right;
+        double ink() => drawn(t, FillBar)[2].$1.right;
+
+        expect(t.binding.hasScheduledFrame, isFalse);
+        expect(pale(), closeTo(end(15), .01));
+        expect(ink(), closeTo(end(5), .01));
+
+        reduceMotion(t, false);
+        await frames(t, 60);
+        expect(ink(), greaterThan(end(5) + 3));
+        way.value = (done: 5, requested: 10, asks: false);
+        await frames(t, 300);
+        expect(t.binding.hasScheduledFrame, isFalse, reason: 'a pause');
+        expect(ink(), closeTo(end(5), .01));
+
+        way.value = (done: 15, requested: 0, asks: false);
+        for (var i = 0; i < 300; i++) {
+          await t.pump(frame);
+          expect(
+            pale(),
+            greaterThan(end(15) - .01),
+            reason: 'not shorter for a moment',
+          );
+        }
+        expect(ink(), closeTo(end(15), .01));
+        expect(t.binding.hasScheduledFrame, isFalse);
+      },
+    );
+
     testWidgets('fewer parts in all: no portion', (t) async {
       await show(t, 5, 24);
       parts.value = (5, 10);
@@ -104,10 +156,11 @@ void main() {
     });
   });
 
-  group('the waiting bar', () {
+  group('the waiting ink', () {
     /// It never rests, so it comes when the app is ready.
-    Future<void> show(WidgetTester t) async {
-      final bar = ValueNotifier<Widget>(const SizedBox());
+    late ValueNotifier<Widget> bar;
+    Future<void> show(WidgetTester t, Widget waiting) async {
+      bar = ValueNotifier(const SizedBox());
       addTearDown(bar.dispose);
       await pumpApp(
         t,
@@ -118,7 +171,7 @@ void main() {
           ),
         ),
       );
-      bar.value = const WaitBar();
+      bar.value = waiting;
       await t.pump();
     }
 
@@ -141,48 +194,69 @@ void main() {
       return path;
     }
 
-    testWidgets('moves while it is seen', (t) async {
-      reduceMotion(t, false);
-      await show(t);
-      await frames(t, 120);
-      expect(t.binding.hasScheduledFrame, isTrue);
-      expect(t.getSize(find.byType(WaitBar)).height, 20);
+    for (final (type, waiting) in [
+      (WaitBar, const WaitBar()),
+      (WaitRing, const WaitRing.small(color: Color(0xFF000000))),
+    ]) {
+      testWidgets('$type moves while it is seen', (t) async {
+        reduceMotion(t, false);
+        await show(t, waiting);
+        await frames(t, 120);
+        expect(t.binding.hasScheduledFrame, isTrue);
+        final size = t.getSize(find.byType(type));
+        expect(size.height, 20);
 
-      final navigator = Navigator.of(t.element(find.byType(WaitBar)));
-      navigator
-          .push(CupertinoPageRoute<void>(builder: (_) => const SizedBox()))
-          .ignore();
-      await frames(t, 60);
-      expect(t.binding.hasScheduledFrame, isFalse, reason: 'another screen');
-      navigator.pop();
-      await frames(t, 60);
-      expect(t.binding.hasScheduledFrame, isTrue);
+        final navigator = Navigator.of(t.element(find.byType(type)));
+        navigator
+            .push(CupertinoPageRoute<void>(builder: (_) => const SizedBox()))
+            .ignore();
+        await frames(t, 60);
+        expect(t.binding.hasScheduledFrame, isFalse, reason: 'another screen');
+        navigator.pop();
+        await frames(t, 60);
+        expect(t.binding.hasScheduledFrame, isTrue);
 
-      for (final state in [
-        AppLifecycleState.inactive,
-        AppLifecycleState.hidden,
-        AppLifecycleState.paused,
-      ]) {
-        t.binding.handleAppLifecycleStateChanged(state);
-      }
-      await t.pump(frame);
-      expect(t.binding.hasScheduledFrame, isFalse, reason: 'the background');
-      for (final state in [
-        AppLifecycleState.hidden,
-        AppLifecycleState.inactive,
-        AppLifecycleState.resumed,
-      ]) {
-        t.binding.handleAppLifecycleStateChanged(state);
-      }
-      await t.pump(frame);
-      expect(t.binding.hasScheduledFrame, isTrue);
-    });
+        for (final state in [
+          AppLifecycleState.inactive,
+          AppLifecycleState.hidden,
+          AppLifecycleState.paused,
+        ]) {
+          t.binding.handleAppLifecycleStateChanged(state);
+        }
+        await t.pump(frame);
+        expect(t.binding.hasScheduledFrame, isFalse, reason: 'the background');
+        for (final state in [
+          AppLifecycleState.hidden,
+          AppLifecycleState.inactive,
+          AppLifecycleState.resumed,
+        ]) {
+          t.binding.handleAppLifecycleStateChanged(state);
+        }
+        await t.pump(frame);
+        expect(t.binding.hasScheduledFrame, isTrue);
+
+        reduceMotion(t, true);
+        await frames(t, 10);
+        expect(t.getSize(find.byType(type)), size);
+
+        final tabs = TickerMode(enabled: false, child: waiting);
+        bar.value = tabs;
+        await frames(t, 2);
+        expect(t.binding.hasScheduledFrame, isFalse, reason: 'a hidden tab');
+        bar.value = waiting;
+        await frames(t, 2);
+        expect(t.binding.hasScheduledFrame, isTrue);
+        bar.value = const SizedBox();
+        await frames(t, 2);
+        expect(t.binding.hasScheduledFrame, isFalse, reason: 'it is over');
+      });
+    }
 
     testWidgets('reduced motion on the way: a lump that gets dimmer', (
       t,
     ) async {
       reduceMotion(t, false);
-      await show(t);
+      await show(t, const WaitBar());
       await frames(t, 100);
       reduceMotion(t, true);
       await t.pump();
@@ -207,6 +281,36 @@ void main() {
       reduceMotion(t, false);
       await frames(t, 100);
       expect(drawn(t, WaitBar).single.$2.a, 1);
+    });
+
+    testWidgets('reduced motion on the way: the ring stops and gets dimmer', (
+      t,
+    ) async {
+      reduceMotion(t, false);
+      await show(t, const WaitRing.small(color: Color(0xFF000000)));
+      (Rect, Color) drop() => drawn(t, WaitRing).single;
+      await frames(t, 20);
+      final before = drop();
+      await frames(t, 10);
+      expect(drop().$1, isNot(before.$1));
+
+      reduceMotion(t, true);
+      await t.pump();
+      final still = drop().$1;
+      final alphas = <double>[];
+      for (var i = 0; i < 110; i++) {
+        await t.pump(frame);
+        expect(drop().$1, still);
+        alphas.add(drop().$2.a);
+      }
+      alphas.sort();
+      expect(alphas.first, closeTo(.35, .01));
+      expect(alphas.last, closeTo(1, .01));
+
+      reduceMotion(t, false);
+      await frames(t, 10);
+      expect(drop().$1, isNot(still));
+      expect(drop().$2.a, 1);
     });
   });
 }

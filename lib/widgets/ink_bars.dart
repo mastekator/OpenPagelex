@@ -4,6 +4,7 @@ import '../app_scope.dart';
 import '../ink/ink_motion.dart';
 import '../ink/ink_tubes.dart';
 import '../theme/theme.dart';
+import 'waiting_ink.dart';
 
 /// Ink runs to and fro in it, because nobody knows how much is left. With reduced motion it lies in
 /// the middle and changes its brightness.
@@ -14,73 +15,48 @@ class WaitBar extends StatefulWidget {
   State<WaitBar> createState() => _WaitBarState();
 }
 
-class _WaitBarState extends State<WaitBar> with TickerProviderStateMixin {
-  final _ink = Slosh();
-  late final _clock = InkClock(this, (passed) {
-    _ink.advance(passed);
-    return _ink.busy;
-  });
-  late final _breath = AnimationController(
-    vsync: this,
-    duration: Motion.breathe,
-  );
-  late final _brightness = _breath.drive(
-    Tween(
-      begin: 1.0,
-      end: Motion.dimInk,
-    ).chain(CurveTween(curve: Curves.easeInOut)),
-  );
-  bool? _isStill;
+class _WaitBarState extends State<WaitBar>
+    with TickerProviderStateMixin, WaitingInk {
+  @override
+  final Slosh ink = Slosh();
 
   @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    final isStill = AppScope.of(context).reduceMotion;
-    if (isStill == _isStill) return;
-    _isStill = isStill;
-    if (isStill) {
-      _clock.stop();
-      _breath.repeat(reverse: true);
-    } else {
-      _breath.value = 0;
-      _clock.start();
-    }
-  }
-
-  @override
-  void dispose() {
-    _clock.dispose();
-    _breath.dispose();
-    super.dispose();
-  }
+  double get dim => Motion.dimBar;
 
   @override
   Widget build(BuildContext context) => RepaintBoundary(
     child: CustomPaint(
       size: const Size(double.infinity, Sizes.waitBar),
       painter: _WaitPainter(
-        _ink,
+        ink,
         AppTheme.of(context),
-        isStill: _isStill!,
-        brightness: _brightness,
-        repaint: Listenable.merge([_clock, _breath]),
+        isStill: isStill,
+        brightness: brightness,
+        repaint: repaint,
       ),
     ),
   );
 }
 
 /// A tube with [done] parts of [of]. When one more is done, a portion of ink runs along the tube and
-/// moves the edge on; when only [of] is another, the edge just goes to its new place.
+/// moves the edge on; when only [of] is another, the edge just goes to its new place. While it
+/// [asks], the edge reaches for the parts that are [requested].
 class FillBar extends StatefulWidget {
   const FillBar({
     super.key,
     required this.done,
     required this.of,
+    this.requested,
+    this.asks = false,
     required this.track,
   });
 
   final int done;
   final int of;
+
+  /// The pale parts after the ones that are [done]. Null in a bar that never has them.
+  final int? requested;
+  final bool asks;
 
   /// The color of the empty part.
   final Color track;
@@ -90,7 +66,7 @@ class FillBar extends StatefulWidget {
 }
 
 class _FillBarState extends State<FillBar> with SingleTickerProviderStateMixin {
-  late final _ink = Fill(widget.done / widget.of);
+  late final _ink = Fill(widget.done / widget.of)..ask(widget.asks);
   late final _clock = InkClock(this, (passed) {
     _ink.advance(passed);
     return _ink.busy;
@@ -114,8 +90,10 @@ class _FillBarState extends State<FillBar> with SingleTickerProviderStateMixin {
   @override
   void didUpdateWidget(FillBar old) {
     super.didUpdateWidget(old);
-    if (widget.done == old.done && widget.of == old.of) return;
-    _ink.go(widget.done / widget.of, withPortion: widget.done > old.done);
+    if (widget.done != old.done || widget.of != old.of) {
+      _ink.go(widget.done / widget.of, withPortion: widget.done > old.done);
+    }
+    _ink.ask(widget.asks);
     _move();
   }
 
@@ -126,17 +104,21 @@ class _FillBarState extends State<FillBar> with SingleTickerProviderStateMixin {
   }
 
   @override
-  Widget build(BuildContext context) => RepaintBoundary(
-    child: CustomPaint(
-      size: const Size(double.infinity, Sizes.progress),
-      painter: _FillPainter(
-        _ink,
-        AppTheme.of(context),
-        track: widget.track,
-        repaint: _clock,
+  Widget build(BuildContext context) {
+    final FillBar(:done, :of, :requested, :track) = widget;
+    return RepaintBoundary(
+      child: CustomPaint(
+        size: const Size(double.infinity, Sizes.progress),
+        painter: _FillPainter(
+          _ink,
+          AppTheme.of(context),
+          track: track,
+          pale: requested == null ? null : (done + requested) / of,
+          repaint: _clock,
+        ),
       ),
-    ),
-  );
+    );
+  }
 }
 
 void _drawInk(
@@ -192,17 +174,32 @@ class _WaitPainter extends CustomPainter {
 }
 
 class _FillPainter extends CustomPainter {
-  _FillPainter(this.ink, this.c, {required this.track, super.repaint});
+  _FillPainter(
+    this.ink,
+    this.c, {
+    required this.track,
+    required this.pale,
+    super.repaint,
+  });
 
   final Fill ink;
   final AppColors c;
   final Color track;
+
+  /// How far the pale part goes, a share of the tube.
+  final double? pale;
 
   @override
   void paint(Canvas canvas, Size size) {
     if (size.isEmpty) return;
     ink.fit(size.width);
     canvas.drawPath(ink.tube, Paint()..color = track);
+    if (pale case final pale?) {
+      canvas.drawPath(
+        ink.pale(pale),
+        Paint()..color = c.link.withValues(alpha: Tubes.pale),
+      );
+    }
     _drawInk(canvas, ink.draw(), c);
   }
 

@@ -16,6 +16,7 @@ import '../widgets/date_text.dart';
 import '../widgets/dialogs.dart';
 import '../widgets/note.dart';
 import '../widgets/row_group.dart';
+import '../widgets/wait_ring.dart';
 
 /// The group of the settings that saves a copy of all data and brings it back.
 class BackupSettings extends StatefulWidget {
@@ -182,10 +183,7 @@ Future<T> _wait<T>(BuildContext context, Future<T> work) async {
             ),
             child: Padding(
               padding: const EdgeInsets.all(Space.s20),
-              child: CupertinoActivityIndicator(
-                color: c.ink,
-                radius: Sizes.spinner,
-              ),
+              child: WaitRing(size: Sizes.ringPage, color: c.ink),
             ),
           ),
         ),

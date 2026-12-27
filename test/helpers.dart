@@ -24,6 +24,7 @@ import 'package:openpagelex/ink/ink_stage.dart';
 import 'package:openpagelex/speech/sounds.dart';
 import 'package:openpagelex/speech/speech.dart';
 import 'package:openpagelex/theme/theme.dart';
+import 'package:openpagelex/widgets/wait_ring.dart';
 import 'package:sqlite3/sqlite3.dart';
 
 /// 80 characters with spaces and 40 characters without them.
@@ -580,14 +581,16 @@ Future<void> tapOn(WidgetTester t, Finder finder) async {
   await t.pumpAndSettle();
 }
 
-/// The spinner on the screen stands out from [back] by 3 to 1. Its brightest line is not opaque.
-void expectSpinnerIsSeen(WidgetTester t, Color back, {double radius = 10}) {
-  final spinner = t.widget<CupertinoActivityIndicator>(
-    find.byType(CupertinoActivityIndicator),
-  );
-  expect(spinner.radius, radius);
-  final line = Color.alphaBlend(spinner.color!.withAlpha(147), back);
-  final [dark, light] = [line.computeLuminance(), back.computeLuminance()]
+/// The waiting ring on the screen has the right size, and its drop stands out from [back] by 3 to 1.
+void expectRingIsSeen(
+  WidgetTester t,
+  Color back, {
+  double size = Sizes.ringSmall,
+}) {
+  final ring = find.byType(WaitRing);
+  expect(t.getSize(ring), Size.square(size));
+  final drop = Color.alphaBlend(t.widget<WaitRing>(ring).color, back);
+  final [dark, light] = [drop.computeLuminance(), back.computeLuminance()]
     ..sort();
   expect((light + .05) / (dark + .05), greaterThanOrEqualTo(3));
 }
@@ -600,7 +603,7 @@ Future<void> settlePhotos(WidgetTester t) async {
     await t.pump(const Duration(milliseconds: 50));
   }
   bool loading() =>
-      t.any(find.byType(CupertinoActivityIndicator, skipOffstage: false)) ||
+      t.any(find.byType(WaitRing, skipOffstage: false)) ||
       t
           .widgetList<RawImage>(find.byType(RawImage, skipOffstage: false))
           .any((picture) => picture.image == null);

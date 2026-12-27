@@ -13,6 +13,7 @@ import 'package:openpagelex/widgets/app_button.dart';
 import 'package:openpagelex/widgets/dialogs.dart';
 import 'package:openpagelex/widgets/row_group.dart';
 import 'package:sqlite3/sqlite3.dart';
+import 'package:openpagelex/widgets/wait_ring.dart';
 
 import '../helpers.dart';
 
@@ -60,7 +61,7 @@ void main() {
         () => Future<void>.delayed(const Duration(milliseconds: 5)),
       );
       await t.pump(const Duration(milliseconds: 50));
-      if (i > 5 && find.byType(CupertinoActivityIndicator).evaluate().isEmpty) {
+      if (i > 5 && find.byType(WaitRing).evaluate().isEmpty) {
         break;
       }
     }
@@ -110,18 +111,18 @@ void main() {
   }
 
   for (final brightness in Brightness.values) {
-    testWidgets('the spinner is seen, ${brightness.name}', (t) async {
+    testWidgets('the ring is seen, ${brightness.name}', (t) async {
       files.toOpen = made();
       await open(t, brightness: brightness);
       await scrollTo(t, find.text('Restore from a file'));
       await t.tap(find.text('Restore from a file'));
       await t.pump();
       await t.pump(const Duration(milliseconds: 300));
-      final c = AppTheme.of(t.element(find.byType(CupertinoActivityIndicator)));
-      expectSpinnerIsSeen(t, c.surf, radius: Sizes.spinner);
+      final c = AppTheme.of(t.element(find.byType(WaitRing)));
+      expectRingIsSeen(t, c.surf, size: Sizes.ringPage);
       expect(
         find.ancestor(
-          of: find.byType(CupertinoActivityIndicator),
+          of: find.byType(WaitRing),
           matching: find.byWidgetPredicate(
             (w) => switch (w) {
               DecoratedBox(:final BoxDecoration decoration) =>

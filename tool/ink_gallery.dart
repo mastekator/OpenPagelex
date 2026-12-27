@@ -27,6 +27,7 @@ import 'package:openpagelex/speech/speech.dart';
 import 'package:openpagelex/theme/theme.dart';
 import 'package:openpagelex/widgets/app_page.dart';
 import 'package:openpagelex/widgets/ink_bars.dart';
+import 'package:openpagelex/widgets/wait_ring.dart';
 import 'package:sqlite3/sqlite3.dart' show sqlite3;
 
 const _auto = bool.fromEnvironment('AUTO');
@@ -149,7 +150,7 @@ class _Gallery extends StatelessWidget {
   }
 }
 
-/// The waiting bar and the progress of a session, which goes on by itself.
+/// The waiting bar, the waiting rings, the progress of a download and the progress of a session, which goes on by itself.
 class _Bars extends StatefulWidget {
   const _Bars();
 
@@ -184,6 +185,21 @@ class _BarsState extends State<_Bars> {
     children: [
       const WaitBar(),
       FillBar(done: _done, of: _all, track: AppTheme.of(context).track),
+      FillBar(
+        done: _done,
+        of: _all,
+        requested: min(5, _all - _done),
+        asks: _done < _all,
+        track: AppTheme.of(context).trackCard,
+      ),
+      Row(
+        mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+        children: [
+          for (final size in [Sizes.ringLarge, Sizes.ring, Sizes.ringPage])
+            WaitRing(size: size, color: AppTheme.of(context).link),
+          WaitRing.small(color: AppTheme.of(context).link),
+        ],
+      ),
     ],
   );
 }

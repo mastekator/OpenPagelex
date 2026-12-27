@@ -19,6 +19,7 @@ import '../widgets/app_icon.dart';
 import '../widgets/app_page_route.dart';
 import '../widgets/contents_list.dart';
 import '../widgets/dialogs.dart';
+import '../widgets/ink_bars.dart';
 import '../widgets/nav_bar.dart';
 import '../widgets/note.dart';
 import 'voice.dart';
@@ -48,6 +49,9 @@ class _VoiceDownloadCardState extends State<VoiceDownloadCard> {
 
   Store? _store;
   Speech? _speech;
+
+  /// The same bar in every look, so that its ink comes to rest when the download stops.
+  final _barKey = GlobalKey();
 
   /// Everything below is read when something changes and not in [build]: that looks for the file
   /// of every word.
@@ -161,11 +165,13 @@ class _VoiceDownloadCardState extends State<VoiceDownloadCard> {
 
   /// The bar is not read aloud by itself: the same number is written below it.
   Widget _bar() => ExcludeSemantics(
-    child: _Bar(
+    child: FillBar(
+      key: _barKey,
       done: _recorded,
+      of: _all,
       requested: _requested,
-      all: _all,
-      isRunning: _look == _Look.running,
+      asks: _look == _Look.running && _requested > 0,
+      track: AppTheme.of(context).trackCard,
     ),
   );
 
@@ -562,85 +568,6 @@ class _WaitText extends StatelessWidget {
       TextSpan(text: clock, style: _CountText.numberStyle(context)),
       TextSpan(text: '. ${l10n.keepAppOpen}'),
     ]);
-  }
-}
-
-/// The dense part is [done], the pale one after it is [requested]. While an answer is on its way
-/// the pale one flickers.
-class _Bar extends StatefulWidget {
-  const _Bar({
-    required this.done,
-    required this.requested,
-    required this.all,
-    required this.isRunning,
-  });
-
-  final int done, requested, all;
-  final bool isRunning;
-
-  @override
-  State<_Bar> createState() => _BarState();
-}
-
-class _BarState extends State<_Bar> with SingleTickerProviderStateMixin {
-  late final _pulse = AnimationController(vsync: this, duration: Motion.pulse);
-  late final _opacity = _pulse.drive(
-    Tween(
-      begin: Motion.pulseFrom,
-      end: Motion.pulseTo,
-    ).chain(CurveTween(curve: Curves.easeInOut)),
-  );
-
-  void _run() =>
-      widget.isRunning ? _pulse.repeat(reverse: true) : _pulse.reset();
-
-  @override
-  void initState() {
-    super.initState();
-    _run();
-  }
-
-  @override
-  void didUpdateWidget(_Bar old) {
-    super.didUpdateWidget(old);
-    if (widget.isRunning != old.isRunning) _run();
-  }
-
-  @override
-  void dispose() {
-    _pulse.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final c = AppTheme.of(context);
-    Widget part(int count) => AnimatedFractionallySizedBox(
-      duration: AppScope.of(context).reduceMotion ? Duration.zero : Motion.fill,
-      curve: Motion.ease,
-      alignment: AlignmentDirectional.centerStart,
-      widthFactor: count / widget.all,
-      child: ColoredBox(color: c.ink),
-    );
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(Radii.mark),
-      child: ColoredBox(
-        color: c.trackCard,
-        child: SizedBox(
-          height: Sizes.progress,
-          child: Stack(
-            fit: StackFit.expand,
-            children: [
-              FadeTransition(
-                opacity: _opacity,
-                child: part(widget.done + widget.requested),
-              ),
-              part(widget.done),
-            ],
-          ),
-        ),
-      ),
-    );
   }
 }
 

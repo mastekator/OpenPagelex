@@ -9,6 +9,7 @@ import '../data/prepare_photo.dart';
 import '../l10n/app_localizations.dart';
 import '../theme/theme.dart';
 import '../widgets/nav_bar.dart';
+import '../widgets/wait_ring.dart';
 
 /// A frame over the whole photo. Closes with the part to keep, in shares of the photo.
 class CropScreen extends StatefulWidget {
@@ -76,7 +77,7 @@ class _CropScreenState extends State<CropScreen> {
                   ? Center(
                       child: Semantics(
                         label: l10n.wait,
-                        child: CupertinoActivityIndicator(color: c.ink),
+                        child: WaitRing.small(color: c.ink),
                       ),
                     )
                   // Android goes back with a swipe from either edge.

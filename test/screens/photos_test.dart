@@ -89,7 +89,7 @@ void main() {
   });
 
   for (final brightness in Brightness.values) {
-    testWidgets('the spinners are seen, ${brightness.name}', (t) async {
+    testWidgets('the rings are seen, ${brightness.name}', (t) async {
       setUpDraft(t);
       await open(t, brightness: brightness);
       take(1);
@@ -100,7 +100,7 @@ void main() {
         await t.pump(const Duration(milliseconds: 100));
       }
       final c = AppTheme.of(t.element(find.byType(PhotosScreen)));
-      expectSpinnerIsSeen(t, c.surf);
+      expectRingIsSeen(t, c.surf);
       await settlePhotos(t);
 
       await t.tap(find.bySemanticsLabel('Crop photo 1'));
@@ -108,7 +108,7 @@ void main() {
         await t.pump(const Duration(milliseconds: 100));
       }
       expect(find.byType(CropScreen), findsOneWidget);
-      expectSpinnerIsSeen(t, c.bgWork);
+      expectRingIsSeen(t, c.bgWork);
       await settlePhotos(t);
     });
   }

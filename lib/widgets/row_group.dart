@@ -198,8 +198,8 @@ class AppRow extends StatelessWidget {
     final icon = isWaiting
         ? WaitRing(
             size: AppIcon.sizeOf(context),
+            line: Sizes.ringLineSmall,
             color: c.link,
-            child: const SizedBox.shrink(),
           )
         : this.icon == null
         ? null

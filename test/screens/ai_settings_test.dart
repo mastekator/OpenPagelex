@@ -14,6 +14,7 @@ import 'package:openpagelex/data/store.dart';
 import 'package:openpagelex/widgets/app_button.dart';
 import 'package:openpagelex/widgets/app_field.dart';
 import 'package:openpagelex/widgets/row_group.dart';
+import 'package:openpagelex/widgets/wait_ring.dart';
 
 import '../helpers.dart';
 
@@ -207,7 +208,7 @@ void main() {
       await t.tap(button('Check and save'));
       await t.pump();
       await t.pump();
-      expect(find.byType(CupertinoActivityIndicator), findsOneWidget);
+      expect(find.byType(WaitRing), findsOneWidget);
       expect(
         t.getSemantics(button('Check and save')),
         isSemantics(
