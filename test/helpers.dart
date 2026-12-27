@@ -581,6 +581,23 @@ Future<void> tapOn(WidgetTester t, Finder finder) async {
   await t.pumpAndSettle();
 }
 
+/// "More" over the button, only while it is seen. With a large text it has no word.
+Finder moreTag() => find.byElementPredicate(
+  (element) =>
+      '${element.widget.runtimeType}' == '_More' &&
+      element.findAncestorWidgetOfExactType<Opacity>()!.opacity == 1,
+);
+
+/// Where the text of an answer fades over the button.
+final fadeOverButton = find.byWidgetPredicate(
+  (widget) =>
+      widget is Container &&
+      switch (widget.decoration) {
+        BoxDecoration(gradient: LinearGradient(stops: [0, .72])) => true,
+        _ => false,
+      },
+);
+
 /// Lets [phone] read the word that comes by itself after an answer, if there is one. Otherwise it
 /// may begin or not at the end of a test, as the length of the animations changes with the card.
 Future<void> hearAnswer(WidgetTester t, FakePhoneVoice phone) async {

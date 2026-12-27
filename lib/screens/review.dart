@@ -105,6 +105,18 @@ class _ReviewScreenState extends State<ReviewScreen>
   /// Whether the panel has what the question shows at [_cue], because that has left the screen.
   bool _isCueGone = false;
 
+  /// Whether the button of a full panel is at the title, because the line of the word has no room.
+  bool _isSayUp = false;
+
+  /// Whether the options leave no room for the blot before the answer.
+  bool _isPeekHidden = false;
+
+  /// How high the text fades over the button. Null until it is known where the page will stand.
+  double? _fade;
+
+  /// Whether the page has come to the answer, or the user has taken it on the way.
+  bool _isStanding = false;
+
   /// How much more room there is over that panel than it needs.
   double _spare = 0;
 
@@ -260,6 +272,10 @@ class _ReviewScreenState extends State<ReviewScreen>
     _isLow = false;
     _isFull = false;
     _isCueGone = false;
+    _isSayUp = false;
+    _isPeekHidden = false;
+    _fade = null;
+    _isStanding = false;
     _spare = 0;
     _slide = null;
     if (_card.direction == Direction.listen) _play();
@@ -568,13 +584,33 @@ class _ReviewScreenState extends State<ReviewScreen>
     final isLost = isCueGone == _isCueGone && offset > word;
     final isLow = _isLow || !isColumn && isLost;
     final isFull = _isFull || isLow == _isLow && isLost;
+    // The page goes on below, and there the line of the word is under the button or under "More".
+    bool isSayLost() {
+      final say = _say.currentContext;
+      if (say == null || offset >= position.maxScrollExtent - 1) return false;
+      final box = say.findRenderObject()! as RenderBox;
+      final right = box.localToGlobal(box.size.topRight(Offset.zero)).dx;
+      final edge = MediaQuery.widthOf(context) - Space.s16 - _More.room;
+      final needed = max(
+        show(_line.currentContext!, Space.s32),
+        right > edge ? show(say, Sizes.touch) : 0,
+      );
+      return offset < needed - _riseOf(_clock).dy - .5;
+    }
+
+    final isSayUp =
+        _isSayUp || _isFull && isCueGone == _isCueGone && isSayLost();
     final isChanged =
-        isCueGone != _isCueGone || isLow != _isLow || isFull != _isFull;
+        isCueGone != _isCueGone ||
+        isLow != _isLow ||
+        isFull != _isFull ||
+        isSayUp != _isSayUp;
     if (isChanged || spare != _spare) {
       setState(() {
         _isLow = isLow;
         _isFull = isFull;
         _isCueGone = isCueGone;
+        _isSayUp = isSayUp;
         _spare = spare;
       });
     }
@@ -586,7 +622,12 @@ class _ReviewScreenState extends State<ReviewScreen>
       );
       _slidePage();
     }
-    if (isLast && !isChanged) return;
+    if (isLast && !isChanged) {
+      final title = show(_title.currentContext!, 0) - _riseOf(_clock).dy;
+      _fade = (offset - title).clamp(Sizes.fadeLow, Sizes.fade);
+      if (_slide == null) setState(() => _isStanding = true);
+      return;
+    }
     // Once more: "Next" may be lower than "I don't know" in several lines.
     WidgetsBinding.instance
       ..addPostFrameCallback((_) {
@@ -601,14 +642,39 @@ class _ReviewScreenState extends State<ReviewScreen>
     if (slide == null) return;
     final position = PrimaryScrollController.of(context).position;
     final done = _progress(_clock, Motion.rise);
-    if (position.userScrollDirection != ScrollDirection.idle) {
+    final isTaken = position.userScrollDirection != ScrollDirection.idle;
+    if (isTaken || done == 1) {
       _slide = null;
-      return;
+      if (_fade != null) setState(() => _isStanding = true);
     }
-    if (done == 1) _slide = null;
+    if (isTaken) return;
     final (:from, :to, :start) = slide;
     final share = start == 1 ? 1 : (done - start) / (1 - start);
     position.jumpTo(from + (to - from) * share);
+  }
+
+  void _scrollToEnd() {
+    final position = PrimaryScrollController.of(context).position;
+    if (AppScope.of(context).reduceMotion) {
+      position.jumpTo(position.maxScrollExtent);
+    } else {
+      position.animateTo(
+        position.maxScrollExtent,
+        duration: Motion.scroll,
+        curve: Curves.easeOutCubic,
+      );
+    }
+  }
+
+  /// The question scrolls with the blot under it: until the next one the blot is behind the button.
+  bool _onMetrics(ScrollMetricsNotification notification) {
+    if (notification.depth == 0 &&
+        _result == null &&
+        !_isPeekHidden &&
+        notification.metrics.maxScrollExtent > 0) {
+      setState(() => _isPeekHidden = true);
+    }
+    return false;
   }
 
   /// Moves the focus of a screen reader.
@@ -645,6 +711,7 @@ class _ReviewScreenState extends State<ReviewScreen>
     final isColumn = !_card.isTyped && (isNarrow || isLong);
     final sentence = _sentence;
     final isShort = isColumn || sentence != null && !_card.isTyped;
+    final isPeekHidden = isShort && (isNarrow || _isPeekHidden);
     void dontKnow() => _answer(_Result.unknown);
     final media = MediaQuery.of(context);
     final page = AppPage(
@@ -663,9 +730,13 @@ class _ReviewScreenState extends State<ReviewScreen>
               onTap: _next,
             ),
       footerColor: result == null ? null : colors.face,
+      more: _isStanding
+          ? (fade: _fade!, tag: _More(colors: colors, onTap: _scrollToEnd))
+          : null,
       backdrop: CustomPaint(
         key: _backdrop,
         painter: _LeavingPainter(_clock, _leaving),
+        child: result == null && isPeekHidden ? const _HiddenPeek() : null,
       ),
       bottom: result != null && result != _Result.postponed && isShort
           ? _ShortPanel(
@@ -683,6 +754,7 @@ class _ReviewScreenState extends State<ReviewScreen>
               sentence: sentence,
               isCueGone: _isCueGone,
               isFull: _isFull,
+              isSayUp: _isSayUp,
               spare: _spare,
               colors: colors,
             )
@@ -703,7 +775,7 @@ class _ReviewScreenState extends State<ReviewScreen>
               colors: colors,
               isNarrow: isNarrow,
             )
-          : isTyping || isNarrow
+          : isTyping || isPeekHidden
           ? null
           : const _Peek(),
       children: [
@@ -803,7 +875,10 @@ class _ReviewScreenState extends State<ReviewScreen>
               viewInsets: media.viewInsets.copyWith(bottom: 0),
               padding: media.padding.copyWith(bottom: media.viewPadding.bottom),
             ),
-      child: page,
+      child: NotificationListener<ScrollMetricsNotification>(
+        onNotification: _onMetrics,
+        child: page,
+      ),
     );
   }
 }
@@ -917,6 +992,29 @@ class _Peek extends StatelessWidget {
           tiltShare: Tilt.ask,
         ),
       ),
+    ),
+  );
+}
+
+/// No room for the blot over the button: it waits behind it, whatever the page is scrolled to.
+class _HiddenPeek extends StatelessWidget {
+  const _HiddenPeek();
+
+  @override
+  Widget build(BuildContext context) => Container(
+    alignment: Alignment.bottomRight,
+    padding: EdgeInsets.only(
+      right: Space.s24,
+      bottom:
+          MediaQuery.paddingOf(context).bottom +
+          Space.s8 +
+          (Sizes.button - Sizes.hiddenBlot) / 2,
+    ),
+    child: const Blot(
+      Ink.blot,
+      pose: InkPose.calm,
+      width: Sizes.hiddenBlot,
+      tiltShare: Tilt.ask,
     ),
   );
 }
@@ -1363,7 +1461,10 @@ class _CueState extends State<_Cue> {
   void _onScroll() {
     final box = (widget.edge?.currentContext ?? context).findRenderObject()!;
     final top = RenderAbstractViewport.of(box).getOffsetToReveal(box, 0).offset;
-    final isGone = _position!.pixels > top - MediaQuery.paddingOf(context).top;
+    // The soft edge of the bar covers a text a little before the bar itself does.
+    final edge = widget.edge == null ? Sizes.softEdge / 3 : 0;
+    final isGone =
+        _position!.pixels > top - MediaQuery.paddingOf(context).top - edge;
     if (isGone != _isGone) setState(() => _isGone = isGone);
   }
 
@@ -1864,6 +1965,105 @@ class _Tag extends StatelessWidget {
   );
 }
 
+/// Leads to the rest of the answer, which is under the button. Looks like [_Tag].
+class _More extends StatelessWidget {
+  const _More({required this.colors, required this.onTap});
+
+  /// Of the panel.
+  final ({Color face, Color text}) colors;
+  final VoidCallback onTap;
+
+  /// Free of text at the right of the title: for the blot, and for this.
+  static const room = Sizes.columnBlot + Space.s4;
+
+  @override
+  Widget build(BuildContext context) => MediaQuery.withClampedTextScaling(
+    maxScaleFactor: _Tag._maxScale,
+    child: Builder(
+      builder: (context) {
+        const padding = EdgeInsets.only(left: 10, right: 7);
+        final text = AppLocalizations.of(context).more;
+        final icon = _Tag._textSizeOf(context) * 1.15;
+        final isWordless =
+            padding.horizontal +
+                icon +
+                Space.s4 +
+                measureText(context, text, _Tag._style).line >
+            room;
+        return GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: onTap,
+          child: Container(
+            constraints: const BoxConstraints(
+              minWidth: Sizes.touch,
+              minHeight: Sizes.touch,
+            ),
+            // The footer has 8 more over its button.
+            padding: const EdgeInsets.only(bottom: Space.s4),
+            child: Align(
+              alignment: Alignment.bottomRight,
+              widthFactor: 1,
+              heightFactor: 1,
+              child: Container(
+                height: _Tag.heightOf(context),
+                padding: isWordless
+                    ? const EdgeInsets.symmetric(horizontal: Space.s8)
+                    : padding,
+                decoration: BoxDecoration(
+                  color: colors.text,
+                  borderRadius: Radii.tag,
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  spacing: Space.s4,
+                  children: [
+                    if (!isWordless)
+                      Text(
+                        text,
+                        style: _Tag._style.copyWith(color: colors.face),
+                        softWrap: false,
+                      ),
+                    CustomPaint(
+                      size: Size.square(icon),
+                      painter: _DownPainter(colors.face),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        );
+      },
+    ),
+  );
+}
+
+/// As bold as the marks of the tags.
+class _DownPainter extends CustomPainter {
+  _DownPainter(this.color);
+
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) => canvas
+    ..scale(size.width / 24)
+    ..drawPath(
+      Path()
+        ..moveTo(6, 9.5)
+        ..lineTo(12, 15.5)
+        ..lineTo(18, 9.5),
+      Paint()
+        ..color = color
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 3.2
+        ..strokeCap = StrokeCap.round
+        ..strokeJoin = StrokeJoin.round,
+    );
+
+  @override
+  bool shouldRepaint(_DownPainter old) => color != old.color;
+}
+
 /// Everything about the word after an answer, or why it is postponed.
 class _AnswerPanel extends StatelessWidget {
   const _AnswerPanel({
@@ -2054,6 +2254,7 @@ class _ShortPanel extends StatelessWidget {
     required this.sentence,
     required this.isCueGone,
     required this.isFull,
+    required this.isSayUp,
     required this.spare,
     required this.colors,
   });
@@ -2081,6 +2282,9 @@ class _ShortPanel extends StatelessWidget {
   /// The question is out of sight, so everything is here.
   final bool isFull;
 
+  /// The line of the word is out of sight there, so its button is at the title.
+  final bool isSayUp;
+
   /// How much more room there is above than [top]. The blot and the wave of a low panel take it.
   final double spare;
   final ({Color face, Color text}) colors;
@@ -2100,9 +2304,7 @@ class _ShortPanel extends StatelessWidget {
     final blotWidth = isLow
         ? min(Sizes.columnBlot, Sizes.columnBlotLow + spare)
         : Sizes.answerBlot;
-    final blotRoom = isLow
-        ? Sizes.columnBlot + Space.s4
-        : Sizes.answerBlot + Space.s12;
+    final blotRoom = isLow ? _More.room : Sizes.answerBlot + Space.s12;
     final word = inOrder(
       2,
       LanguageText(
@@ -2140,7 +2342,7 @@ class _ShortPanel extends StatelessWidget {
       if (!hasTranslations) translations,
       if (isInCard) ?sentenceTranslation,
     ];
-    final isSayInTitle = say != null && !isFull;
+    final isSayInTitle = say != null && (!isFull || isSayUp);
     final title = inOrder(
       0,
       Semantics(
@@ -2174,8 +2376,8 @@ class _ShortPanel extends StatelessWidget {
             ),
           )
         : null;
-    final isBackLast = !isColumn || sentence != null && isSayInTitle;
     final isBackUnder = isRecall && sentence == null;
+    final isBackLast = !isColumn || isSayInTitle && !isBackUnder;
     final header = ConstrainedBox(
       constraints: const BoxConstraints(minHeight: Sizes.touch),
       child: Column(
@@ -2250,7 +2452,7 @@ class _ShortPanel extends StatelessWidget {
                 child: Row(
                   children: [
                     Flexible(child: word),
-                    ?say,
+                    if (!isSayInTitle) ?say,
                   ],
                 ),
               ),

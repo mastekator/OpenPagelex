@@ -636,6 +636,10 @@
   "incorrect": "Incorrect",
   "hereItIs": "Here it is",
   "comesBack": "This word will come back in this session.",
+  "more": "More",
+  "@more": {
+    "description": "On a small tag over the button: the answer goes on below"
+  },
   "comesBackSoon": "We’ll ask again",
   "typeIn": "Type it in {language}",
   "@typeIn": {

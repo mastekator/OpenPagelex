@@ -76,6 +76,38 @@ Widget everything(String text) => TabShell(
 );
 
 void main() {
+  testWidgets('a page that goes on under the button: the tag is there until '
+      'the end, a part of a point before it too', (t) async {
+    for (final hasMore in [true, false]) {
+      await pumpApp(
+        t,
+        home: AppPage(
+          title: 'Page',
+          footer: AppButton('Next', onTap: () {}),
+          more: hasMore ? (fade: 36, tag: const Text('Tag')) : null,
+          children: const [SizedBox(height: 2000)],
+        ),
+      );
+      if (!hasMore) {
+        expect(find.text('Tag'), findsNothing);
+        expect(fadeOverButton, findsNothing);
+        continue;
+      }
+      final tag = find.ancestor(
+        of: find.text('Tag'),
+        matching: find.byType(Opacity),
+      );
+      final page = t
+          .state<ScrollableState>(find.byType(Scrollable).first)
+          .position;
+      for (final (rest, opacity) in [(500.0, 1), (2.0, 1), (.5, 0), (0.0, 0)]) {
+        page.jumpTo(page.maxScrollExtent - rest);
+        await t.pumpAndSettle();
+        expect(t.widget<Opacity>(tag).opacity, opacity, reason: '$rest left');
+      }
+    }
+  });
+
   for (final brightness in Brightness.values) {
     for (final scale in [1.0, 1.5, 3.12]) {
       for (final text in [longPhrase, longWord]) {
