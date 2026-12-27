@@ -1,4 +1,5 @@
 import 'package:flutter/cupertino.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:openpagelex/data/models.dart';
 import 'package:openpagelex/data/store.dart';
@@ -261,7 +262,9 @@ void main() {
         position().maxScrollExtent,
         t.getSize(answer).width,
         // On the page, which moves together with the panel.
-        t.getTopLeft(answer).dy + position().pixels,
+        RenderAbstractViewport.of(t.renderObject(answer))
+            .getOffsetToReveal(t.renderObject(answer), 0)
+            .offset,
       ];
       await t.tap(dontKnow);
       await t.pump();
