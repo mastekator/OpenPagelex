@@ -89,7 +89,7 @@ class TypedText extends StatelessWidget {
   Widget build(BuildContext context) => Semantics(
     container: true,
     child: Container(
-      constraints: const BoxConstraints(minHeight: Sizes.optionLong),
+      constraints: const BoxConstraints(minHeight: Sizes.typed),
       padding: const EdgeInsets.symmetric(
         horizontal: Space.s16,
         vertical: Space.s12,
