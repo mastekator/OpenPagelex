@@ -13,7 +13,7 @@ double _bell(double distance, double width) =>
     exp(-pow(distance / width, 2)).toDouble();
 
 /// How far the round end with the radius [r] cuts in at [x] points from it.
-double _cap(double x, double r) =>
+double roundEnd(double x, double r) =>
     x >= r ? 0 : r - sqrt(max(0, r * r - (r - x) * (r - x)));
 
 /// Thick ink that runs from wall to wall of a tube while the app waits: a row of columns, the ink
@@ -116,7 +116,7 @@ class Slosh extends InkMotion {
     final w = _width;
     final top = <Offset>[], bottom = <Offset>[];
     for (var x = 0.0; x <= w; x += x < r || x > w - r - 1 ? .5 : 1) {
-      final cap = _cap(min(x, w - x), r);
+      final cap = roundEnd(min(x, w - x), r);
       top.add(Offset(x, (_height - _body(x)).clamp(cap, _height - cap)));
       bottom.add(Offset(x, _height - cap));
     }
@@ -269,7 +269,7 @@ class Fill extends InkMotion {
     const r = _height / 2;
     final top = <Offset>[], bottom = <Offset>[];
     void add(double x) {
-      final cap = _cap(min(x, width - x), r) - _swell(x);
+      final cap = roundEnd(min(x, width - x), r) - _swell(x);
       top.add(Offset(x, cap));
       bottom.add(Offset(x, _height - cap));
     }
@@ -295,7 +295,7 @@ class Fill extends InkMotion {
 
     List<Offset> side(double to, double Function(double inset) y) => [
       for (var x = 0.0; x < to; x += x < r ? .5 : 2)
-        Offset(x, y(_cap(x, r) - _swell(x))),
+        Offset(x, y(roundEnd(x, r) - _swell(x))),
     ];
     // Two quarters of an oval meet at the tip.
     List<Offset> quarter(double from, double edge) => [
