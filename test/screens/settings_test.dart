@@ -334,15 +334,31 @@ void main() {
     Finder toggleOf(String title) =>
         find.descendant(of: row(title), matching: find.byType(AppSwitch));
 
-    /// The knob has one color while off and another while on.
-    Color? knob(WidgetTester t) {
-      final box = find.descendant(
-        of: find.byType(AppSwitch).last,
-        matching: find.byType(DecoratedBox),
+    /// The knob has one color while off and another while on. It is drawn last.
+    (Color, {bool isAtRest}) knob(WidgetTester t) {
+      late (Color, {bool isAtRest}) last;
+      expect(
+        find.descendant(
+          of: find.byType(AppSwitch).last,
+          matching: find.byType(CustomPaint),
+        ),
+        paints..everything((method, arguments) {
+          if (method == #drawRRect || method == #drawPath) {
+            last = (
+              (arguments[1] as Paint).color,
+              isAtRest: method == #drawRRect,
+            );
+          }
+          return true;
+        }),
       );
-      final decoration = t.widget<DecoratedBox>(box.last).decoration;
-      return (decoration as ShapeDecoration).color;
+      return last;
     }
+
+    // A Paint rounds its color a little.
+    Color painted(Color color) => (Paint()..color = color).color;
+    final off = (painted(lightColors.line), isAtRest: true);
+    final on = (painted(lightColors.onLink), isAtRest: true);
 
     testWidgets('is off, then on at once', (t) async {
       final semantics = t.ensureSemantics();
@@ -351,20 +367,20 @@ void main() {
       await scrollTo(t, row('Reduce motion'));
       final node = find.semantics.byLabel(RegExp('^Reduce motion'));
       expect(node, isSemantics(hasToggledState: true, isToggled: false));
-      expect(knob(t), lightColors.line);
+      expect(knob(t), off);
       expect(note, findsNothing);
 
       await t.tap(row('Reduce motion'));
       await t.pump();
       expect(store.reduceMotion, isTrue);
       expect(node, isSemantics(hasToggledState: true, isToggled: true));
-      expect(knob(t), lightColors.onLink, reason: 'does not slide any more');
+      expect(knob(t), on, reason: 'does not slide any more');
       expect(note, findsNothing, reason: 'the phone has nothing to do with it');
 
       await t.tap(row('Reduce motion'));
       await t.pumpAndSettle();
       expect(store.setting(Setting.reduceMotion), isNull);
-      expect(knob(t), lightColors.line);
+      expect(knob(t), off);
       semantics.dispose();
     });
 
@@ -383,10 +399,10 @@ void main() {
       value.value = true;
       await t.pump();
       await t.pump(const Duration(milliseconds: 50));
-      expect(knob(t), isNot(anyOf(lightColors.line, lightColors.onLink)));
+      expect(knob(t).isAtRest, isFalse);
       t.platformDispatcher.accessibilityFeaturesTestValue = onPhone;
       await t.pump();
-      expect(knob(t), lightColors.onLink);
+      expect(knob(t), on);
     });
 
     testWidgets(

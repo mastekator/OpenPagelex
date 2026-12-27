@@ -26,7 +26,11 @@ import 'package:openpagelex/speech/sounds.dart';
 import 'package:openpagelex/speech/speech.dart';
 import 'package:openpagelex/theme/theme.dart';
 import 'package:openpagelex/widgets/app_page.dart';
+import 'package:openpagelex/widgets/app_switch.dart';
+import 'package:openpagelex/widgets/glass.dart';
 import 'package:openpagelex/widgets/ink_bars.dart';
+import 'package:openpagelex/widgets/running_drop.dart';
+import 'package:openpagelex/widgets/segments.dart';
 import 'package:openpagelex/widgets/wait_ring.dart';
 import 'package:sqlite3/sqlite3.dart' show sqlite3;
 
@@ -150,7 +154,8 @@ class _Gallery extends StatelessWidget {
   }
 }
 
-/// The waiting bar, the waiting rings, the progress of a download and the progress of a session, which goes on by itself.
+/// The waiting bar, the waiting rings, the progress of a download and of a session, the drops of the
+/// tabs, of the menu and of a switch. They go on by themselves.
 class _Bars extends StatefulWidget {
   const _Bars();
 
@@ -198,7 +203,43 @@ class _BarsState extends State<_Bars> {
           for (final size in [Sizes.ringLarge, Sizes.ring, Sizes.ringPage])
             WaitRing(size: size, color: AppTheme.of(context).link),
           WaitRing.small(color: AppTheme.of(context).link),
+          AppSwitch(_done.isOdd),
         ],
+      ),
+      Segments(
+        const ['Words · 12', 'Texts · 3'],
+        selected: _done % 2,
+        onSelect: (_) {},
+      ),
+      // The drop of the menu runs over blurred glass.
+      SizedBox(
+        height: Sizes.menu,
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            Glass(
+              softTop: true,
+              tint: AppTheme.of(context).glass,
+              solid: AppTheme.of(context).sheet,
+            ),
+            RunningDrop(
+              place: _done % 3,
+              places: 3,
+              builder: (drop, repaint) => RepaintBoundary(
+                child: CustomPaint(
+                  painter: DropPainter(
+                    drop,
+                    places: 3,
+                    spot: Sizes.tabSpot,
+                    color: AppTheme.of(context).pri,
+                    radius: Radii.work,
+                    repaint: repaint,
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
       ),
     ],
   );
