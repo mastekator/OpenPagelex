@@ -1,57 +1,50 @@
-# OPL-121: the answer is seen whole, options in one column
+# OPL-140: levels of words, progress of a lesson, exercises in batches, words to fix
 
-A continuation of the OPL-116 prototype. The page opens with a question; answer by hand or use the panel beside the phone: before / after, state, direction, place of the right answer, length of the options. The size of the phone (393x852, 375x667, 320x568) is in the bar at the top.
+A continuation of the OPL-121 prototype. The page opens with the list of lessons; everything on the phone can be pressed. The panel beside the phone jumps to a state. "New ones" in the bar at the top shows all new screens in three parts, the same three parts as in development.
 
-**The 2x2 grid did not change.** Questions with a sentence (OPL-116) keep their panel for now.
-
-## The rule
-
-The panel shows only what is not visible above it.
-
-| Direction | Above | In the panel |
-|---|---|---|
-| Recognize | word and speaker in the card, one translation in the right row | the other translations, the note |
-| Listen | the same: after the answer the word and the speaker replace the big button in the card | the other translations, the note |
-| Recall | all translations in the card, the word in the right row | the speaker beside the title, the note |
-
-When the word of the card does not stay in sight (small phone, large text), the panel is **full**: title, word with its speaker, all translations, note. A screen reader always gets the full text in the old order.
-
-## Numbers
-
-| What | Was | Now |
-|---|---|---|
-| Card to the first row | 24 | 16 |
-| Padding under the text of a row | 12 (pale 16) | 10 (pale 14), before the answer too |
-| "Play" button in Listen | 74 | 60; the card keeps the height of the taller of its two contents |
-| Word of the card longer than 24 characters | 24 pt | 20 pt |
-| Last row to the title | 86 | 28 = 12 empty + 8 wave + 8 padding |
-| Wave | 26 | `min(26, 8 + free)` |
-| Blot | 112 | `min(80, 72 + free)`, its lower edge is 60 below the edge of the panel, right 16 |
-| Title row | - | at least 44 high, 84 empty at the right for the blot; "We'll ask again" stands on the same line if it fits, in Recall always below |
-| Panel to "Next" | 8 + 8 | the same |
-
-`free` is the space between the last row and the panel beyond 20 pt. Text never depends on it.
-
-## How far the page moves: `restAt121`
-
-1. Everything fits: not at all.
-2. By what is missing, but the word of the card stays at least 12 below the bar. The label above the word may leave, it fades out in 0.2 s.
-3. Not enough: until the marked rows are 8 above "Next" and the first line after the title is 32 above it. The mark of the right answer never comes closer than about 5 to the bar.
-
-The page moves together with the panel, 420 ms, the same curve. Rows never change their height or the distance to each other.
-
-More below: the text fades over 36 pt above "Next", and the tag "More" stands at the end of the line, 12 above the button. Height and font of the tag are those of OPL-111, its touch area is 44. A tap scrolls to the end; at the end it disappears. It is hidden from a screen reader.
-
-Before the answer: if the options do not fit, the blot hides behind the button first, 50 wide, and comes out from there after the answer.
-
-## Measured
-
-393x852, regular text, options up to two lines, two languages, 432 states (three directions, four places, every wrong option, "I don't know", Russian and English): everything is visible, no row moved. The label of the card leaves only when all four options have two lines.
+The idea: a word grows like ink. A dry outline, a drop, a blot with eyes, a happy blot. A lesson is ink in a glass tube: the better the words are remembered, the deeper it stands.
 
 ## Files
 
-- `screens.js`: `slim` (the panel), `LEN121` (sample data), `restAt121`, `roomy`; screens `cq-`, `cr-`, `cl-`.
-- `app.css`: the block "OPL-121" at the end. No new tokens.
+- `levels.js`: everything new. `Lv` (marks and the tube), `placeTag`, `growTag`, texts, screens, edge data, the panel beside the phone.
+- `screens.js`: earlier screens. Changed: lesson, list of lessons, word, all done, the card of a question, results.
+- `run.js`: the viewer (was the end of `screens.js`).
+- `app.css`: the block "OPL-140" at the end. No new tokens.
 - `fonts/`: SIL Open Font License (`OFL.txt`).
 
-The viewer panel is not part of the design. All words are invented examples.
+## Marks: `Lv`, box 32 x 32
+
+A closed ring of 48 points: `r + tip * exp(-(a / .34)^2) + ray * cos(8a) + .3 * sin(2a + 1)`. Any two levels flow into each other: every number is interpolated.
+
+| Level | r | tip | ray | y | Ink | Face |
+|---|---|---|---|---|---|---|
+| New | 7.4 | 5.6 | 0 | 19 | outline 2, dash 3.4 / 2.6 | none |
+| Started | 7.4 | 5.6 | 0 | 19 | full | none |
+| Growing | 11 | 1.4 | 0 | 17 | full | open eyes, a small smile |
+| Learned | 12.6 | 0 | 1.9 | 16 | full | laughing |
+
+Sizes: 30 in a list and in the tag, 26 small, 64 on the word. Grow with the text up to 1.5. Colours: ink `spark`, outline `line` (on `link-soft`: `ink2`), eyes `shine`, face `face`.
+
+## Tube: `Lv.draw`
+
+Counts in the order learned, growing, started, new. Length is the share of words, depth is the level: 1, 0.62, 0.3 of the height, soft slope between them. Ink lies at the bottom. The part of new words is empty glass (`line`, 1.5). At least 0.9 of the height is filled as soon as one word is started. 24 high in the lesson, 14 in the list.
+
+## The tag after an answer: `placeTag`
+
+1. On the lower edge of the question card, right 14, half on the card, half in the empty gap below.
+2. If the card is off the screen or the label of the first row is in the way: in the title row of the panel, when the row does not get taller.
+3. Otherwise on the line above "Next", at the left; the panel gets 28 more at the bottom.
+
+After a mistake the tag says "Level: ...", after a correct answer only the name. No change of the level, no tag.
+
+Measured against the same answers without the tag, 1584 states: on 393 x 852 with regular text the tag is always on the card, nothing moves, nothing more to scroll. In every state the tag is seen and covers no text.
+
+## Motion
+
+- The word grew after a correct answer: a drop of 14 leaves the blue blot after 220 ms, flies 420 ms round the answers along the edge of the screen, then the mark grows on a spring (180, 11).
+- The level went down, or the first answer was a mistake: no drop, after 300 ms the mark flows to its new shape (90, 19), no sound.
+- The tube flows to its new state on a spring (60, 14).
+- Reduce Motion: the new state at once.
+- "Next" works from the first frame.
+
+The viewer panel is not part of the design. All words are ordinary dictionary words picked for the prototype, not from a textbook.
