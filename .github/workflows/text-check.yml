@@ -4,6 +4,9 @@ name: Text check
 # Every run spends the small free limit, so it runs only by hand.
 on:
   workflow_dispatch:
+    inputs:
+      cases:
+        description: Numbers of the cases to ask for, like "3 7". Empty for all, 7 requests.
 
 permissions:
   contents: read
@@ -27,6 +30,7 @@ jobs:
       - run: python3 -u tool/text_check.py
         env:
           GEMINI_TEST_KEY: ${{ secrets.GEMINI_TEST_KEY }}
+          CHECK_CASES: ${{ inputs.cases }}
       # The answers hold common words only. Kept to change the counting without new requests.
       - if: always()
         uses: actions/upload-artifact@v7
