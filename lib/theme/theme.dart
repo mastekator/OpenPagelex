@@ -257,6 +257,25 @@ abstract final class Tubes {
 
   /// How far the edge stretches: a share of its speed, at most a share of the height.
   static const double reach = .1, stretch = .5;
+
+  /// While the next parts are on their way they are that pale, and the edge reaches for them once
+  /// in [pull] seconds.
+  static const double pale = .38, pull = 2.2;
+}
+
+/// The drop that runs round a ring while the app waits.
+abstract final class Rings {
+  /// One turn in seconds; how much quicker the drop is on the way down than on the way up.
+  static const double turn = 1.15, fall = .5;
+
+  /// Half of the thickness of the drop in shares of the line. A quick one is thinner by [thin].
+  static const double head = 1.28, tail = .3, thin = .14;
+
+  /// How long the drop is, in radians, and how much longer when it is quick.
+  static const double length = 2.9, stretch = .9;
+
+  /// The ring under the drop.
+  static const double pale = .24;
 }
 
 /// How the blots flow when the phone is tilted. Gravity is measured in shares of g, time in seconds.
@@ -293,17 +312,10 @@ abstract final class Motion {
   /// How far the outline of a resting blot sways, and how often it is redrawn.
   static const idleSway = .75, idleFrame = Duration(milliseconds: 33);
 
-  /// The voice is loading: one turn of the ring or, with reduced motion, from bright to dim.
-  static const turn = Duration(milliseconds: 900);
+  /// The app waits with reduced motion: from bright to dim, and how dim the ink of a bar and of a
+  /// ring gets.
   static const breathe = Duration(milliseconds: 800);
-
-  /// The same for the ink in the waiting bar: how dim it gets.
-  static const double dimInk = .62;
-
-  /// Words of a download on their way: from pale to paler, and these shades. The bar fills up.
-  static const pulse = Duration(milliseconds: 700);
-  static const double pulseFrom = .45, pulseTo = .12;
-  static const fill = Duration(milliseconds: 600);
+  static const double dimBar = .62, dimRing = .35;
 
   /// How long it is written at a button why its word is not heard.
   static const reason = Duration(seconds: 4);
@@ -359,9 +371,6 @@ abstract final class Sizes {
   /// Width of a small photo and height of the bar that runs while the AI is working.
   static const double thumb = 78, waitBar = 20;
 
-  /// Radius of the spinner over the whole screen.
-  static const double spinner = 14;
-
   /// The Today blot at the start of the day: points and share of the screen width.
   static const double blot = 286, blotShare = .73;
 
@@ -388,6 +397,9 @@ abstract final class Sizes {
 
   /// The ring around a speaker while the voice is loading, in a small and in the large button.
   static const double ring = 36, ringLarge = 44, ringLine = 3;
+
+  /// The ring without anything inside: beside a text and over the whole screen.
+  static const double ringSmall = 20, ringLineSmall = 2.5, ringPage = 28;
 
   /// Why a word is not heard: how far the bubble goes over its button or over the card of a
   /// question and how much of the screen it takes; its square tail, half of which is seen.

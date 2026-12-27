@@ -18,6 +18,7 @@ import '../widgets/dialogs.dart';
 import '../widgets/nav_bar.dart';
 import '../widgets/pressable.dart';
 import '../widgets/row_group.dart';
+import '../widgets/wait_ring.dart';
 import 'check.dart';
 import 'crop.dart';
 import 'lesson_manual.dart';
@@ -383,7 +384,7 @@ class _PhotoTile extends StatelessWidget {
                 ? Semantics(
                     label: l10n.wait,
                     liveRegion: true,
-                    child: CupertinoActivityIndicator(color: c.ink),
+                    child: Center(child: WaitRing.small(color: c.ink)),
                   )
                 : isReady
                 ? Image(

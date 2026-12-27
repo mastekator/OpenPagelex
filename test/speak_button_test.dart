@@ -155,9 +155,7 @@ void main() {
     semantics.dispose();
   });
 
-  testWidgets('the ring turns, with reduced motion it stays and dims', (
-    t,
-  ) async {
+  testWidgets('the ring takes no room, also with reduced motion', (t) async {
     await open(t, respond: (_) => Completer<http.Response>().future);
     reduceMotion(t, false);
     await t.pump();
@@ -168,22 +166,12 @@ void main() {
     await t.pump(const Duration(milliseconds: 1));
     expect(ring, findsOneWidget);
     expect(t.getSize(button), size);
-    final turning = find.descendant(
-      of: ring,
-      matching: find.byType(RotationTransition),
-    );
-    final dimming = find.descendant(
-      of: ring,
-      matching: find.byType(FadeTransition),
-    );
-    expect((t.any(turning), t.any(dimming)), (true, false));
     // In the middle of the waiting.
     reduceMotion(t, true);
     await t.pump();
-    expect((t.any(turning), t.any(dimming)), (false, true));
-    await t.pump(const Duration(milliseconds: 800));
-    expect(t.widget<FadeTransition>(dimming).opacity.value, closeTo(.35, .05));
-    await t.pump(const Duration(seconds: 4));
+    expect(ring, findsOneWidget);
+    expect(t.getSize(button), size);
+    await t.pump(const Duration(milliseconds: 4800));
     await t.pump();
     await t.pump();
     expect(ring, findsNothing);

@@ -17,6 +17,7 @@ import 'package:openpagelex/widgets/app_field.dart';
 import 'package:openpagelex/widgets/app_icon.dart';
 import 'package:openpagelex/widgets/note.dart';
 import 'package:openpagelex/widgets/row_group.dart';
+import 'package:openpagelex/widgets/wait_ring.dart';
 
 import '../helpers.dart';
 
@@ -36,7 +37,7 @@ Response _list(Iterable<String> names) => Response(
 
 void main() {
   final search = find.byType(CupertinoTextField);
-  final spinner = find.byType(CupertinoActivityIndicator);
+  final spinner = find.byType(WaitRing);
   Finder row(String title) => find.widgetWithText(AppRow, title);
   Finder button(String label) => find.widgetWithText(AppButton, label);
 

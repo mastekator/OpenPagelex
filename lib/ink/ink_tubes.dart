@@ -176,16 +176,22 @@ class Fill extends InkMotion {
   /// Where the portion is, in points. Null when there is none.
   double? _portion;
 
+  /// The next parts are on their way, and the edge reaches for them. For how long, in seconds.
+  bool _asks = false;
+  double _asked = 0;
+
   double get edge => _edge;
 
   /// The length of the ink in points. An empty tube has a drop.
-  double get _length => _height + _way * _edge;
+  double get _length => _lengthOf(_edge);
+  double _lengthOf(double share) => _height + _way * share;
   double get _way => max(0, _width - _height);
 
   bool get hasPortion => _portion != null;
 
   @override
   bool get busy =>
+      _asks ||
       hasPortion ||
       (_edge - _goal).abs() * _way > .1 ||
       _speed.abs() * _way > .5 ||
@@ -200,6 +206,11 @@ class Fill extends InkMotion {
     _goal = goal;
     // One that is still on its way brings this too.
     if (withPortion) _portion ??= -Tubes.portionFrom;
+  }
+
+  void ask(bool asks) {
+    if (asks && !_asks) _asked = 0;
+    _asks = asks;
   }
 
   /// To the end of the movement at once.
@@ -229,7 +240,12 @@ class Fill extends InkMotion {
       -3.0,
       _height * Tubes.stretch,
     );
-    _noseSpeed += (nose.k * (stretch - _nose) - nose.c * _noseSpeed) * dt;
+    if (_asks) _asked += dt;
+    final pull = _asks
+        ? _height * Tubes.stretch * (1 - cos(_asked / Tubes.pull * 2 * pi)) / 2
+        : 0;
+    _noseSpeed +=
+        (nose.k * (stretch + pull - _nose) - nose.c * _noseSpeed) * dt;
     _nose += _noseSpeed * dt;
     if (!busy) settle();
   }
@@ -243,19 +259,25 @@ class Fill extends InkMotion {
   }
 
   /// The empty tube.
-  Path get tube {
+  Path get tube => _tube(_width);
+
+  /// The place for the parts up to the share [to], never shorter than the ink.
+  Path pale(double to) =>
+      _tube(max(_lengthOf(to), _length).clamp(_height, max(_height, _width)));
+
+  Path _tube(double width) {
     const r = _height / 2;
     final top = <Offset>[], bottom = <Offset>[];
     void add(double x) {
-      final cap = _cap(min(x, _width - x), r) - _swell(x);
+      final cap = _cap(min(x, width - x), r) - _swell(x);
       top.add(Offset(x, cap));
       bottom.add(Offset(x, _height - cap));
     }
 
-    for (var x = 0.0; x < _width; x += x < r || x > _width - r - 1 ? .5 : 2) {
+    for (var x = 0.0; x < width; x += x < r || x > width - r - 1 ? .5 : 2) {
       add(x);
     }
-    add(_width);
+    add(width);
     return Path()..addPolygon([...top, ...bottom.reversed], true);
   }
 

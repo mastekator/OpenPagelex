@@ -18,6 +18,7 @@ import 'package:openpagelex/screens/voice_download_card.dart';
 import 'package:openpagelex/speech/speech.dart';
 import 'package:openpagelex/widgets/app_button.dart';
 import 'package:openpagelex/widgets/app_card.dart';
+import 'package:openpagelex/widgets/ink_bars.dart';
 
 import '../helpers.dart';
 import '../speech/cut_recording_test.dart' show record, wavOf;
@@ -413,6 +414,41 @@ void main() {
       await untilEnd(t);
       expect(text('Audio downloaded'), findsOneWidget);
     });
+  });
+
+  testCard('the ink of the bar comes to rest when nothing is on its way', (
+    t,
+  ) async {
+    final bar = find.byType(FillBar);
+    (int, int?, bool) shown() {
+      final FillBar(:done, :requested, :asks) = t.widget(bar);
+      return (done, requested, asks);
+    }
+
+    final answers = hold();
+    await open(t, numbered(3));
+    reduceMotion(t, false);
+    await start(t);
+    expect(shown(), (0, 1, true));
+    final state = t.state(bar);
+    answers[0].complete(voiceAnswer());
+    await settle(t);
+    expect(shown(), (1, 1, true));
+
+    answers[1].complete(status(429));
+    await settle(t);
+    expect(text('Waiting for Google'), findsOneWidget);
+    expect(shown().$3, isFalse);
+    now = now.add(const Duration(minutes: 1));
+    await t.pump(const Duration(minutes: 1));
+    await settle(t);
+    expect(shown(), (1, 1, true));
+
+    answers[2].complete(status(403));
+    await settle(t);
+    expect(text('Google rejected the key'), findsOneWidget);
+    expect(shown(), (1, 0, false));
+    expect(t.state(bar), same(state), reason: 'its ink does not jump');
   });
 
   group('the end', () {

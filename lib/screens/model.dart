@@ -17,6 +17,7 @@ import '../widgets/nav_bar.dart';
 import '../widgets/note.dart';
 import '../widgets/row_group.dart';
 import '../widgets/try_save.dart';
+import '../widgets/wait_ring.dart';
 
 /// The model for photos and texts or for the cloud voice: recommended ones, then everything the
 /// provider has. A tap saves the choice and closes the screen.
@@ -189,7 +190,7 @@ class _ModelScreenState extends State<ModelScreen> {
             child: Row(
               spacing: Space.s8,
               children: [
-                CupertinoActivityIndicator(color: sub.color),
+                WaitRing.small(color: sub.color!),
                 Expanded(child: Text(l10n.loadingModels, style: sub)),
               ],
             ),

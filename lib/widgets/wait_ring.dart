@@ -1,92 +1,88 @@
-import 'dart:math';
-
 import 'package:flutter/widgets.dart';
 
-import '../app_scope.dart';
+import '../ink/ink_ring.dart';
 import '../theme/theme.dart';
+import 'waiting_ink.dart';
 
-/// Runs around [child] while the voice is loading. With reduced motion it stays in its place and
-/// changes its brightness.
+/// The app waits: a drop of ink runs round [child]. With reduced motion it stands and changes its
+/// brightness.
 class WaitRing extends StatefulWidget {
   const WaitRing({
     super.key,
     this.size = Sizes.ring,
+    this.line = Sizes.ringLine,
     required this.color,
-    required this.child,
+    this.child,
   });
 
-  final double size;
+  /// Beside a text or alone in a small place.
+  const WaitRing.small({super.key, required this.color})
+    : size = Sizes.ringSmall,
+      line = Sizes.ringLineSmall,
+      child = null;
+
+  final double size, line;
   final Color color;
-  final Widget child;
+  final Widget? child;
 
   @override
   State<WaitRing> createState() => _WaitRingState();
 }
 
 class _WaitRingState extends State<WaitRing>
-    with SingleTickerProviderStateMixin {
-  late final _run = AnimationController(vsync: this);
-  late final _brightness = _run.drive(
-    Tween(begin: 1.0, end: .35).chain(CurveTween(curve: Curves.easeInOut)),
-  );
-  bool? _isStill;
+    with TickerProviderStateMixin, WaitingInk {
+  @override
+  final Ring ink = Ring();
 
   @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    final isStill = AppScope.of(context).reduceMotion;
-    if (isStill == _isStill) return;
-    _isStill = isStill;
-    _run
-      ..value = 0
-      ..repeat(
-        reverse: isStill,
-        period: isStill ? Motion.breathe : Motion.turn,
-      );
-  }
-
-  @override
-  void dispose() {
-    _run.dispose();
-    super.dispose();
-  }
+  double get dim => Motion.dimRing;
 
   @override
   Widget build(BuildContext context) {
-    final ring = CustomPaint(painter: _RingPainter(widget.color));
+    final WaitRing(:size, :line, :color, :child) = widget;
     return SizedBox.square(
-      dimension: widget.size,
-      child: Stack(
-        fit: StackFit.expand,
-        children: [
-          _isStill!
-              ? FadeTransition(opacity: _brightness, child: ring)
-              : RotationTransition(turns: _run, child: ring),
-          Center(child: widget.child),
-        ],
+      dimension: size,
+      child: RepaintBoundary(
+        child: CustomPaint(
+          painter: _RingPainter(ink, line, color, brightness, repaint),
+          child: child == null ? null : Center(child: child),
+        ),
       ),
     );
   }
 }
 
 class _RingPainter extends CustomPainter {
-  _RingPainter(this.color);
+  _RingPainter(
+    this.ink,
+    this.line,
+    this.color,
+    this.brightness,
+    Listenable repaint,
+  ) : super(repaint: repaint);
 
+  final Ring ink;
+  final double line;
   final Color color;
-
-  /// Without the right quarter.
-  @override
-  void paint(Canvas canvas, Size size) => canvas.drawArc(
-    (Offset.zero & size).deflate(Sizes.ringLine / 2),
-    pi / 4,
-    pi * 1.5,
-    false,
-    Paint()
-      ..color = color
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = Sizes.ringLine,
-  );
+  final Animation<double> brightness;
 
   @override
-  bool shouldRepaint(_RingPainter old) => color != old.color;
+  void paint(Canvas canvas, Size size) {
+    Color dim(double by) =>
+        color.withValues(alpha: color.a * by * brightness.value);
+    canvas
+      ..drawCircle(
+        size.center(Offset.zero),
+        (size.width - line) / 2,
+        Paint()
+          ..color = dim(Rings.pale)
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = line,
+      )
+      ..drawPath(ink.draw(size.width, line), Paint()..color = dim(1));
+  }
+
+  @override
+  bool shouldRepaint(_RingPainter old) =>
+      line != old.line || color != old.color;
 }

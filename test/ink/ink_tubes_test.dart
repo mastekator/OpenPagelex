@@ -115,6 +115,22 @@ void main() {
       expect(ink.edge, 1 / 500);
     });
 
+    test('reaches for the parts on their way, then rests as before', () {
+      final still = length(fill(.5));
+      final ink = fill(.5)..ask(true);
+      final lengths = <double>[];
+      play(ink, 5, () => lengths.add(length(ink)));
+      expect(lengths.reduce(max), closeTo(still + Sizes.progress / 2, 1));
+      expect(lengths.reduce(min), closeTo(still, 1));
+      expect(ink.pale(.75).getBounds().right, closeTo(12 + 188 * .75, .01));
+      // Nothing is on its way: the pale part is not longer than the ink.
+      expect(ink.pale(.1).getBounds().right, closeTo(still, .01));
+      ink.ask(false);
+      play(ink, 4);
+      expect(ink.busy, isFalse);
+      expect(ink.draw().$1.getBounds(), fill(.5).draw().$1.getBounds());
+    });
+
     test('another way of counting moves the edge without a portion', () {
       for (final goal in [.5, .1]) {
         final ink = fill(.25)..go(goal, withPortion: false);

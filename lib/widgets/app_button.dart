@@ -11,6 +11,7 @@ import '../theme/theme.dart';
 import 'app_icon.dart';
 import 'measure_text.dart';
 import 'pressable.dart';
+import 'wait_ring.dart';
 
 enum AppButtonKind { primary, secondary, quiet, danger }
 
@@ -23,10 +24,10 @@ class AppButton extends StatefulWidget {
     this.kind = AppButtonKind.primary,
     this.icon,
     this.work = false,
-    this.busy = false,
+    this.busy,
     this.colors,
     required this.onTap,
-  });
+  }) : assert(busy == null || icon == null, 'the ring takes the place');
 
   /// On the left and on the right.
   static const padding = Space.s16;
@@ -38,8 +39,9 @@ class AppButton extends StatefulWidget {
   /// Calmer look for work screens and sheets: no shadow or rim, an outline on white.
   final bool work;
 
-  /// Shows that the action is going on; until it ends the button is disabled.
-  final bool busy;
+  /// Shows that the action is going on; until it ends the button is disabled. Null in a button
+  /// that never waits: the others keep the place for the ring, so that the label stays put.
+  final bool? busy;
 
   /// Instead of the usual ones, on a colored panel.
   final ({Color face, Color text})? colors;
@@ -63,7 +65,7 @@ class _AppButtonState extends State<AppButton>
   bool get _isSoft =>
       widget.kind == AppButtonKind.primary &&
       !widget.work &&
-      !widget.busy &&
+      widget.busy != true &&
       widget.onTap != null &&
       !_still;
 
@@ -127,7 +129,7 @@ class _AppButtonState extends State<AppButton>
   @override
   Widget build(BuildContext context) {
     final AppButton(:label, :kind, :icon, :work, :busy, :colors) = widget;
-    final onTap = busy ? null : widget.onTap;
+    final onTap = busy ?? false ? null : widget.onTap;
     final c = AppTheme.of(context);
     final raised =
         kind == AppButtonKind.primary || kind == AppButtonKind.secondary;
@@ -144,20 +146,22 @@ class _AppButtonState extends State<AppButton>
       constraints: BoxConstraints(
         minHeight: raised ? Sizes.button : Sizes.quietButton,
       ),
-      padding: const EdgeInsets.symmetric(
-        horizontal: AppButton.padding,
+      padding: EdgeInsets.symmetric(
+        horizontal: busy == null ? AppButton.padding : Space.s8,
         vertical: Space.s12,
       ),
       child: Row(
         mainAxisAlignment: MainAxisAlignment.center,
         spacing: Space.s8,
         children: [
-          if (busy)
+          if (busy ?? false)
             Semantics(
               label: AppLocalizations.of(context).wait,
               liveRegion: true,
-              child: CupertinoActivityIndicator(color: color),
+              child: WaitRing.small(color: color),
             )
+          else if (busy != null)
+            const SizedBox(width: Sizes.ringSmall)
           else if (icon != null)
             AppIcon(icon, color: color),
           Flexible(
@@ -169,6 +173,7 @@ class _AppButtonState extends State<AppButton>
               ),
             ),
           ),
+          if (busy != null) const SizedBox(width: Sizes.ringSmall),
         ],
       ),
     );
