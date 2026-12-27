@@ -143,7 +143,9 @@ class _TabShellState extends State<TabShell> {
                           ),
                         ),
                       ),
-                      const Text('', style: AppText.tab),
+                      const ExcludeSemantics(
+                        child: Text(' ', style: AppText.tab),
+                      ),
                     ),
                     Row(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
