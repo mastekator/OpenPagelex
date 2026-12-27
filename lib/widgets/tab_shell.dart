@@ -8,6 +8,7 @@ import '../theme/theme.dart';
 import 'app_icon.dart';
 import 'glass.dart';
 import 'pressable.dart';
+import 'running_drop.dart';
 
 class AppTab {
   const AppTab(this.icon, this.label, this.screen);
@@ -121,18 +122,46 @@ class _TabShellState extends State<TabShell> {
               container: true,
               explicitChildNodes: true,
               label: widget.label,
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  for (final (i, tab) in widget.tabs.indexed)
-                    Expanded(
-                      child: Pressable(
-                        selected: i == _current,
-                        onTap: () => _show(i),
-                        child: _item(c, tab, i == _current),
+              child: RunningDrop(
+                place: _current,
+                places: widget.tabs.length,
+                builder: (drop, repaint) => Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    // Laid out as a tab, so the drop is as high as the icons.
+                    _column(
+                      RepaintBoundary(
+                        child: CustomPaint(
+                          size: Size(double.infinity, Sizes.tabSpot.height),
+                          painter: DropPainter(
+                            drop,
+                            places: widget.tabs.length,
+                            spot: Sizes.tabSpot,
+                            color: c.pri,
+                            radius: Radii.work,
+                            repaint: repaint,
+                          ),
+                        ),
+                      ),
+                      const ExcludeSemantics(
+                        child: Text(' ', style: AppText.tab),
                       ),
                     ),
-                ],
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        for (final (i, tab) in widget.tabs.indexed)
+                          Expanded(
+                            child: Pressable(
+                              selected: i == _current,
+                              onTap: () => _show(i),
+                              child: _item(c, tab, drop.covers(i)),
+                            ),
+                          ),
+                      ],
+                    ),
+                  ],
+                ),
               ),
             ),
           ),
@@ -141,32 +170,27 @@ class _TabShellState extends State<TabShell> {
     );
   }
 
-  Widget _item(AppColors c, AppTab tab, bool selected) => Column(
+  Widget _column(Widget icon, Widget label) => Column(
     mainAxisAlignment: MainAxisAlignment.center,
     spacing: 3,
-    children: [
-      SizedBox(
-        width: 49,
-        height: 29,
-        child: DecoratedBox(
-          decoration: BoxDecoration(
-            color: selected ? c.pri : null,
-            borderRadius: BorderRadius.circular(Radii.work),
-          ),
-          // The pill has a fixed size, and so does the icon in it.
-          child: Center(
-            child: MediaQuery.withNoTextScaling(
-              child: AppIcon(tab.icon, color: selected ? c.onPri : c.ink),
-            ),
-          ),
+    children: [icon, label],
+  );
+
+  Widget _item(AppColors c, AppTab tab, bool isOnDrop) => _column(
+    // The drop has a fixed size, and so does the icon on it.
+    SizedBox.fromSize(
+      size: Sizes.tabSpot,
+      child: Center(
+        child: MediaQuery.withNoTextScaling(
+          child: AppIcon(tab.icon, color: isOnDrop ? c.onPri : c.ink),
         ),
       ),
-      Text(
-        tab.label,
-        maxLines: 1,
-        overflow: TextOverflow.ellipsis,
-        style: AppText.tab.copyWith(color: c.ink),
-      ),
-    ],
+    ),
+    Text(
+      tab.label,
+      maxLines: 1,
+      overflow: TextOverflow.ellipsis,
+      style: AppText.tab.copyWith(color: c.ink),
+    ),
   );
 }

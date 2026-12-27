@@ -2,6 +2,7 @@ import 'package:flutter/widgets.dart';
 
 import '../theme/theme.dart';
 import 'pressable.dart';
+import 'running_drop.dart';
 
 /// Switches between parts of a page.
 class Segments extends StatelessWidget {
@@ -30,37 +31,52 @@ class Segments extends StatelessWidget {
         borderRadius: BorderRadius.circular(Radii.study),
       ),
       child: DisplayTextScale(
-        child: IntrinsicHeight(
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
+        child: RunningDrop(
+          place: selected,
+          places: labels.length,
+          builder: (drop, repaint) => Stack(
             children: [
-              for (final (i, label) in labels.indexed)
-                Expanded(
-                  child: Pressable(
-                    selected: i == selected,
-                    onTap: () => onSelect(i),
-                    child: Container(
-                      constraints: const BoxConstraints(minHeight: Sizes.touch),
-                      padding: const EdgeInsets.all(Space.s8),
-                      alignment: Alignment.center,
-                      decoration: i == selected
-                          ? BoxDecoration(
-                              color: face,
-                              borderRadius: BorderRadius.circular(
-                                Radii.study - Space.s4,
-                              ),
-                            )
-                          : null,
-                      child: Text(
-                        label,
-                        textAlign: TextAlign.center,
-                        style: AppText.headline.copyWith(
-                          color: i == selected ? text : c.ink,
-                        ),
-                      ),
+              Positioned.fill(
+                child: RepaintBoundary(
+                  child: CustomPaint(
+                    painter: DropPainter(
+                      drop,
+                      places: labels.length,
+                      color: face,
+                      radius: Radii.study - Space.s4,
+                      repaint: repaint,
                     ),
                   ),
                 ),
+              ),
+              IntrinsicHeight(
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    for (final (i, label) in labels.indexed)
+                      Expanded(
+                        child: Pressable(
+                          selected: i == selected,
+                          onTap: () => onSelect(i),
+                          child: Container(
+                            constraints: const BoxConstraints(
+                              minHeight: Sizes.touch,
+                            ),
+                            padding: const EdgeInsets.all(Space.s8),
+                            alignment: Alignment.center,
+                            child: Text(
+                              label,
+                              textAlign: TextAlign.center,
+                              style: AppText.headline.copyWith(
+                                color: drop.covers(i) ? text : c.ink,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
             ],
           ),
         ),

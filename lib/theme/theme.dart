@@ -247,6 +247,9 @@ abstract final class Springs {
 
   /// The edge of a tube that fills and how it stretches.
   static const tubeFront = (k: 70.0, c: 12.0), tubeNose = (k: 240.0, c: 15.0);
+
+  /// The drop between two places: its front edge runs ahead, the back one catches up.
+  static const dropLead = (k: 460.0, c: 36.0), dropTrail = (k: 210.0, c: 25.0);
 }
 
 /// Thick ink in the bars. Lengths are in points, time in seconds.
@@ -290,6 +293,20 @@ abstract final class Rings {
   static const double pale = .24;
 }
 
+/// The drop that runs between two places: tabs, the menu, the knob of a switch.
+abstract final class Drops {
+  /// How much thinner the tail of a stretched drop is and how quickly it narrows; how much higher
+  /// a squeezed drop is.
+  static const double neck = .55, taper = 1.3, swell = .4;
+
+  /// How soon the tail changes sides when the drop turns back, in seconds.
+  static const double turn = .06;
+
+  /// The ink in a switch: how far it is ahead of the knob, in points, and how much more when it is
+  /// on; the share of the way where it has caught up with the knob, which changes color there.
+  static const double ahead = 3, aheadOn = 6, wet = .2;
+}
+
 /// How the blots flow when the phone is tilted. Gravity is measured in shares of g, time in seconds.
 abstract final class Tilt {
   /// How often the sensor is read. Smoothing takes the tremor of hands out.
@@ -331,9 +348,6 @@ abstract final class Motion {
 
   /// How long it is written at a button why its word is not heard.
   static const reason = Duration(seconds: 4);
-
-  /// A switch from off to on.
-  static const toggle = Duration(milliseconds: 200);
 
   /// The page moves by itself to what the user has just opened, as fast as a panel.
   static const scroll = Duration(milliseconds: 300);
@@ -446,6 +460,9 @@ abstract final class Sizes {
       reasonOverCard = 18,
       reasonShare = .52,
       reasonTail = 10;
+
+  /// The drop under an icon of the menu.
+  static const tabSpot = Size(49, 29);
 
   /// A switch and its knob in both states.
   static const toggle = Size(51, 31);
