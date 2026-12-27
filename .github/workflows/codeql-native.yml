@@ -1,0 +1,78 @@
+name: CodeQL native
+
+# CodeQL checks Kotlin and Swift only while they are being built, which takes as long as the app builds.
+# There is little code of our own there, so it runs once a week and not on every pull request.
+on:
+  schedule:
+    - cron: "43 4 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: codeql-native-${{ github.ref }}
+  cancel-in-progress: false
+
+# Both jobs build everything before CodeQL starts, then only our own files again under it.
+# This keeps packages and generated files out of the results.
+jobs:
+  kotlin:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      security-events: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: 3.47.9
+          cache: true
+      - run: flutter pub get
+      - run: flutter build apk --config-only
+      - run: ./gradlew --no-daemon :app:compileDebugKotlin
+        working-directory: android
+      - uses: github/codeql-action/init@v4
+        with:
+          languages: java-kotlin
+          build-mode: manual
+      # In the same process: CodeQL cannot see into a compiler that was already running.
+      - run: ./gradlew --no-daemon -Pkotlin.compiler.execution.strategy=in-process :app:compileDebugKotlin --rerun
+        working-directory: android
+      - uses: github/codeql-action/analyze@v4
+        with:
+          category: /language:java-kotlin
+
+  swift:
+    # Xcode 26 on purpose: CodeQL cannot follow a build by Xcode 27.
+    runs-on: macos-26
+    timeout-minutes: 45
+    permissions:
+      contents: read
+      security-events: write
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_26.6.app
+      BUILD: >-
+        xcodebuild build -quiet -workspace ios/Runner.xcworkspace -scheme Runner -configuration Debug
+        -destination generic/platform=iOS -derivedDataPath build/codeql
+        CODE_SIGNING_ALLOWED=NO ASSETCATALOG_COMPILER_GENERATE_ASSET_SYMBOLS=NO
+    steps:
+      - uses: actions/checkout@v7
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: 3.47.9
+          cache: true
+      - run: flutter pub get
+      - run: flutter build ios --config-only --no-codesign --debug
+      - run: $BUILD
+      - uses: github/codeql-action/init@v4
+        with:
+          languages: swift
+          build-mode: manual
+      - run: touch ios/Runner/*.swift && $BUILD
+      - uses: github/codeql-action/analyze@v4
+        with:
+          category: /language:swift
