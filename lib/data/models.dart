@@ -161,6 +161,10 @@ class Sentence {
   final List<Item> words;
 }
 
+/// Where a text stands in its series: the number of the series in the lesson, the number of the
+/// part from 1, and how many parts there were when the series was saved.
+typedef SeriesPart = ({int series, int number, int count});
+
 /// A text that the AI has written with the words of a lesson.
 class LessonText {
   const LessonText({
@@ -172,6 +176,7 @@ class LessonText {
     required this.length,
     required this.used,
     required this.total,
+    this.part,
     this.sentences = const [],
   });
 
@@ -189,6 +194,9 @@ class LessonText {
 
   /// How many words of the lesson were in the text when it was written, and how many were sent.
   final int used, total;
+
+  /// Only for a saved part of a series. The numbers stay when other parts are deleted.
+  final SeriesPart? part;
 
   /// Only for saving a new text: `Store.texts` does not read them, so an empty list does not mean
   /// that the text has none.
@@ -210,6 +218,7 @@ class LessonText {
     length: length,
     used: used,
     total: total,
+    part: part,
     sentences: sentences,
   );
 }

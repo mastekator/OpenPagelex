@@ -10,11 +10,13 @@ import '../app_scope.dart';
 import '../data/disk_full.dart';
 import '../data/languages.dart';
 import '../data/models.dart';
+import '../data/store.dart';
 import '../l10n/app_localizations.dart';
 import '../speech/speech.dart';
 import '../study/find_words.dart';
 import '../theme/theme.dart';
 import '../widgets/app_button.dart';
+import '../widgets/app_card.dart';
 import '../widgets/app_page.dart';
 import '../widgets/app_page_route.dart';
 import '../widgets/dialogs.dart';
@@ -22,6 +24,7 @@ import '../widgets/language_text.dart';
 import '../widgets/mark_painter.dart';
 import '../widgets/nav_bar.dart';
 import '../widgets/number_drop.dart';
+import '../widgets/part_summary.dart';
 import '../widgets/speak_button.dart';
 import '../widgets/try_save.dart';
 import 'new_text.dart';
@@ -78,6 +81,11 @@ class _LessonTextScreenState extends State<LessonTextScreen> {
 
   /// Only for a single text.
   LessonText get _text => _texts.single;
+
+  /// The saved parts of the same series, this one too.
+  Iterable<LessonText> _partsOf(SeriesPart part, Store store) => store
+      .texts(widget.lessonId)
+      .where((text) => text.part?.series == part.series);
 
   /// Any place inside the list.
   BuildContext get _listContext => _bodies.first.currentContext!;
@@ -377,10 +385,18 @@ class _LessonTextScreenState extends State<LessonTextScreen> {
   Future<void> _delete() async {
     final l10n = AppLocalizations.of(context);
     final store = AppScope.of(context).store;
+    final part = _text.part;
+    final hasOthers = part != null && _partsOf(part, store).length > 1;
     final confirmed = await confirmDelete(
       context,
-      title: l10n.deleteTextQuestion,
-      text: l10n.deleteTextText,
+      title: part == null
+          ? l10n.deleteTextQuestion
+          : l10n.deletePartQuestion(part.number),
+      text: [
+        if (store.isInReview(_text.id!))
+          part == null ? l10n.textLeavesReview : l10n.partLeavesReview,
+        hasOthers ? l10n.otherPartsStay : l10n.deleteTextText,
+      ].join(' '),
       action: l10n.delete,
     );
     if (!confirmed || !mounted) return;
@@ -388,6 +404,14 @@ class _LessonTextScreenState extends State<LessonTextScreen> {
       Navigator.pop(context);
     }
   }
+
+  /// In place of this part: "back" leads to the lesson from any of them.
+  void _openPart(LessonText part) => Navigator.pushReplacement(
+    context,
+    AppPageRoute<void>(
+      builder: (_) => LessonTextScreen(widget.lessonId, [part]),
+    ),
+  );
 
   void _rewrite() => Navigator.push(
     context,
@@ -410,6 +434,14 @@ class _LessonTextScreenState extends State<LessonTextScreen> {
     final learning = languages[store.learningLanguage!];
     final items = store.items(widget.lessonId);
     final isSaved = _texts.first.id != null;
+    final part = _texts.first.part;
+    // Deleted parts are skipped.
+    final next = part == null
+        ? null
+        : _partsOf(
+            part,
+            store,
+          ).where((text) => text.part!.number > part.number).firstOrNull;
     final terms = [for (final item in items) item.term];
     final open = _open?.place.value;
     final places = [for (final text in _texts) findWords(text.body, terms)];
@@ -468,10 +500,13 @@ class _LessonTextScreenState extends State<LessonTextScreen> {
               ),
         children: [
           Text(
-            l10n.wordsUsed(
-              _isSeries ? usedWords(places) : _text.used,
-              _texts.first.total,
-            ),
+            [
+              if (part != null) l10n.storyPart(part.number, part.count),
+              l10n.wordsUsed(
+                _isSeries ? usedWords(places) : _text.used,
+                _texts.first.total,
+              ),
+            ].join('\n'),
             style: AppText.sub.copyWith(color: AppTheme.of(context).ink2),
           ),
           const SizedBox(height: Space.s16),
@@ -519,6 +554,18 @@ class _LessonTextScreenState extends State<LessonTextScreen> {
                   ),
                 ),
               ],
+              if (next != null)
+                Padding(
+                  padding: const EdgeInsets.only(top: Space.s24),
+                  // While a panel is open, a tap here only closes it, see _touchPage.
+                  child: IgnorePointer(
+                    ignoring: _open != null,
+                    child: AppCard(
+                      onTap: () => _openPart(next),
+                      child: PartSummary(next, isNext: true),
+                    ),
+                  ),
+                ),
               SizedBox(height: _room),
             ],
           ),

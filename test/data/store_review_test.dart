@@ -858,7 +858,10 @@ void main() {
       final id = addText(['Blumo.']);
       expect(ask('blumo'), 'Blumo.');
       expect(names(today()), before);
+      final other = addText(['Ebe blumo.']);
       store.deleteText(id);
+      expect(ask('blumo'), 'Ebe blumo.', reason: 'from another text');
+      store.deleteText(other);
       expect(ask('blumo'), isNull);
       expect(names(today()), before);
     });
