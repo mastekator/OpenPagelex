@@ -416,8 +416,8 @@ String textInstruction(
           'The lists are',
           'Use as many words from "main" as fit naturally, $form. '
               'Use words from "other" only where a natural sentence needs them, or if "main" has '
-              'too few words for ${isSeries ? 'all the parts' : 'a text of this length'}; take the ones at the beginning of "other" '
-              'first.',
+              'too few words for ${isSeries ? 'all the parts' : 'a text of this length'}; '
+              'take the ones at the beginning of "other" first.',
           'words that are in neither list',
           'the lists',
         )
