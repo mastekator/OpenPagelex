@@ -436,6 +436,9 @@ abstract final class Sizes {
   /// The blots of an empty screen; the one that asks; the one that answers.
   static const double emptyBlot = 170, emptyPink = 64;
   static const double downloadBlot = 52;
+
+  /// The picture of a text in the block that offers to create texts.
+  static const offerPicture = Size(92, 49);
   static const double numberDrop = 32;
   static const double askBlot = 92, askBlotSmall = 64, answerBlot = 112;
 

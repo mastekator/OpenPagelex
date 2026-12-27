@@ -1,5 +1,8 @@
+import 'dart:async';
+
 import 'package:flutter/widgets.dart';
 
+import '../ai/providers.dart';
 import '../app_scope.dart';
 import '../data/models.dart';
 import '../data/store.dart';
@@ -26,6 +29,7 @@ import 'new_text.dart';
 import 'no_voice.dart';
 import 'photos.dart';
 import 'review.dart';
+import 'texts_offer.dart';
 import 'voice_download_card.dart';
 import 'word_editor.dart';
 
@@ -61,14 +65,45 @@ class _LessonScreenState extends State<LessonScreen> {
   List<Item> _items = const [];
   List<LessonText> _texts = const [];
   bool _showsTexts = false;
+  bool _offersTexts = false;
+
+  /// The provider whose key is on the phone, as far as it has been read.
+  AiProvider? _keyOf;
+
+  /// The last reading of a key: an earlier one that ends after it is out of date.
+  Future<String?>? _reading;
+  bool _isSeen = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    // The key can be changed only on another screen.
+    final wasSeen = _isSeen;
+    _isSeen = TickerMode.valuesOf(context).enabled;
+    if (_isSeen && !wasSeen) unawaited(_readKey());
+  }
+
+  Future<void> _readKey() async {
+    final AppScopeData(:store, :keys) = AppScope.of(context);
+    final provider = chosenAi(store).provider;
+    final reading = _reading = keys.read(provider.keySlot);
+    final key = await reading;
+    if (!mounted || reading != _reading) return;
+    setState(() => _keyOf = key == null ? null : provider);
+  }
 
   /// A deleted lesson stays as it was while its screen is closing.
   void _load(Store store) {
     final found = store.lessons().where((l) => l.id == widget.id).firstOrNull;
     if (found == null) return;
+    final isFirst = _lesson == null;
     _lesson = found;
     _items = store.items(widget.id);
-    _texts = store.texts(widget.id);
+    final texts = store.texts(widget.id);
+    // A new text has been saved over this screen.
+    if (!isFirst && texts.length > _texts.length) _showsTexts = true;
+    _texts = texts;
+    _offersTexts = store.offersTexts(widget.id);
   }
 
   Future<void> _openMenu(Lesson lesson) async {
@@ -256,7 +291,9 @@ class _LessonScreenState extends State<LessonScreen> {
     ];
   }
 
-  List<Widget> _textList(Store store) {
+  void _newText() => _push(NewTextScreen(widget.id));
+
+  List<Widget> _textList(Store store, {required bool isOffered}) {
     final l10n = AppLocalizations.of(context);
     final sub = AppText.sub.copyWith(color: AppTheme.of(context).ink2);
     final language = AppScope.of(context).languages[store.learningLanguage!];
@@ -272,7 +309,7 @@ class _LessonScreenState extends State<LessonScreen> {
       }
     }
     return [
-      if (_texts.isEmpty) Text(l10n.noTexts, style: sub),
+      if (_texts.isEmpty && !isOffered) Text(l10n.noTexts, style: sub),
       for (final texts in cards)
         Padding(
           key: ValueKey(texts.first.id),
@@ -325,7 +362,7 @@ class _LessonScreenState extends State<LessonScreen> {
         l10n.newText,
         kind: AppButtonKind.quiet,
         icon: 'plus',
-        onTap: _items.isEmpty ? null : () => _push(NewTextScreen(widget.id)),
+        onTap: _items.isEmpty ? null : _newText,
       ),
     ];
   }
@@ -343,6 +380,10 @@ class _LessonScreenState extends State<LessonScreen> {
             ? null
             : store.today(canSpeak: hasVoice, lessonId: widget.id);
         final count = today?.cards.length ?? 0;
+        final isOffered =
+            _offersTexts &&
+            _items.isNotEmpty &&
+            _keyOf == chosenAi(store).provider;
         final review = count == 0 ? l10n.startReview : l10n.reviewCount(count);
         return AppPage(
           title: lesson.title,
@@ -397,8 +438,22 @@ class _LessonScreenState extends State<LessonScreen> {
                 const SizedBox(height: Space.s20),
               ],
             ],
+            // Always one child, so that the card below keeps its state when the block goes away.
+            Padding(
+              padding: EdgeInsets.only(bottom: isOffered ? Space.s8 : 0),
+              child: !isOffered
+                  ? null
+                  : TextsOffer(
+                      hasOldTexts: _texts.isNotEmpty,
+                      onCreate: _newText,
+                      onDecline: () =>
+                          trySave(context, () => store.declineTexts(widget.id)),
+                    ),
+            ),
             VoiceDownloadCard(
               widget.id,
+              // Before the tabs there is as much room as after the card.
+              gapInstead: isOffered ? Space.s20 - Space.s8 : 0,
               // In place of this lesson: "back" leads to the list of them.
               onOpenLesson: (id) => Navigator.pushReplacement(
                 context,
@@ -414,7 +469,9 @@ class _LessonScreenState extends State<LessonScreen> {
               onSelect: (i) => setState(() => _showsTexts = i == 1),
             ),
             const SizedBox(height: Space.s12),
-            ..._showsTexts ? _textList(store) : _wordList(hasVoice ?? false),
+            ..._showsTexts
+                ? _textList(store, isOffered: isOffered)
+                : _wordList(hasVoice ?? false),
           ],
         );
       },

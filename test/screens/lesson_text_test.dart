@@ -250,7 +250,6 @@ void main() {
   testWidgets('from an empty list to a saved text', (t) async {
     await open(t);
     expect(find.text('Texts · 0'), findsOneWidget);
-    expect(find.textContaining('No texts yet'), findsOneWidget);
     await write(t);
     expect(find.text('Ebe'), findsWidgets);
     expect(find.text('2 of 3 words used'), findsOneWidget);

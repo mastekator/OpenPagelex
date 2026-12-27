@@ -164,16 +164,37 @@ class AppButton extends StatelessWidget {
   }
 }
 
-/// Two raised buttons side by side. The labels get smaller only when they do not fit.
+/// Quieter than the raised buttons of the page.
+class OutlinedAppButton extends StatelessWidget {
+  const OutlinedAppButton(this.label, {super.key, required this.onTap});
+
+  final String label;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => DecoratedBox(
+    decoration: BoxDecoration(
+      borderRadius: Radii.blobby,
+      border: Border.all(color: AppTheme.of(context).line, width: 1.5),
+    ),
+    child: AppButton(label, kind: AppButtonKind.quiet, onTap: onTap),
+  );
+}
+
+/// Two buttons side by side. The labels get smaller only when they do not fit.
 class ButtonPair extends StatelessWidget {
   const ButtonPair({
     super.key,
     required this.labels,
+    this.style = AppText.button,
     this.canStack = false,
     required this.children,
   });
 
   final List<String> labels;
+
+  /// Of the labels.
+  final TextStyle style;
 
   /// Keeps each label in one line and puts the buttons one under the other when the labels would
   /// be too small. Otherwise only a word is never split.
@@ -191,7 +212,7 @@ class ButtonPair extends StatelessWidget {
             (constraints.maxWidth - Space.s12) / 2 - 2 * AppButton.padding;
         final longest = [
           for (final label in labels)
-            if (measureText(context, label, AppText.button) case final size)
+            if (measureText(context, label, style) case final size)
               canStack ? size.line : size.word,
         ].reduce(max);
         final fit = min(1.0, (room - 1) / longest);
@@ -202,7 +223,7 @@ class ButtonPair extends StatelessWidget {
             children: children,
           );
         }
-        final size = AppText.button.fontSize!;
+        final size = style.fontSize!;
         final scale = MediaQuery.textScalerOf(context).scale(size) / size;
         return MediaQuery.withClampedTextScaling(
           maxScaleFactor: scale * fit,
