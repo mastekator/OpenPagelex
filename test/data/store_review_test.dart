@@ -655,4 +655,153 @@ void main() {
       expect(store.tomorrow(canSpeak: true), 4);
     });
   });
+
+  group('the sentence of a question', () {
+    late int lesson;
+
+    setUp(() {
+      lesson = store.createLesson('One', const [
+        ItemInput('blumo', translations: {'aa': 'a1', 'bb': 'b1'}),
+        ItemInput('arfa', translations: {'aa': 'a2', 'bb': 'b2'}),
+        ItemInput('arfa nor', translations: {'aa': 'a3', 'bb': 'b3'}),
+      ]);
+    });
+
+    /// Adds a text where the words with [marked] numbers are marked in every one of [bodies].
+    int addText(
+      List<String> bodies, {
+      List<int> marked = const [0],
+      String language = 'aa',
+    }) => store.addText(
+      lesson,
+      LessonText(
+        title: '',
+        body: bodies.join(' '),
+        translation: bodies.join(' '),
+        translationLanguage: language,
+        length: TextLength.short,
+        used: 1,
+        total: 3,
+        sentences: [
+          for (final body in bodies)
+            Sentence(
+              line: 0,
+              body: body,
+              translation: 'about $body',
+              words: [for (final i in marked) store.items(lesson)[i]],
+            ),
+        ],
+      ),
+    );
+
+    String? ask(String term, [Direction direction = Direction.recognize]) =>
+        store.sentenceFor(card(term, direction))?.body;
+
+    test('comes with its translation and all places of the word', () {
+      addText(['Blumo, blumo!']);
+      final sentence = store.sentenceFor(card('blumo', Direction.recognize))!;
+      expect(sentence.body, 'Blumo, blumo!');
+      expect(sentence.places, [(start: 0, length: 5), (start: 7, length: 5)]);
+      expect(sentence.translation, 'about Blumo, blumo!');
+      expect(sentence.translationLanguage, 'aa');
+      expect(store.sentenceFor(card('blumo', Direction.listen)), isNull);
+    });
+
+    test('has no translation if its language was removed', () {
+      addText(['Blumo.'], language: 'bb');
+      store.removeHintLanguage('bb');
+      final sentence = store.sentenceFor(card('blumo', Direction.recognize))!;
+      expect(sentence.body, 'Blumo.');
+      expect(sentence.translation, isNull);
+      expect(sentence.translationLanguage, 'bb');
+    });
+
+    test('is taken in the order of texts, then of sentences', () {
+      // The ids go down, so they are not the order.
+      var id = 1000;
+      final path = '${Directory.systemTemp.createTempSync().path}/a.db';
+      addTearDown(() => File(path).parent.deleteSync(recursive: true));
+      db = sqlite3.open(path);
+      store = Store(db, now: () => now, newId: () => id--)
+        ..addHintLanguage('aa');
+      addTearDown(store.dispose);
+      lesson = store.createLesson('One', words(3, prefix: 'blumo'));
+      addText(['Blumo0 1.', 'Blumo0 2.']);
+      addText(['Blumo0 3.']);
+      final seen = <String?>[];
+      for (var streak = 0; streak < 6; streak += 2) {
+        db.execute('UPDATE card SET streak = ?', [streak]);
+        seen.add(ask('blumo0'));
+      }
+      expect(seen, ['Blumo0 1.', 'Blumo0 2.', 'Blumo0 3.']);
+    });
+
+    test(
+      'is only one where this word is marked and is not in a longer one',
+      () {
+        addText(['Arfa.'], marked: [0]);
+        expect(ask('arfa'), isNull, reason: 'not marked');
+        expect(ask('blumo'), isNull, reason: 'marked but not there');
+        addText(['Ebe arfa nor.'], marked: [1, 2]);
+        expect(ask('arfa'), isNull);
+        expect(ask('arfa nor'), 'Ebe arfa nor.');
+      },
+    );
+
+    test('is not affected by the words of other lessons', () {
+      store.createLesson('Two', const [
+        ItemInput('ebe blumo', translations: {'aa': 'a4'}),
+      ]);
+      addText(['Ebe blumo.']);
+      expect(ask('blumo'), 'Ebe blumo.');
+    });
+
+    test('is found by the mark if two words have one spelling', () {
+      store.addItems(lesson, const [
+        ItemInput('blumo', translations: {'aa': 'a5'}),
+      ]);
+      addText(['Blumo.'], marked: [3]);
+      final cards = today().where(
+        (card) =>
+            card.item.term == 'blumo' && card.direction == Direction.recognize,
+      );
+      expect(
+        [for (final card in cards) store.sentenceFor(card)?.body],
+        [null, 'Blumo.'],
+      );
+    });
+
+    test('goes away with its text, the cards stay', () {
+      final before = names(today());
+      final id = addText(['Blumo.']);
+      expect(ask('blumo'), 'Blumo.');
+      expect(names(today()), before);
+      store.deleteText(id);
+      expect(ask('blumo'), isNull);
+      expect(names(today()), before);
+    });
+
+    test('is back the day after a mistake, even if the app was closed', () {
+      final path = '${Directory.systemTemp.createTempSync().path}/a.db';
+      addTearDown(() => File(path).parent.deleteSync(recursive: true));
+      final first = Store(sqlite3.open(path), now: () => now)
+        ..addHintLanguage('aa')
+        ..addHintLanguage('bb');
+      store = first;
+      lesson = store.createLesson('One', words(3, prefix: 'blumo'));
+      addText(['Blumo0.']);
+      final again = answer(
+        card('blumo0', Direction.recognize),
+        correct: false,
+      )!;
+      expect(store.sentenceFor(again), isNull);
+      expect(ask('blumo0'), isNull);
+      expect(ask('blumo0', Direction.recall), 'Blumo0.');
+      first.dispose();
+
+      nextDay();
+      store = open(sqlite3.open(path));
+      expect(ask('blumo0'), 'Blumo0.');
+    });
+  });
 }
