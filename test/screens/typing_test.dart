@@ -63,7 +63,7 @@ void main() {
   Finder text(String text) => inSession(find.text(text));
   final check = find.widgetWithText(AppButton, 'Check');
 
-  Future<void> open(
+  Future<FakePhoneVoice> open(
     WidgetTester t, {
     double textScale = 1,
     double width = 393,
@@ -71,9 +71,11 @@ void main() {
     double keyboard = 0,
     Brightness brightness = Brightness.light,
   }) async {
+    final phone = FakePhoneVoice();
     await pumpApp(
       t,
       store: store,
+      voice: phone,
       now: () => now,
       textScale: textScale,
       width: width,
@@ -81,11 +83,12 @@ void main() {
       brightness: brightness,
     );
     await tapOn(t, find.widgetWithText(AppButton, 'Review'));
-    if (keyboard == 0) return;
+    if (keyboard == 0) return phone;
     t.view
       ..viewInsets = FakeViewPadding(bottom: keyboard)
       ..padding = const FakeViewPadding(top: 40);
     await t.pumpAndSettle();
+    return phone;
   }
 
   Future<void> answer(WidgetTester t, String typed) async {
@@ -146,8 +149,12 @@ void main() {
   });
 
   testWidgets('a mistake comes back with options', (t) async {
-    await open(t);
+    final phone = await open(t);
     await answer(t, 'wrong');
+    await t.pump(const Duration(seconds: 1));
+    expect(phone.sounds, ['drops/mistake']);
+    expect(phone.words, ['lumeta']);
+    await phone.finished('spoken');
     expect(text('Incorrect'), findsOneWidget);
     expect(text('Correct spelling:'), findsOneWidget);
     expect(text('wrong'), findsOneWidget);
@@ -190,8 +197,11 @@ void main() {
 
   testWidgets('another right word gives one more try', (t) async {
     final semantics = t.ensureSemantics();
-    await open(t);
+    final phone = await open(t);
     await answer(t, 'Sirope');
+    await t.pump(const Duration(seconds: 1));
+    expect(phone.sounds, isEmpty);
+    expect(phone.words, isEmpty);
     final note = find.byType(Note);
     expect(note, findsOneWidget);
     expect(t.widget<Note>(note).text, contains('“Sirope” is also correct'));

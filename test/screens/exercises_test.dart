@@ -342,6 +342,10 @@ void main() {
             }
             await t.pumpAndSettle();
             expect(question(), after);
+            if (exercise == 'Spelling') {
+              await t.pump(const Duration(seconds: 1));
+              await phone.finished('spoken');
+            }
           });
         }
       }

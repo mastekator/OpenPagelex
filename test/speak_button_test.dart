@@ -110,6 +110,17 @@ void main() {
     await t.pump(const Duration(seconds: 4));
   });
 
+  testWidgets('only a word the user asked for has a reason', (t) async {
+    await open(t, respond: offline);
+    for (final isAsked in [false, true, false]) {
+      t.state<SpeakButtonState>(button).speak(isAsked: isAsked).ignore();
+      for (var i = 0; i < 5; i++) {
+        await t.pump();
+      }
+      expect(reason, isAsked ? findsOneWidget : findsNothing);
+    }
+  });
+
   testWidgets('an interrupted word has no reason', (t) async {
     final phone = await open(t, voice: true);
     await press(t);

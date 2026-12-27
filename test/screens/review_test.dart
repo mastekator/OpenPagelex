@@ -150,7 +150,10 @@ void main() {
         expect(pose(t, Ink.blot), InkPose.good);
         expect(left(), hasLength(3));
 
-        // Nothing moves on by itself.
+        // Nothing moves on by itself, also after the word is read.
+        await t.pump(const Duration(seconds: 1));
+        expect(phone.words, [if (direction == Direction.recall) item.term]);
+        if (direction == Direction.recall) await phone.finished('spoken');
         await t.pump(const Duration(minutes: 1));
         expect(text('Correct!'), findsOneWidget);
         expect(progress(1, 4), findsOneWidget);
@@ -812,8 +815,10 @@ void main() {
   testWidgets('the answer is read between the bar and "Next"', (t) async {
     final semantics = t.ensureSemantics();
     keep(Direction.recall);
-    await open(t);
+    final phone = await open(t);
     await tapOn(t, text('I don’t know'));
+    await t.pump(const Duration(seconds: 1));
+    await phone.finished('spoken');
     final order = readingOrder(t);
     expect(order.take(2), ['End session', '1 of 4']);
     expect(order[2], startsWith('How do you say this?'));
