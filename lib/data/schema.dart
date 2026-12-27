@@ -128,6 +128,10 @@ CREATE TABLE sentence_word (
 ) STRICT;
 CREATE INDEX sentence_word_sentence ON sentence_word (text_id, position);
 ''',
+  // New cards after a finished day start a new set. `done_before` cards were done before it.
+  '''
+ALTER TABLE day ADD COLUMN done_before INTEGER NOT NULL DEFAULT 0;
+''',
 ];
 
 /// The file cannot be used by this version of the app. It was not changed.

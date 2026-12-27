@@ -890,9 +890,10 @@ class Store extends ChangeNotifier {
       !today.needsMoreWords &&
       words.any((word) => word.item.translations.isNotEmpty);
 
-  /// The smallest share of cards left on [day], from 1 to 0. It never grows during a day.
+  /// The smallest share of cards left on [day], from 1 to 0. It grows only when cards appear after
+  /// it was 0: they are a new set, which starts from 1 and does not count what was done before.
   ///
-  /// Saves a smaller share without a notification: screens read it while they are being built.
+  /// Saves a changed share without a notification: screens read it while they are being built.
   /// If the share is not [isRequired] to be saved, one that cannot be is only returned. Never so
   /// inside a transaction: SQLite may have undone all of it.
   double _updateMinLeft(
@@ -901,25 +902,28 @@ class Store extends ChangeNotifier {
     _Day today, {
     bool isRequired = true,
   }) {
-    final saved =
-        _db.select('SELECT min_left FROM day WHERE day = ?', [
-              day,
-            ]).firstOrNull?['min_left']
-            as double? ??
-        1;
+    final row = _db.select('SELECT * FROM day WHERE day = ?', [
+      day,
+    ]).firstOrNull;
+    final saved = row?['min_left'] as double? ?? 1;
     final cards = today.cards;
     final isFinished = _isFinished(words, today);
     if (cards.isEmpty && !isFinished) return saved;
 
+    final isNewSet = saved == 0 && !isFinished;
+    final done = _doneOn(day);
+    final doneBefore = isNewSet ? done : row?['done_before'] as int? ?? 0;
+    // Deleted words may leave fewer done cards than there were before the set.
     final left = isFinished
         ? 0.0
-        : cards.length / (cards.length + _doneOn(day));
-    if (left >= saved) return saved;
+        : cards.length / (cards.length + max(0, done - doneBefore));
+    if (left >= saved && !isNewSet) return saved;
     try {
       _db.execute(
-        'INSERT INTO day (day, min_left) VALUES (?, ?) '
-        'ON CONFLICT (day) DO UPDATE SET min_left = excluded.min_left',
-        [day, left],
+        'INSERT INTO day (day, min_left, done_before) VALUES (?, ?, ?) '
+        'ON CONFLICT (day) DO UPDATE '
+        'SET min_left = excluded.min_left, done_before = excluded.done_before',
+        [day, left, doneBefore],
       );
     } on SqliteException catch (error, stack) {
       if (isRequired) rethrow;

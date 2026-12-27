@@ -144,6 +144,21 @@ void main() {
     });
   });
 
+  test('version 4 keeps the share of the day', () {
+    withFile((db) {
+      migrate(db, migrations: schemaMigrations.sublist(0, 3));
+      db.execute('INSERT INTO day VALUES (20000, 0.25)');
+    });
+    withFile((db) {
+      migrate(db);
+      expect(db.select('SELECT * FROM day').single, {
+        'day': 20000,
+        'min_left': 0.25,
+        'done_before': 0,
+      });
+    });
+  });
+
   test('a migration that rebuilds a table keeps the rows that refer to it', () {
     const tables =
         'CREATE TABLE tree (id INTEGER PRIMARY KEY) STRICT;'
