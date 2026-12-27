@@ -39,6 +39,14 @@ After a mistake the tag says "Level: ...", after a correct answer only the name.
 
 Measured against the same answers without the tag, 1584 states: on 393 x 852 with regular text the tag is always on the card, nothing moves, nothing more to scroll. In every state the tag is seen and covers no text.
 
+## Large text (over 1.2)
+
+- A result keeps only the main button at the bottom; "Finish" and the next batch go after the list, so the mistakes are seen.
+- A sentence that stands above the bottom button ("That's all for today...") moves to the top of the page.
+- The four levels: one row, then 2 x 2, then one column only when the card is narrower than 8 em.
+
+"All done for today" follows OPL-142: its button, note and place of the pink blot.
+
 ## Motion
 
 - The word grew after a correct answer: a drop of 14 leaves the blue blot after 220 ms, flies 420 ms on a curve (52 to the right, 24 up) past the text of the options, then the mark grows on a spring (180, 11).

@@ -108,7 +108,7 @@ main .row2 .btn{font-size:calc(1.02*var(--dr));padding-inline:var(--s3)}
 .field{display:block;margin-top:var(--s3)}.field>span{font:var(--foot);color:var(--ink2)}
 .field input,.inp{display:block;width:100%;min-height:50px;margin-top:var(--s1);padding:var(--s2) var(--s4);border:1.5px solid var(--line);border-radius:var(--r-work);background:var(--field);caret-color:var(--link);text-overflow:ellipsis}
 .field input.w{font:var(--word-work)}
-.field>.bad{color:var(--danger)}.field.err input{border:2.5px solid var(--danger)}
+.field>.bad{color:var(--danger);overflow-wrap:anywhere}.field.err input{border:2.5px solid var(--danger)}
 input::placeholder{color:var(--ink2);opacity:1}
 .opt{display:flex;align-items:center;gap:var(--s3);width:100%;min-height:62px;padding:var(--s3) var(--s4);background:var(--surf);border:1.5px solid var(--line);border-radius:var(--r-work);margin-top:var(--s2)}.opt .g{flex:1;min-width:0}
 .opt.sel{border:3px solid var(--link);background:var(--link-soft)}
@@ -392,12 +392,13 @@ canvas.flow{position:absolute;pointer-events:none}
 .whole1{display:flex;align-items:center;gap:var(--s4)}.whole1 .g{flex:1;min-width:0}.whole1 .t{margin:var(--s2) 0 2px;font:var(--card)}.wn{flex:none;width:84px;padding:6px}
 @container (max-width:19rem){.lvs{grid-template-columns:1fr 1fr;justify-content:stretch}.lvs li{grid-template-columns:auto auto 1fr}.lvs li>span{grid-column:auto}.fx>.btn{flex:1 1 100%}}
 @container (max-width:17rem){.lvs li{grid-template-columns:auto 1fr}.lvs li>span{grid-column:1/-1}}
-@container (max-width:13rem){.lvs{grid-template-columns:1fr}.whole1{flex-direction:column;align-items:stretch}.wn{margin:0 auto}}
+@container (max-width:8rem){.lvs{grid-template-columns:1fr}}
+@container (max-width:13rem){.whole1{flex-direction:column;align-items:stretch}.wn{margin:0 auto}}
 /* very large text: the drop and the speaker share a line, the word gets the whole width */
 @container (max-width:13rem){.les:has(>.lm:first-child){display:grid;grid-template-columns:auto auto;justify-content:space-between;gap:var(--s1) var(--s2)}.les>.lm:first-child~.g{grid-area:2/1/3/3}}
 /* the word */
 .wl{--dry:var(--ink2);background:var(--link-soft);border-radius:var(--r-work);padding:var(--s3) var(--s4) var(--s4);margin-top:var(--s2)}
-.wlh{display:flex;align-items:center;gap:var(--s3)}.wlh p{min-width:0}.wlh b,.wlh .sub{display:block}.wl .sub{color:var(--ink)}
+.wlh{display:flex;align-items:center;gap:var(--s3)}.wlh{flex-wrap:wrap}.wlh p{flex:1 1 5.5rem;min-width:0}.wlh b,.wlh .sub{display:block}.wl .sub{color:var(--ink)}
 .wls{list-style:none;padding:0;margin:var(--s3) 0 0;display:grid;grid-template-columns:repeat(3,auto);justify-content:space-between;gap:var(--s2)}.wls li{min-width:0}.wls .lm{display:block;margin:0 0 2px -3px}.wls p{min-width:0;font:var(--foot)}.wls p>*{display:block}.wls b{font-weight:700}
 .wl>.sub{margin-top:var(--s3)}.fxn{background:var(--sheet);margin-top:var(--s3)}
 @container (max-width:20rem){.wls{grid-template-columns:1fr;gap:var(--s1)}.wls li{display:flex;align-items:center;gap:var(--s2)}.wls .lm{margin:0}.wls p{display:flex;flex-wrap:wrap;column-gap:var(--s2)}}
@@ -412,7 +413,10 @@ canvas.flow{position:absolute;pointer-events:none}
 /* all done */
 .grew{display:flex;align-items:center;justify-content:center;gap:var(--s2);margin-top:var(--s3);font:var(--headline)}.three{display:flex;flex:none}.three .lm+.lm{margin-left:-7px}
 /* exercises */
-.pool:has(.grew){min-height:0;padding-top:28px}
+.pool.fin{min-height:0;padding-top:28px;margin-bottom:var(--s5)}
+/* the pink blot ends where the big one ends: it never lies on the text below */
+.pool.fin .p1{bottom:auto;top:calc(min(286px,73cqi)*var(--big) - min(92px,22cqi)*var(--kin));margin-top:28px}
+.grew{flex-wrap:wrap}.grew>span:last-child{max-width:100%}.morec{padding-bottom:var(--s2)}
 .lead1{margin-bottom:var(--s4);hyphens:manual}
 .xc{background:var(--surf);border-radius:var(--blobby2);box-shadow:inset 0 0 0 2px var(--edge);padding:var(--s4)}.xc+.xc,.les.off0+.xc{margin-top:var(--s3)}
 .xh{display:flex;flex-wrap:wrap;align-items:center;gap:var(--s2) var(--s3);width:100%}.xh>.g{flex:1;min-width:0;overflow-wrap:anywhere}.xh .t,.xh .sub{display:block}.xh>svg{color:var(--ink2)}.xs{flex-basis:100%;min-width:0}
