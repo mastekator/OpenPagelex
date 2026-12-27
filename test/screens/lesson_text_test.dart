@@ -22,11 +22,13 @@ import 'package:sqlite3/sqlite3.dart';
 
 import '../helpers.dart';
 
-/// The answer of a provider.
+/// The answer of a provider. Every line of [text] is a paragraph of one sentence, the first one
+/// has the numbers of its [words].
 http.Response answer(
   String text, {
   String title = 'Ebe',
   String translation = 'It rains.',
+  List<int> words = const [],
   bool cut = false,
 }) => http.Response.bytes(
   utf8.encode(
@@ -36,9 +38,23 @@ http.Response answer(
           'finish_reason': cut ? 'length' : 'stop',
           'message': {
             'content': jsonEncode({
-              'title': title,
-              'text': text,
-              'translation': translation,
+              'parts': [
+                {
+                  'title': title,
+                  'lines': [
+                    for (final (i, line) in text.trim().split('\n').indexed)
+                      {
+                        'sentences': [
+                          {
+                            'text': line,
+                            'translation': translation,
+                            'words': i == 0 ? words : <int>[],
+                          },
+                        ],
+                      },
+                  ],
+                },
+              ],
             }),
           },
         },
@@ -284,8 +300,9 @@ void main() {
       {
         'role': 'user',
         'content':
-            '[{"word":"aba","translation":"one"},'
-            '{"word":"ebe obo","translation":"two"},{"word":"ibi"}]',
+            '[{"number":1,"word":"aba","translation":"one"},'
+            '{"number":2,"word":"ebe obo","translation":"two"},'
+            '{"number":3,"word":"ibi"}]',
       },
     ]);
     // The notice before the first photo is still to come.
@@ -301,9 +318,17 @@ void main() {
       return [system['content'], jsonDecode(user['content'] as String)];
     }
 
-    const aba = {'word': 'aba', 'translation': 'one'};
-    const ebe = {'word': 'ebe obo', 'translation': 'two'};
-    const ibi = {'word': 'ibi'};
+    Map<String, Object> aba(int number) => {
+      'number': number,
+      'word': 'aba',
+      'translation': 'one',
+    };
+    Map<String, Object> ebe(int number) => {
+      'number': number,
+      'word': 'ebe obo',
+      'translation': 'two',
+    };
+    Map<String, Object> ibi(int number) => {'number': number, 'word': 'ibi'};
     final twoLists = textInstruction(
       'Xaxish',
       'Yoyish',
@@ -337,8 +362,8 @@ void main() {
       expect(lastSent(), [
         twoLists,
         {
-          'main': [ibi],
-          'other': [aba, ebe],
+          'main': [ibi(1)],
+          'other': [aba(2), ebe(3)],
         },
       ]);
       for (final text in [saved.title, saved.body, saved.translation]) {
@@ -360,7 +385,7 @@ void main() {
       await t.pumpAndSettle();
       expect(lastSent(), [
         oneList,
-        [aba, ebe, ibi],
+        [aba(1), ebe(2), ibi(3)],
       ]);
     });
 
@@ -376,8 +401,8 @@ void main() {
       await t.pumpAndSettle();
       expect(sent, hasLength(2));
       expect(lastSent().last, {
-        'main': [ibi],
-        'other': [aba, ebe],
+        'main': [ibi(1)],
+        'other': [aba(2), ebe(3)],
       });
     });
 
@@ -398,8 +423,8 @@ void main() {
       expect(lastSent(), [
         twoLists,
         {
-          'main': [ebe, ibi],
-          'other': [aba],
+          'main': [ebe(1), ibi(2)],
+          'other': [aba(3)],
         },
       ]);
     });
@@ -1065,6 +1090,37 @@ void main() {
     await t.tap(find.text('Save to lesson'), warnIfMissed: false);
     await t.pumpAndSettle();
     expect(texts(), hasLength(1));
+  });
+
+  testWidgets('the sentences are saved with the words of both lists', (
+    t,
+  ) async {
+    final db = sqlite3.openInMemory();
+    final kept = Store(db, now: testNow)
+      ..setUpLanguages(learning: 'xx', hints: ['yy', 'zz-Aaaa']);
+    addTearDown(kept.dispose);
+    // "ibi" is not in a text yet, so it is number 1 and "aba" is number 2.
+    respond = () async => answer('Ibi nor aba.\nEbe obo.', words: [1, 2, 3]);
+    await open(t, into: kept, text: saved);
+    await write(t);
+    await tapOn(t, find.text('Save to lesson'));
+    expect(texts().last.body, 'Ibi nor aba.\nEbe obo.');
+    expect(db.select('SELECT line, body, translation FROM sentence').rows, [
+      [0, 'Ibi nor aba.', 'It rains.'],
+      [1, 'Ebe obo.', 'It rains.'],
+    ]);
+    expect(
+      db
+          .select(
+            'SELECT sentence_word.position, term FROM sentence_word '
+            'JOIN item ON item.id = item_id ORDER BY term',
+          )
+          .rows,
+      [
+        [0, 'aba'],
+        [0, 'ibi'],
+      ],
+    );
   });
 
   testWidgets('a full phone: the text stays and can be saved again', (t) async {

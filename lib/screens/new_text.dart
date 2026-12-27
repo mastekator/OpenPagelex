@@ -164,6 +164,7 @@ class SendWordsScreen extends StatelessWidget {
               ...place.words,
           }.length,
           total: items.length,
+          sentences: answer.sentences,
         ),
       ),
     );

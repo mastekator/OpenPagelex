@@ -1216,10 +1216,10 @@
     }
   },
   "languagesAndLength": "Languages and length",
-  "textTask": "Write a text with these words, translate it and give it a title.",
-  "textTaskTwoLists": "Write a text with as many words from the first list as possible, and from the second only when needed. Translate it and give it a title.",
+  "textTask": "Write a text with these words, translate each sentence, list the numbers of the words in it and give the text a title. The words are sent with numbers in order.",
+  "textTaskTwoLists": "Write a text with as many words from the first list as possible, and from the second only when needed. Translate each sentence, list the numbers of the words in it and give the text a title. The words are sent with numbers in order.",
   "writingText": "Writing a text",
-  "writingTextWait": "This can take a minute.",
+  "writingTextWait": "This can take a few minutes.",
   "noKeyForText": "Add a key and the AI will write a text. A free Google key is enough.",
   "saveToLesson": "Save to lesson",
   "translation": "Translation",

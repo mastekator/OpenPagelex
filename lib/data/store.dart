@@ -442,7 +442,30 @@ class Store extends ChangeNotifier {
       });
 
   /// Replaces the term, the note and all translations. The progress stays.
+  ///
+  /// The word is no longer marked in the texts where it had another spelling or meaning.
   void updateItem(int id, ItemInput input) => _write(() {
+    final term = _db.select('SELECT term FROM item WHERE id = ?', [
+      id,
+    ]).firstOrNull?['term'];
+    final translations = {
+      for (final row in _db.select(
+        'SELECT lang, text FROM translation WHERE item_id = ?',
+        [id],
+      ))
+        row['lang']: row['text'] as String,
+    };
+    if (!_isSame(term as String?, input.term)) {
+      _db.execute('DELETE FROM sentence_word WHERE item_id = ?', [id]);
+    }
+    for (final lang in hintLanguages) {
+      if (_isSame(translations[lang], input.translations[lang])) continue;
+      _db.execute(
+        'DELETE FROM sentence_word WHERE item_id = ? AND text_id IN '
+        '(SELECT id FROM lesson_text WHERE translation_lang = ?)',
+        [id, lang],
+      );
+    }
     _db.execute('UPDATE item SET term = ?, note = ? WHERE id = ?', [
       input.term.trim(),
       input.note.trim(),
@@ -492,11 +515,11 @@ class Store extends ChangeNotifier {
       ),
   ];
 
-  /// Returns the id of the saved text.
+  /// Returns the id of the saved text. A word that has changed since it was sent is not marked.
   int addText(int lessonId, LessonText text) => _write(() {
     // Later than any other text even if the phone clock went back: this is the display order.
     final last = _int('SELECT coalesce(max(created_at), 0) FROM lesson_text');
-    return _insertWithId(
+    final id = _insertWithId(
       'INSERT INTO lesson_text (id, lesson_id, title, body, translation, '
       'translation_lang, length, used, total, created_at) '
       'VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
@@ -512,6 +535,29 @@ class Store extends ChangeNotifier {
         max(_now().millisecondsSinceEpoch, last + 1),
       ],
     );
+    final lang = text.translationLanguage;
+    final saved = {for (final item in items(lessonId)) item.id: item};
+    for (final (position, sentence) in text.sentences.indexed) {
+      _db.execute(
+        'INSERT INTO sentence (text_id, position, line, body, translation) '
+        'VALUES (?, ?, ?, ?, ?)',
+        [id, position, sentence.line, sentence.body, sentence.translation],
+      );
+      for (final sent in sentence.words) {
+        final item = saved[sent.id];
+        if (item == null ||
+            !_isSame(item.term, sent.term) ||
+            !_isSame(item.translations[lang], sent.translations[lang])) {
+          continue;
+        }
+        _db.execute(
+          'INSERT INTO sentence_word (item_id, text_id, position) '
+          'VALUES (?, ?, ?)',
+          [item.id, id, position],
+        );
+      }
+    }
+    return id;
   });
 
   void deleteText(int id) => _write(() {
@@ -846,6 +892,10 @@ class Store extends ChangeNotifier {
       );
     }
   }
+
+  /// Whether a word or its translation stays the same in everything that matters. None is empty.
+  bool _isSame(String? a, String? b) =>
+      normalizeAnswer(a ?? '') == normalizeAnswer(b ?? '');
 
   /// Skips languages that are no longer hint languages: a draft may outlive one.
   void _insertTranslations(int itemId, Map<String, String> translations) {

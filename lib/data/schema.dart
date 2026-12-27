@@ -99,6 +99,35 @@ ALTER TABLE lesson_text ADD COLUMN translation_lang TEXT NOT NULL DEFAULT '';
 UPDATE lesson_text SET translation_lang =
   coalesce((SELECT code FROM hint_language ORDER BY position LIMIT 1), '');
 ''',
+  // Texts by sentences. Older texts have no rows in `sentence`.
+  '''
+ALTER TABLE lesson_text ADD COLUMN woman TEXT;
+ALTER TABLE lesson_text ADD COLUMN man TEXT;
+ALTER TABLE lesson_text ADD COLUMN series INTEGER;
+ALTER TABLE lesson_text ADD COLUMN part INTEGER;
+ALTER TABLE lesson_text ADD COLUMN parts INTEGER;
+ALTER TABLE lesson ADD COLUMN texts_declined INTEGER NOT NULL DEFAULT 0
+  CHECK (texts_declined IN (0, 1));
+
+CREATE TABLE sentence (
+  text_id INTEGER NOT NULL REFERENCES lesson_text (id) ON DELETE CASCADE,
+  position INTEGER NOT NULL,
+  line INTEGER NOT NULL,
+  speaker TEXT CHECK (speaker IN ('woman', 'man')),
+  body TEXT NOT NULL CHECK (body <> ''),
+  translation TEXT NOT NULL CHECK (translation <> ''),
+  PRIMARY KEY (text_id, position)
+) STRICT;
+
+CREATE TABLE sentence_word (
+  item_id INTEGER NOT NULL REFERENCES item (id) ON DELETE CASCADE,
+  text_id INTEGER NOT NULL,
+  position INTEGER NOT NULL,
+  PRIMARY KEY (item_id, text_id, position),
+  FOREIGN KEY (text_id, position) REFERENCES sentence (text_id, position) ON DELETE CASCADE
+) STRICT;
+CREATE INDEX sentence_word_sentence ON sentence_word (text_id, position);
+''',
 ];
 
 /// The file cannot be used by this version of the app. It was not changed.

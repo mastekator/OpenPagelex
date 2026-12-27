@@ -52,6 +52,8 @@ void main() {
         'item',
         'lesson',
         'lesson_text',
+        'sentence',
+        'sentence_word',
         'setting',
         'translation',
       ]);
@@ -93,7 +95,7 @@ void main() {
       );
     });
     withFile((db) {
-      migrate(db);
+      migrate(db, migrations: schemaMigrations.sublist(0, 2));
       expect(db.select('SELECT * FROM lesson_text').single, {
         'id': 2,
         'lesson_id': 1,
@@ -106,6 +108,39 @@ void main() {
         'title': '',
         'translation_lang': 'yy',
       });
+    });
+  });
+
+  test('version 3 keeps old texts as they were, without sentences', () {
+    withFile((db) {
+      migrate(db, migrations: schemaMigrations.sublist(0, 2));
+      db.execute(
+        "INSERT INTO hint_language VALUES ('yy', 0);"
+        "INSERT INTO lesson VALUES (1, 'One', 0);"
+        "INSERT INTO lesson_text VALUES (2, 1, 'body', 'text', 'short', 1, 2, 3, 'title', 'yy');",
+      );
+    });
+    withFile((db) {
+      migrate(db);
+      expect(db.select('SELECT * FROM lesson_text').single, {
+        'id': 2,
+        'lesson_id': 1,
+        'body': 'body',
+        'translation': 'text',
+        'length': 'short',
+        'used': 1,
+        'total': 2,
+        'created_at': 3,
+        'title': 'title',
+        'translation_lang': 'yy',
+        'woman': null,
+        'man': null,
+        'series': null,
+        'part': null,
+        'parts': null,
+      });
+      expect(db.select('SELECT texts_declined FROM lesson').single.values, [0]);
+      expect(db.select('SELECT * FROM sentence'), isEmpty);
     });
   });
 

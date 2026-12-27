@@ -230,7 +230,7 @@ void main() {
         [one],
       );
       db.execute(
-        "INSERT INTO lesson_text VALUES (1, ?, 'body', 'text', 'short', 1, 1, 0, 'title', 'aa')",
+        "INSERT INTO lesson_text (id, lesson_id, body, translation, length, used, total, created_at) VALUES (1, ?, 'body', 'text', 'short', 1, 1, 0)",
         [one],
       );
       db.execute(
@@ -625,6 +625,198 @@ void main() {
         ('A flower.', 'aa'),
       );
       expect((saved.used, saved.total), (1, 2));
+    });
+
+    group('by sentences', () {
+      late Store store;
+      late int lesson;
+
+      setUp(() {
+        store = open();
+        lesson = store.createLesson('One', const [
+          ItemInput('blumo', translations: {'aa': 'flower', 'bb': 'b1'}),
+          ItemInput('arfa', translations: {'bb': 'b2'}, note: 'a note'),
+        ]);
+      });
+
+      LessonText withSentences({
+        List<Item>? words,
+        String language = 'aa',
+        String second = 'Arfa.',
+      }) {
+        final sent = words ?? store.items(lesson);
+        return LessonText(
+          title: '',
+          body: 'Blumo arfa.\n$second',
+          translation: 'A flower.\nIt is.',
+          translationLanguage: language,
+          length: TextLength.short,
+          used: 2,
+          total: 2,
+          sentences: [
+            Sentence(
+              line: 0,
+              body: 'Blumo arfa.',
+              translation: 'A flower.',
+              words: sent,
+            ),
+            Sentence(
+              line: 1,
+              body: second,
+              translation: 'It is.',
+              words: [sent.last],
+            ),
+          ],
+        );
+      }
+
+      /// The language of the text, the number of the sentence and the current word of every mark.
+      List<String> marks() => [
+        for (final row in db.select(
+          'SELECT translation_lang, sentence_word.position, term '
+          'FROM sentence_word JOIN item ON item.id = item_id '
+          'JOIN lesson_text ON lesson_text.id = text_id '
+          'ORDER BY lesson_text.created_at, sentence_word.position, item.position',
+        ))
+          row.values.join(' '),
+      ];
+
+      /// Changes the first word, "blumo".
+      void edit(
+        String term, {
+        Map<String, String> translations = const {'aa': 'flower', 'bb': 'b1'},
+        String note = '',
+      }) => store.updateItem(
+        store.items(lesson).first.id,
+        ItemInput(term, translations: translations, note: note),
+      );
+
+      const aa = ['aa 0 blumo', 'aa 0 arfa', 'aa 1 arfa'];
+
+      test('are saved with their translations and marks', () {
+        final id = store.addText(lesson, withSentences());
+        expect(notifications, 2, reason: 'the lesson and the text');
+        expect(db.select('SELECT * FROM sentence ORDER BY position').rows, [
+          [id, 0, 0, null, 'Blumo arfa.', 'A flower.'],
+          [id, 1, 1, null, 'Arfa.', 'It is.'],
+        ]);
+        expect(marks(), aa);
+      });
+
+      test('are saved as a whole or not at all', () {
+        expect(
+          () => store.addText(lesson, withSentences(second: '')),
+          throwsA(isA<SqliteException>()),
+        );
+        expect(store.texts(lesson), isEmpty);
+        expect((count('sentence'), count('sentence_word')), (0, 0));
+      });
+
+      test('another spelling drops all marks of the word', () {
+        store
+          ..addText(lesson, withSentences())
+          ..addText(lesson, withSentences(language: 'bb'));
+        edit('bluma');
+        expect(marks(), ['aa 0 arfa', 'aa 1 arfa', 'bb 0 arfa', 'bb 1 arfa']);
+        // The old spelling does not bring them back.
+        edit('blumo');
+        expect(marks(), hasLength(4));
+      });
+
+      test('another translation drops marks only in texts with it', () {
+        for (final other in [
+          {'aa': 'bloom', 'bb': 'b1'},
+          {'bb': 'b1'},
+        ]) {
+          store
+            ..addText(lesson, withSentences())
+            ..addText(lesson, withSentences(language: 'bb'));
+          expect(marks(), hasLength(6));
+          edit('blumo', translations: other);
+          expect(marks(), [
+            ...aa.skip(1),
+            'bb 0 blumo',
+            'bb 0 arfa',
+            'bb 1 arfa',
+          ]);
+          edit('blumo');
+          for (final text in store.texts(lesson)) {
+            store.deleteText(text.id!);
+          }
+        }
+      });
+
+      test('a translation that was missing drops the marks too', () {
+        store.addText(lesson, withSentences());
+        store.updateItem(
+          store.items(lesson).last.id,
+          const ItemInput('arfa', translations: {'aa': 'is', 'bb': 'b2'}),
+        );
+        expect(marks(), ['aa 0 blumo']);
+      });
+
+      test('a note, another translation, case and spaces keep the marks', () {
+        store.addText(lesson, withSentences());
+        edit('blumo', note: 'new');
+        edit('blumo', translations: {'aa': 'flower', 'bb': 'b3'});
+        edit('blumo', translations: {'aa': 'flower'});
+        edit(' Blumo ', translations: {'aa': ' Flower '});
+        expect(marks(), ['aa 0 Blumo', ...aa.skip(1)]);
+        // No translation and an empty one are the same.
+        store.updateItem(
+          store.items(lesson).last.id,
+          const ItemInput('arfa', translations: {'aa': ' ', 'bb': 'b2'}),
+        );
+        expect(marks(), hasLength(3));
+      });
+
+      test('go away with their word, text or lesson', () {
+        final first = store.addText(lesson, withSentences());
+        store.addText(lesson, withSentences(language: 'bb'));
+        store.deleteItem(store.items(lesson).first.id);
+        expect(marks(), [...aa.skip(1), 'bb 0 arfa', 'bb 1 arfa']);
+        expect(count('sentence'), 4);
+        store.deleteText(first);
+        expect(marks(), ['bb 0 arfa', 'bb 1 arfa']);
+        expect(count('sentence'), 2);
+        store.deleteLesson(lesson);
+        expect((count('sentence'), count('sentence_word')), (0, 0));
+      });
+
+      test('keep the marks without the language of the text', () {
+        store
+          ..addText(lesson, withSentences())
+          ..removeHintLanguage('aa');
+        expect(marks(), aa);
+        edit('blumo', translations: {'bb': 'b1'});
+        expect(marks(), aa);
+      });
+
+      test('a word changed or deleted before saving is not marked', () {
+        final sent = store.items(lesson);
+        edit('bluma');
+        store.addText(lesson, withSentences(words: sent));
+        expect(marks(), aa.skip(1));
+
+        edit('blumo', translations: {'aa': 'bloom', 'bb': 'b1'});
+        store
+          ..addText(lesson, withSentences(words: sent))
+          ..addText(lesson, withSentences(words: sent, language: 'bb'));
+        expect(marks().where((mark) => mark.contains('blumo')), ['bb 0 blumo']);
+
+        store.deleteItem(sent.last.id);
+        final before = marks();
+        store.addText(lesson, withSentences(words: sent));
+        expect(marks(), before);
+        expect(store.texts(lesson), hasLength(4));
+      });
+
+      test('a word with another case before saving is marked', () {
+        final sent = store.items(lesson);
+        edit('Blumo', translations: {'aa': 'Flower '});
+        store.addText(lesson, withSentences(words: sent));
+        expect(marks(), hasLength(3));
+      });
     });
 
     test('without a title are named by their beginning', () {

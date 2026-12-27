@@ -102,9 +102,25 @@ void main() {
         in store.today(canSpeak: true).cards.take(3).toList().indexed) {
       store.answer(card, correct: i != 1, canSpeak: true, typed: 'arbbo');
     }
-    db.execute(
-      "INSERT INTO lesson_text VALUES (7, ?, 'a story', 'in yy', 'short', 1, 2, 3, 'a title', 'yy')",
-      [lesson],
+    store.addText(
+      lesson,
+      LessonText(
+        title: 'a title',
+        body: 'a story',
+        translation: 'in yy',
+        translationLanguage: 'yy',
+        length: TextLength.short,
+        used: 1,
+        total: 2,
+        sentences: [
+          Sentence(
+            line: 0,
+            body: 'a story',
+            translation: 'in yy',
+            words: store.items(lesson),
+          ),
+        ],
+      ),
     );
     return store;
   }
@@ -487,6 +503,13 @@ void main() {
       ]);
       final text = store.texts(store.lessons().single.id).single;
       expect((text.body, text.translationLanguage), ('a story', 'yy'));
+      final dump = _dump(path);
+      // Texts by sentences came with version 3.
+      expect(
+        (dump['sentence']!.length, dump['sentence_word']!.length),
+        version < 3 ? (0, 0) : (1, 1),
+        reason: 'v$version',
+      );
       expect(
         store.options(store.today(canSpeak: true).cards.first, Random(1)),
         isNotEmpty,

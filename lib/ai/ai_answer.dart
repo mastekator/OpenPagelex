@@ -2,9 +2,15 @@ import 'dart:convert';
 
 import '../data/models.dart';
 import '../study/answer_check.dart';
+import '../study/find_words.dart';
 
-/// [title] is empty if the AI did not give one.
-typedef TextAnswer = ({String title, String text, String translation});
+/// [title] is empty if the AI did not give one. [text] and [translation] are made of [sentences].
+typedef TextAnswer = ({
+  String title,
+  String text,
+  String translation,
+  List<Sentence> sentences,
+});
 
 /// What the model wrote. [isCut] means that it ran out of space.
 typedef Completion = ({String content, bool isCut});
@@ -59,22 +65,91 @@ WordsAnswer? parseWords(Completion completion, Map<String, String> languages) {
   );
 }
 
-/// Returns null unless both the text and its translation are whole. A missing title is not an
-/// error: the request has already spent the limit.
-TextAnswer? parseText(Completion completion) {
+/// Returns null unless every sentence and its translation are whole. A missing title or wrong
+/// numbers of words are not an error: the request has already spent the limit.
+///
+/// [words] are in the order of their numbers, which start from 1. Several parts are one text.
+TextAnswer? parseText(Completion completion, List<Item> words) {
   if (completion.isCut) return null;
-  final json = decodeJson(completion.content);
-  if (json
-      case {'text': final String text, 'translation': final String translation}
-      when text.trim().isNotEmpty && translation.trim().isNotEmpty) {
+  if (decodeJson(completion.content) case {'parts': final List<Object?> parts}
+      when parts.isNotEmpty) {
+    final terms = [for (final word in words) word.term];
+    final sentences = <Sentence>[];
+    var line = 0;
+    for (final part in parts) {
+      if (part is! Map<String, Object?>) return null;
+      final lines = part['lines'];
+      if (lines is! List<Object?>) return null;
+      final before = sentences.length;
+      for (final paragraph in lines) {
+        if (paragraph case {'sentences': final List<Object?> list}) {
+          final start = sentences.length;
+          for (final json in list) {
+            final sentence = _sentence(json, line, words, terms);
+            if (sentence.body.isEmpty != sentence.translation.isEmpty) {
+              return null;
+            }
+            if (sentence.body.isNotEmpty) sentences.add(sentence);
+          }
+          if (sentences.length > start) line++;
+        } else {
+          return null;
+        }
+      }
+      if (sentences.length == before) return null;
+    }
     return (
-      title: _text((json as Map<String, Object?>)['title']),
-      text: text.trim(),
-      translation: translation.trim(),
+      title: _text((parts.first! as Map<String, Object?>)['title']),
+      text: _join(sentences, (sentence) => sentence.body),
+      translation: _join(sentences, (sentence) => sentence.translation),
+      sentences: sentences,
     );
   }
   return null;
 }
+
+/// What is missing is empty. A word that is not in the sentence is not marked.
+Sentence _sentence(
+  Object? json,
+  int line,
+  List<Item> words,
+  List<String> terms,
+) {
+  final fields = json is Map<String, Object?>
+      ? json
+      : const <String, Object?>{};
+  final body = _text(fields['text']);
+  final numbers = fields['words'];
+  final marked = numbers is List<Object?> ? numbers.toSet() : const <Object?>{};
+  final found = {for (final place in findWords(body, terms)) ...place.words};
+  return Sentence(
+    line: line,
+    body: body,
+    translation: _text(fields['translation']),
+    words: [
+      for (final (i, word) in words.indexed)
+        if (marked.contains(i + 1) && found.contains(i)) word,
+    ],
+  );
+}
+
+String _join(List<Sentence> sentences, String Function(Sentence) textOf) {
+  final text = StringBuffer(textOf(sentences.first));
+  for (var i = 1; i < sentences.length; i++) {
+    final before = sentences[i - 1], sentence = sentences[i];
+    if (sentence.line != before.line) {
+      text.write('\n');
+    } else if (!_needsNoSpace.hasMatch(textOf(before))) {
+      text.write(' ');
+    }
+    text.write(textOf(sentence));
+  }
+  return '$text';
+}
+
+/// The end of a Chinese or Japanese sentence. The marks decide, not the language: Thai, for
+/// one, has no spaces between words but needs them between sentences.
+final _needsNoSpace = RegExp(r'[。！？｡][\p{Pe}\p{Pf}"\x27]*$', unicode: true);
 
 class _WordBuilder {
   _WordBuilder(this.term);
