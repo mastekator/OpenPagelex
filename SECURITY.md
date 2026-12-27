@@ -28,8 +28,10 @@ This is a small open source project, so there is no promised response time and n
 
 OpenPagelex has no server of its own, no analytics and no crash reports. It sends requests only to
 the providers you give a key for: Google, Anthropic or OpenAI for photos and texts, Google for the
-voice. Their addresses are written in the code and all use HTTPS. What a provider does with the
-data is up to its own terms.
+voice. Their addresses are written in the code and all use HTTPS.
+
+What a provider does with the data is up to its own terms. **On Google's free plan, Google may use
+the photos and words you send for its own products.** The app says so too.
 
 **The AI for photos and texts**, when you press the button that sends:
 
