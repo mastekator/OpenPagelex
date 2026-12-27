@@ -3,7 +3,7 @@ name: CodeQL
 on:
   pull_request:
   push:
-    branches: [main, opl-125-codeql] # TEMP
+    branches: [main]
   schedule:
     # The rules of CodeQL change even when the code does not.
     - cron: "17 4 * * 1"

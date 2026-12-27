@@ -6,8 +6,6 @@ on:
   schedule:
     - cron: "43 4 * * 1"
   workflow_dispatch:
-  push: # TEMP
-    branches: [opl-125-codeql]
 
 permissions:
   contents: read
@@ -44,11 +42,8 @@ jobs:
       - run: ./gradlew --no-daemon -Pkotlin.compiler.execution.strategy=in-process :app:compileDebugKotlin --rerun
         working-directory: android
       - uses: github/codeql-action/analyze@v4
-        id: analyze
         with:
           category: /language:java-kotlin
-      - if: always() # TEMP
-        run: find "${{ steps.analyze.outputs.sarif-output }}" -name '*.sarif' | xargs jq -r '.runs[]|(.invocations[]?.toolExecutionNotifications[]?|[.descriptor.id,.level,.locations[0].physicalLocation.artifactLocation.uri]|@tsv),(.results[]|[.ruleId,.message.text,.locations[0].physicalLocation.artifactLocation.uri]|@tsv)'
 
   swift:
     # Xcode 26 on purpose: CodeQL cannot follow a build by Xcode 27.
@@ -79,8 +74,5 @@ jobs:
           build-mode: manual
       - run: touch ios/Runner/*.swift && $BUILD
       - uses: github/codeql-action/analyze@v4
-        id: analyze
         with:
           category: /language:swift
-      - if: always() # TEMP
-        run: find "${{ steps.analyze.outputs.sarif-output }}" -name '*.sarif' | xargs jq -r '.runs[]|(.invocations[]?.toolExecutionNotifications[]?|[.descriptor.id,.level,.locations[0].physicalLocation.artifactLocation.uri]|@tsv),(.results[]|[.ruleId,.message.text,.locations[0].physicalLocation.artifactLocation.uri]|@tsv)'
