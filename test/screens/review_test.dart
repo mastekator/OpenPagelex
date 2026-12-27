@@ -210,8 +210,9 @@ void main() {
 
       testWidgets('"I don’t know" shows the answer', (t) async {
         keep(direction);
-        await open(t);
+        final phone = await open(t);
         await tapOn(t, text('I don’t know'));
+        await hearAnswer(t, phone);
         expect(text('Here it is'), findsOneWidget);
         expect(text('Your answer'), findsNothing);
         expect(text('Correct answer'), findsOneWidget);
@@ -817,8 +818,7 @@ void main() {
     keep(Direction.recall);
     final phone = await open(t);
     await tapOn(t, text('I don’t know'));
-    await t.pump(const Duration(seconds: 1));
-    await phone.finished('spoken');
+    await hearAnswer(t, phone);
     final order = readingOrder(t);
     expect(order.take(2), ['End session', '1 of 4']);
     expect(order[2], startsWith('How do you say this?'));

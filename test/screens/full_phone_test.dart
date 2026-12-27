@@ -145,9 +145,8 @@ void main() {
       return tapOn(t, find.text('I don’t know'));
     });
     expect(phone.sounds, ['drops/skip']);
-    await t.pump(const Duration(seconds: 1));
+    await hearAnswer(t, phone);
     expect(phone.words, hasLength(1));
-    await phone.finished('spoken');
     expect(find.byType(ReviewScreen), findsOneWidget);
     expect(db.select('SELECT * FROM answer'), hasLength(1));
     expect(store.today(canSpeak: true).cards, hasLength(first));
@@ -164,7 +163,8 @@ void main() {
         'UPDATE card SET step = 3, streak = 3, due_on = ${dayNumber(now)}, '
         'introduced_on = 1, last_on = 1',
       );
-    await open(t);
+    final phone = FakePhoneVoice();
+    await pumpApp(t, store: store, voice: phone, now: () => now);
     await tapOn(t, find.widgetWithText(AppButton, 'Review'));
     await t.enterText(find.byType(CupertinoTextField), 'aba');
     await t.pumpAndSettle();
@@ -172,6 +172,7 @@ void main() {
       expect(find.text('aba'), findsOneWidget);
       await tapOn(t, find.widgetWithText(AppButton, 'Check'));
     });
+    await hearAnswer(t, phone);
     expect(db.select('SELECT typed, correct FROM answer').single.values, [
       'aba',
       1,

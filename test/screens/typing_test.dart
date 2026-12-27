@@ -63,7 +63,9 @@ void main() {
   Finder text(String text) => inSession(find.text(text));
   final check = find.widgetWithText(AppButton, 'Check');
 
-  Future<FakePhoneVoice> open(
+  late FakePhoneVoice phone;
+
+  Future<void> open(
     WidgetTester t, {
     double textScale = 1,
     double width = 393,
@@ -71,7 +73,7 @@ void main() {
     double keyboard = 0,
     Brightness brightness = Brightness.light,
   }) async {
-    final phone = FakePhoneVoice();
+    phone = FakePhoneVoice();
     await pumpApp(
       t,
       store: store,
@@ -83,12 +85,11 @@ void main() {
       brightness: brightness,
     );
     await tapOn(t, find.widgetWithText(AppButton, 'Review'));
-    if (keyboard == 0) return phone;
+    if (keyboard == 0) return;
     t.view
       ..viewInsets = FakeViewPadding(bottom: keyboard)
       ..padding = const FakeViewPadding(top: 40);
     await t.pumpAndSettle();
-    return phone;
   }
 
   Future<void> answer(WidgetTester t, String typed) async {
@@ -96,6 +97,7 @@ void main() {
     await t.pump();
     await t.tap(check);
     await t.pumpAndSettle();
+    await hearAnswer(t, phone);
   }
 
   /// What the user typed and whether it was right, mistakes first.
@@ -149,12 +151,10 @@ void main() {
   });
 
   testWidgets('a mistake comes back with options', (t) async {
-    final phone = await open(t);
+    await open(t);
     await answer(t, 'wrong');
-    await t.pump(const Duration(seconds: 1));
     expect(phone.sounds, ['drops/mistake']);
     expect(phone.words, ['lumeta']);
-    await phone.finished('spoken');
     expect(text('Incorrect'), findsOneWidget);
     expect(text('Correct spelling:'), findsOneWidget);
     expect(text('wrong'), findsOneWidget);
@@ -168,6 +168,7 @@ void main() {
     await tapOn(t, text('Next'));
     expect(field, findsNothing);
     await tapOn(t, text('lumeta'));
+    await hearAnswer(t, phone);
     expect(text('Correct!'), findsOneWidget);
   });
 
@@ -189,6 +190,7 @@ void main() {
     await t.enterText(field, 'lum');
     await t.pump();
     await tapOn(t, text('I don’t know'));
+    await hearAnswer(t, phone);
     expect(text('Here it is'), findsOneWidget);
     expect(typedText, findsNothing);
     expect(saved(), isEmpty);
@@ -197,9 +199,8 @@ void main() {
 
   testWidgets('another right word gives one more try', (t) async {
     final semantics = t.ensureSemantics();
-    final phone = await open(t);
+    await open(t);
     await answer(t, 'Sirope');
-    await t.pump(const Duration(seconds: 1));
     expect(phone.sounds, isEmpty);
     expect(phone.words, isEmpty);
     final note = find.byType(Note);
@@ -425,6 +426,7 @@ void main() {
     await t.enterText(field, 'lumeta');
     await t.testTextInput.receiveAction(TextInputAction.done);
     await t.pumpAndSettle();
+    await hearAnswer(t, phone);
     expect(text('Correct!'), findsOneWidget);
   });
 

@@ -107,8 +107,7 @@ void main() {
             await tapOn(t, find.widgetWithText(AppButton, l10n.check));
           }
           expectWhole(t, title);
-          await t.pump(const Duration(seconds: 1));
-          await voice.finished('spoken');
+          await hearAnswer(t, voice);
         });
       }
 
@@ -207,6 +206,7 @@ void main() {
               );
             }
             await t.pumpAndSettle();
+            await hearAnswer(t, voice);
 
             expect(
               text(switch (answer) {
