@@ -911,6 +911,17 @@ void main() {
           final rect = t.getRect(say);
           expect(rect.top, greaterThan(bar));
           expect(rect.bottom, lessThan(button));
+          // Under a column the panel shows the translations only if the row has gone.
+          final isGone = cueOpacity(t, 'What’s missing?') == 0;
+          expect(
+            find.ancestor(
+              of: text('гость').last,
+              matching: find.byWidgetPredicate(
+                (widget) => widget is Opacity && widget.opacity == 0,
+              ),
+            ),
+            words == grid || isGone ? findsNothing : findsOneWidget,
+          );
         });
       }
     }
@@ -964,7 +975,8 @@ void main() {
 
     testWidgets('a shorter or a longer word: the card is not lower', (t) async {
       for (final (term, body) in [
-        ('mu', 'Sato mu lumeta mu sirope mu vire mu.'),
+        // Two lines with the ink and one with the word.
+        ('mu', 'Sato mu, mu lumeta mu.'),
         (longWord, 'Sato $longWord, $longWord.'),
       ]) {
         await open(
@@ -975,8 +987,17 @@ void main() {
           ], body: body),
         );
         final height = t.getSize(card).height;
+        final lines = sentence(t).size.height;
         await answer(t, text('I don’t know'));
-        expect(t.getSize(card).height, greaterThanOrEqualTo(height));
+        final isShorter = term == 'mu';
+        expect(
+          sentence(t).size.height,
+          isShorter ? lessThan(lines) : greaterThan(lines),
+        );
+        expect(
+          t.getSize(card).height,
+          isShorter ? moreOrLessEquals(height) : greaterThan(height),
+        );
         await t.pumpWidget(const SizedBox());
       }
     });
