@@ -626,6 +626,7 @@
   "incorrect": "Incorrect",
   "hereItIs": "Here it is",
   "comesBack": "This word will come back in this session.",
+  "comesBackSoon": "We’ll ask again",
   "typeIn": "Type it in {language}",
   "@typeIn": {
     "placeholders": {

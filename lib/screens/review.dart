@@ -84,6 +84,18 @@ class _ReviewScreenState extends State<ReviewScreen>
   /// The options in one column that are marked by an answer.
   final _right = GlobalKey(), _wrong = GlobalKey();
 
+  /// The word of the question and the first line under the title of the panel, also for one column.
+  final _word = GlobalKey(), _line = GlobalKey();
+
+  /// Whether the panel under one column repeats what has left the screen.
+  bool _isFull = false;
+
+  /// How much more room there is over that panel than it needs.
+  double _spare = 0;
+
+  /// The way of the page to the answer, and how far the panel was when it began.
+  ({double from, double to, double start})? _slide;
+
   /// Reads the word of the answer.
   final _say = GlobalKey<SpeakButtonState>();
   final _input = FocusNode();
@@ -96,7 +108,7 @@ class _ReviewScreenState extends State<ReviewScreen>
     vsync: this,
     duration: Motion.scene,
     value: 1,
-  );
+  )..addListener(_slidePage);
   InkScene? _blueScene, _pinkScene;
   _LeavingPanel? _leaving;
 
@@ -190,10 +202,12 @@ class _ReviewScreenState extends State<ReviewScreen>
     final page = _backdrop.currentContext?.findRenderObject() as RenderBox?;
     if (panel == null || page == null) return null;
     final top = page.globalToLocal(panel.localToGlobal(Offset.zero)).dy;
+    final isColumn = _panel.currentWidget is _ColumnPanel;
     return (
-      top: top + _panelTop + _riseOf(_clock).dy,
+      top: top + (isColumn ? _ColumnPanel.top : _panelTop) + _riseOf(_clock).dy,
       height: page.size.height,
       wave: _waveOf(_clock),
+      waveHeight: isColumn ? _ColumnPanel.waveHeightOf(_spare) : Sizes.wave,
       color: _colors.face,
     );
   }
@@ -215,6 +229,9 @@ class _ReviewScreenState extends State<ReviewScreen>
     _isHeard = false;
     _isWaiting = false;
     _reason = null;
+    _isFull = false;
+    _spare = 0;
+    _slide = null;
     if (_card.direction == Direction.listen) _play();
   }
 
@@ -446,7 +463,6 @@ class _ReviewScreenState extends State<ReviewScreen>
     void scroll(Duration _) {
       final panel = _panel.currentContext;
       if (panel == null) return;
-      if (_right.currentContext != null) return _scrollColumn();
       final box = panel.findRenderObject()!;
       final top = RenderAbstractViewport.of(box).getOffsetToReveal(box, 0);
       final position = Scrollable.of(panel).position;
@@ -459,28 +475,23 @@ class _ReviewScreenState extends State<ReviewScreen>
     }
 
     final binding = WidgetsBinding.instance;
-    binding.addPostFrameCallback(
+    binding.addPostFrameCallback((time) {
+      if (_right.currentContext != null) return _settleColumn();
+      if (!_card.isTyped) return scroll(time);
       // The buttons of a typed card have another height, which the page knows one frame later.
-      _card.isTyped
-          ? (_) => binding
-              ..addPostFrameCallback(scroll)
-              ..scheduleFrame()
-          : (time) {
-              scroll(time);
-              // "Next" may be lower than "I don't know" in several lines.
-              if (_right.currentContext != null) {
-                binding.addPostFrameCallback(scroll);
-              }
-            },
-    );
+      binding
+        ..addPostFrameCallback(scroll)
+        ..scheduleFrame();
+    });
   }
 
-  /// With the options in one column the question matters more than the panel.
-  void _scrollColumn() {
-    final right = _right.currentContext!;
+  /// With the options in one column the page moves only as far as the end of the panel needs, and
+  /// the word of the question stays. If that is not enough, the panel repeats everything.
+  void _settleColumn({bool isLast = false}) {
+    final right = _right.currentContext;
+    if (right == null) return;
     final position = Scrollable.of(right).position;
     final padding = MediaQuery.paddingOf(right);
-    final scale = MediaQuery.textScalerOf(right).scale(1);
     double topOf(BuildContext context) {
       final box = context.findRenderObject()!;
       return RenderAbstractViewport.of(box).getOffsetToReveal(box, 0).offset -
@@ -493,18 +504,64 @@ class _ReviewScreenState extends State<ReviewScreen>
         context.size!.height +
         gap -
         (position.viewportDimension - padding.vertical);
-    final offset = [
-      // The empty space above the question.
-      Space.s12,
-      for (final key in [_right, _wrong])
-        if (key.currentContext case final row?) show(row, Space.s8),
-      // Without the way that the panel still has to rise.
-      if (scale > 1.3)
-        show(_title.currentContext!, Space.s4) - _riseOf(_clock).dy,
-    ].reduce(max);
-    // The tag of the right answer stays in sight.
-    final limit = topOf(right) + _Tag.topOf(right) - Space.s8;
-    position.jumpTo(max(0, min(offset, min(limit, position.maxScrollExtent))));
+    final word = topOf(_word.currentContext!);
+    var offset = position.maxScrollExtent;
+    if (offset > word - Space.s12) {
+      final wanted = [
+        0.0,
+        word - Space.s12,
+        for (final key in [_right, _wrong])
+          if (key.currentContext case final row?) show(row, Space.s8),
+        // Without the way that the panel still has to rise.
+        show(_line.currentContext ?? _title.currentContext!, Space.s32) -
+            _riseOf(_clock).dy,
+      ].reduce(max);
+      // The tag of the right answer stays in sight.
+      final limit = topOf(right) + _Tag.topOf(right) - Space.s8;
+      offset = [offset, wanted, max(0.0, limit)].reduce(min);
+    }
+    final panel = _panel.currentContext!.findRenderObject()!;
+    // The page aligns the panel to the end of the room under the options.
+    final spare = (panel.parentData! as BoxParentData).offset.dy;
+    final isFull = _isFull || offset > word;
+    final isChanged = isFull != _isFull;
+    if (isChanged || spare != _spare) {
+      setState(() {
+        _isFull = isFull;
+        _spare = spare;
+      });
+    }
+    if (!isChanged) {
+      _slide = (
+        from: position.pixels,
+        to: offset,
+        start: _progress(_clock, Motion.rise),
+      );
+      _slidePage();
+    }
+    if (isLast && !isChanged) return;
+    // Once more: "Next" may be lower than "I don't know" in several lines.
+    WidgetsBinding.instance
+      ..addPostFrameCallback((_) {
+        if (mounted) _settleColumn(isLast: true);
+      })
+      ..scheduleFrame();
+  }
+
+  /// The page goes to the answer together with the rising panel, until the user takes it.
+  void _slidePage() {
+    final slide = _slide;
+    if (slide == null) return;
+    final position = PrimaryScrollController.of(context).position;
+    final done = _progress(_clock, Motion.rise);
+    if (position.userScrollDirection != ScrollDirection.idle) {
+      _slide = null;
+      return;
+    }
+    if (done == 1) _slide = null;
+    final (:from, :to, :start) = slide;
+    final share = start == 1 ? 1 : (done - start) / (1 - start);
+    position.jumpTo(from + (to - from) * share);
   }
 
   /// Moves the focus of a screen reader.
@@ -535,6 +592,10 @@ class _ReviewScreenState extends State<ReviewScreen>
     // One option in a row takes the place of two.
     final isNarrow = width < 2 * Sizes.optionWidth * scale + Space.s12;
     final isTyping = _card.isTyped && result == null;
+    final isLong =
+        !_card.isTyped &&
+        _Options.isLongOf(context, _options, _card, isNarrow: isNarrow);
+    final isColumn = !_card.isTyped && (isNarrow || isLong);
     void dontKnow() => _answer(_Result.unknown);
     final media = MediaQuery.of(context);
     final page = AppPage(
@@ -557,7 +618,22 @@ class _ReviewScreenState extends State<ReviewScreen>
         key: _backdrop,
         painter: _LeavingPainter(_clock, _leaving),
       ),
-      bottom: result != null
+      bottom: result != null && result != _Result.postponed && isColumn
+          ? _ColumnPanel(
+              key: _panel,
+              clock: _clock,
+              scene: _blueScene,
+              titleKey: _title,
+              lineKey: _line,
+              sayKey: _say,
+              card: _card,
+              result: result,
+              isComingBack: _again != null,
+              isFull: _isFull,
+              spare: _spare,
+              colors: colors,
+            )
+          : result != null
           ? _AnswerPanel(
               key: _panel,
               clock: _clock,
@@ -584,27 +660,19 @@ class _ReviewScreenState extends State<ReviewScreen>
           children: [
             _Question(
               textKey: _question,
+              wordKey: _word,
               coming: coming,
               scene: _pinkScene,
               card: _card,
               result: result,
               postponedBecause: _postponedBecause,
               isNarrow: isNarrow,
-              isSteady:
-                  _card.direction == Direction.listen &&
-                  !_card.isTyped &&
-                  (isNarrow ||
-                      _Options.isLongOf(
-                        context,
-                        _options,
-                        _card,
-                        isNarrow: isNarrow,
-                      )),
+              isColumn: isColumn,
               isWaiting: _isWaiting,
               reason: _reason,
               onPlay: _play,
             ),
-            const SizedBox(height: Space.s24),
+            SizedBox(height: isColumn ? Space.s16 : Space.s24),
             if (isTyping) ...[
               if (_another case final word?) ...[
                 Note.good(l10n.alsoCorrect(word)),
@@ -638,6 +706,7 @@ class _ReviewScreenState extends State<ReviewScreen>
                   result: result,
                   picked: _picked,
                   isNarrow: isNarrow,
+                  isLong: isLong,
                   clock: _clock,
                   rightKey: _right,
                   wrongKey: _wrong,
@@ -781,19 +850,20 @@ class _Peek extends StatelessWidget {
 class _Question extends StatelessWidget {
   const _Question({
     required this.textKey,
+    required this.wordKey,
     required this.coming,
     required this.scene,
     required this.card,
     required this.result,
     required this.postponedBecause,
     required this.isNarrow,
-    required this.isSteady,
+    required this.isColumn,
     required this.isWaiting,
     required this.reason,
     required this.onPlay,
   });
 
-  final GlobalKey textKey;
+  final GlobalKey textKey, wordKey;
   final Animation<double> coming;
   final InkScene? scene;
   final StudyCard card;
@@ -801,8 +871,9 @@ class _Question extends StatelessWidget {
   final SpeechResult? postponedBecause;
   final bool isNarrow;
 
-  /// Whether the bubble has the same height before and after the answer.
-  final bool isSteady;
+  /// Whether the options stand in one column: the bubble has the same height before and after the
+  /// answer.
+  final bool isColumn;
 
   /// See [_PlayButton].
   final bool isWaiting;
@@ -823,8 +894,11 @@ class _Question extends StatelessWidget {
     final AppScopeData(:store, :languages, :hasVoice) = AppScope.of(context);
     final item = card.item;
     final sub = AppText.sub.copyWith(color: c.ink2);
+    final isSteady = isColumn && card.direction == Direction.listen;
     final hasSpeakButton =
-        card.direction == Direction.recognize && (hasVoice ?? false);
+        (card.direction == Direction.recognize || isSteady) &&
+        (hasVoice ?? false);
+    TextStyle wordStyle(String text) => AppText.word(text, isLow: isColumn);
     // The word itself is in the answer below, except when it has no translation at all.
     final meanings = [
       if (card.direction == Direction.recall || card.isTyped)
@@ -845,8 +919,8 @@ class _Question extends StatelessWidget {
         isNarrow ||
         [
           for (final (i, (:text, language: _)) in meanings.indexed)
-            (text, i == 0 ? AppText.word(text) : sub),
-          if (meanings.isEmpty) (item.term, AppText.word(item.term)),
+            (text, i == 0 ? wordStyle(text) : sub),
+          if (meanings.isEmpty) (item.term, wordStyle(item.term)),
         ].any((text) => measureText(context, text.$1, text.$2).word > room);
     final blot = Blot(
       Ink.pink,
@@ -859,10 +933,15 @@ class _Question extends StatelessWidget {
     bool isSecret(_Result? result) =>
         card.direction == Direction.listen &&
         (result == null || result == _Result.postponed);
+    Widget cue(String label) {
+      final cue = Text(label, style: sub);
+      return isColumn ? _Cue(cue) : cue;
+    }
+
     Widget text(_Result? result) => Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(switch (card.direction) {
+        cue(switch (card.direction) {
           Direction.recognize => l10n.whatDoesItMean,
           Direction.recall when card.isTyped => l10n.typeIn(
             languages[store.learningLanguage!].label,
@@ -870,19 +949,21 @@ class _Question extends StatelessWidget {
           Direction.recall => l10n.howDoYouSay,
           Direction.listen when card.isTyped => l10n.typeWhatYouHear,
           Direction.listen => l10n.whatDoesWordMean,
-        }, style: sub),
+        }),
         if (!isSecret(result)) ...[
           for (final (i, (:text, :language)) in meanings.indexed)
             LanguageText(
               text,
               language,
-              style: i == 0 ? AppText.word(text) : sub,
+              key: i == 0 ? wordKey : null,
+              style: i == 0 ? wordStyle(text) : sub,
             ),
           if (meanings.isEmpty)
             LanguageText(
               item.term,
               languages[store.learningLanguage!],
-              style: AppText.word(item.term),
+              key: wordKey,
+              style: wordStyle(item.term),
             ),
         ] else if (result == _Result.postponed)
           Row(
@@ -910,7 +991,7 @@ class _Question extends StatelessWidget {
             Expanded(
               child: Semantics(key: key, container: true, child: text(result)),
             ),
-            if (hasSpeakButton)
+            if (hasSpeakButton && !isSecret(result))
               SpeakButton(
                 item.term,
                 // The answer ends the waiting that is seen, but the voice still comes.
@@ -921,7 +1002,12 @@ class _Question extends StatelessWidget {
           ],
         ),
         if (result == null && card.direction == Direction.listen)
-          _PlayButton(isWaiting: isWaiting, reason: reason, onTap: onPlay),
+          _PlayButton(
+            height: isColumn ? Sizes.playButtonLow : Sizes.playButton,
+            isWaiting: isWaiting,
+            reason: reason,
+            onTap: onPlay,
+          ),
       ],
     );
     final bubble = Container(
@@ -932,16 +1018,23 @@ class _Question extends StatelessWidget {
         borderRadius: isBelow ? Radii.bubbleBelow : Radii.bubble,
       ),
       child: isSteady
-          // Both take their place at once: the options below do not move after the answer.
+          // All take their place at once: the options below do not move after the answer.
           ? IndexedStack(
-              index: result == null ? 0 : 1,
+              index: switch (result) {
+                null => 0,
+                _Result.postponed => 2,
+                _ => 1,
+              },
               alignment: AlignmentDirectional.centerStart,
               children: [
                 content(null, key: result == null ? textKey : null),
                 content(
-                  result ?? _Result.correct,
-                  key: result == null ? null : textKey,
+                  _Result.correct,
+                  key: result == null || result == _Result.postponed
+                      ? null
+                      : textKey,
                 ),
+                if (result == _Result.postponed) content(result, key: textKey),
               ],
             )
           : content(result, key: textKey),
@@ -976,14 +1069,59 @@ class _Question extends StatelessWidget {
   }
 }
 
+/// What the question asks. It is not cut by the top bar: it fades when the page takes it there.
+class _Cue extends StatefulWidget {
+  const _Cue(this.child);
+
+  final Widget child;
+
+  @override
+  State<_Cue> createState() => _CueState();
+}
+
+class _CueState extends State<_Cue> {
+  ScrollPosition? _position;
+  bool _isGone = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _position?.removeListener(_onScroll);
+    _position = Scrollable.of(context).position..addListener(_onScroll);
+  }
+
+  @override
+  void dispose() {
+    _position?.removeListener(_onScroll);
+    super.dispose();
+  }
+
+  void _onScroll() {
+    final box = context.findRenderObject()!;
+    final top = RenderAbstractViewport.of(box).getOffsetToReveal(box, 0).offset;
+    final isGone = _position!.pixels > top - MediaQuery.paddingOf(context).top;
+    if (isGone != _isGone) setState(() => _isGone = isGone);
+  }
+
+  @override
+  Widget build(BuildContext context) => AnimatedOpacity(
+    opacity: _isGone ? 0 : 1,
+    duration: AppScope.of(context).reduceMotion ? Duration.zero : Motion.cue,
+    alwaysIncludeSemantics: true,
+    child: widget.child,
+  );
+}
+
 /// Its label does not tell the word.
 class _PlayButton extends StatelessWidget {
   const _PlayButton({
+    required this.height,
     required this.isWaiting,
     required this.reason,
     required this.onTap,
   });
 
+  final double height;
   final bool isWaiting;
 
   /// A [VoiceReason] to show.
@@ -1003,7 +1141,7 @@ class _PlayButton extends StatelessWidget {
           onTap: onTap,
           child: ExcludeSemantics(
             child: Container(
-              constraints: const BoxConstraints(minHeight: Sizes.playButton),
+              constraints: BoxConstraints(minHeight: height),
               padding: const EdgeInsets.all(Space.s8),
               alignment: Alignment.center,
               decoration: BoxDecoration(
@@ -1100,6 +1238,7 @@ class _Options extends StatelessWidget {
     required this.result,
     required this.picked,
     required this.isNarrow,
+    required this.isLong,
     required this.clock,
     required this.rightKey,
     required this.wrongKey,
@@ -1111,6 +1250,9 @@ class _Options extends StatelessWidget {
   final _Result? result;
   final Item? picked;
   final bool isNarrow;
+
+  /// See [isLongOf].
+  final bool isLong;
   final Animation<double> clock;
 
   /// Only for one column.
@@ -1150,7 +1292,6 @@ class _Options extends StatelessWidget {
         languages[card.direction == Direction.recall
             ? store.learningLanguage!
             : card.language];
-    final isLong = isLongOf(context, items, card, isNarrow: isNarrow);
     final isColumn = isLong || isNarrow;
     _OptionLook lookOf(Item item) => switch (result) {
       null => _OptionLook.open,
@@ -1266,7 +1407,7 @@ class _Option extends StatelessWidget {
           : _padding.copyWith(
               top: max(_padding.top, _Tag.heightOf(context) / 2 + Space.s4),
               // The pale border below is thinner by as much.
-              bottom: _padding.bottom + (look == _OptionLook.dim ? 4 : 0),
+              bottom: Sizes.optionUnder + (look == _OptionLook.dim ? 4 : 0),
             ),
       decoration: answerDecoration(
         color: back,
@@ -1497,139 +1638,408 @@ class _AnswerPanel extends StatelessWidget {
       _Result.postponed when postponedCount == 1 => l10n.postponed,
       _Result.postponed => l10n.postponedMany(postponedCount),
     };
-    return CustomPaint(
-      painter: _PanelPainter(clock, colors.face),
-      child: Stack(
-        clipBehavior: Clip.none,
+    return _Panel(
+      clock: clock,
+      scene: scene,
+      result: result,
+      colors: colors,
+      top: _panelTop,
+      waveHeight: Sizes.wave,
+      blot: Rect.fromLTWH(
+        isNarrow ? Space.s12 : Space.s32,
+        _panelTop - blotWidth * .59,
+        blotWidth,
+        blotWidth,
+      ),
+      padding: Space.s16,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        spacing: Space.s4,
         children: [
-          Positioned(
-            top: _panelTop - blotWidth * .59,
-            right: isNarrow ? Space.s12 : Space.s32,
-            child: Blot(
-              Ink.blot,
-              pose: switch (result) {
-                _Result.correct => InkPose.good,
-                _Result.wrong => InkPose.bad,
-                _ => InkPose.calm,
-              },
-              width: blotWidth,
-              scene: scene,
-              tiltShare: Tilt.ask,
-            ),
-          ),
-          // The blot does not rise with the text: it flies right to its place.
-          AnimatedBuilder(
-            animation: clock,
-            builder: (_, child) =>
-                Transform.translate(offset: _riseOf(clock), child: child),
-            child: Container(
-              width: double.infinity,
-              padding: EdgeInsets.fromLTRB(
-                Space.s16,
-                _panelTop + Space.s16,
-                Space.s16,
-                MediaQuery.paddingOf(context).bottom + Space.s8,
-              ),
-              child: DefaultTextStyle.merge(
-                style: AppText.body.copyWith(color: colors.text),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  spacing: Space.s4,
-                  children: [
-                    Padding(
-                      padding: EdgeInsets.only(right: blotWidth + Space.s12),
-                      child: BlotObstacle(
-                        child: Semantics(
-                          key: titleKey,
-                          container: true,
-                          header: true,
-                          child: DisplayTextScale(
-                            child: FittingText(
-                              title,
-                              style: AppText.largeTitle,
-                              width:
-                                  MediaQuery.widthOf(context) -
-                                  2 * Space.s16 -
-                                  blotWidth -
-                                  Space.s12,
-                            ),
-                          ),
-                        ),
-                      ),
-                    ),
-                    BlotObstacle(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        spacing: Space.s4,
-                        children: [
-                          if (result == _Result.postponed) ...[
-                            Text(l10n.postponedText(postponedCount)),
-                            Text(l10n.notMistake, style: AppText.sub),
-                          ] else ...[
-                            if (typo case final typo?)
-                              Text(
-                                typoReason(
-                                  l10n,
-                                  typo,
-                                  right: item.term,
-                                  typed: typed!,
-                                ),
-                              )
-                            else if (card.isTyped && result == _Result.wrong)
-                              Text(l10n.correctSpelling)
-                            else if (again != null && !card.isTyped)
-                              Text(l10n.comesBack),
-                            if (card.direction != Direction.recognize)
-                              Row(
-                                children: [
-                                  Flexible(
-                                    child: HighlightedText(
-                                      item.term,
-                                      language,
-                                      spot: switch (typo) {
-                                        final typo? when !typo.highlightTyped =>
-                                          typo.inRight,
-                                        _ => null,
-                                      },
-                                      colors: colors,
-                                      style: AppText.word(item.term),
-                                    ),
-                                  ),
-                                  if (hasVoice ?? false)
-                                    SpeakButton(
-                                      item.term,
-                                      key: sayKey,
-                                      itemId: item.id,
-                                      color: colors.text,
-                                    ),
-                                ],
-                              ),
-                            Translations(item, color: colors.text),
-                            if (item.note.isNotEmpty)
-                              Text(
-                                l10n.noteText(item.note),
-                                style: AppText.sub,
-                              ),
-                            if (again case final again? when card.isTyped)
-                              Text(
-                                again.isTyped
-                                    ? l10n.comesBack
-                                    : l10n.comesBackWithOptions,
-                                style: AppText.sub,
-                              ),
-                          ],
-                        ],
-                      ),
-                    ),
-                  ],
+          Padding(
+            padding: EdgeInsets.only(right: blotWidth + Space.s12),
+            child: BlotObstacle(
+              child: Semantics(
+                key: titleKey,
+                container: true,
+                header: true,
+                child: DisplayTextScale(
+                  child: FittingText(
+                    title,
+                    style: AppText.largeTitle,
+                    width:
+                        MediaQuery.widthOf(context) -
+                        2 * Space.s16 -
+                        blotWidth -
+                        Space.s12,
+                  ),
                 ),
               ),
+            ),
+          ),
+          BlotObstacle(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              spacing: Space.s4,
+              children: [
+                if (result == _Result.postponed) ...[
+                  Text(l10n.postponedText(postponedCount)),
+                  Text(l10n.notMistake, style: AppText.sub),
+                ] else ...[
+                  if (typo case final typo?)
+                    Text(
+                      typoReason(l10n, typo, right: item.term, typed: typed!),
+                    )
+                  else if (card.isTyped && result == _Result.wrong)
+                    Text(l10n.correctSpelling)
+                  else if (again != null && !card.isTyped)
+                    Text(l10n.comesBack),
+                  if (card.direction != Direction.recognize)
+                    Row(
+                      children: [
+                        Flexible(
+                          child: HighlightedText(
+                            item.term,
+                            language,
+                            spot: switch (typo) {
+                              final typo? when !typo.highlightTyped =>
+                                typo.inRight,
+                              _ => null,
+                            },
+                            colors: colors,
+                            style: AppText.word(item.term),
+                          ),
+                        ),
+                        if (hasVoice ?? false)
+                          SpeakButton(
+                            item.term,
+                            key: sayKey,
+                            itemId: item.id,
+                            color: colors.text,
+                          ),
+                      ],
+                    ),
+                  Translations(item, color: colors.text),
+                  if (item.note.isNotEmpty)
+                    Text(l10n.noteText(item.note), style: AppText.sub),
+                  if (again case final again? when card.isTyped)
+                    Text(
+                      again.isTyped
+                          ? l10n.comesBack
+                          : l10n.comesBackWithOptions,
+                      style: AppText.sub,
+                    ),
+                ],
+              ],
             ),
           ),
         ],
       ),
     );
   }
+}
+
+/// The same after an answer with the options in one column: only what is not seen above it. The
+/// question keeps the word or its translations, the green row has the rest. A screen reader reads
+/// everything.
+class _ColumnPanel extends StatelessWidget {
+  const _ColumnPanel({
+    super.key,
+    required this.clock,
+    required this.scene,
+    required this.titleKey,
+    required this.lineKey,
+    required this.sayKey,
+    required this.card,
+    required this.result,
+    required this.isComingBack,
+    required this.isFull,
+    required this.spare,
+    required this.colors,
+  });
+
+  final Animation<double> clock;
+  final InkScene? scene;
+  final GlobalKey titleKey, lineKey;
+  final GlobalKey<SpeakButtonState> sayKey;
+  final StudyCard card;
+  final _Result result;
+
+  /// In this session.
+  final bool isComingBack;
+
+  /// The question is out of sight, so everything is here.
+  final bool isFull;
+
+  /// How much more room there is above than [top]. The blot and the wave take it.
+  final double spare;
+  final ({Color face, Color text}) colors;
+
+  /// Room above the panel at least.
+  static const top = Space.s20;
+
+  static double waveHeightOf(double spare) =>
+      min(Sizes.wave, Sizes.waveLow + spare);
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final AppScopeData(:store, :languages, :hasVoice) = AppScope.of(context);
+    final item = card.item;
+    final isRecall = card.direction == Direction.recall;
+    final blotWidth = min(Sizes.columnBlot, Sizes.columnBlotLow + spare);
+    const blotRoom = Sizes.columnBlot + Space.s4;
+    final word = inOrder(
+      2,
+      LanguageText(
+        item.term,
+        languages[store.learningLanguage!],
+        style: AppText.word(item.term),
+      ),
+    );
+    final say = (hasVoice ?? false) && (isRecall || isFull)
+        ? inOrder(
+            3,
+            // The same button in both places: a voice on its way goes on.
+            SpeakButton(
+              item.term,
+              key: sayKey,
+              itemId: item.id,
+              color: colors.text,
+            ),
+          )
+        : null;
+    final translations = inOrder(4, Translations(item, color: colors.text));
+    final isSayInTitle = say != null && !isFull;
+    final title = inOrder(
+      0,
+      Semantics(
+        key: titleKey,
+        container: true,
+        header: true,
+        child: DisplayTextScale(
+          child: FittingText(
+            switch (result) {
+              _Result.correct => l10n.correct,
+              _Result.wrong => l10n.incorrect,
+              _ => l10n.hereItIs,
+            },
+            style: AppText.largeTitle,
+            width:
+                MediaQuery.widthOf(context) -
+                2 * Space.s16 -
+                blotRoom -
+                (isSayInTitle ? Sizes.touch + Space.s8 : 0),
+          ),
+        ),
+      ),
+    );
+    final comesBack = isComingBack
+        ? inOrder(
+            1,
+            Text(
+              l10n.comesBackSoon,
+              semanticsLabel: l10n.comesBack,
+              style: AppText.sub,
+            ),
+          )
+        : null;
+    final header = ConstrainedBox(
+      constraints: const BoxConstraints(minHeight: Sizes.touch),
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          if (isSayInTitle)
+            Row(
+              spacing: Space.s8,
+              children: [
+                Flexible(child: title),
+                say,
+              ],
+            )
+          else
+            Wrap(
+              spacing: Space.s8,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [title, if (!isRecall) ?comesBack],
+            ),
+          if (isRecall) ?comesBack,
+        ],
+      ),
+    );
+    return _Panel(
+      clock: clock,
+      scene: scene,
+      result: result,
+      colors: colors,
+      top: top,
+      waveHeight: waveHeightOf(spare),
+      blot: Rect.fromLTWH(
+        Space.s16,
+        top + Sizes.columnBlotDip - blotWidth,
+        blotWidth,
+        blotWidth,
+      ),
+      padding: Space.s8,
+      child: Semantics(
+        container: true,
+        explicitChildNodes: true,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          spacing: Space.s4,
+          children: [
+            Padding(
+              padding: const EdgeInsets.only(right: blotRoom),
+              child: BlotObstacle(
+                child: isFull
+                    ? header
+                    : Stack(
+                        children: [
+                          Positioned.fill(
+                            child: Column(
+                              children: [
+                                Expanded(child: _OnlyRead(word)),
+                                Expanded(child: _OnlyRead(translations)),
+                              ],
+                            ),
+                          ),
+                          SizedBox(width: double.infinity, child: header),
+                        ],
+                      ),
+              ),
+            ),
+            if (isFull) ...[
+              BlotObstacle(
+                key: lineKey,
+                child: Row(
+                  children: [
+                    Flexible(child: word),
+                    ?say,
+                  ],
+                ),
+              ),
+              BlotObstacle(child: translations),
+            ] else if (!isRecall)
+              BlotObstacle(
+                child: ExcludeSemantics(
+                  child: Translations(
+                    item,
+                    color: colors.text,
+                    except: card.language,
+                    firstKey: lineKey,
+                  ),
+                ),
+              ),
+            if (item.note.isNotEmpty)
+              BlotObstacle(
+                child: inOrder(
+                  5,
+                  Text(l10n.noteText(item.note), style: AppText.sub),
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Is not seen, and a screen reader finds it in the place given to it, whatever size it has.
+class _OnlyRead extends StatelessWidget {
+  const _OnlyRead(this.child);
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => Opacity(
+    opacity: 0,
+    alwaysIncludeSemantics: true,
+    child: SizedBox.expand(
+      child: FittedBox(
+        alignment: AlignmentDirectional.topStart,
+        child: SizedBox(
+          width: MediaQuery.widthOf(context) - 2 * Space.s16,
+          child: child,
+        ),
+      ),
+    ),
+  );
+}
+
+/// Rises with its text, and the blot flies to it.
+class _Panel extends StatelessWidget {
+  const _Panel({
+    required this.clock,
+    required this.scene,
+    required this.result,
+    required this.colors,
+    required this.top,
+    required this.waveHeight,
+    required this.blot,
+    required this.padding,
+    required this.child,
+  });
+
+  final Animation<double> clock;
+  final InkScene? scene;
+  final _Result result;
+  final ({Color face, Color text}) colors;
+
+  /// Room above the panel.
+  final double top;
+  final double waveHeight;
+
+  /// From the upper right corner.
+  final Rect blot;
+
+  /// From the edge of the panel to the [child].
+  final double padding;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => CustomPaint(
+    painter: _PanelPainter(clock, colors.face, top, waveHeight),
+    child: Stack(
+      clipBehavior: Clip.none,
+      children: [
+        Positioned(
+          top: blot.top,
+          right: blot.left,
+          child: Blot(
+            Ink.blot,
+            pose: switch (result) {
+              _Result.correct => InkPose.good,
+              _Result.wrong => InkPose.bad,
+              _ => InkPose.calm,
+            },
+            width: blot.width,
+            scene: scene,
+            tiltShare: Tilt.ask,
+          ),
+        ),
+        // The blot does not rise with the text: it flies right to its place.
+        AnimatedBuilder(
+          animation: clock,
+          builder: (_, child) =>
+              Transform.translate(offset: _riseOf(clock), child: child),
+          child: Container(
+            width: double.infinity,
+            padding: EdgeInsets.fromLTRB(
+              Space.s16,
+              top + padding,
+              Space.s16,
+              MediaQuery.paddingOf(context).bottom + Space.s8,
+            ),
+            child: DefaultTextStyle.merge(
+              style: AppText.body.copyWith(color: colors.text),
+              child: child,
+            ),
+          ),
+        ),
+      ],
+    ),
+  );
 }
 
 /// Room above the panel: the blot stands out of it and stays clear of the options.
@@ -1641,41 +2051,42 @@ void _paintPanel(
   Size size, {
   required double top,
   required double wave,
+  required double waveHeight,
   required Color color,
 }) {
   final x = size.width / 393;
   // One pixel over the panel, so that no gap shows between them.
-  final y = top + 1 - Sizes.wave;
+  final y = top + 1 - waveHeight, k = waveHeight / Sizes.wave;
   var left = -wave * size.width;
   final path = Path()
     ..moveTo(left, size.height)
-    ..lineTo(left, y + 8);
+    ..lineTo(left, y + 8 * k);
   while (left < size.width) {
     path
-      ..cubicTo(left + 30 * x, y, left + 60 * x, y, left + 95 * x, y + 12)
+      ..cubicTo(left + 30 * x, y, left + 60 * x, y, left + 95 * x, y + 12 * k)
       ..cubicTo(
         left + 130 * x,
-        y + 24,
+        y + 24 * k,
         left + 165 * x,
-        y + 26,
+        y + 26 * k,
         left + 205 * x,
-        y + 12,
+        y + 12 * k,
       )
       ..cubicTo(
         left + 245 * x,
-        y - 2,
+        y - 2 * k,
         left + 290 * x,
-        y + 2,
+        y + 2 * k,
         left + 320 * x,
-        y + 12,
+        y + 12 * k,
       )
       ..cubicTo(
         left + 350 * x,
-        y + 22,
+        y + 22 * k,
         left + 370 * x,
-        y + 20,
+        y + 20 * k,
         left += size.width,
-        y + 8,
+        y + 8 * k,
       );
   }
   path
@@ -1685,27 +2096,39 @@ void _paintPanel(
 }
 
 class _PanelPainter extends CustomPainter {
-  _PanelPainter(this.clock, this.color) : super(repaint: clock);
+  _PanelPainter(this.clock, this.color, this.top, this.waveHeight)
+    : super(repaint: clock);
 
   final Animation<double> clock;
   final Color color;
+  final double top, waveHeight;
 
   @override
   void paint(Canvas canvas, Size size) => _paintPanel(
     canvas,
     size,
-    top: _panelTop + _riseOf(clock).dy,
+    top: top + _riseOf(clock).dy,
     wave: _waveOf(clock),
+    waveHeight: waveHeight,
     color: color,
   );
 
   @override
   bool shouldRepaint(_PanelPainter old) =>
-      clock != old.clock || color != old.color;
+      clock != old.clock ||
+      color != old.color ||
+      top != old.top ||
+      waveHeight != old.waveHeight;
 }
 
 /// The answer panel at the moment it was closed, on a page of [height].
-typedef _LeavingPanel = ({double top, double height, double wave, Color color});
+typedef _LeavingPanel = ({
+  double top,
+  double height,
+  double wave,
+  double waveHeight,
+  Color color,
+});
 
 /// The old answer panel runs down behind the new question.
 class _LeavingPainter extends CustomPainter {
@@ -1717,7 +2140,14 @@ class _LeavingPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final done = _progress(clock, Motion.leave, Motion.leaveEase);
-    if (panel case (:final top, :final height, :final wave, :final color)
+    if (panel
+        case (
+          :final top,
+          :final height,
+          :final wave,
+          :final waveHeight,
+          :final color,
+        )
         when done < 1) {
       _paintPanel(
         canvas,
@@ -1725,6 +2155,7 @@ class _LeavingPainter extends CustomPainter {
         Size(size.width, height + Sizes.wave),
         top: top + (height + Sizes.wave - top) * done,
         wave: wave,
+        waveHeight: waveHeight,
         color: color,
       );
     }

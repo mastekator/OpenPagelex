@@ -1,4 +1,5 @@
 import 'package:flutter/cupertino.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:openpagelex/data/models.dart';
 import 'package:openpagelex/data/store.dart';
@@ -259,9 +260,11 @@ void main() {
       );
       List<double> layout() => [
         position().maxScrollExtent,
-        position().pixels,
         t.getSize(answer).width,
-        t.getTopLeft(answer).dy,
+        // On the page, which moves together with the panel.
+        RenderAbstractViewport.of(t.renderObject(answer))
+            .getOffsetToReveal(t.renderObject(answer), 0)
+            .offset,
       ];
       await t.tap(dontKnow);
       await t.pump();
@@ -269,7 +272,9 @@ void main() {
       await t.pump(frame);
       final first = layout();
       await play(t, 2000);
-      expect(layout(), first);
+      for (final (i, value) in layout().indexed) {
+        expect(value, closeTo(first[i], .01));
+      }
       expect(t.takeException(), isNull);
       await t.tap(next);
       await play(t, 1500);
