@@ -29,19 +29,33 @@ class SpeakButton extends StatefulWidget {
   final BuildContext? reasonUnder;
 
   @override
-  State<SpeakButton> createState() => _SpeakButtonState();
+  State<SpeakButton> createState() => SpeakButtonState();
 }
 
-class _SpeakButtonState extends State<SpeakButton> {
+class SpeakButtonState extends State<SpeakButton> {
   /// Whether the cloud voice keeps the user waiting.
   bool _isWaiting = false;
 
   /// Why the word was not heard the last time.
   Widget? _reason;
 
-  Future<void> _speak() async {
+  /// Whether the user asked for the word that is being read. Only then a failure is shown.
+  bool _isAsked = false;
+
+  void _onTap() {
+    // The word would start once more after the sound of the answer.
+    AppScope.of(context).sounds.cancel();
+    speak(isAsked: true);
+  }
+
+  /// The same as a tap, but if it is not [isAsked] for by the user, a failure is only silence.
+  Future<void> speak({required bool isAsked}) async {
     // Otherwise the voice would get its 4 seconds again.
-    if (_isWaiting) return;
+    if (_isWaiting) {
+      _isAsked |= isAsked;
+      return;
+    }
+    _isAsked = isAsked;
     final result = await AppScope.of(context).speech.speak(
       widget.text,
       itemId: widget.itemId,
@@ -55,6 +69,7 @@ class _SpeakButtonState extends State<SpeakButton> {
       _isWaiting = false;
       _reason = switch (result) {
         SpeechResult.spoken || SpeechResult.interrupted => null,
+        _ when !_isAsked => null,
         _ => VoiceReason(
           result,
           key: UniqueKey(),
@@ -79,7 +94,7 @@ class _SpeakButtonState extends State<SpeakButton> {
               : l10n.speakWord(widget.text),
           color: widget.color,
           isWaiting: _isWaiting,
-          onTap: _speak,
+          onTap: _onTap,
         ),
         if (_reason case final reason?) Positioned.fill(child: reason),
       ],

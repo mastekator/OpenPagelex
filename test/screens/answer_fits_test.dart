@@ -98,7 +98,7 @@ void main() {
         testWidgets('$width, x$scale, $locale: “$title” is not split', (
           t,
         ) async {
-          await open(t, l10n.spelling);
+          final voice = await open(t, l10n.spelling);
           if (typed == null) {
             await tapOn(t, text(l10n.dontKnow));
           } else {
@@ -107,6 +107,7 @@ void main() {
             await tapOn(t, find.widgetWithText(AppButton, l10n.check));
           }
           expectWhole(t, title);
+          await hearAnswer(t, voice);
         });
       }
 
@@ -205,6 +206,7 @@ void main() {
               );
             }
             await t.pumpAndSettle();
+            await hearAnswer(t, voice);
 
             expect(
               text(switch (answer) {

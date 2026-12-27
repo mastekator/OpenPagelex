@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:typed_data';
 
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
@@ -77,6 +78,119 @@ void main() {
         expect(data.lengthInBytes, greaterThan(1000), reason: '$set $file');
       }
     }
+  });
+
+  testWidgets('the lengths are those of the files', (t) async {
+    for (final set in SoundSet.values) {
+      expect(Sounds.lengths[set]!.keys, Sounds.files);
+      for (final file in Sounds.files) {
+        final data = await rootBundle.load(Sounds.asset(set, file));
+        final perSecond = data.getUint32(28, Endian.little);
+        final size = data.getUint32(40, Endian.little);
+        expect(
+          Sounds.lengths[set]![file],
+          (size * 1000 / perSecond).ceil(),
+          reason: '$set $file',
+        );
+      }
+    }
+  });
+
+  group('what comes then', () {
+    /// How long after the next frame it comes. Null if it does not.
+    Future<int?> wait(WidgetTester t, bool Function() isDone) async {
+      await t.pump();
+      for (var ms = 0; ms <= 3000; ms++) {
+        if (isDone()) return ms;
+        await t.pump(const Duration(milliseconds: 1));
+      }
+      return null;
+    }
+
+    testWidgets('waits for the end of the sound that is played', (t) async {
+      FakePhoneVoice();
+      store.setSetting(Setting.soundSet, 'notes');
+      final sounds = testSounds(store);
+      for (final (moment, end) in [
+        (Moment.correct, 20 + 649),
+        (Moment.correct, 20 + 622),
+        (Moment.mistake, 20 + 687),
+        // Two files, the second one is the last.
+        (Moment.day, 800 + 1569),
+      ]) {
+        var count = 0;
+        sounds.play(moment, reduceMotion: false, then: () => count++);
+        expect(await wait(t, () => count > 0), end + 100);
+        await t.pump(const Duration(seconds: 3));
+        expect(count, 1);
+      }
+    });
+
+    testWidgets('comes in the next frame without sounds', (t) async {
+      final phone = FakePhoneVoice();
+      store.setSetting(Setting.sounds, '0');
+      final sounds = testSounds(store);
+      var count = 0;
+      void play() =>
+          sounds.play(Moment.skip, reduceMotion: false, then: () => count++);
+      play();
+      expect(count, 0);
+      expect(await wait(t, () => count == 1), 0);
+      play();
+      sounds.cancel();
+      expect(await wait(t, () => count == 2), isNull);
+      expect(phone.sounds, isEmpty);
+    });
+
+    testWidgets('is cancelled before the sound and during it', (t) async {
+      final phone = FakePhoneVoice();
+      final sounds = testSounds(store);
+      for (final ms in [0, 100]) {
+        var count = 0;
+        sounds.play(Moment.skip, reduceMotion: false, then: () => count++);
+        await t.pump();
+        await t.pump(Duration(milliseconds: ms));
+        sounds.cancel();
+        expect(await wait(t, () => count > 0), isNull);
+      }
+      expect(phone.sounds, ['drops/skip']);
+    });
+
+    testWidgets('is cancelled while the files are loading', (t) async {
+      final phone = FakePhoneVoice();
+      final sounds = testSounds(store);
+      final loading = Completer<void>();
+      phone.loading = loading.future;
+      store.setSetting(Setting.soundSet, 'notes');
+      var count = 0;
+      sounds.play(Moment.skip, reduceMotion: false, then: () => count++);
+      await t.pump();
+      await t.pump(const Duration(milliseconds: 100));
+      sounds.cancel();
+      loading.complete();
+      expect(await wait(t, () => count > 0), isNull);
+      expect(phone.sounds, isEmpty);
+    });
+
+    testWidgets('is cancelled while the phone starts the sound', (t) async {
+      final started = Completer<void>();
+      final messenger = t.binding.defaultBinaryMessenger
+        ..setMockMethodCallHandler(FakePhoneVoice.channel, (call) async {
+          if (call.method == 'playSound') await started.future;
+          return null;
+        });
+      addTearDown(
+        () => messenger.setMockMethodCallHandler(FakePhoneVoice.channel, null),
+      );
+      final sounds = testSounds(store);
+      var count = 0;
+      sounds.play(Moment.skip, reduceMotion: false, then: () => count++);
+      await t.pump();
+      await t.pump(const Duration(milliseconds: 100));
+      sounds.cancel();
+      started.complete();
+      expect(await wait(t, () => count > 0), isNull);
+    });
   });
 
   testWidgets('a new sound cancels what has not started', (t) async {

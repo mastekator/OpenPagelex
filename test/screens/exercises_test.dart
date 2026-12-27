@@ -342,6 +342,7 @@ void main() {
             }
             await t.pumpAndSettle();
             expect(question(), after);
+            await hearAnswer(t, phone);
           });
         }
       }

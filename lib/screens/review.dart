@@ -83,6 +83,9 @@ class _ReviewScreenState extends State<ReviewScreen>
 
   /// The options in one column that are marked by an answer.
   final _right = GlobalKey(), _wrong = GlobalKey();
+
+  /// Reads the word of the answer.
+  final _say = GlobalKey<SpeakButtonState>();
   final _input = FocusNode();
   final _backdrop = GlobalKey();
   ReviewQueue? _queue;
@@ -373,20 +376,32 @@ class _ReviewScreenState extends State<ReviewScreen>
       );
     });
     final AppScopeData(:sounds, :reduceMotion) = AppScope.of(context);
-    sounds.play(switch (result) {
-      _Result.correct => Moment.correct,
-      _Result.typo => Moment.typo,
-      _Result.wrong => Moment.mistake,
-      _Result.unknown || _Result.postponed => Moment.skip,
-    }, reduceMotion: reduceMotion);
+    sounds.play(
+      switch (result) {
+        _Result.correct => Moment.correct,
+        _Result.typo => Moment.typo,
+        _Result.wrong => Moment.mistake,
+        _Result.unknown || _Result.postponed => Moment.skip,
+      },
+      reduceMotion: reduceMotion,
+      then: _card.direction == Direction.recall ? _sayAnswer : null,
+    );
     _onAnswerShown();
+  }
+
+  void _sayAnswer() {
+    // A screen reader is reading the answer.
+    if (!mounted || MediaQuery.accessibleNavigationOf(context)) return;
+    _say.currentState?.speak(isAsked: false);
   }
 
   void _next() {
     final route = ModalRoute.of(context)!;
     // A second tap while the screen is closing.
     if (!route.isCurrent) return;
-    AppScope.of(context).speech.stop(owner: route);
+    final AppScopeData(:speech, :sounds) = AppScope.of(context);
+    speech.stop(owner: route);
+    sounds.cancel();
     final queue = _queue!;
     if (_result == _Result.postponed) {
       queue.postpone(_postponed);
@@ -548,6 +563,7 @@ class _ReviewScreenState extends State<ReviewScreen>
               clock: _clock,
               scene: _blueScene,
               titleKey: _title,
+              sayKey: _say,
               card: _card,
               result: result,
               postponedCount: _postponed.length,
@@ -1438,6 +1454,7 @@ class _AnswerPanel extends StatelessWidget {
     required this.clock,
     required this.scene,
     required this.titleKey,
+    required this.sayKey,
     required this.card,
     required this.result,
     required this.postponedCount,
@@ -1451,6 +1468,7 @@ class _AnswerPanel extends StatelessWidget {
   final Animation<double> clock;
   final InkScene? scene;
   final GlobalKey titleKey;
+  final GlobalKey<SpeakButtonState> sayKey;
   final StudyCard card;
   final _Result result;
   final int postponedCount;
@@ -1580,6 +1598,7 @@ class _AnswerPanel extends StatelessWidget {
                                   if (hasVoice ?? false)
                                     SpeakButton(
                                       item.term,
+                                      key: sayKey,
                                       itemId: item.id,
                                       color: colors.text,
                                     ),

@@ -54,6 +54,33 @@ class Sounds {
     'finish',
   ];
 
+  /// How long the files sound, in milliseconds.
+  static const lengths = {
+    SoundSet.drops: {
+      'correct-1': 201,
+      'correct-2': 201,
+      'correct-3': 201,
+      'typo': 351,
+      'mistake': 567,
+      'skip': 136,
+      'drops': 536,
+      'finish': 1119,
+    },
+    SoundSet.notes: {
+      'correct-1': 649,
+      'correct-2': 622,
+      'correct-3': 651,
+      'typo': 639,
+      'mistake': 687,
+      'skip': 230,
+      'drops': 882,
+      'finish': 1569,
+    },
+  };
+
+  /// The phone starts a sound a little later than it is asked, headphones even more.
+  static const _reserve = 100;
+
   static String asset(SoundSet set, String file) =>
       'assets/sounds/${set.name}/$file.wav';
 
@@ -105,29 +132,39 @@ class Sounds {
 
   /// To be called together with the change that starts the scene: the time is counted from the
   /// next frame. [reduceMotion] is that of `AppScopeData`.
-  void play(Moment moment, {required bool reduceMotion}) {
+  ///
+  /// [then] runs when the sound is over, or in the next frame if the sounds are off. It is
+  /// cancelled together with the sounds.
+  void play(Moment moment, {required bool reduceMotion, VoidCallback? then}) {
     cancel();
-    if (_set == null) return;
+    if (_set == null && then == null) return;
     final request = _request;
     // A sample in "Settings" may change nothing on the screen.
     WidgetsBinding.instance.ensureVisualUpdate();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (request != _request) return;
-      for (final (file, ms) in _plan(moment, reduceMotion)) {
+      if (_set == null) return then?.call();
+      final plan = _plan(moment, reduceMotion);
+      for (final (i, (file, ms)) in plan.indexed) {
+        final next = i == plan.length - 1 ? then : null;
         _timers.add(
-          Timer(Duration(milliseconds: ms), () => _start(file, request)),
+          Timer(Duration(milliseconds: ms), () => _start(file, request, next)),
         );
       }
     });
   }
 
-  Future<void> _start(String file, int request) async {
+  Future<void> _start(String file, int request, VoidCallback? then) async {
     // A set chosen a moment ago is still being loaded.
     await _ready;
     final set = _set;
     if (request != _request || set == null) return;
     final name = file == 'correct' ? _correct[_turn++ % _correct.length] : file;
     await _tell('playSound', asset(set, name));
+    // Cancelled while the phone was answering.
+    if (request != _request || then == null) return;
+    final length = lengths[set]![name]! + _reserve;
+    _timers.add(Timer(Duration(milliseconds: length), then));
   }
 
   /// Cancels what has not started yet: its screen is gone. A sound that is heard goes on.

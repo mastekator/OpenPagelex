@@ -581,6 +581,14 @@ Future<void> tapOn(WidgetTester t, Finder finder) async {
   await t.pumpAndSettle();
 }
 
+/// Lets [phone] read the word that comes by itself after an answer, if there is one. Otherwise it
+/// may begin or not at the end of a test, as the length of the animations changes with the card.
+Future<void> hearAnswer(WidgetTester t, FakePhoneVoice phone) async {
+  await t.pump(const Duration(seconds: 1));
+  if (phone.words.isNotEmpty) await phone.finished('spoken');
+  await t.pumpAndSettle();
+}
+
 /// The waiting ring on the screen has the right size, and its drop stands out from [back] by 3 to 1.
 void expectRingIsSeen(
   WidgetTester t,
