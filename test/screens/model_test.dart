@@ -173,11 +173,14 @@ void main() {
 
     testWidgets('no key: nothing is sent', (t) async {
       // Any request would fail the test.
+      final semantics = t.ensureSemantics();
       final store = await open(t, model: _own, keys: {'openai': 'other-key'});
+      const text = 'Add a Google Gemini key to see all models.';
       expect(
-        find.text('Add a Google Gemini key to see all models.'),
-        findsOneWidget,
+        t.getSemantics(find.text(text)),
+        isSemantics(label: text, isLiveRegion: true),
       );
+      semantics.dispose();
       expect(button('Try again'), findsNothing);
       expect(spinner, findsNothing);
       await expectChoice(t, store);

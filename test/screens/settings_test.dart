@@ -415,15 +415,17 @@ void main() {
       }),
     );
 
-    // At x1.7 the English words would fit next to the switch.
-    for (final (language, scale, below) in [
-      ('ru', 1.0, false),
-      ('ru', 1.5, true),
-      ('en', 1.6, false),
-      ('en', 1.7, true),
+    // At 320 pt a word of the English text, not of the title, does not fit next to the switch;
+    // at 430 pt all of them do.
+    for (final (language, scale, width, below) in [
+      ('ru', 1.0, 320.0, false),
+      ('ru', 1.5, 320.0, true),
+      ('en', 1.6, 320.0, true),
+      ('en', 1.6, 430.0, false),
+      ('en', 1.7, 430.0, true),
     ]) {
       testWidgets(
-        'the switch does not split words of the title, x$scale, $language',
+        'the switch does not split words, x$scale, $width pt, $language',
         (t) async {
           final store = readyStore()
             ..setSetting(Setting.interfaceLanguage, language);
@@ -431,6 +433,7 @@ void main() {
             t,
             home: const SettingsScreen(),
             store: store,
+            width: width,
             textScale: scale,
           );
           final name = language == 'ru'

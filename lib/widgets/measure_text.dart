@@ -2,6 +2,8 @@ import 'dart:math';
 
 import 'package:flutter/widgets.dart';
 
+import '../theme/theme.dart';
+
 /// Width of the longest part that a line break cannot split and of the whole text in one line.
 ({double word, double line}) measureText(
   BuildContext context,
@@ -29,28 +31,54 @@ import 'package:flutter/widgets.dart';
   return result;
 }
 
-/// Smaller only when its longest word is wider than [width], so that no word is split. The width
-/// has to be given: a [LayoutBuilder] here would not work where the parent asks for the height.
+/// Smaller only when its longest word is wider than [width], so that no word is split, but not
+/// below [AppText.minSize]. Names such as `made-up-3` keep their size and go on in the next line.
+/// The width has to be given: a [LayoutBuilder] here would not work where the parent asks for the
+/// height.
 class FittingText extends StatelessWidget {
   const FittingText(
     this.text, {
     super.key,
+    this.lead,
     required this.style,
     required this.width,
   });
 
+  /// In bold before the [text], in the same size.
+  final String? lead;
   final String text;
   final TextStyle style;
   final double width;
+
+  // shortcut: a long part of a usual word with a hyphen can still be split, measure the parts
+  // between hyphens when such a word appears in the app.
+  static final _names = RegExp(r'\S*[-\d_/]\S*');
+
+  static const _bold = TextStyle(fontWeight: FontWeight.w600);
 
   @override
   Widget build(BuildContext context) {
     final size = style.fontSize!;
     final scale = MediaQuery.textScalerOf(context).scale(size) / size;
-    final fit = min(1.0, (width - 1) / measureText(context, text, style).word);
+    double wordOf(String text, TextStyle style) =>
+        measureText(context, text.replaceAll(_names, ''), style).word;
+    final lead = this.lead;
+    final word = max(
+      wordOf(text, style),
+      lead == null ? 0.0 : wordOf(lead, style.merge(_bold)),
+    );
+    final fit = min(1.0, (width - 1) / word);
     return MediaQuery.withClampedTextScaling(
-      maxScaleFactor: scale * fit,
-      child: Text(text, style: style),
+      maxScaleFactor: max(scale * fit, min(scale, AppText.minSize / size)),
+      child: Text.rich(
+        TextSpan(
+          children: [
+            if (lead != null) TextSpan(text: '$lead ', style: _bold),
+            TextSpan(text: text),
+          ],
+        ),
+        style: style,
+      ),
     );
   }
 }
