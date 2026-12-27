@@ -18,7 +18,7 @@ jobs:
     # From main only: another branch could hold a script nobody has reviewed.
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v7
         with:

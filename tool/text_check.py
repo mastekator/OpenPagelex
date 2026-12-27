@@ -12,16 +12,18 @@ import json
 import os
 import re
 import sys
+import threading
 import time
 import urllib.error
 import urllib.request
+from concurrent.futures import ThreadPoolExecutor
 
 from voice_check import Refused, opener
 
 URL = 'https://generativelanguage.googleapis.com/v1beta/openai/chat/completions'
 LANGUAGE, HINT = 'Indonesian', 'English'
 LONGEST = 90  # characters, a longer sentence does not fit on the screen of a question
-WAIT_BETWEEN_REQUESTS = 25  # s
+STEP = 15  # s between the starts of requests, four a minute; the answers are waited for together
 TIME_LIMIT = 300  # s
 ANSWERS = 'text-check'
 
@@ -272,39 +274,44 @@ def measure(answer, words):
     }
 
 
+def check(number, key, stop):
+    """Asks for one case and tells how it went. The second value is True if it is measured."""
+    model, count, parts, is_dialogue = CASES[number]
+    words = WORDS[:count]
+    lines = [f'{number + 1}. {model}, {count} words, {parts} parts, '
+             f'{"dialogue" if is_dialogue else "story"}']
+    if stop.wait(number * STEP):
+        return [*lines, 'not sent: the limit is over'], False
+    start = time.monotonic()
+    try:
+        response = ask(key, model, words, parts, is_dialogue)
+        lines.append(f'{time.monotonic() - start:.0f} s')
+        with open(os.path.join(ANSWERS, f'{number + 1}.json'), 'w') as file:
+            json.dump(response, file, ensure_ascii=False, indent=1)
+        choice = response['choices'][0]
+        lines.append(f"finish: {choice.get('finish_reason')}, tokens: {response.get('usage')}")
+        result = measure(json.loads(choice['message']['content']), words)
+    except Refused as error:
+        if str(error).startswith('HTTP 429'):
+            stop.set()  # the next one would fail too
+        return [*lines, f'refused after {time.monotonic() - start:.0f} s: {error}'], False
+    except (AttributeError, LookupError, TypeError, ValueError) as error:
+        return [*lines, f'the answer cannot be read: {type(error).__name__}'], False
+    return [*lines, *(f'{name}: {value}' for name, value in result.items())], True
+
+
 def main():
     key = os.environ.get('GEMINI_TEST_KEY', '').strip()
     if not key:
         print('::notice::No GEMINI_TEST_KEY, the text check is skipped')
         return
     os.makedirs(ANSWERS, exist_ok=True)
+    stop = threading.Event()
     good = 0
-    for number, (model, count, parts, is_dialogue) in enumerate(CASES, 1):
-        if number > 1:
-            time.sleep(WAIT_BETWEEN_REQUESTS)
-        words = WORDS[:count]
-        print(f'{number}. {model}, {count} words, {parts} parts, '
-              f'{"dialogue" if is_dialogue else "story"}', flush=True)
-        start = time.monotonic()
-        try:
-            response = ask(key, model, words, parts, is_dialogue)
-            print(f'  {time.monotonic() - start:.0f} s')
-            with open(os.path.join(ANSWERS, f'{number}.json'), 'w') as file:
-                json.dump(response, file, ensure_ascii=False, indent=1)
-            print(f"  finish: {response['choices'][0].get('finish_reason')}, "
-                  f"tokens: {response.get('usage')}")
-            result = measure(json.loads(response['choices'][0]['message']['content']), words)
-        except Refused as error:
-            print(f'  refused after {time.monotonic() - start:.0f} s: {error}', flush=True)
-            if str(error).startswith('HTTP 429'):
-                break  # the limit: the next one would fail too
-            continue
-        except (AttributeError, LookupError, TypeError, ValueError) as error:
-            print(f'  the answer cannot be read: {type(error).__name__}', flush=True)
-            continue
-        for name, value in result.items():
-            print(f'  {name}: {value}')
-        good += 1
+    with ThreadPoolExecutor(len(CASES)) as pool:
+        for lines, is_good in pool.map(lambda i: check(i, key, stop), range(len(CASES))):
+            print('\n  '.join(lines), flush=True)
+            good += is_good
     print(f'{good} of {len(CASES)} answers are measured')
     if not good:
         sys.exit(1)
