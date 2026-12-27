@@ -16,6 +16,8 @@ import time
 import urllib.error
 import urllib.request
 
+from voice_check import Refused, opener
+
 URL = 'https://generativelanguage.googleapis.com/v1beta/openai/chat/completions'
 LANGUAGE, HINT = 'Indonesian', 'English'
 LONGEST = 90  # characters, a longer sentence does not fit on the screen of a question
@@ -158,18 +160,6 @@ selamat jalan = goodbye
 '''.strip().splitlines()]
 
 
-class Refused(Exception):
-    """No usable answer. The text is safe to print."""
-
-
-class NoRedirect(urllib.request.HTTPRedirectHandler):
-    def redirect_request(self, *args):
-        return None  # or the key would go to another address
-
-
-opener = urllib.request.build_opener(NoRedirect)
-
-
 def explain(body, key):
     """What Google says about a refusal, without the key and the number of the project."""
     text = body.decode(errors='replace').replace(key, '#')
@@ -309,7 +299,7 @@ def main():
             if str(error).startswith('HTTP 429'):
                 break  # the limit: the next one would fail too
             continue
-        except (LookupError, TypeError, ValueError) as error:
+        except (AttributeError, LookupError, TypeError, ValueError) as error:
             print(f'  the answer cannot be read: {type(error).__name__}', flush=True)
             continue
         for name, value in result.items():
