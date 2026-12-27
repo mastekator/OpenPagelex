@@ -92,6 +92,9 @@ class _ReviewScreenState extends State<ReviewScreen>
   /// The button that plays the word over a sentence, or the label of the question without a voice.
   final _cue = GlobalKey();
 
+  /// Whether the panel under a grid is as low as under a column, to keep the sentence in sight.
+  bool _isLow = false;
+
   /// Whether the panel repeats what has left the screen.
   bool _isFull = false;
 
@@ -248,6 +251,7 @@ class _ReviewScreenState extends State<ReviewScreen>
     _isHeard = false;
     _isWaiting = false;
     _reason = null;
+    _isLow = false;
     _isFull = false;
     _isCueGone = false;
     _spare = 0;
@@ -554,11 +558,15 @@ class _ReviewScreenState extends State<ReviewScreen>
     final spare = (panel.parentData! as BoxParentData).offset.dy;
     final isCueGone =
         _isCueGone || hasSentence && offset > topOf(_cue.currentContext!);
-    // With the button in the panel the page may stand in another place.
-    final isFull = _isFull || isCueGone == _isCueGone && offset > word;
-    final isChanged = isFull != _isFull || isCueGone != _isCueGone;
+    // One step at a time: after each the page may stand in another place.
+    final isLost = isCueGone == _isCueGone && offset > word;
+    final isLow = _isLow || !isColumn && isLost;
+    final isFull = _isFull || isLow == _isLow && isLost;
+    final isChanged =
+        isCueGone != _isCueGone || isLow != _isLow || isFull != _isFull;
     if (isChanged || spare != _spare) {
       setState(() {
+        _isLow = isLow;
         _isFull = isFull;
         _isCueGone = isCueGone;
         _spare = spare;
@@ -665,6 +673,7 @@ class _ReviewScreenState extends State<ReviewScreen>
               result: result,
               isComingBack: _again != null,
               isColumn: isColumn,
+              isLow: isColumn || _isLow,
               sentence: sentence,
               isCueGone: _isCueGone,
               isFull: _isFull,
@@ -1927,6 +1936,7 @@ class _ShortPanel extends StatelessWidget {
     required this.result,
     required this.isComingBack,
     required this.isColumn,
+    required this.isLow,
     required this.sentence,
     required this.isCueGone,
     required this.isFull,
@@ -1946,6 +1956,9 @@ class _ShortPanel extends StatelessWidget {
 
   /// Otherwise the options are a grid.
   final bool isColumn;
+
+  /// Always in a column.
+  final bool isLow;
   final AskedSentence? sentence;
 
   /// The button over the sentence is out of sight, so it is here.
@@ -1954,15 +1967,15 @@ class _ShortPanel extends StatelessWidget {
   /// The question is out of sight, so everything is here.
   final bool isFull;
 
-  /// How much more room there is above than [top]. The blot and the wave of a column take it.
+  /// How much more room there is above than [top]. The blot and the wave of a low panel take it.
   final double spare;
   final ({Color face, Color text}) colors;
 
   /// Room above the panel at least.
-  double get top => isColumn ? Space.s20 : _panelTop;
+  double get top => isLow ? Space.s20 : _panelTop;
 
   double get waveHeight =>
-      isColumn ? min(Sizes.wave, Sizes.waveLow + spare) : Sizes.wave;
+      isLow ? min(Sizes.wave, Sizes.waveLow + spare) : Sizes.wave;
 
   @override
   Widget build(BuildContext context) {
@@ -1970,10 +1983,10 @@ class _ShortPanel extends StatelessWidget {
     final AppScopeData(:store, :languages, :hasVoice) = AppScope.of(context);
     final item = card.item;
     final isRecall = card.direction == Direction.recall;
-    final blotWidth = isColumn
+    final blotWidth = isLow
         ? min(Sizes.columnBlot, Sizes.columnBlotLow + spare)
         : Sizes.answerBlot;
-    final blotRoom = isColumn
+    final blotRoom = isLow
         ? Sizes.columnBlot + Space.s4
         : Sizes.answerBlot + Space.s12;
     final word = inOrder(
@@ -2090,7 +2103,7 @@ class _ShortPanel extends StatelessWidget {
       colors: colors,
       top: top,
       waveHeight: waveHeight,
-      blot: isColumn
+      blot: isLow
           ? Rect.fromLTWH(
               Space.s16,
               top + Sizes.columnBlotDip - blotWidth,
@@ -2098,7 +2111,8 @@ class _ShortPanel extends StatelessWidget {
               blotWidth,
             )
           : _gridBlot(blotWidth, isNarrow: false),
-      padding: isColumn ? Space.s8 : Space.s16,
+      // The title stands in the middle of a line as high as the button.
+      padding: isLow ? Space.s8 : Space.s12,
       child: Semantics(
         container: true,
         explicitChildNodes: true,
@@ -2136,8 +2150,8 @@ class _ShortPanel extends StatelessWidget {
                   ],
                 ),
               ),
-              BlotObstacle(child: translations),
-            ] else if (!isColumn)
+            ],
+            if (isFull || !isColumn)
               BlotObstacle(child: translations)
             else if (!isRecall)
               BlotObstacle(

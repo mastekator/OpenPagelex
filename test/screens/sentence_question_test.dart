@@ -1,9 +1,13 @@
+import 'dart:math';
+
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:openpagelex/data/models.dart';
 import 'package:openpagelex/data/store.dart';
+import 'package:openpagelex/ink/ink_body.dart';
+import 'package:openpagelex/ink/ink_stage.dart';
 import 'package:openpagelex/screens/review.dart';
 import 'package:openpagelex/theme/theme.dart';
 import 'package:openpagelex/widgets/app_button.dart';
@@ -333,21 +337,16 @@ void main() {
         '${isFull ? 'the panel has everything' : 'the sentence is seen'}', (
       t,
     ) async {
-      // The test font is wider than a real one: here are as many lines as a real phone has, three
-      // and two.
+      // The test font is wider than a real one: here are as many lines as a real phone has.
       await open(
         t,
-        storeOf(
-          words,
-          body: long.substring(0, 63),
-          translation: longTranslation.substring(0, 54),
-        ),
+        storeOf(words, translation: longTranslation.substring(0, 54)),
         width: width,
         height: height,
       );
-      final line = AppText.sentence.fontSize! * AppText.sentence.height!;
       if (width == 375) {
-        expect((sentence(t).size.height / line).round(), 3);
+        final line = AppText.sentence.fontSize! * AppText.sentence.height!;
+        expect((sentence(t).size.height / line).round(), 4);
         expect(t.getSize(translation).height, closeTo(41, 1));
       }
       await t.tap(text('I don’t know'));
@@ -358,6 +357,22 @@ void main() {
       final title = t.getCenter(text('Here it is')).dy;
       final button = t.getCenter(say.last).dy;
       expect((button - title).abs(), isFull ? greaterThan(20) : lessThan(12));
+      expect(
+        t
+            .getRect(
+              inSession(
+                find.byWidgetPredicate(
+                  (widget) => widget is Blot && widget.who == Ink.blot,
+                ),
+              ),
+            )
+            .top,
+        greaterThan(
+          [for (final word in words) t.getRect(optionOf(word)).bottom]
+              .reduce(max),
+        ),
+        reason: 'the blot stays clear of the options',
+      );
     });
   }
 
