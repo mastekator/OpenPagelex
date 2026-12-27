@@ -29,11 +29,13 @@ class _RunningDropState extends State<RunningDrop>
     with SingleTickerProviderStateMixin {
   late final _drop = Drop(widget.place);
   late final _clock = InkClock(this, (passed) {
-    final before = _covered;
     _drop.advance(passed);
-    if (!listEquals(before, _covered)) setState(() {});
+    if (!listEquals(_built, _covered)) setState(() {});
     return _drop.busy;
   });
+
+  /// What the child has been built with. A new width may change what is covered between two ticks.
+  late List<bool> _built;
 
   List<bool> get _covered => [
     for (var i = 0; i < widget.places; i++) _drop.covers(i),
@@ -68,7 +70,10 @@ class _RunningDropState extends State<RunningDrop>
   }
 
   @override
-  Widget build(BuildContext context) => widget.builder(_drop, _clock);
+  Widget build(BuildContext context) {
+    _built = _covered;
+    return widget.builder(_drop, _clock);
+  }
 }
 
 /// The drop in a row of equal places.

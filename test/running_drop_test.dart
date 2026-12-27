@@ -257,6 +257,29 @@ void main() {
         semantics.dispose();
       },
     );
+
+    testWidgets('the icon has the color of its place after a turn on the way', (
+      t,
+    ) async {
+      await pumpApp(t, home: _menu(), width: 844, height: 390);
+      await t.tap(find.byType(Pressable).at(1));
+      await t.pump();
+      await t.pump(_frame);
+      // The drop is almost under the icon: in a narrow row it is already there.
+      for (var i = 0; i < 5; i++) {
+        await t.pump(_frame);
+      }
+      t.view.physicalSize = const Size(390, 844);
+      await t.pumpAndSettle();
+      _expectAtRest(t, 1);
+      expect(
+        [
+          for (final icon in t.widgetList<AppIcon>(find.byType(AppIcon)))
+            icon.color,
+        ],
+        [lightColors.ink, lightColors.onPri, lightColors.ink],
+      );
+    });
   });
 
   group('switch', () {
