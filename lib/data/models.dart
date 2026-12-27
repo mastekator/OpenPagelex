@@ -143,6 +143,24 @@ enum TextLength {
   final int words;
 }
 
+/// A sentence of a text of the AI.
+class Sentence {
+  const Sentence({
+    required this.line,
+    required this.body,
+    required this.translation,
+    this.words = const [],
+  });
+
+  /// Which paragraph of the text it is in, from 0.
+  final int line;
+  final String body;
+  final String translation;
+
+  /// Words that are here in the meaning that was sent, as they were then.
+  final List<Item> words;
+}
+
 /// A text that the AI has written with the words of a lesson.
 class LessonText {
   const LessonText({
@@ -154,6 +172,7 @@ class LessonText {
     required this.length,
     required this.used,
     required this.total,
+    this.sentences = const [],
   });
 
   /// Null until the text is saved.
@@ -171,6 +190,10 @@ class LessonText {
   /// How many words of the lesson were in the text when it was written, and how many were sent.
   final int used, total;
 
+  /// Only for saving a new text: `Store.texts` does not read them, so an empty list does not mean
+  /// that the text has none.
+  final List<Sentence> sentences;
+
   /// The title, or the beginning of the text instead of it.
   String get name {
     if (title.isNotEmpty) return title;
@@ -187,6 +210,7 @@ class LessonText {
     length: length,
     used: used,
     total: total,
+    sentences: sentences,
   );
 }
 

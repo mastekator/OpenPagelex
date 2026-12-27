@@ -238,31 +238,256 @@ void main() {
     }
   });
 
-  test('a text is accepted only whole', () {
-    TextAnswer? text(String content, {bool isCut = false}) =>
-        parseText((content: content, isCut: isCut));
-    const whole =
-        '{"title":" Mirelo ","text":" Mirelo sota. ","translation":"River stone."}';
+  group('a text', () {
+    const words = [
+      Item('sakit', id: 11, translations: {'aa': 'ill'}, note: ''),
+      Item('rumah sakit', id: 12, translations: {'aa': 'hospital'}, note: ''),
+      Item('tahu', id: 13, translations: {'aa': 'tofu'}, note: ''),
+      Item('tahu', id: 14, translations: {'aa': 'to know'}, note: ''),
+    ];
 
-    expect(text(whole), (
-      title: 'Mirelo',
-      text: 'Mirelo sota.',
-      translation: 'River stone.',
-    ));
-    expect(text(whole, isCut: true), isNull);
-    expect(text(whole.substring(0, 60)), isNull);
-    expect(text('{"text":"Mirelo","translation":" "}'), isNull);
-    expect(text('{"text":"Mirelo"}'), isNull);
-  });
+    Map<String, Object?> sentence(
+      Object? text, [
+      Object? translation = 'River.',
+      Object? words = const <int>[],
+    ]) => {'text': text, 'translation': translation, 'words': words};
 
-  test('a text without a title is accepted', () {
-    for (final title in ['', '"title":" ",', '"title":null,', '"title":5,']) {
-      final answer = parseText((
-        content: '{$title"text":"Mirelo","translation":"River"}',
-        isCut: false,
-      ));
-      expect(answer, (title: '', text: 'Mirelo', translation: 'River'));
-    }
+    /// The JSON of a part with these paragraphs.
+    Map<String, Object?> part(
+      List<List<Object?>> lines, {
+      Object? title = 'Mirelo',
+    }) => {
+      'title': title,
+      'lines': [
+        for (final sentences in lines) {'sentences': sentences},
+      ],
+    };
+
+    TextAnswer? parseParts(Object? parts, {bool isCut = false}) =>
+        parseText((content: jsonEncode({'parts': parts}), isCut: isCut), words);
+
+    /// The text of one paragraph.
+    String? joined(List<String> sentences) => parseParts([
+      part([
+        [for (final text in sentences) sentence(text)],
+      ]),
+    ])?.text;
+
+    /// The ids of the words marked in the only sentence.
+    List<int> marked(String text, Object? numbers) => [
+      for (final word in parseParts([
+        part([
+          [sentence(text, 'River.', numbers)],
+        ]),
+      ])!.sentences.single.words)
+        word.id,
+    ];
+
+    test('is put together from its sentences', () {
+      final answer = parseParts([
+        part(title: ' Mirelo ', [
+          [
+            sentence(' Mirelo sota. ', 'River stone.'),
+            sentence('Luno.', 'Moon.'),
+          ],
+          [
+            sentence('Saya tahu.', 'I know.', [4]),
+          ],
+        ]),
+      ])!;
+      expect(answer.title, 'Mirelo');
+      expect(answer.text, 'Mirelo sota. Luno.\nSaya tahu.');
+      expect(answer.translation, 'River stone. Moon.\nI know.');
+      expect(
+        [for (final s in answer.sentences) (s.line, s.body, s.translation)],
+        [
+          (0, 'Mirelo sota.', 'River stone.'),
+          (0, 'Luno.', 'Moon.'),
+          (1, 'Saya tahu.', 'I know.'),
+        ],
+      );
+      expect([for (final s in answer.sentences) s.words.length], [0, 0, 1]);
+    });
+
+    test('is accepted only whole', () {
+      final whole = [
+        part([
+          [sentence('Mirelo.')],
+        ]),
+      ];
+      expect(parseParts(whole), isNotNull);
+      expect(parseParts(whole, isCut: true), isNull);
+      final json = jsonEncode({'parts': whole});
+      for (final content in [
+        json.substring(0, json.length - 5),
+        '{}',
+        '[]',
+        'Sorry, no.',
+        '{"text":"Mirelo","translation":"River"}',
+      ]) {
+        expect(
+          parseText((content: content, isCut: false), words),
+          isNull,
+          reason: content,
+        );
+      }
+      for (final parts in <Object?>[
+        null,
+        <Object>[],
+        ['Mirelo'],
+        [<String, Object>{}],
+        [part([])],
+        [
+          part([[]]),
+        ],
+        // The second part is empty.
+        [...whole, part([])],
+        [
+          {
+            'title': '',
+            'lines': [<String, Object>{}],
+          },
+        ],
+      ]) {
+        expect(parseParts(parts), isNull, reason: '$parts');
+      }
+    });
+
+    test('needs every sentence with its translation', () {
+      for (final broken in [
+        sentence('Luno.', ''),
+        sentence('Luno.', ' \n'),
+        sentence('Luno.', null),
+        sentence('', 'Moon.'),
+        sentence(null, 'Moon.'),
+        sentence(5, 'Moon.'),
+        {'text': 'Luno.'},
+      ]) {
+        expect(
+          parseParts([
+            part([
+              [sentence('Mirelo.'), broken],
+            ]),
+          ]),
+          isNull,
+          reason: '$broken',
+        );
+      }
+    });
+
+    test('an empty paragraph is skipped', () {
+      final answer = parseParts([
+        part([
+          [sentence('Mirelo.')],
+          [],
+          [sentence('', ' ')],
+          [sentence('Luno.')],
+        ]),
+      ])!;
+      expect(answer.text, 'Mirelo.\nLuno.');
+      expect([for (final s in answer.sentences) s.line], [0, 1]);
+    });
+
+    test('several parts are one text with the first title', () {
+      final answer = parseParts([
+        part(title: 'One', [
+          [sentence('Mirelo.', 'River.')],
+        ]),
+        part(title: 'Two', [
+          [sentence('Luno.', 'Moon.')],
+        ]),
+      ])!;
+      expect(
+        (answer.title, answer.text, answer.translation),
+        ('One', 'Mirelo.\nLuno.', 'River.\nMoon.'),
+      );
+    });
+
+    test('without a title is accepted', () {
+      for (final title in ['', ' ', null, 5]) {
+        final answer = parseParts([
+          part(title: title, [
+            [sentence('Mirelo.')],
+          ]),
+        ])!;
+        expect((answer.title, answer.text), ('', 'Mirelo.'));
+      }
+    });
+
+    test('a line break inside a sentence is a space', () {
+      final answer = parseParts([
+        part([
+          [sentence('Mirelo\n sota.', 'River\r\nstone.')],
+        ]),
+      ])!;
+      expect(
+        (answer.text, answer.translation),
+        ('Mirelo sota.', 'River stone.'),
+      );
+    });
+
+    test('only the marks at the end decide about a space', () {
+      for (final (sentences, text) in [
+        (['我喝茶。', '你呢？', '好！', '走。'], '我喝茶。你呢？好！走。'),
+        (['「行こう。」', '（はい。）', '雨｡', '雪。'], '「行こう。」（はい。）雨｡雪。'),
+        (['他说：“好。”', '她笑。'], '他说：“好。”她笑。'),
+        (['비가 와요.', '집에 가요.'], '비가 와요. 집에 가요.'),
+        (['ฝนตก', 'ฉันกลับบ้าน'], 'ฝนตก ฉันกลับบ้าน'),
+        (
+          ['Saya baca 中文.', 'Dia baca 中文', 'Ya.'],
+          'Saya baca 中文. Dia baca 中文 Ya.',
+        ),
+      ]) {
+        expect(joined(sentences), text);
+      }
+      // The translation has its own marks.
+      final answer = parseParts([
+        part([
+          [sentence('我喝茶。', 'I drink tea.'), sentence('走。', 'Go.')],
+        ]),
+      ])!;
+      expect(answer.translation, 'I drink tea. Go.');
+    });
+
+    test('marks a word by its number', () {
+      expect(marked('Saya tahu.', [4]), [14]);
+      expect(marked('Saya tahu.', [3]), [13]);
+      expect(marked('Tahu, tahu!', [4, 3, 4]), [13, 14]);
+      expect(marked('Dia di Rumah sakit.', [2]), [12]);
+    });
+
+    test('drops a wrong mark and keeps the text', () {
+      for (final (text, numbers) in <(String, Object?)>[
+        ('Saya tahu.', [0, -1, 5, 99]),
+        ('Saya tahu.', [1]),
+        // Only inside a longer expression, or in another form.
+        ('Dia di rumah sakit.', [1]),
+        ('Dia kesakitan.', [1]),
+        ('Saya tahu.', null),
+        ('Saya tahu.', 4),
+        (
+          'Saya tahu.',
+          [
+            '4',
+            null,
+            'tahu',
+            [4],
+          ],
+        ),
+      ]) {
+        expect(marked(text, numbers), isEmpty, reason: '$text $numbers');
+      }
+      expect(marked('Saya tahu.', [99, 'x', 4]), [14]);
+      final answer = parseParts([
+        part([
+          [
+            {'text': 'Saya tahu.', 'translation': 'I know.'},
+          ],
+        ]),
+      ])!;
+      expect(answer.text, 'Saya tahu.');
+      expect(answer.sentences.single.words, isEmpty);
+    });
   });
 
   test('finds what the model wrote', () {
