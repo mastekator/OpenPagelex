@@ -633,17 +633,9 @@ class Store extends ChangeNotifier {
     );
   }
 
-  /// The sentence to ask [card] in, with all places of the word there. Null for a question
-  /// without a sentence. Only for a review: an exercise never has one.
-  ///
-  /// `translation` is null if its language is no longer a hint language.
-  ({
-    String body,
-    List<TextSpot> places,
-    String? translation,
-    String translationLanguage,
-  })?
-  sentenceFor(StudyCard card) {
+  /// The sentence to ask [card] in. Null for a question without a sentence. Only for a review: an
+  /// exercise never has one.
+  AskedSentence? sentenceFor(StudyCard card) {
     final id = card.item.id;
     final marked = _db.select(
       'SELECT sentence.body, sentence.translation, translation_lang '

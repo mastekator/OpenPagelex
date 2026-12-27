@@ -1,0 +1,568 @@
+import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter/widgets.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:openpagelex/data/models.dart';
+import 'package:openpagelex/data/store.dart';
+import 'package:openpagelex/screens/review.dart';
+import 'package:openpagelex/theme/theme.dart';
+import 'package:openpagelex/widgets/app_button.dart';
+import 'package:openpagelex/widgets/ink_cover.dart';
+import 'package:openpagelex/widgets/mark_painter.dart';
+import 'package:openpagelex/widgets/sentence_card.dart';
+import 'package:openpagelex/widgets/speak_button.dart';
+
+import '../helpers.dart';
+
+/// A question with a sentence. Apart from the other tests of the review: a loaded font stays until
+/// the file ends.
+void main() {
+  // The test font is much wider than a real one.
+  setUpAll(() async {
+    final font = rootBundle.load('assets/fonts/ShantellSans.ttf');
+    for (final family in [
+      'ShantellSans',
+      'CupertinoSystemText',
+      'CupertinoSystemDisplay',
+    ]) {
+      await (FontLoader(family)..addFont(font)).load();
+    }
+  });
+
+  // All words are made up. The first one is asked.
+  const grid = [
+    ItemInput('mirelo', translations: {'yy': 'гость', 'zz-Aaaa': 'guest'}),
+    ItemInput('ibi', translations: {'yy': 'река', 'zz-Aaaa': 'river'}),
+    ItemInput('obo', translations: {'yy': 'дом', 'zz-Aaaa': 'house'}),
+    ItemInput('ulu', translations: {'yy': 'лес', 'zz-Aaaa': 'wood'}),
+  ];
+  const oneLine = [
+    ItemInput(
+      'mirelo',
+      translations: {'yy': 'путешественник', 'zz-Aaaa': 'traveller'},
+    ),
+    ItemInput('ibi', translations: {'yy': 'река', 'zz-Aaaa': 'river'}),
+    ItemInput('obo', translations: {'yy': 'дом', 'zz-Aaaa': 'house'}),
+    ItemInput(
+      'ulu',
+      translations: {'yy': 'тот, кто ждёт у старых ворот', 'zz-Aaaa': 'guard'},
+    ),
+  ];
+  const twoLines = [
+    ItemInput(
+      'mirelo',
+      translations: {
+        'yy': 'человек, который недавно приехал в город',
+        'zz-Aaaa': 'a person who has just come to live here',
+      },
+    ),
+    ItemInput(
+      'ibi',
+      translations: {
+        'yy': 'бежать за автобусом, который уже уехал',
+        'zz-Aaaa': 'to run after a bus',
+      },
+    ),
+    ItemInput(
+      'obo',
+      translations: {
+        'yy': 'сушить мокрую одежду на заднем дворе',
+        'zz-Aaaa': 'to dry clothes',
+      },
+    ),
+    ItemInput(
+      'ulu',
+      translations: {
+        'yy': 'переходить мост, держа в руке зонт',
+        'zz-Aaaa': 'to cross a bridge',
+      },
+    ),
+  ];
+  // 85 characters, three lines on a usual phone.
+  const long =
+      'Sato mirelo lumeta sirope dolanu vire kasomi tule ramuka nori vasu ibidola teku rano.';
+  const longTranslation =
+      'Гость долго стоит перед тем старым домом, потому что ещё никого здесь не знает.';
+
+  final session = find.byType(ReviewScreen);
+  final next = find.widgetWithText(AppButton, 'Next');
+  Finder inSession(Finder finder) =>
+      find.descendant(of: session, matching: finder);
+  Finder text(String text) => inSession(find.text(text));
+  final card = inSession(find.byType(SentenceCard));
+  final translation = inSession(find.byType(InkCover));
+  final say = inSession(find.byType(SpeakButton));
+  RenderParagraph sentence(WidgetTester t) => t.renderObject(
+    find.descendant(of: card, matching: find.byType(RichText)).first,
+  );
+  ScrollPosition page(WidgetTester t) => t
+      .state<ScrollableState>(inSession(find.byType(Scrollable)).first)
+      .position;
+  double barOf(WidgetTester t) => t.view.padding.top + Sizes.navBar;
+
+  /// Adds a text of one sentence where the first word is marked.
+  void addSentence(
+    Store store,
+    int lesson,
+    String body, {
+    String translation = longTranslation,
+    String language = 'yy',
+  }) => store.addText(
+    lesson,
+    LessonText(
+      title: '',
+      body: body,
+      translation: translation,
+      translationLanguage: language,
+      length: TextLength.short,
+      used: 1,
+      total: 4,
+      sentences: [
+        Sentence(
+          line: 0,
+          body: body,
+          translation: translation,
+          words: [store.items(lesson).first],
+        ),
+      ],
+    ),
+  );
+
+  /// A store where only the question about the first of [words] is left for today.
+  Store storeOf(
+    List<ItemInput> words, {
+    String body = long,
+    String translation = longTranslation,
+    String language = 'yy',
+    String learning = 'xx',
+    List<String> hints = const ['yy', 'zz-Aaaa'],
+    Direction direction = Direction.recognize,
+  }) {
+    final store = newStore()..setUpLanguages(learning: learning, hints: hints);
+    final lesson = store.createLesson('Lesson 1', words);
+    addSentence(
+      store,
+      lesson,
+      body,
+      translation: translation,
+      language: language,
+    );
+    for (final card in store.today(canSpeak: true).cards) {
+      if (card.direction != direction || card.item.term != words.first.term) {
+        store.answer(card, correct: true, canSpeak: true);
+      }
+    }
+    return store;
+  }
+
+  Future<FakePhoneVoice> open(
+    WidgetTester t,
+    Store store, {
+    double width = 393,
+    double height = 852,
+    double scale = 1,
+  }) async {
+    final voice = FakePhoneVoice();
+    await pumpApp(
+      t,
+      store: store,
+      voice: voice,
+      width: width,
+      height: height,
+      textScale: scale,
+      respond: (_) => throw StateError('A review asked the AI'),
+    );
+    // A phone with a home button has only a status bar.
+    final insets = width == 393
+        ? const FakeViewPadding(top: 59, bottom: 34)
+        : const FakeViewPadding(top: 20);
+    t.view
+      ..padding = insets
+      ..viewPadding = insets;
+    await tapOn(t, find.widgetWithText(AppButton, 'Review'));
+    return voice;
+  }
+
+  Finder optionOf(ItemInput word) => find
+      .ancestor(
+        of: text(word.translations['yy']!).first,
+        matching: find.byType(Container),
+      )
+      .first;
+
+  /// The top of every option on the page, wherever it is scrolled.
+  List<double> tops(WidgetTester t, List<ItemInput> words) => [
+    for (final word in words) t.getRect(optionOf(word)).top + page(t).pixels,
+  ];
+
+  /// Whether the panel plays the word itself.
+  bool isSayInPanel(WidgetTester t) => say.evaluate().any(
+    (button) =>
+        t.getTopLeft(find.byWidget(button.widget)).dy > t.getRect(card).bottom,
+  );
+
+  testWidgets('the word is highlighted in all its places and played alone', (
+    t,
+  ) async {
+    // The first letter has a separate accent: it is one character of two units.
+    const body = 'E\u0301sa mirelo, mirelo!';
+    final voice = await open(t, storeOf(grid, body: body));
+    expect(text('What does the highlighted word mean?'), findsOneWidget);
+    final painter = t
+        .widgetList<CustomPaint>(
+          find.descendant(of: card, matching: find.byType(CustomPaint)),
+        )
+        .map((paint) => paint.painter)
+        .whereType<MarkPainter>()
+        .single;
+    expect(
+      [for (final mark in painter.marks) mark.range.textInside(body)],
+      ['mirelo', 'mirelo'],
+    );
+    expect(painter.underline, lightColors.onMark);
+    await t.tap(say);
+    await t.pump();
+    expect(voice.words, ['mirelo']);
+    await voice.finished('spoken');
+    await t.pumpAndSettle();
+  });
+
+  testWidgets('a phrase is called so', (t) async {
+    const words = [
+      ItemInput('mirelo sato', translations: {'yy': 'гость'}),
+      ItemInput('ibi', translations: {'yy': 'река'}),
+    ];
+    await open(t, storeOf(words, body: 'Ebe mirelo sato.', hints: ['yy']));
+    expect(text('What does the highlighted phrase mean?'), findsOneWidget);
+  });
+
+  testWidgets('a screen reader: languages, "highlighted", no translation '
+      'until the answer', (t) async {
+    final semantics = t.ensureSemantics();
+    const body = 'E\u0301sa mirelo!';
+    await open(t, storeOf(grid, body: body));
+    expect(readingOrder(t).join(), isNot(contains(longTranslation)));
+    final node = t.semantics.simulatedAccessibilityTraversal().firstWhere(
+      (node) => node.label.contains('mirelo!'),
+    );
+    expect(node.label, contains('highlighted: mirelo!'));
+    expect(node.label, startsWith('What does the highlighted word mean?'));
+    final spoken = {
+      for (final attribute
+          in node.attributedLabel.attributes.whereType<LocaleStringAttribute>())
+        attribute.range.textInside(node.label): attribute.locale
+            .toLanguageTag(),
+    };
+    expect(spoken, {
+      'E\u0301sa ': 'xx',
+      'highlighted: ': 'en',
+      'mirelo': 'xx',
+      '!': 'xx',
+    });
+
+    await tapOn(t, text('I don’t know'));
+    final order = [
+      for (final label in readingOrder(t))
+        label.replaceAll(RegExp('[\u2066-\u2069]'), ''),
+    ];
+    expect(order.skip(order.indexOf('Here it is')), [
+      'Here it is',
+      'This word will come back in this session.',
+      'mirelo',
+      if (order.where((label) => label == 'Play: mirelo').length > 1)
+        'Play: mirelo',
+      'Yoyo',
+      'гость',
+      'Zuzu',
+      'guest',
+      'Sentence translation: $longTranslation',
+      'Next',
+    ]);
+    semantics.dispose();
+  });
+
+  for (final (name, words) in [
+    ('a grid', grid),
+    ('one line', oneLine),
+    ('two lines', twoLines),
+  ]) {
+    for (final (answer, title) in [
+      (0, 'Correct!'),
+      (1, 'Incorrect'),
+      (null, 'Here it is'),
+    ]) {
+      testWidgets('$name, "$title": the sentence, its translation and the '
+          'title are seen', (t) async {
+        await open(t, storeOf(words));
+        final before = tops(t, words);
+        await t.tap(
+          answer == null
+              ? text('I don’t know')
+              : text(words[answer].translations['yy']!),
+        );
+        await t.pumpAndSettle();
+        expect(tops(t, words), [
+          for (final top in before) moreOrLessEquals(top, epsilon: .01),
+        ]);
+        final bar = barOf(t), button = t.getRect(next).top;
+        expect(t.getRect(card).top + Sizes.sentenceTop, greaterThan(bar - .01));
+        expect(t.getRect(translation).bottom, lessThan(button));
+        expect(t.getRect(text(title)).bottom, lessThanOrEqualTo(button - 16));
+        if (words != twoLines) {
+          expect(page(t).pixels, page(t).maxScrollExtent, reason: 'all fits');
+        }
+        // Always one button in sight.
+        expect(
+          say.evaluate().where((button) {
+            final rect = t.getRect(find.byWidget(button.widget));
+            return rect.top >= bar;
+          }),
+          hasLength(1),
+        );
+      });
+    }
+  }
+
+  for (final (width, height, words, isFull) in [
+    (375.0, 667.0, grid, false),
+    (375.0, 667.0, twoLines, true),
+    (320.0, 568.0, grid, true),
+    (320.0, 568.0, twoLines, true),
+  ]) {
+    testWidgets('$width x $height, ${words == grid ? 'grid' : 'column'}: '
+        '${isFull ? 'the panel has everything' : 'the sentence is seen'}', (
+      t,
+    ) async {
+      // The test font is wider than a real one: here are as many lines as a real phone has, three
+      // and two.
+      await open(
+        t,
+        storeOf(
+          words,
+          body: long.substring(0, 63),
+          translation: longTranslation.substring(0, 54),
+        ),
+        width: width,
+        height: height,
+      );
+      final line = AppText.sentence.fontSize! * AppText.sentence.height!;
+      if (width == 375) {
+        expect((sentence(t).size.height / line).round(), 3);
+        expect(t.getSize(translation).height, closeTo(41, 1));
+      }
+      await t.tap(text('I don’t know'));
+      await t.pumpAndSettle();
+      final top = t.getRect(card).top + Sizes.sentenceTop;
+      expect(top, isFull ? lessThan(barOf(t)) : greaterThan(barOf(t) - .01));
+      expect(isSayInPanel(t), isTrue);
+      final title = t.getCenter(text('Here it is')).dy;
+      final button = t.getCenter(say.last).dy;
+      expect((button - title).abs(), isFull ? greaterThan(20) : lessThan(12));
+    });
+  }
+
+  testWidgets('the button stays in the panel when the page is scrolled back, '
+      'the row is seen again', (t) async {
+    await open(t, storeOf(twoLines));
+    double opacity() => t
+        .widget<AnimatedOpacity>(
+          find
+              .ancestor(
+                of: text('What does the highlighted word mean?'),
+                matching: find.byType(AnimatedOpacity),
+              )
+              .first,
+        )
+        .opacity;
+    expect(opacity(), 1);
+    expect(isSayInPanel(t), isFalse);
+    await t.tap(text('I don’t know'));
+    await t.pumpAndSettle();
+    expect(opacity(), 0);
+    expect(isSayInPanel(t), isTrue);
+    page(t).jumpTo(0);
+    await t.pumpAndSettle();
+    expect(opacity(), 1);
+    expect(isSayInPanel(t), isTrue);
+  });
+
+  testWidgets('short: nothing moves and there is one button', (t) async {
+    await open(t, storeOf(grid, body: 'Ebe mirelo.', translation: 'Гость.'));
+    await t.tap(text('I don’t know'));
+    await t.pumpAndSettle();
+    expect(page(t).pixels, 0);
+    expect(say, findsOneWidget);
+    expect(isSayInPanel(t), isFalse);
+    // The last line of the grid.
+    expect(
+      t.getTopLeft(text('This word will come back in this session.')).dy,
+      greaterThan(t.getRect(text('guest').last).bottom - 1),
+    );
+  });
+
+  testWidgets('no translation if its language was removed', (t) async {
+    final store = storeOf(grid, language: 'zz-Aaaa')
+      ..removeHintLanguage('zz-Aaaa');
+    await open(t, store);
+    expect(card, findsOneWidget);
+    expect(translation, findsNothing);
+    await tapOn(t, text('I don’t know'));
+    expect(find.textContaining('Sentence translation'), findsNothing);
+  });
+
+  for (final (scale, isInCard) in [(1.3, true), (1.35, false)]) {
+    testWidgets('x$scale: the translation is in the '
+        '${isInCard ? 'card' : 'panel'}', (t) async {
+      await open(t, storeOf(grid), scale: scale);
+      expect(translation, isInCard ? findsOneWidget : findsNothing);
+      await tapOn(t, text('I don’t know'));
+      final line = inSession(find.textContaining('Sentence translation:'));
+      final isSeen = !t.any(
+        find.ancestor(
+          of: line,
+          matching: find.byWidgetPredicate(
+            (widget) => widget is Opacity && widget.opacity == 0,
+          ),
+        ),
+      );
+      expect(isSeen, !isInCard);
+    });
+  }
+
+  testWidgets('the ink leaves after the answer, at once with reduced motion', (
+    t,
+  ) async {
+    double shown() => t
+        .widget<FadeTransition>(
+          find.descendant(
+            of: translation,
+            matching: find.byType(FadeTransition),
+          ),
+        )
+        .opacity
+        .value;
+    for (final isReduced in [false, true]) {
+      await open(t, storeOf(grid));
+      reduceMotion(t, isReduced);
+      await t.pump();
+      expect(shown(), 0);
+      await t.tap(translation);
+      await t.pump(const Duration(seconds: 1));
+      expect(shown(), 0, reason: 'a tap does not open it');
+      await t.tap(text('I don’t know'));
+      await t.pump();
+      expect(shown(), isReduced ? 1 : 0);
+      await t.pump(const Duration(milliseconds: 520));
+      expect(shown(), 1);
+      await t.pump(const Duration(seconds: 2));
+      await t.pumpWidget(const SizedBox());
+    }
+  });
+
+  testWidgets('a mistake brings the word back without a sentence; a restart '
+      'keeps the question', (t) async {
+    final store = storeOf(grid);
+    await open(t, store);
+    final body = sentence(t).text.toPlainText(includeSemanticsLabels: false);
+    await t.pumpWidget(const SizedBox());
+    await open(t, store);
+    expect(sentence(t).text.toPlainText(includeSemanticsLabels: false), body);
+    await tapOn(t, text('река'));
+    await tapOn(t, next);
+    expect(card, findsNothing);
+    expect(text('What does this mean?'), findsOneWidget);
+    expect(text('mirelo'), findsOneWidget);
+  });
+
+  testWidgets('"Recall", "Listen" and an exercise have no sentence', (t) async {
+    final store = storeOf(grid, direction: Direction.recall);
+    expect(
+      store.sentenceFor(store.today(canSpeak: true).cards.single),
+      isNotNull,
+    );
+    await open(t, store);
+    expect(text('How do you say this?'), findsOneWidget);
+    expect(card, findsNothing);
+    await t.pumpWidget(const SizedBox());
+
+    final voice = await open(t, storeOf(grid, direction: Direction.listen));
+    await voice.finished('spoken');
+    expect(text('What does this word mean?'), findsOneWidget);
+    expect(card, findsNothing);
+    await t.pumpWidget(const SizedBox());
+
+    await pumpApp(t, store: storeOf(grid));
+    await tapOn(t, find.text('Lessons').last);
+    await tapOn(t, find.text('Lesson 1'));
+    await tapOn(t, find.widgetWithText(AppButton, 'Exercises'));
+    await tapOn(t, find.text('Spelling'));
+    expect(session, findsOneWidget);
+    expect(card, findsNothing);
+  });
+
+  group('extreme data', () {
+    // The word is within 90 characters with the longest texts around it.
+    final phrase = 'Mirelo${longPhrase.substring(6)}';
+    final cases = <String, Store Function()>{
+      'long': () => storeOf(twoLines),
+      '80 characters': () => storeOf(
+        [
+          ItemInput(
+            phrase,
+            translations: {'yy': longPhrase, 'zz-Aaaa': longWord},
+            note: longPhrase,
+          ),
+          ...grid.skip(1),
+        ],
+        body: 'Ebe $phrase.',
+        translation: '$longWord $longPhrase',
+      ),
+      '40 letters': () => storeOf(
+        [
+          ItemInput(longWord, translations: {'yy': longWord}),
+          ...grid.skip(1),
+        ],
+        body: 'Ebe $longWord, $longWord.',
+        translation: longWord,
+      ),
+      'right to left': () => storeOf(
+        const [
+          ItemInput('ملوتي', translations: {'yy': 'гость'}),
+          ItemInput('سيروب', translations: {'yy': 'река'}),
+        ],
+        body: 'كاسو ملوتي دولان فير تول رموك نور فاس ملوتي.',
+        translation: 'كاسو دولان فير تول رموك نور فاس تيك رانو سيروب.',
+        learning: 'zz-Aaaa',
+        hints: ['yy'],
+      ),
+      'no spaces': () => storeOf(
+        const [
+          ItemInput('みれろ', translations: {'yy': 'гость'}),
+          ItemInput('いび', translations: {'yy': 'река'}),
+        ],
+        body: 'さとはみれろをるめたしろぺのどらぬにびれかそみつれらむかのりばす。',
+        hints: ['yy'],
+      ),
+    };
+    for (final MapEntry(key: name, value: create) in cases.entries) {
+      for (final (width, scale) in [
+        (320.0, 1.0),
+        (320.0, 1.3),
+        (320.0, 1.5),
+        (320.0, 3.1),
+        (393.0, 3.1),
+      ]) {
+        testWidgets('$name, $width, x$scale: no overflow', (t) async {
+          await open(t, create(), width: width, height: 640, scale: scale);
+          expect(card, findsOneWidget);
+          expect(t.takeException(), isNull);
+          await tapOn(t, text('I don’t know'));
+          page(t).jumpTo(page(t).maxScrollExtent);
+          await t.pumpAndSettle();
+          expect(t.takeException(), isNull);
+          expect(text('Here it is'), findsOneWidget);
+        });
+      }
+    }
+  });
+}

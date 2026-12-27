@@ -7,6 +7,15 @@ import 'find_words.dart';
 /// The longest sentence of a question. A wide character counts as two.
 const _maxWidth = 90;
 
+/// A sentence of a question with all places of its word. `translation` is null if its language is
+/// no longer a hint language.
+typedef AskedSentence = ({
+  String body,
+  List<TextSpot> places,
+  String? translation,
+  String translationLanguage,
+});
+
 /// Which of [sentences] to ask a card in, with all places of its word there. Null for a question
 /// without a sentence.
 ///
