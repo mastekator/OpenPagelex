@@ -62,6 +62,7 @@ void main() {
   late int draft;
   late List<http.Request> sent;
   late Future<http.Response> Function() respond;
+  late DateTime now;
 
   /// What the phone was told about its screen.
   late List<Object?> screen;
@@ -70,6 +71,7 @@ void main() {
     FlutterSecureStorage.setMockInitialValues({'google': 'key-1'});
     sent = [];
     screen = [];
+    now = testNow();
     respond = () async => answer([word('aba'), word('ebe')]);
   });
 
@@ -108,6 +110,7 @@ void main() {
       photos: photos,
       textScale: textScale,
       brightness: brightness,
+      now: () => now,
       respond: (request) {
         sent.add(request);
         return respond();
@@ -798,6 +801,154 @@ void main() {
       await t.pumpAndSettle();
       expect(sent.last.url.host, 'api.openai.com');
       expect(sent.last.headers['authorization'], 'Bearer key-2');
+    });
+  });
+
+  group('the end of the wait is felt', () {
+    late FakeMotor motor;
+    late Completer<http.Response> wait;
+    setUp(() {
+      motor = FakeMotor();
+      respond = () => (wait = Completer()).future;
+    });
+    void pass(int ms) => now = now.add(Duration(milliseconds: ms));
+
+    Future<void> sendAll(WidgetTester t) async {
+      await open(t);
+      // The time does not count before "Send".
+      await openSend(t);
+      pass(60000);
+      await send(t);
+    }
+
+    Future<void> end(WidgetTester t, http.Response response) async {
+      wait.complete(response);
+      await t.pumpAndSettle();
+    }
+
+    testWidgets('once, over the screen of the result', (t) async {
+      await sendAll(t);
+      pass(3000);
+      wait.complete(answer([word('aba')]));
+      while (motor.touches.isEmpty) {
+        await t.pump(const Duration(milliseconds: 1));
+      }
+      expect(find.byType(CheckScreen), findsOneWidget);
+      await t.pumpAndSettle();
+      expect(motor.strengths, [.8]);
+    });
+
+    testWidgets('with motion too: opening the result does not cancel it', (
+      t,
+    ) async {
+      await sendAll(t);
+      reduceMotion(t, false);
+      await t.pump();
+      pass(3000);
+      wait.complete(answer([word('aba')]));
+      for (var i = 0; i < 20; i++) {
+        await t.pump(const Duration(milliseconds: 50));
+      }
+      expect(find.byType(CheckScreen), findsOneWidget);
+      expect(motor.strengths, [.8]);
+      reduceMotion(t, true);
+      await t.pumpAndSettle();
+    });
+
+    testWidgets('when it has failed', (t) async {
+      await sendAll(t);
+      pass(3000);
+      await end(t, http.Response('', 500));
+      expect(find.text('The provider did not answer'), findsOneWidget);
+      expect(motor.strengths, [.8]);
+    });
+
+    testWidgets('not in less than 3 seconds', (t) async {
+      await sendAll(t);
+      pass(2999);
+      await end(t, answer([word('aba')]));
+      expect(find.byType(CheckScreen), findsOneWidget);
+      expect(motor.touches, isEmpty);
+    });
+
+    testWidgets('not when it is cancelled', (t) async {
+      await sendAll(t);
+      pass(3000);
+      await t.tap(find.text('Cancel'));
+      await t.pump();
+      await end(t, answer([word('aba')]));
+      expect(find.byType(PhotosScreen), findsOneWidget);
+      expect(motor.touches, isEmpty);
+    });
+
+    for (final (name, response) in [
+      ('a result', answer([word('aba')])),
+      ('a failure', http.Response('', 500)),
+    ]) {
+      testWidgets('not in the background nor after it: $name', (t) async {
+        await sendAll(t);
+        pass(3000);
+        for (final state in [
+          AppLifecycleState.inactive,
+          AppLifecycleState.hidden,
+          AppLifecycleState.paused,
+        ]) {
+          t.binding.handleAppLifecycleStateChanged(state);
+        }
+        wait.complete(response);
+        await t.pump();
+        for (final state in [
+          AppLifecycleState.hidden,
+          AppLifecycleState.inactive,
+          AppLifecycleState.resumed,
+        ]) {
+          t.binding.handleAppLifecycleStateChanged(state);
+        }
+        await t.pumpAndSettle();
+        expect(find.text('Finding words in 2 photos'), findsNothing);
+        expect(motor.touches, isEmpty);
+      });
+
+      testWidgets('not under another screen: $name', (t) async {
+        await sendAll(t);
+        pass(3000);
+        Navigator.of(t.element(find.byType(SendPhotosScreen))).push(
+          PageRouteBuilder<void>(
+            pageBuilder: (_, _, _) => const SizedBox.expand(),
+          ),
+        );
+        await t.pump();
+        await t.pump(const Duration(seconds: 1));
+        await end(t, response);
+        expect(motor.touches, isEmpty);
+      });
+    }
+
+    testWidgets('not when the same answer is saved again', (t) async {
+      final db = sqlite3.openInMemory();
+      final full = Store(db, now: () => DateTime(2030))
+        ..setUpLanguages(learning: 'xx', hints: ['yy', 'zz-Aaaa']);
+      addTearDown(full.dispose);
+      await open(t, into: full);
+      await openSend(t);
+      final pages = db.select('PRAGMA page_count').single.values.single;
+      db.execute('PRAGMA max_page_count = $pages');
+      await send(t);
+      pass(3000);
+      await end(
+        t,
+        answer([
+          for (var i = 0; i < 500; i++) word('aba $i', text: longPhrase),
+        ]),
+      );
+      expect(find.text('Not enough space on the phone'), findsOneWidget);
+      expect(motor.strengths, [.8], reason: 'the end of the wait');
+      pass(3000);
+      await tapOn(t, find.text('Try again'));
+      db.execute('PRAGMA max_page_count = 100000');
+      await tapOn(t, find.text('Try again'));
+      expect(find.byType(CheckScreen), findsOneWidget);
+      expect(motor.strengths, [.8]);
     });
   });
 

@@ -17,6 +17,7 @@ import '../widgets/app_button.dart';
 import '../widgets/app_card.dart';
 import '../widgets/app_icon.dart';
 import '../widgets/app_page.dart';
+import '../widgets/app_page_route.dart';
 import '../widgets/empty_state.dart';
 import '../widgets/reader_focus.dart';
 import '../widgets/row_group.dart';
@@ -118,18 +119,12 @@ class _TodayScreenState extends State<TodayScreen>
     if (!mounted || session != _session) return;
     setState(() => _before = null);
     // The user may already be on the way to another screen.
-    if (_scenes == null || !_isOnTop) return;
+    if (_scenes == null || !isOnTop(context)) return;
     final AppScopeData(:sounds, :haptics, :reduceMotion) = AppScope.of(context);
     final moment = _left == 0 ? Moment.day : Moment.session;
     sounds.play(moment, reduceMotion: reduceMotion);
     haptics.play(moment, reduceMotion: reduceMotion);
   }
-
-  /// Neither another tab nor a screen over all tabs hides it.
-  bool get _isOnTop =>
-      TickerMode.valuesOf(context).enabled &&
-      ModalRoute.of(context)!.isCurrent &&
-      (ModalRoute.of(Navigator.of(context).context)?.isCurrent ?? true);
 
   /// The blots of the day with the movement that has to be seen now.
   Widget _pool(double left, int count) {

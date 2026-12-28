@@ -9,6 +9,8 @@ import '../data/disk_full.dart';
 import '../data/models.dart';
 import '../keep_screen_on.dart';
 import '../l10n/app_localizations.dart';
+import '../speech/haptics.dart';
+import '../speech/sounds.dart';
 import '../theme/theme.dart';
 import '../widgets/app_button.dart';
 import '../widgets/app_page.dart';
@@ -192,7 +194,9 @@ class _AiRequestScreenState<T extends Object>
   Future<void> _send(AiProvider provider, String model) async {
     // A second tap, or a tap while the screen is closing.
     if (_cancel != null || !ModalRoute.of(context)!.isCurrent) return;
+    final AppScopeData(:now, :haptics, :reduceMotion) = AppScope.of(context);
     final cancel = Completer<void>();
+    final start = now();
     setState(() => _cancel = cancel);
     keepScreenOn(true);
     _Problem? failure;
@@ -223,9 +227,14 @@ class _AiRequestScreenState<T extends Object>
         });
       }
     }
-    if (answer == null || cancel.isCompleted || !mounted) return;
-    _answer = answer;
-    _save();
+    if (cancel.isCompleted || !mounted) return;
+    // Before saving, which opens the next screen over this one and cancels all touches.
+    final isFelt = now().difference(start) >= longWait && isOnTop(context);
+    if (answer != null) {
+      _answer = answer;
+      _save();
+    }
+    if (isFelt) haptics.play(Moment.waited, reduceMotion: reduceMotion);
   }
 
   void _save() {

@@ -45,6 +45,7 @@ void main() {
     ),
     (Moment.perfect, [('drops/finish', 20)], null),
     (Moment.result, [('drops/drops', 0)], null),
+    (Moment.waited, <(String, int)>[], null),
   ]) {
     testWidgets('${moment.name}: the file and the time', (t) async {
       final phone = FakePhoneVoice();

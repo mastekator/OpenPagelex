@@ -31,6 +31,9 @@ enum _Kind {
 
 typedef _Touch = (int ms, _Kind kind, double strength);
 
+/// The user may have looked away from a wait of this length, and its end is felt.
+const longWait = Duration(seconds: 3);
+
 // Everything the user feels. The time is in milliseconds from the first frame of the `InkScene`,
 // the strength is from 0 to 1. A moment that is not here has no touch.
 
@@ -57,6 +60,7 @@ const _usual = <Moment, List<_Touch>>{
     (270, _Kind.crisp, 1),
   ],
   Moment.mark: [(20, _Kind.crisp, .3)],
+  Moment.waited: [(0, _Kind.crisp, .8)],
 };
 
 /// With reduced motion the blot is in its last pose at once.
@@ -68,6 +72,7 @@ const _still = <Moment, List<_Touch>>{
   Moment.day: [(0, _Kind.crisp, 1)],
   Moment.perfect: [(0, _Kind.crisp, 1)],
   Moment.mark: [(0, _Kind.crisp, .3)],
+  Moment.waited: [(0, _Kind.crisp, .8)],
 };
 
 /// For [HapticAbility.onOff]: one touch, longer instead of stronger. With reduced motion it comes
@@ -80,7 +85,11 @@ const _weak = <Moment, ({int ms, int length})>{
   Moment.day: (ms: 800, length: 100),
   Moment.perfect: (ms: 20, length: 100),
   Moment.mark: (ms: 20, length: 20),
+  Moment.waited: (ms: 0, length: 40),
 };
+
+/// A finger on a blot: the lightest touch, and its length on a weak phone.
+const _poke = (kind: _Kind.soft, strength: .3, length: 20);
 
 /// Short touches in the hand together with the movements of the blots. They depend neither on
 /// [Sounds] nor on the voice, and the phone itself is silent when vibration is off in its settings.
@@ -96,6 +105,9 @@ class Haptics {
   late final AppLifecycleListener _lifecycle;
   final _ability = ValueNotifier(HapticAbility.none);
   final _timers = <Timer>[];
+
+  /// The first frame of a scene has not come yet.
+  bool _isWaiting = false;
 
   /// Changes when everything that has not started is cancelled.
   int _request = 0;
@@ -121,14 +133,29 @@ class Haptics {
     // In the background the next frame comes only after the return, too late for a touch.
     if (!binding.framesEnabled || !_store.hasVibration) return;
     final request = _request;
+    _isWaiting = true;
     binding
       ..ensureVisualUpdate()
       ..addPostFrameCallback((_) {
         if (request != _request) return;
+        _isWaiting = false;
         for (final (ms, touch) in _plan(moment, reduceMotion)) {
           _timers.add(Timer(Duration(milliseconds: ms), () => _start(touch)));
         }
       });
+  }
+
+  /// A finger has touched a blot. Cancels nothing, and is silent while a scene has touches left.
+  void poke() {
+    if (_isWaiting || _timers.any((timer) => timer.isActive)) return;
+    switch (_ability.value) {
+      case HapticAbility.none:
+        break;
+      case HapticAbility.onOff:
+        _start({'length': _poke.length});
+      case HapticAbility.strength:
+        _start(_strong(_poke.kind, _poke.strength));
+    }
   }
 
   List<(int, Map<String, Object>)> _plan(Moment moment, bool reduceMotion) =>
@@ -141,16 +168,15 @@ class Haptics {
         HapticAbility.strength => [
           for (final (ms, kind, strength)
               in (reduceMotion ? _still : _usual)[moment] ?? const <_Touch>[])
-            (
-              ms,
-              {
-                'length': kind.length,
-                'strength': strength,
-                'isSoft': kind == _Kind.soft,
-              },
-            ),
+            (ms, _strong(kind, strength)),
         ],
       };
+
+  static Map<String, Object> _strong(_Kind kind, double strength) => {
+    'length': kind.length,
+    'strength': strength,
+    'isSoft': kind == _Kind.soft,
+  };
 
   void _start(Map<String, Object> touch) {
     // It may have been turned off a moment ago.
@@ -160,6 +186,7 @@ class Haptics {
   /// Cancels what has not started yet: its screen is gone.
   void cancel() {
     _request++;
+    _isWaiting = false;
     for (final timer in _timers) {
       timer.cancel();
     }

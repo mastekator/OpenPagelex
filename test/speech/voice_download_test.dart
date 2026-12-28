@@ -777,6 +777,21 @@ void main() {
       expect((sent.length, speech.download!.oneByOne), (2, 2));
     });
 
+    testWidgets('the end is known at once, not after the return', (t) async {
+      final speech = await on(t, numbered(2));
+      final answers = hold();
+      speech.downloadLesson(lesson);
+      await t.pump();
+      answers[0].complete(voiceAnswer());
+      await t.pump();
+      await hide(t);
+      answers[1].complete(voiceAnswer());
+      await t.pump();
+      expect(isRecorded(speech, 'aba 2'), isTrue);
+      expect(speech.download!.isRunning, isFalse);
+      expect(sent, hasLength(2));
+    });
+
     testWidgets('the minute goes on by the clock', (t) async {
       final speech = await on(t, numbered(1));
       respond = status(429);

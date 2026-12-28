@@ -101,6 +101,13 @@ void main() {
       crisp(1),
       (20, 100),
     ),
+    Moment.waited: (
+      [
+        [0, crisp(.8)],
+      ],
+      crisp(.8),
+      (0, 40),
+    ),
   };
 
   for (final moment in Moment.values) {
@@ -217,6 +224,60 @@ void main() {
     await t.pump();
     haptics.cancel();
     expect(await feel(t, motor), isEmpty);
+  });
+
+  group('a finger on a blot', () {
+    for (final (ability, touches) in [
+      (HapticAbility.strength, [soft(.3)]),
+      (HapticAbility.onOff, [only(20)]),
+      (HapticAbility.none, const <Object>[]),
+    ]) {
+      testWidgets('is felt at once: ${ability.name}', (t) async {
+        final motor = FakeMotor(ability);
+        final haptics = testHaptics(store);
+        await t.pump();
+        haptics.poke();
+        expect(motor.touches, touches);
+        store.setSetting(Setting.vibration, '0');
+        haptics.poke();
+        expect(motor.touches, touches);
+      });
+    }
+
+    testWidgets('is silent while a scene has touches left', (t) async {
+      final motor = FakeMotor();
+      final haptics = testHaptics(store);
+      await t.pump();
+      haptics
+        ..play(Moment.session, reduceMotion: false)
+        ..poke();
+      await t.pump();
+      haptics.poke();
+      await t.pump(const Duration(milliseconds: 700));
+      haptics.poke();
+      expect(motor.strengths, [.5, .4]);
+      await t.pump(const Duration(milliseconds: 200));
+      expect(motor.strengths, [.5, .4, .32, .25], reason: 'none is cancelled');
+      haptics.poke();
+      expect(motor.strengths.last, .3);
+    });
+
+    testWidgets('is felt after a scene that was cancelled or has no touches', (
+      t,
+    ) async {
+      final motor = FakeMotor();
+      final haptics = testHaptics(store);
+      await t.pump();
+      haptics
+        ..play(Moment.session, reduceMotion: false)
+        ..cancel()
+        ..poke();
+      expect(motor.strengths, [.3]);
+      haptics.play(Moment.skip, reduceMotion: false);
+      await t.pump();
+      haptics.poke();
+      expect(motor.strengths, [.3, .3]);
+    });
   });
 
   for (final isBefore in [true, false]) {

@@ -3,6 +3,13 @@ import 'package:flutter/gestures.dart' show HorizontalDragGestureRecognizer;
 
 import '../app_scope.dart';
 
+/// Whether the user sees the screen of [context]: neither another tab nor a screen or a panel, also
+/// one over all tabs, hides it.
+bool isOnTop(BuildContext context) =>
+    TickerMode.valuesOf(context).enabled &&
+    ModalRoute.of(context)!.isCurrent &&
+    (ModalRoute.of(Navigator.of(context).context)?.isCurrent ?? true);
+
 /// Opens a screen of the app. With reduced motion screens change at once, but the swipe back
 /// still follows the finger.
 ///

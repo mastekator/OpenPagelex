@@ -29,6 +29,9 @@ enum Moment {
 
   /// A page is marked or unmarked. Only for the hand, without a sound.
   mark,
+
+  /// The end of a [longWait], good or bad. It has no sound.
+  waited,
 }
 
 /// Plays short sounds together with the movements of the blots. A word read aloud is more
@@ -102,6 +105,7 @@ class Sounds {
         Moment.perfect => const [('finish', 20)],
         Moment.result => const [('drops', 0)],
         Moment.mark => const [],
+        Moment.waited => const [],
       };
 
   final Store _store;

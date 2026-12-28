@@ -71,6 +71,7 @@ class InkStageState extends State<InkStage>
   void _poke(InkBody body, double angle) {
     if (_still) return;
     body.poke(angle);
+    AppScope.of(context).haptics.poke();
     _wake();
   }
 
