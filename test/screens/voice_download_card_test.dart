@@ -490,6 +490,25 @@ void main() {
       });
     }
 
+    testCard('another model is chosen: the plain card again', (t) async {
+      await open(t, numbered(5));
+      respond = (request) async =>
+          wordsOf(request).single == 'aba 1' ? good(request) : status(404);
+      await start(t);
+      await untilEnd(t);
+      expect(text('This voice model'), findsOneWidget);
+      sent.clear();
+
+      store.setSetting(Setting.voiceModel, 'made-up-tts');
+      await settle(t);
+      expect(text('This voice model'), findsNothing);
+      expect(button('Continue'), findsNothing);
+      expect(text('1\u00a0of\u00a05 ready'), findsOneWidget);
+      await tap(t, find.text('Download audio'));
+      expect(text('Send 4\u00a0words to\u00a0Google?'), findsOneWidget);
+      expect(sent, isEmpty);
+    });
+
     testCard('the limit is used up', (t) async {
       respond = (_) async => status(429);
       await open(t, numbered(2));

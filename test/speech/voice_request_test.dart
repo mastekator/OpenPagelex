@@ -4,9 +4,11 @@ import 'dart:convert';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:openpagelex/ai/ai_client.dart';
+import 'package:openpagelex/data/models.dart';
 import 'package:openpagelex/speech/voice_request.dart';
 
 import '../helpers.dart';
+import 'cut_recording_test.dart' show record, wavOf;
 
 // All words, languages and keys are made up. No test reaches a real provider.
 void main() {
@@ -245,6 +247,17 @@ void main() {
             language: 'Xaxish',
           ),
         ),
+        (
+          'a text',
+          const Duration(minutes: 2),
+          (client) => requestText(
+            client,
+            key: 'key-1',
+            model: 'made-up-tts',
+            lines: [(speaker: null, text: 'Mire solu.')],
+            language: 'Xaxish',
+          ),
+        ),
       ]) {
     testWidgets('$name: waits for ${limit.inSeconds} seconds and no longer', (
       tester,
@@ -260,6 +273,129 @@ void main() {
       expect((error! as AiException).failure, AiFailure.timedOut);
     });
   }
+
+  group('a text', () {
+    const story = <TextLine>[
+      (speaker: null, text: 'Mire solu. Tavi ña!'),
+      (speaker: null, text: 'Solu mire.'),
+    ];
+    const dialogue = <TextLine>[
+      (speaker: Speaker.woman, text: 'Mire solu?'),
+      (speaker: Speaker.man, text: 'Tavi, mire.'),
+      (speaker: Speaker.woman, text: 'Ña!'),
+    ];
+    const style =
+        'The text is in Xaxish. Read it at a calm, natural pace, '
+        'as a native speaker of Xaxish does.';
+    // Two seconds: enough for 50 letters.
+    final whole = wavOf(record([0, 200], rate: 100), rate: 100);
+
+    Future<List<int>> read(http.Response response, List<TextLine> lines) =>
+        requestText(
+          answering(response),
+          key: 'key-1',
+          model: 'made-up-tts',
+          lines: lines,
+          language: 'Xaxish',
+        );
+
+    Map<String, Object> body(List<Object> content, Object voices) => {
+      'model': 'made-up-tts',
+      'store': false,
+      'input': [
+        {'type': 'user_input', 'content': content},
+      ],
+      'response_format': {'type': 'audio'},
+      'generation_config': {'speech_config': voices},
+    };
+
+    test('a story goes as one piece without a speaker', () async {
+      expect(await read(voiceAnswer(whole), story), whole);
+      expect(
+        jsonDecode(sent.single.body),
+        body(
+          [
+            {
+              'type': 'text',
+              'text': 'Mire solu. Tavi ña!\n\nSolu mire.',
+              'annotations': [
+                {'type': 'speech_metadata', 'style': style},
+              ],
+            },
+          ],
+          [
+            {'voice': 'Kore'},
+          ],
+        ),
+      );
+    });
+
+    test('every line of a dialogue is a piece with its speaker', () async {
+      expect(await read(voiceAnswer(whole), dialogue), whole);
+      Map<String, Object> piece(String speaker, String text) => {
+        'type': 'text',
+        'text': text,
+        'annotations': [
+          {'type': 'speech_metadata', 'speaker': speaker, 'style': style},
+        ],
+      };
+      expect(
+        jsonDecode(sent.single.body),
+        body(
+          [
+            piece('woman', 'Mire solu?'),
+            piece('man', 'Tavi, mire.'),
+            piece('woman', 'Ña!'),
+          ],
+          {
+            'speakers': [
+              {'speaker': 'woman', 'voice': 'Aoede'},
+              {'speaker': 'man', 'voice': 'Charon'},
+            ],
+          },
+        ),
+      );
+    });
+
+    test('a recording that is not whole is no answer', () async {
+      final good = voiceAnswer(whole).body;
+      final answer = jsonDecode(good) as Map<String, Object?>;
+      final steps = answer['steps']! as List<Object?>;
+      for (final (name, body) in [
+        ('not finished', good.replaceFirst('completed', 'incomplete')),
+        (
+          'two sounds',
+          jsonEncode({
+            ...answer,
+            'steps': [...steps, steps.last],
+          }),
+        ),
+        ('no sound', jsonEncode({...answer, 'steps': <Object>[]})),
+        ('cut short', voiceAnswer(whole.sublist(0, whole.length - 2)).body),
+        (
+          'silence',
+          voiceAnswer(wavOf(record([200], rate: 100), rate: 100)).body,
+        ),
+        (
+          'too short',
+          voiceAnswer(wavOf(record([0, 50], rate: 100), rate: 100)).body,
+        ),
+      ]) {
+        await expectLater(
+          read(http.Response(body, 200), story),
+          fails(AiFailure.noAnswer),
+          reason: name,
+        );
+      }
+    });
+
+    test('not a WAV file: the model does not fit', () async {
+      await expectLater(
+        read(voiceAnswer(List.filled(60, 1)), story),
+        fails(AiFailure.unfitModel),
+      );
+    });
+  });
 
   group('batches', () {
     Map<int, String> numbered(int count) => {

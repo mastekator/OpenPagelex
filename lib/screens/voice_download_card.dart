@@ -32,10 +32,14 @@ class VoiceDownloadCard extends StatefulWidget {
   const VoiceDownloadCard(
     this.lessonId, {
     super.key,
+    this.gapInstead = 0,
     required this.onOpenLesson,
   });
 
   final int lessonId;
+
+  /// The room that is left when there is no card.
+  final double gapInstead;
   final ValueChanged<int> onOpenLesson;
 
   @override
@@ -416,7 +420,7 @@ class _VoiceDownloadCardState extends State<VoiceDownloadCard> {
               ]),
             ),
             if (needsSettings)
-              _OutlinedButton(
+              OutlinedAppButton(
                 l10n.openVoiceScreen,
                 onTap: () => Navigator.of(context, rootNavigator: true).push(
                   AppPageRoute<void>(
@@ -431,7 +435,7 @@ class _VoiceDownloadCardState extends State<VoiceDownloadCard> {
                 onTap: _ask,
               )
             else
-              _OutlinedButton(
+              OutlinedAppButton(
                 reason == null ? l10n.downloadRest : l10n.continueDownload,
                 onTap: _ask,
               ),
@@ -445,7 +449,7 @@ class _VoiceDownloadCardState extends State<VoiceDownloadCard> {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    if (_look == _Look.none) return const SizedBox.shrink();
+    if (_look == _Look.none) return SizedBox(height: widget.gapInstead);
     return Padding(
       padding: const EdgeInsets.only(bottom: Space.s20),
       child: switch (_look!) {
@@ -473,23 +477,6 @@ List<Item> _missing(List<Item> items, Speech speech) => [
 String _sizeOf(AppLocalizations l10n, int words) => words < 20
     ? l10n.kilobytes(words * 50)
     : l10n.megabytes((words / 20).round());
-
-/// Quieter than the buttons of the page.
-class _OutlinedButton extends StatelessWidget {
-  const _OutlinedButton(this.label, {required this.onTap});
-
-  final String label;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) => DecoratedBox(
-    decoration: BoxDecoration(
-      borderRadius: Radii.blobby,
-      border: Border.all(color: AppTheme.of(context).line, width: 1.5),
-    ),
-    child: AppButton(label, kind: AppButtonKind.quiet, onTap: onTap),
-  );
-}
 
 /// [count] and what goes after it.
 class _CountText extends StatelessWidget {

@@ -1,7 +1,9 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:openpagelex/data/models.dart';
+import 'package:openpagelex/data/schema.dart';
 import 'package:openpagelex/data/store.dart';
 import 'package:openpagelex/speech/recordings.dart';
 
@@ -129,6 +131,125 @@ void main() {
     expect(recordings.isOn, isFalse);
   });
 
+  group('texts', () {
+    /// The text and its recording, saved for real.
+    Future<(int, File)> recorded(Recordings recordings) async {
+      final id = store.addText(lesson, testStory);
+      final file = recordings.fileOfText(id)!;
+      expect(await recordings.saveText(file, testWav()), isTrue);
+      expect(file.readAsBytesSync(), testWav());
+      return (id, file);
+    }
+
+    test('have their own files next to words', () async {
+      final recordings = create();
+      final (id, file) = await recorded(recordings);
+      // Written down on purpose: another name means that every recording is lost.
+      expect(names(), {'text-$id.wav'});
+      expect(recordings.fileOfText(id + 1), isNull);
+      record(recordings, 'aba');
+      store.updateItem(idOf('aba'), const ItemInput('abb'));
+      expect(names(), {'text-$id.wav'}, reason: 'only of the word');
+      create();
+      expect(file.existsSync(), isTrue);
+    });
+
+    test('go away with the text or the lesson, words stay', () async {
+      final recordings = create()
+        ..isOn = true
+        ..readsTexts = true;
+      final aba = record(recordings, 'aba');
+      final word = aba.uri.pathSegments.last;
+      final (first, _) = await recorded(recordings);
+      final (second, _) = await recorded(recordings);
+      store.deleteText(first);
+      expect(names(), {'on', 'texts', word, 'text-$second.wav'});
+      expect(recordings.fileOfText(first), isNull);
+      store.deleteLesson(lesson);
+      expect(names(), {'on', 'texts'});
+    });
+
+    test('extra and unfinished files are deleted at launch', () async {
+      final (id, _) = await recorded(create());
+      for (final name in ['text-1.wav', 'text-$id.wav.tmp']) {
+        File('${folder.path}/$name').createSync();
+      }
+      create();
+      expect(names(), {'text-$id.wav'});
+    });
+
+    test('a change of the lesson does not break the writing', () async {
+      final recordings = create();
+      final id = store.addText(lesson, testStory);
+      final file = recordings.fileOfText(id)!;
+      final end = _slowDisk();
+      final saved = recordings.saveText(file, testWav());
+      expect(names(), {'text-$id.wav.tmp'});
+      store.addItems(lesson, const [ItemInput('new')]);
+      end.complete();
+      expect(await saved, isTrue);
+      expect(names(), {'text-$id.wav'});
+    });
+
+    for (final (name, delete) in <(String, void Function(int id))>[
+      ('text', (id) => store.deleteText(id)),
+      ('lesson', (_) => store.deleteLesson(lesson)),
+    ]) {
+      test('a $name deleted during the writing leaves nothing', () async {
+        final recordings = create();
+        final id = store.addText(lesson, testStory);
+        final end = _slowDisk();
+        final saved = recordings.saveText(
+          recordings.fileOfText(id)!,
+          testWav(),
+        );
+        delete(id);
+        end.complete();
+        expect(await saved, isTrue);
+        expect(names(), isEmpty);
+      });
+    }
+
+    test('after an import only those of the copy stay', () async {
+      final files = newFolder();
+      final db = openDatabase('${files.path}/old.sqlite');
+      store = readyStore(db: db);
+      lesson = store.createLesson('Lesson 1', const [ItemInput('aba')]);
+      final recordings = create()..readsTexts = false;
+      final (kept, _) = await recorded(recordings);
+      final copy = File('${files.path}/copy.sqlite');
+      store.exportTo(copy);
+      expect(names(), {'texts', 'text-$kept.wav'});
+      await recorded(recordings);
+      store.replaceWith(copy);
+      expect(names(), {'texts', 'text-$kept.wav'});
+      expect(recordings.readsTexts, isFalse, reason: 'not from the copy');
+    });
+
+    testWidgets('no space: no part of the file is left', (t) async {
+      final recordings = create();
+      final file = recordings.fileOfText(store.addText(lesson, testStory))!;
+      IOOverrides.global = _HalfDisk();
+      addTearDown(() => IOOverrides.global = null);
+      expect(await recordings.saveText(file, testWav()), isFalse);
+      expect(names(), isEmpty);
+    });
+
+    test('the decision to read them is kept until it is taken back', () {
+      final recordings = create();
+      expect(recordings.readsTexts, isNull);
+      for (final value in [true, false]) {
+        recordings.readsTexts = value;
+        expect(create().readsTexts, value);
+      }
+      recordings.readsTexts = null;
+      expect([create().readsTexts, names()], [null, isEmpty]);
+      // The phone had no space for it.
+      File('${folder.path}/texts').createSync();
+      expect(create().readsTexts, isNull);
+    });
+  });
+
   testWidgets('a full disk is reported and leaves nothing to play', (t) async {
     final recordings = create();
     final file = recordings.fileOf(idOf('aba'), 'aba')!;
@@ -138,4 +259,64 @@ void main() {
     expect(t.takeException(), isA<FileSystemException>());
     expect(file.existsSync(), isFalse);
   });
+}
+
+/// Files are written at once, but the phone says so only when the result is completed.
+Completer<void> _slowDisk() {
+  final end = Completer<void>();
+  IOOverrides.global = _Disk((file, bytes) {
+    file.writeAsBytesSync(bytes);
+    return end.future;
+  });
+  addTearDown(() => IOOverrides.global = null);
+  return end;
+}
+
+/// Has space only for a part of a file.
+base class _HalfDisk extends _Disk {
+  _HalfDisk()
+    : super((file, bytes) async {
+        file.writeAsBytesSync(bytes.sublist(0, bytes.length ~/ 2));
+        throw const FileSystemException('', '', OSError('', 28));
+      });
+}
+
+base class _Disk extends IOOverrides {
+  _Disk(this._write);
+
+  final Future<void> Function(File file, List<int> bytes) _write;
+
+  @override
+  File createFile(String path) => path.endsWith('.tmp')
+      ? _TextFile(super.createFile(path), _write)
+      : super.createFile(path);
+}
+
+class _TextFile extends Fake implements File {
+  _TextFile(this._file, this._write);
+
+  final File _file;
+  final Future<void> Function(File file, List<int> bytes) _write;
+
+  @override
+  String get path => _file.path;
+
+  @override
+  Uri get uri => _file.uri;
+
+  @override
+  Future<File> writeAsBytes(
+    List<int> bytes, {
+    FileMode mode = FileMode.write,
+    bool flush = false,
+  }) async {
+    await _write(_file, bytes);
+    return this;
+  }
+
+  @override
+  File renameSync(String newPath) => _file.renameSync(newPath);
+
+  @override
+  void deleteSync({bool recursive = false}) => _file.deleteSync();
 }

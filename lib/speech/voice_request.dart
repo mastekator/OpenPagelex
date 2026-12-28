@@ -1,10 +1,12 @@
 import 'dart:convert';
-import 'dart:typed_data';
 
+import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 
 import '../ai/ai_client.dart' show AiException, AiFailure, sendRequest;
 import '../ai/model_list.dart';
+import '../data/models.dart' show Speaker, TextLine;
+import 'cut_recording.dart' show isWholeReading;
 
 // Everything about the provider of the cloud voice is in this file. To change the provider,
 // rewrite it and the texts that name the provider.
@@ -25,8 +27,12 @@ const _url = 'https://generativelanguage.googleapis.com/v1beta';
 /// already spent.
 const _timeLimit = Duration(seconds: 30);
 
-/// A recording of many words takes the provider longer.
-const _batchTimeLimit = Duration(minutes: 2);
+/// A recording of many words or of a text takes the provider longer.
+const _longTimeLimit = Duration(minutes: 2);
+
+/// The voices of a story, which are those of words too, and of the two in a dialogue.
+const _storyVoice = 'Kore',
+    _voices = {Speaker.woman: 'Aoede', Speaker.man: 'Charon'};
 
 /// More words in one request save requests, but a doubtful recording loses them all.
 const voiceBatchSize = 15;
@@ -75,7 +81,7 @@ Future<Uint8List> requestVoice(
     client,
     key: key,
     model: model,
-    text: word,
+    lines: [(speaker: null, text: word)],
     style:
         'The text is in $language. Pronounce it clearly, '
         'as a native speaker of $language does.',
@@ -99,26 +105,78 @@ Future<Uint8List> requestVoices(
     client,
     key: key,
     model: model,
-    text: [
-      for (final word in words) _sentenceEnd.hasMatch(word) ? word : '$word.',
-    ].join(' <long pause> '),
+    lines: [
+      (
+        speaker: null,
+        text: [
+          for (final word in words)
+            _sentenceEnd.hasMatch(word) ? word : '$word.',
+        ].join(' <long pause> '),
+      ),
+    ],
     style:
         'The text is in $language. It is a list of separate words and phrases. '
         'Pronounce each one clearly and on its own, '
         'as a native speaker of $language does.',
-    timeLimit: _batchTimeLimit,
+    timeLimit: _longTimeLimit,
   );
   // With several recordings nobody knows which words are in which.
   return _parse(answer, single: true) ??
       (throw const AiException(AiFailure.noAnswer));
 }
 
-/// Asks to read [text]. The [style] goes apart, or it would be heard too.
+/// A whole text read aloud, as the bytes of a WAV file. The [lines] are those of a story, all
+/// without a speaker, or those of a dialogue, all with one. Sends them, the name of their
+/// [language] and an instruction, nothing else.
+///
+/// Throws an [AiException], also if a part of the text is missing in the recording.
+Future<Uint8List> requestText(
+  http.Client client, {
+  required String key,
+  required String model,
+  required List<TextLine> lines,
+  required String language,
+}) async {
+  final isDialogue = lines.first.speaker != null;
+  final answer = await _send(
+    client,
+    key: key,
+    model: model,
+    lines: isDialogue
+        ? lines
+        : [
+            (
+              speaker: null,
+              text: [for (final line in lines) line.text].join('\n\n'),
+            ),
+          ],
+    // The same as in tool/reading_check.py, which has measured it with the live voice.
+    style:
+        'The text is in $language. Read it at a calm, natural pace, '
+        'as a native speaker of $language does.',
+    timeLimit: _longTimeLimit,
+  );
+  // Megabytes: the screen would freeze meanwhile.
+  return compute(_parseText, (
+    answer: answer,
+    text: [for (final line in lines) line.text].join('\n'),
+  ));
+}
+
+Uint8List _parseText(({String answer, String text}) it) {
+  final sound = _parse(it.answer, single: true);
+  if (sound == null || !isWholeReading(sound, it.text)) {
+    throw const AiException(AiFailure.noAnswer);
+  }
+  return sound;
+}
+
+/// Asks to read [lines]. The [style] goes apart, or it would be heard too.
 Future<String> _send(
   http.Client client, {
   required String key,
   required String model,
-  required String text,
+  required List<TextLine> lines,
   required String style,
   required Duration timeLimit,
 }) => sendRequest(
@@ -135,21 +193,33 @@ Future<String> _send(
       {
         'type': 'user_input',
         'content': [
-          {
-            'type': 'text',
-            'text': text,
-            'annotations': [
-              {'type': 'speech_metadata', 'style': style},
-            ],
-          },
+          for (final (:speaker, :text) in lines)
+            {
+              'type': 'text',
+              'text': text,
+              'annotations': [
+                {
+                  'type': 'speech_metadata',
+                  'speaker': ?speaker?.name,
+                  'style': style,
+                },
+              ],
+            },
         ],
       },
     ],
     'response_format': {'type': 'audio'},
     'generation_config': {
-      'speech_config': [
-        {'voice': 'Kore'},
-      ],
+      'speech_config': lines.first.speaker == null
+          ? [
+              {'voice': _storyVoice},
+            ]
+          : {
+              'speakers': [
+                for (final MapEntry(:key, :value) in _voices.entries)
+                  {'speaker': key.name, 'voice': value},
+              ],
+            },
     },
   },
   timeLimit: timeLimit,

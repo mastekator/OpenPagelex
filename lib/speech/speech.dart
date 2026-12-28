@@ -9,7 +9,7 @@ import '../ai/ai_client.dart' show AiException, AiFailure;
 import '../ai/ai_keys.dart';
 import '../ai/model_list.dart';
 import '../data/languages.dart';
-import '../data/models.dart' show Setting;
+import '../data/models.dart' show Setting, TextLine;
 import '../data/store.dart';
 import '../keep_screen_on.dart';
 import 'choose_voice.dart';
@@ -34,27 +34,31 @@ enum SpeechResult {
   unfitModel,
   noAnswer,
 
-  /// Only stops a download: a recording could not be written to the phone.
+  /// A recording could not be written to the phone. Never how reading ends.
   noSpace,
 }
 
-/// Why the cloud voice has not read a word, and when it was.
+/// Why the cloud voice has not read a word or a text, and when it was.
 typedef CloudFailure = ({SpeechResult reason, DateTime at});
 
 /// Who is asked. A failure says nothing about another key or another model.
 typedef _Asked = ({String? key, String model});
 
-/// Of one request. No [reason] means the words are saved, or were edited meanwhile. With
-/// [isVoid] the reason says nothing about the words or about who would be asked now, so they are to
-/// be sent again.
+/// Of one request. No [reason] means the words or the text are saved, or were edited or deleted
+/// meanwhile. With [isVoid] the reason says nothing about them or about who would be asked now, so
+/// they are to be sent again.
 typedef _Answer = ({SpeechResult? reason, bool isVoid});
+
+/// Sends a request and saves the answer. Returns false if the phone could not save it. Throws an
+/// [AiException].
+typedef _Send = Future<bool> Function(String key, String model);
 
 /// Reads words of the learning language aloud. One word at a time: a new one interrupts the
 /// previous one.
 ///
 /// Any text can be read with a voice of the phone. If the user has turned the cloud voice on, it
-/// reads the words of lessons: each is requested once and then played from the phone. The voice
-/// of the phone helps out when that fails.
+/// reads the words of lessons, and saved texts after one more consent: each is requested once and
+/// then played from the phone. The voice of the phone helps out when that fails.
 class Speech extends ChangeNotifier {
   Speech(
     this._store,
@@ -135,7 +139,7 @@ class Speech extends ChangeNotifier {
 
   _Asked get _asked => (key: _cloudKey, model: _cloudModel);
 
-  /// Of the last word the cloud voice was asked for, null if it has read it or is off.
+  /// Of the last word or text the cloud voice was asked for, null if it has read it or is off.
   CloudFailure? get cloudFailure =>
       _hasCloudVoice ?? false ? _cloudFailure : null;
   CloudFailure? _cloudFailure;
@@ -146,6 +150,13 @@ class Speech extends ChangeNotifier {
 
   /// Those of [recordAgain], also by the path.
   final _again = <String, Future<SpeechResult?>>{};
+
+  /// These are about the key or the model, not about the network or the phone.
+  static const _refusals = {
+    SpeechResult.limit,
+    SpeechResult.wrongKey,
+    SpeechResult.unfitModel,
+  };
 
   /// The limit is used up, the key is wrong or the model does not fit. The key is here so that a
   /// new one works at once. A new model leaves only a wrong key here.
@@ -165,12 +176,49 @@ class Speech extends ChangeNotifier {
     return done;
   }
 
+  /// Whether the user has decided that the cloud voice reads texts. Null if there is no decision
+  /// yet, and also without the consent to send them. Means nothing while the voice is off.
+  bool? get readsTexts =>
+      _readsTexts == true && !_mayReadTexts ? null : _readsTexts;
+  late bool? _readsTexts = _recordings.readsTexts;
+
+  /// Whether the user has agreed to send texts. It goes away only with the key, so the user is not
+  /// asked again after turning the texts off.
+  bool get mayReadTexts => _mayReadTexts;
+  bool _mayReadTexts = false;
+
+  /// With true only after [AiKeys.agreeToTexts]. Recordings stay. Throws if the phone cannot save
+  /// the choice.
+  Future<void> setReadsTexts(bool value) {
+    if (value) _recordings.readsTexts = true;
+    _update(() => _readsTexts = value);
+    // The last step: no text is sent any more even if it fails.
+    if (!value) _recordings.readsTexts = false;
+    return readCloudKey();
+  }
+
+  /// To be called after the key has been deleted, and the consent with it. Throws if the phone
+  /// cannot delete the choice.
+  void forgetTexts() {
+    _update(() {
+      _readsTexts = null;
+      _mayReadTexts = false;
+    });
+    _recordings.readsTexts = null;
+  }
+
   /// To be called after the key has changed.
   Future<void> readCloudKey() async {
     final read = ++_lastCloudRead;
-    final key = _isCloudOn ? await _keys.readVoice(voiceProvider) : null;
-    if (read == _lastCloudRead) _setCloudKey(key);
+    if (!_isCloudOn) _setCloudKey(null);
+    final voice = await _keys.readVoiceKey(voiceProvider);
+    if (read != _lastCloudRead) return;
+    _setTextConsent(voice);
+    if (_isCloudOn) _setCloudKey(voice?.key);
   }
+
+  void _setTextConsent(VoiceKey? voice) =>
+      _update(() => _mayReadTexts = voice?.coversTexts ?? false);
 
   void _setCloudKey(String? key) => _update(() {
     _hasCloudVoice = key != null;
@@ -179,6 +227,7 @@ class Speech extends ChangeNotifier {
     _cloudKey = key;
     _cloudFailure = null;
     _endLimitWait();
+    if (_refusals.contains(_download?.stoppedBy)) closeDownload();
   });
 
   /// Recordings stay: a new model reads only the words that have none.
@@ -188,6 +237,10 @@ class Speech extends ChangeNotifier {
     if (_cloudFailure?.reason != SpeechResult.wrongKey) _cloudFailure = null;
     if (_refusal?.failure.reason != SpeechResult.wrongKey) _refusal = null;
     _endLimitWait();
+    final stoppedBy = _download?.stoppedBy;
+    if (stoppedBy != SpeechResult.wrongKey && _refusals.contains(stoppedBy)) {
+      closeDownload();
+    }
   });
 
   /// The limit was of the old key or model.
@@ -216,12 +269,16 @@ class Speech extends ChangeNotifier {
     return listVoiceModels(_client, key, cancel: cancel);
   }
 
-  /// Whether the cloud voice has read any word that is still in a lesson.
+  /// Whether the cloud voice has read any word or text that is still in a lesson.
   bool get hasRecordings => _recordings.isNotEmpty;
 
   /// Whether a word of a lesson can be played without asking the cloud voice.
   bool hasRecording(int itemId, String term) =>
       _recordings.fileOf(itemId, term)?.existsSync() ?? false;
+
+  /// Whether a saved text can be played without asking the cloud voice.
+  bool hasTextRecording(int textId) =>
+      _recordings.fileOfText(textId)?.existsSync() ?? false;
 
   /// How many words of a lesson have a recording, and how many there are.
   ({int recorded, int all}) recordingsOf(int lessonId) {
@@ -241,8 +298,7 @@ class Speech extends ChangeNotifier {
     return _again[file.path] ??=
         _fetch(
           file,
-          term,
-          isAgain: true,
+          () => _request({file: term}, isAgain: true),
           isNeeded: () => _recordings.fileOf(itemId, term) != null,
         ).whenComplete(() {
           _again.remove(file.path);
@@ -441,12 +497,57 @@ class Speech extends ChangeNotifier {
         ? null
         : _recordings.fileOf(itemId, text);
     if (recording == null && _voice == null) return SpeechResult.noVoice;
+    return _begin(_Phrase(text, owner, onWait), recording, _fetchWord);
+  }
+
+  /// Reads a saved text, a story or a dialogue, and tells how it ended. [owner] is the route of the
+  /// screen, see [stop]. The cloud voice is asked only if [readsTexts], and has two minutes. To
+  /// read with the voice of the phone without waiting any longer, use [speak].
+  ///
+  /// [onWait] is the same as there. [onFailure] is told at once why the voice of the phone is going
+  /// to read instead, which also ends the waiting. The phone begins when the future it returns
+  /// completes. After the limit is used up the cloud voice is asked again [limitPause] later than
+  /// [CloudFailure.at].
+  Future<SpeechResult> speakText(
+    int textId,
+    List<TextLine> lines, {
+    Object? owner,
+    ValueChanged<bool>? onWait,
+    FutureOr<void> Function(CloudFailure failure)? onFailure,
+  }) async {
+    final recording = _hasCloudVoice == true && readsTexts == true
+        ? _recordings.fileOfText(textId)
+        : null;
+    if (recording == null && _voice == null) return SpeechResult.noVoice;
+    return _begin(
+      _Phrase(
+        [for (final line in lines) line.text].join('\n'),
+        owner,
+        onWait,
+        onFailure,
+      ),
+      recording,
+      (phrase, file) => _fetch(
+        file,
+        () => _requestText(file, lines),
+        isNeeded: () => phrase == _phrase,
+      ),
+    );
+  }
+
+  /// Plays the [recording], which is fetched if it is not there yet. Without one the voice of the
+  /// phone reads.
+  Future<SpeechResult> _begin(
+    _Phrase phrase,
+    File? recording,
+    Future<SpeechResult?> Function(_Phrase phrase, File file) fetch,
+  ) {
     _end(SpeechResult.interrupted);
-    final phrase = _phrase = _Phrase(text, owner, onWait);
+    _phrase = phrase;
     if (recording == null) {
       _speak(phrase);
     } else {
-      unawaited(_play(phrase, recording));
+      unawaited(_play(phrase, recording, () => fetch(phrase, recording)));
     }
     return phrase.result.future;
   }
@@ -459,7 +560,27 @@ class Speech extends ChangeNotifier {
     _start(phrase, 'speak', {'text': phrase.text, 'voice': voice});
   }
 
-  Future<void> _play(_Phrase phrase, File recording) async {
+  /// Tells the screen about the [failure] before the voice of the phone reads.
+  Future<void> _speakInstead(_Phrase phrase, CloudFailure failure) async {
+    if (phrase.onFailure case final tell?) {
+      phrase.wait?.cancel();
+      phrase.silence?.cancel();
+      await tell(failure);
+      if (phrase != _phrase) return;
+    }
+    _speak(
+      phrase,
+      otherwise: failure.reason == SpeechResult.noSpace
+          ? SpeechResult.failed
+          : failure.reason,
+    );
+  }
+
+  Future<void> _play(
+    _Phrase phrase,
+    File recording,
+    Future<SpeechResult?> Function() fetch,
+  ) async {
     if (!recording.existsSync()) {
       // The previous word would go on sounding while this one is requested.
       _channel.invokeMethod<void>('stop').ignore();
@@ -469,39 +590,47 @@ class Speech extends ChangeNotifier {
       if (pending != null || key != null && _refusalOf(key) == null) {
         phrase.startWaiting();
       }
-      final asked = pending?.asked ?? _asked;
-      final failure =
-          await _fetch(
-            recording,
-            phrase.text,
-            // Not after the phone has read it instead.
-            isNeeded: () => phrase == _phrase && phrase.id == null,
-          ).timeout(
-            const Duration(seconds: 4),
-            onTimeout: () {
-              // A batch takes longer, that is no failure.
-              if (!(pending?.isBatch ?? false)) {
-                _setCloudFailure(asked, (
-                  reason: SpeechResult.noAnswer,
-                  at: _now(),
-                ));
-              }
-              return SpeechResult.noAnswer;
-            },
-          );
+      final reason = await fetch();
       if (phrase != _phrase) return;
-      // Without a failure too: the word was edited meanwhile.
       if (!recording.existsSync()) {
-        return _speak(
-          phrase,
-          otherwise: failure == null || failure == SpeechResult.noSpace
-              ? SpeechResult.failed
-              : failure,
-        );
+        return switch (reason) {
+          // The word was edited or the text was deleted meanwhile.
+          null => _speak(phrase),
+          // The voice was turned off meanwhile, that is no failure.
+          SpeechResult.noVoice => _speak(phrase, otherwise: reason),
+          // The limit may have been used up earlier.
+          _ => _speakInstead(
+            phrase,
+            _cloudFailure?.reason == reason
+                ? _cloudFailure!
+                : (reason: reason, at: _now()),
+          ),
+        };
       }
     }
     phrase.recording = recording;
     return _start(phrase, 'play', {'path': recording.path});
+  }
+
+  /// [_fetch] for a word that is waited for: nobody waits long.
+  Future<SpeechResult?> _fetchWord(_Phrase phrase, File file) {
+    final pending = _requests[file.path];
+    final asked = pending?.asked ?? _asked;
+    return _fetch(
+      file,
+      () => _request({file: phrase.text}),
+      // Not after the phone has read it instead.
+      isNeeded: () => phrase == _phrase && phrase.id == null,
+    ).timeout(
+      const Duration(seconds: 4),
+      onTimeout: () {
+        // A batch takes longer, that is no failure.
+        if (!(pending?.isBatch ?? false)) {
+          _setCloudFailure(asked, (reason: SpeechResult.noAnswer, at: _now()));
+        }
+        return SpeechResult.noAnswer;
+      },
+    );
   }
 
   Future<void> _start(
@@ -526,39 +655,62 @@ class Speech extends ChangeNotifier {
   void _fail(_Phrase phrase) =>
       phrase.recording == null ? _end(SpeechResult.failed) : _speak(phrase);
 
-  /// Asks for the recording of one word, or waits for a request that is on its way. If the key or
-  /// the model is changed meanwhile, a failure of the old one does not count and the new one is
-  /// asked, as long as the word [isNeeded].
+  /// Asks for one recording with [request], or waits for a request that is on its way. If the key
+  /// or the model is changed meanwhile, a failure of the old one does not count and the new one is
+  /// asked, as long as the recording [isNeeded].
   Future<SpeechResult?> _fetch(
     File file,
-    String term, {
-    bool isAgain = false,
+    Future<_Answer> Function() request, {
     required bool Function() isNeeded,
   }) async {
     while (true) {
       final (:reason, :isVoid) =
-          await (_requests[file.path]?.answer ??
-              _request({file: term}, isAgain: isAgain));
+          await (_requests[file.path]?.answer ?? request());
       if (!isVoid || !isNeeded()) return reason;
     }
   }
 
-  /// Sends [words], one or a batch, by the files for their recordings. Whoever needs one of them
-  /// meanwhile finds the answer in [_requests].
+  /// Sends [words], one or a batch, by the files for their recordings.
   Future<_Answer> _request(
     Map<File, String> words, {
     VoiceDownload? download,
     bool isAgain = false,
   }) {
-    final answer = _ask(words, download, isAgain).whenComplete(() {
-      for (final file in words.keys) {
+    final language = _languages[_language!];
+    return _share(
+      words.keys,
+      _ask(
+        (key, model) => _send(words, language, key, model, isAgain),
+        isBatch: words.length > 1,
+        download: download,
+        isAgain: isAgain,
+      ),
+    );
+  }
+
+  /// Sends a text. Its recording goes to [file].
+  Future<_Answer> _requestText(File file, List<TextLine> lines) {
+    final language = _languages[_language!];
+    return _share(
+      [file],
+      _ask(
+        (key, model) => _sendText(file, lines, language, key, model),
+        isText: true,
+      ),
+    );
+  }
+
+  /// Whoever needs one of [files] meanwhile finds the [answer] in [_requests].
+  Future<_Answer> _share(Iterable<File> files, Future<_Answer> answer) {
+    answer = answer.whenComplete(() {
+      for (final file in files) {
         _requests.remove(file.path);
       }
     });
-    for (final file in words.keys) {
+    for (final file in files) {
       _requests[file.path] = (
         answer: answer,
-        isBatch: words.length > 1,
+        isBatch: files.length > 1,
         asked: _asked,
       );
     }
@@ -566,19 +718,22 @@ class Speech extends ChangeNotifier {
   }
 
   Future<_Answer> _ask(
-    Map<File, String> words,
+    _Send send, {
+    bool isBatch = false,
+    bool isText = false,
     VoiceDownload? download,
-    bool isAgain,
-  ) async {
+    bool isAgain = false,
+  }) async {
     const off = (reason: SpeechResult.noVoice, isVoid: false);
-    final language = _languages[_language!];
     final timesHidden = _timesHidden;
-    final key = await _keys.readVoice(voiceProvider);
+    final voice = await _keys.readVoiceKey(voiceProvider);
     // Turned off meanwhile.
     if (_hasCloudVoice != true) return off;
-    _setCloudKey(key);
+    _setTextConsent(voice);
+    _setCloudKey(voice?.key);
     // Deleted.
-    if (key == null) return off;
+    if (voice == null || isText && readsTexts != true) return off;
+    final key = voice.key;
     if (download != null && (_isHidden || !_isRunning(download))) {
       return (reason: SpeechResult.failed, isVoid: true);
     }
@@ -596,7 +751,7 @@ class Speech extends ChangeNotifier {
     SpeechResult? reason;
     var isCutOff = false;
     try {
-      final isSaved = await _send(words, language, key, asked.model, isAgain);
+      final isSaved = await send(key, asked.model);
       if (!isSaved) reason = SpeechResult.noSpace;
     } on AiException catch (error) {
       reason = switch (error.failure) {
@@ -612,17 +767,13 @@ class Speech extends ChangeNotifier {
       };
       // The phone closes connections of an app in the background.
       isCutOff =
-          download != null &&
+          (download != null || isText) &&
           timesHidden != _timesHidden &&
           (error.failure == AiFailure.noNetwork ||
               error.failure == AiFailure.timedOut);
     }
 
-    final isRefused = const {
-      SpeechResult.limit,
-      SpeechResult.wrongKey,
-      SpeechResult.unfitModel,
-    }.contains(reason);
+    final isRefused = _refusals.contains(reason);
     // The provider has done its part even if there is no space.
     final failure = reason == null || reason == SpeechResult.noSpace
         ? null
@@ -637,7 +788,7 @@ class Speech extends ChangeNotifier {
       _refusal = null;
     }
     // After a batch without an answer its words are sent one by one, that will tell.
-    if (!isCutOff && !(words.length > 1 && reason == SpeechResult.noAnswer)) {
+    if (!isCutOff && !(isBatch && reason == SpeechResult.noAnswer)) {
       _setCloudFailure(asked, failure);
     }
     return (reason: reason, isVoid: isCutOff || failure != null && !isCurrent);
@@ -654,7 +805,7 @@ class Speech extends ChangeNotifier {
     _ => null,
   };
 
-  /// Returns false if the phone could not save the answer. Throws an [AiException].
+  /// See [_Send].
   Future<bool> _send(
     Map<File, String> words,
     Language language,
@@ -694,6 +845,26 @@ class Speech extends ChangeNotifier {
     for (final (i, file) in words.keys.indexed) {
       isSaved = isSaved && _recordings.save(file, recordings[i]);
     }
+    notifyListeners();
+    return isSaved;
+  }
+
+  /// See [_Send].
+  Future<bool> _sendText(
+    File file,
+    List<TextLine> lines,
+    Language language,
+    String key,
+    String model,
+  ) async {
+    final wav = await requestText(
+      _client,
+      key: key,
+      model: model,
+      lines: lines,
+      language: language.englishName,
+    );
+    final isSaved = await _recordings.saveText(file, wav);
     notifyListeners();
     return isSaved;
   }
@@ -809,10 +980,11 @@ class Speech extends ChangeNotifier {
 
   /// Notifies only if [change] matters to screens.
   void _update(VoidCallback change) {
-    (bool?, bool?, bool?, CloudFailure?, SpeechResult?) state() => (
+    (bool?, bool?, bool?, bool?, CloudFailure?, SpeechResult?) state() => (
       hasVoice,
       hasSystemVoice,
       hasCloudVoice,
+      readsTexts,
       cloudFailure,
       postponedBecause,
     );
@@ -834,7 +1006,11 @@ class Speech extends ChangeNotifier {
     switch (rest.single! as String) {
       case 'damaged':
         if (phrase.recording case final file?) _recordings.delete(file);
-        _fail(phrase);
+        if (phrase.onFailure == null) return _fail(phrase);
+        // Not a failure of the cloud voice, but the next tap asks it again.
+        unawaited(
+          _speakInstead(phrase, (reason: SpeechResult.noAnswer, at: _now())),
+        );
       case 'failed':
         _fail(phrase);
       case final result:
@@ -855,11 +1031,14 @@ class Speech extends ChangeNotifier {
 }
 
 class _Phrase {
-  _Phrase(this.text, this.owner, this.onWait);
+  _Phrase(this.text, this.owner, this.onWait, [this.onFailure]);
 
   final String text;
   final Object? owner;
   final ValueChanged<bool>? onWait;
+
+  /// Only of a text, see [Speech.speakText].
+  final FutureOr<void> Function(CloudFailure failure)? onFailure;
 
   /// Of the last attempt to read it. Null while the cloud voice is asked.
   int? id;

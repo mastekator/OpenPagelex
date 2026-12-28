@@ -111,38 +111,47 @@ Future<bool> confirmDelete(
 /// Asks what to do with something unsaved: true is to save, false is to drop it, null is to go
 /// on, which [stay] is the button for, "Keep editing" by default. Without [canSave] there is no
 /// button to save.
+///
+/// Ends when the question is gone from the screen: a page that changes under an alert that is still
+/// closing breaks the tree of the screen reader.
 Future<bool?> askToSave(
   BuildContext context, {
   required String title,
   required String text,
   required bool canSave,
   String? stay,
-}) => showAppAlert<bool>(
-  context,
-  title: title,
-  text: text,
-  buttons: (context) {
-    final l10n = AppLocalizations.of(context);
-    return [
-      if (canSave)
+}) async {
+  ModalRoute<Object?>? alert;
+  final save = await showAppAlert<bool>(
+    context,
+    title: title,
+    text: text,
+    buttons: (context) {
+      final l10n = AppLocalizations.of(context);
+      alert = ModalRoute.of(context);
+      return [
+        if (canSave)
+          AppButton(
+            l10n.save,
+            work: true,
+            onTap: () => Navigator.pop(context, true),
+          ),
         AppButton(
-          l10n.save,
-          work: true,
-          onTap: () => Navigator.pop(context, true),
+          l10n.dontSave,
+          kind: AppButtonKind.danger,
+          onTap: () => Navigator.pop(context, false),
         ),
-      AppButton(
-        l10n.dontSave,
-        kind: AppButtonKind.danger,
-        onTap: () => Navigator.pop(context, false),
-      ),
-      AppButton(
-        stay ?? l10n.keepEditing,
-        kind: AppButtonKind.quiet,
-        onTap: () => Navigator.pop(context),
-      ),
-    ];
-  },
-);
+        AppButton(
+          stay ?? l10n.keepEditing,
+          kind: AppButtonKind.quiet,
+          onTap: () => Navigator.pop(context),
+        ),
+      ];
+    },
+  );
+  await alert?.completed;
+  return save;
+}
 
 /// Asks what to do with a draft on the way out: true is to keep it, false is to delete it, null
 /// is to go on, which [stay] is the button for.

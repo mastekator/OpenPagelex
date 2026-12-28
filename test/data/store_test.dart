@@ -749,6 +749,40 @@ void main() {
         expect(marks(), [for (var i = 0; i < 6; i++) ...aa]);
       });
 
+      test('in a series keep their numbers after a part is deleted', () {
+        final part = withSentences();
+        store
+          ..addSeries(lesson, [part, part, part])
+          ..addText(lesson, part)
+          ..addSeries(lesson, [part, part]);
+        List<SeriesPart?> places() => [
+          for (final text in store.texts(lesson)) text.part,
+        ];
+        expect(places(), [
+          for (var i = 1; i <= 3; i++) (series: 1, number: i, count: 3),
+          null,
+          for (var i = 1; i <= 2; i++) (series: 2, number: i, count: 2),
+        ]);
+        final second = store.texts(lesson)[1];
+        expect(second.withId(7).part, second.part);
+        store.deleteText(second.id!);
+        expect(places().take(3), [
+          (series: 1, number: 1, count: 3),
+          (series: 1, number: 3, count: 3),
+          null,
+        ]);
+      });
+
+      test('are in a review while a word is marked', () {
+        final old = store.addText(lesson, text('Before'));
+        final id = store.addText(lesson, withSentences());
+        expect((store.isInReview(old), store.isInReview(id)), (false, true));
+        for (final item in store.items(lesson)) {
+          store.deleteItem(item.id);
+        }
+        expect(store.isInReview(id), isFalse);
+      });
+
       test('in a series are saved all or none', () {
         store.addText(lesson, text('Before'));
         expect(
@@ -772,6 +806,24 @@ void main() {
         expect(store.hasSentences(other), isFalse);
         store.deleteText(id);
         expect(store.hasSentences(lesson), isFalse);
+      });
+
+      test('are offered until there is one or the user refuses', () {
+        final other = store.createLesson('Two', const []);
+        expect(store.offersTexts(lesson), isTrue);
+        store.addText(lesson, text('Before'));
+        expect(store.offersTexts(lesson), isTrue);
+        final id = store.addText(lesson, withSentences());
+        expect(store.offersTexts(lesson), isFalse);
+        store.addItems(lesson, const [ItemInput('obo')]);
+        expect(store.offersTexts(lesson), isFalse);
+        store.deleteText(id);
+        expect(store.offersTexts(lesson), isTrue);
+        store.declineTexts(lesson);
+        expect(store.offersTexts(lesson), isFalse);
+        expect(store.offersTexts(other), isTrue);
+        // The same database after a restart.
+        expect(Store(db, now: () => now).offersTexts(lesson), isFalse);
       });
 
       test('another spelling drops all marks of the word', () {

@@ -20,6 +20,7 @@ class AppPage extends StatefulWidget {
     this.trailing,
     this.footer,
     this.footerColor,
+    this.more,
     required this.children,
     this.bottom,
     this.backdrop,
@@ -46,6 +47,10 @@ class AppPage extends StatefulWidget {
 
   /// Solid background of the [footer], when it continues [bottom].
   final Color? footerColor;
+
+  /// While the page goes on under the [footer]: its text fades over this height, and the tag stands
+  /// there on the right. Not read aloud.
+  final ({double fade, Widget tag})? more;
   final List<Widget> children;
 
   /// As wide as the page and goes down to its end, even if there are few [children]. Has to leave
@@ -110,7 +115,8 @@ class _AppPageState extends State<AppPage> with WidgetsBindingObserver {
   bool _onMetrics(ScrollMetrics metrics) {
     if (metrics.axis != Axis.vertical) return false;
     final above = metrics.extentBefore > 0;
-    final below = metrics.extentAfter > 0;
+    // A smooth scroll may end a part of a point before the end.
+    final below = metrics.extentAfter > 1;
     if (above != _above || below != _below) {
       setState(() {
         _above = above;
@@ -251,6 +257,48 @@ class _AppPageState extends State<AppPage> with WidgetsBindingObserver {
                   solid: footerColor,
                 ),
               ),
+              if (widget.more case final more?)
+                Positioned(
+                  bottom: _footerHeight,
+                  left: 0,
+                  right: 0,
+                  child: IgnorePointer(
+                    ignoring: !_below,
+                    child: ExcludeSemantics(
+                      child: TweenAnimationBuilder<double>(
+                        tween: Tween(begin: 0, end: _below ? 1 : 0),
+                        duration: Motion.cue,
+                        builder: (_, t, child) =>
+                            Opacity(opacity: t, child: child),
+                        child: Stack(
+                          alignment: Alignment.bottomRight,
+                          children: [
+                            IgnorePointer(
+                              child: Container(
+                                height: more.fade,
+                                decoration: BoxDecoration(
+                                  gradient: LinearGradient(
+                                    begin: Alignment.topCenter,
+                                    end: Alignment.bottomCenter,
+                                    stops: const [0, .72],
+                                    colors: [
+                                      footerColor.withValues(alpha: 0),
+                                      footerColor,
+                                    ],
+                                  ),
+                                ),
+                              ),
+                            ),
+                            Padding(
+                              padding: const EdgeInsets.only(right: Space.s16),
+                              child: more.tag,
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
               Positioned(
                 bottom: 0,
                 left: 0,

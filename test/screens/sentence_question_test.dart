@@ -13,6 +13,7 @@ import 'package:openpagelex/screens/review.dart';
 import 'package:openpagelex/theme/theme.dart';
 import 'package:openpagelex/widgets/app_button.dart';
 import 'package:openpagelex/widgets/app_field.dart';
+import 'package:openpagelex/widgets/app_icon.dart';
 import 'package:openpagelex/widgets/ink_cover.dart';
 import 'package:openpagelex/widgets/mark_painter.dart';
 import 'package:openpagelex/widgets/sentence_card.dart';
@@ -373,7 +374,10 @@ void main() {
       expect(isSayInPanel(t), isTrue);
       final title = t.getCenter(text('Here it is')).dy;
       final button = t.getCenter(say.last).dy;
-      expect((button - title).abs(), isFull ? greaterThan(20) : lessThan(12));
+      // In a column the line of the word may be out of sight: the order is random.
+      if (words == grid) {
+        expect((button - title).abs(), isFull ? greaterThan(20) : lessThan(12));
+      }
       expect(
         t
             .getRect(
@@ -392,6 +396,108 @@ void main() {
       );
     });
   }
+
+  testWidgets('375 x 667, a grid: the text fades up to the title, "More" leads '
+      'to the end', (t) async {
+    await open(t, storeOf(grid), width: 375, height: 667);
+    await t.tap(text('I don’t know'));
+    await t.pumpAndSettle();
+    expect(moreTag(), findsOneWidget);
+    final fade = t.getRect(fadeOverButton);
+    expect(fade.bottom, closeTo(t.getRect(next).top - 8, .01));
+    expect(fade.height, inInclusiveRange(8, 36));
+    expect(
+      fade.top,
+      greaterThanOrEqualTo(t.getRect(text('Here it is')).bottom - .01),
+    );
+    await t.tap(moreTag());
+    await t.pumpAndSettle();
+    expect(moreTag(), findsNothing);
+    expect(page(t).pixels, page(t).maxScrollExtent);
+    expect(
+      t.getRect(text('This word will come back in this session.')).bottom,
+      lessThanOrEqualTo(t.getRect(next).top - 8),
+    );
+  });
+
+  for (final (width, height, scale, top, words) in [
+    (375.0, 667.0, 1.3, 20.0, grid),
+    // Four options of two lines leave no room for the status bar as well.
+    (320.0, 568.0, 1.0, 0.0, twoLines),
+    (320.0, 568.0, 1.0, 20.0, [...twoLines.take(2), grid[2], grid[3]]),
+  ]) {
+    testWidgets('$width x $height, x$scale, $top over it, the first is right: '
+        'the word can be played without scrolling', (t) async {
+      final semantics = t.ensureSemantics();
+      final store = storeOf(words);
+      bool isFirst() {
+        final first = t.getTopLeft(optionOf(words.first));
+        return words.every((word) {
+          final place = t.getTopLeft(optionOf(word));
+          return place.dy >= first.dy - 1 && place.dx >= first.dx - 1;
+        });
+      }
+
+      final voice = await open(
+        t,
+        store,
+        width: width,
+        height: height,
+        scale: scale,
+      );
+      final insets = FakeViewPadding(top: top);
+      t.view
+        ..padding = insets
+        ..viewPadding = insets;
+      await t.pumpAndSettle();
+      while (!isFirst()) {
+        await tapOn(t, find.bySemanticsLabel('End session'));
+        await tapOn(t, find.widgetWithText(AppButton, 'Review'));
+      }
+      await t.tap(text(words.first.translations['yy']!));
+      await t.pumpAndSettle();
+      final title = t.getRect(text('Correct!'));
+      expect(t.getCenter(say.last).dy, closeTo(title.center.dy, 12));
+      // The picture in it, not its touch area.
+      expect(
+        t
+            .getRect(
+              find.descendant(of: say.last, matching: find.byType(AppIcon)),
+            )
+            .bottom,
+        lessThan(t.getRect(next).top),
+      );
+      expect(
+        readingOrder(t)
+            .skipWhile((label) => label != 'Correct!')
+            .where((label) => label == 'Play: mirelo'),
+        hasLength(1),
+      );
+      final from = page(t).pixels;
+      await t.tap(say.last);
+      await t.pump();
+      expect(voice.words, ['mirelo']);
+      await voice.finished('spoken');
+      await t.pumpAndSettle();
+      expect(page(t).pixels, from);
+      semantics.dispose();
+    });
+  }
+
+  testWidgets('no room for the blot under a grid: it is behind the button', (
+    t,
+  ) async {
+    final blot = inSession(
+      find.byWidgetPredicate(
+        (widget) => widget is Blot && widget.who == Ink.blot,
+      ),
+    );
+    for (final (height, size) in [(852.0, Sizes.answerBlot), (600.0, 50.0)]) {
+      await open(t, storeOf(grid), height: height);
+      expect(t.getSize(blot).width, size);
+      await t.pumpWidget(const SizedBox());
+    }
+  });
 
   testWidgets('the button stays in the panel when the page is scrolled back, '
       'the row is seen again', (t) async {

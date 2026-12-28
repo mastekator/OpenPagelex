@@ -513,8 +513,21 @@ class Store extends ChangeNotifier {
         length: TextLength.values.byName(row['length'] as String),
         used: row['used'] as int,
         total: row['total'] as int,
+        part: row['series'] == null
+            ? null
+            : (
+                series: row['series'] as int,
+                number: row['part'] as int,
+                count: row['parts'] as int,
+              ),
       ),
   ];
+
+  /// The ids of the texts of all lessons.
+  Set<int> textIds() => {
+    for (final row in _db.select('SELECT id FROM lesson_text'))
+      row['id'] as int,
+  };
 
   /// Returns the id of the saved text. A word that has changed since it was sent is not marked.
   int addText(int lessonId, LessonText text) =>
@@ -542,6 +555,25 @@ class Store extends ChangeNotifier {
     'SELECT 1 FROM sentence JOIN lesson_text ON id = text_id '
     'WHERE lesson_id = ? LIMIT 1',
     [lessonId],
+  ).isNotEmpty;
+
+  /// Whether to suggest writing texts for the lesson: no review can take a sentence from it yet, and
+  /// the user has not refused.
+  bool offersTexts(int lessonId) =>
+      !hasSentences(lessonId) &&
+      _int('SELECT texts_declined FROM lesson WHERE id = ?', [lessonId]) == 0;
+
+  /// Texts for the lesson are never suggested again.
+  void declineTexts(int lessonId) => _write(() {
+    _db.execute('UPDATE lesson SET texts_declined = 1 WHERE id = ?', [
+      lessonId,
+    ]);
+  });
+
+  /// Whether a word is marked in the text, so a review can ask it in a sentence from there.
+  bool isInReview(int textId) => _db.select(
+    'SELECT 1 FROM sentence_word WHERE text_id = ? LIMIT 1',
+    [textId],
   ).isNotEmpty;
 
   /// Inside a transaction.

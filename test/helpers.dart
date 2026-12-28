@@ -17,6 +17,7 @@ import 'package:openpagelex/app_scope.dart';
 import 'package:openpagelex/data/backup.dart';
 import 'package:openpagelex/data/draft_photos.dart';
 import 'package:openpagelex/data/languages.dart';
+import 'package:openpagelex/data/models.dart';
 import 'package:openpagelex/data/store.dart';
 import 'package:openpagelex/ink/ink_body.dart';
 import 'package:openpagelex/ink/ink_painter.dart';
@@ -281,6 +282,17 @@ AiClient testAi([MockClientHandler? respond]) =>
 Uint8List testWav([int length = 60]) => Uint8List(length)
   ..setAll(0, ascii.encode('RIFF'))
   ..setAll(8, ascii.encode('WAVE'));
+
+/// A made-up story. Its paragraphs are divided as in an answer of the AI.
+const testStory = LessonText(
+  title: 'Ebe',
+  body: 'Aba ebe.\n\nEbe aba!',
+  translation: 'One two.\n\nTwo one!',
+  translationLanguage: 'yy',
+  length: TextLength.short,
+  used: 2,
+  total: 2,
+);
 
 /// An answer of the cloud voice with [sound].
 http.Response voiceAnswer([List<int>? sound]) => http.Response(
@@ -580,6 +592,23 @@ Future<void> tapOn(WidgetTester t, Finder finder) async {
   await t.tap(finder.hitTestable());
   await t.pumpAndSettle();
 }
+
+/// "More" over the button, only while it is seen. With a large text it has no word.
+Finder moreTag() => find.byElementPredicate(
+  (element) =>
+      '${element.widget.runtimeType}' == '_More' &&
+      element.findAncestorWidgetOfExactType<Opacity>()!.opacity == 1,
+);
+
+/// Where the text of an answer fades over the button.
+final fadeOverButton = find.byWidgetPredicate(
+  (widget) =>
+      widget is Container &&
+      switch (widget.decoration) {
+        BoxDecoration(gradient: LinearGradient(stops: [0, .72])) => true,
+        _ => false,
+      },
+);
 
 /// Lets [phone] read the word that comes by itself after an answer, if there is one. Otherwise it
 /// may begin or not at the end of a test, as the length of the animations changes with the card.

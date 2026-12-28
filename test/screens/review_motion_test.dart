@@ -347,18 +347,16 @@ void main() {
     expect(body(t).busy, isFalse);
   });
 
-  testWidgets('the blue blot was off the screen: it grows from below', (
-    t,
-  ) async {
+  testWidgets('no room for the blue blot: it comes out from behind the '
+      'button', (t) async {
     await open(t, width: 320, textScale: 1.5);
-    // The narrow screen has no place for it in a question.
-    expect(blot(Ink.blot), findsNothing);
-    await scrollTo(t, dontKnow);
+    final button = t.getRect(find.widgetWithText(AppButton, 'I don’t know'));
+    final from = drawn(t);
+    expect(button.contains(from), isTrue);
     await t.tap(dontKnow);
     await t.pump();
-    await t.pump(frame);
-    expect(body(t).scale, lessThan(.6));
-    expect(body(t).y, greaterThan(40));
+    expect((drawn(t) - from).distance, lessThan(3));
+    expect(body(t).scale, lessThan(.8));
     await play(t, 2500);
     expect(body(t).busy, isFalse);
   });
@@ -472,8 +470,9 @@ void main() {
     await t.tap(dontKnow);
     await t.pump();
     await t.pump(frame);
-    expect(body(t).x, closeTo(0, .01));
-    expect(body(t).y, inInclusiveRange(40, 75));
+    // It comes out from behind the button.
+    final button = t.getRect(find.widgetWithText(AppButton, 'Next'));
+    expect(button.contains(drawn(t)), isTrue, reason: '${drawn(t)}');
     await play(t, 2000);
     expect(body(t).busy, isFalse);
   });

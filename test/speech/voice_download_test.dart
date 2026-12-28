@@ -917,6 +917,96 @@ void main() {
     });
   });
 
+  group('a download that has stopped', () {
+    Future<void> setKey(Speech speech, String key) async {
+      await const AiKeys().writeVoice('google', key);
+      await speech.readCloudKey();
+    }
+
+    void setModel(String model) => store.setSetting(Setting.voiceModel, model);
+
+    /// Stops the download of six words by [reason], null for words that failed.
+    Future<Speech> stopped(WidgetTester t, SpeechResult? reason) async {
+      final speech = await on(t, numbered(6));
+      respond = switch (reason) {
+        SpeechResult.wrongKey => status(403),
+        SpeechResult.unfitModel => status(404),
+        SpeechResult.limit => status(429),
+        SpeechResult.noNetwork => offline,
+        SpeechResult.noAnswer => status(500),
+        null => (
+          request,
+        ) async => sent.length.isOdd ? http.Response('', 500) : good(request),
+        _ => (request) async => good(request),
+      };
+      if (reason == SpeechResult.noSpace) fillDisk();
+      speech.downloadLesson(lesson);
+      await t.pump();
+      if (reason == SpeechResult.limit) {
+        await pass(t, const Duration(minutes: 1));
+      }
+      final download = speech.download!;
+      expect((download.isRunning, download.stoppedBy), (false, reason));
+      respond = (request) async => good(request);
+      sent.clear();
+      return speech;
+    }
+
+    for (final (reason, forgetsKey, forgetsModel) in [
+      (SpeechResult.wrongKey, true, false),
+      (SpeechResult.unfitModel, true, true),
+      (SpeechResult.limit, true, true),
+      (SpeechResult.noNetwork, false, false),
+      (SpeechResult.noAnswer, false, false),
+      (SpeechResult.noSpace, false, false),
+      (null, false, false),
+    ]) {
+      for (final (name, change, forgets) in [
+        ('key', (Speech speech) => setKey(speech, 'key-2'), forgetsKey),
+        ('model', (Speech _) async => setModel('made-up-tts'), forgetsModel),
+      ]) {
+        testWidgets('${reason?.name ?? 'words failed'}, a new $name: '
+            '${forgets ? 'forgotten' : 'stays'}', (t) async {
+          final speech = await stopped(t, reason);
+          final download = speech.download;
+          final failed = speech.failedWords;
+          // What the listeners see when they are told, see the card.
+          VoiceDownload? seen = download;
+          speech.addListener(() => seen = speech.download);
+          await change(speech);
+          await t.pump();
+          expect(speech.download, forgets ? isNull : same(download));
+          expect(seen, speech.download);
+          expect(download!.stoppedBy, reason);
+          expect(speech.failedWords, failed);
+          expect(sent, isEmpty, reason: 'nothing starts by itself');
+        });
+      }
+
+      testWidgets('${reason?.name ?? 'words failed'}, the same key and model: '
+          'stays', (t) async {
+        setModel('made-up-tts');
+        final speech = await stopped(t, reason);
+        final download = speech.download;
+        await setKey(speech, 'key-1');
+        setModel('made-up-tts');
+        await t.pump();
+        expect(speech.download, same(download));
+        expect(sent, isEmpty);
+      });
+    }
+
+    testWidgets('by a wrong key: a new model, then a new key', (t) async {
+      final speech = await stopped(t, SpeechResult.wrongKey);
+      setModel('made-up-tts');
+      await t.pump();
+      expect(speech.download?.stoppedBy, SpeechResult.wrongKey);
+      await setKey(speech, 'key-2');
+      expect(speech.download, isNull);
+      expect(sent, isEmpty);
+    });
+  });
+
   group('the screen of the phone stays on', () {
     testWidgets('until the download ends', (t) async {
       final speech = await on(t, numbered(1));

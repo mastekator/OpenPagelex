@@ -17,6 +17,7 @@ import 'package:openpagelex/screens/no_voice.dart';
 import 'package:openpagelex/speech/speech.dart';
 import 'package:openpagelex/widgets/app_button.dart';
 import 'package:openpagelex/widgets/app_field.dart';
+import 'package:openpagelex/widgets/app_page.dart';
 import 'package:openpagelex/widgets/note.dart';
 import 'package:openpagelex/widgets/row_group.dart';
 
@@ -35,6 +36,17 @@ class _BrokenKeys extends AiKeys {
 
   @override
   Future<void> delete(KeySlot slot) async => throw PlatformException(code: '');
+}
+
+/// Keys that are read only after [reading], if it is there.
+class _SlowKeys extends AiKeys {
+  Completer<void>? reading;
+
+  @override
+  Future<String?> read(KeySlot slot) async {
+    await reading?.future;
+    return super.read(slot);
+  }
 }
 
 void main() {
@@ -177,6 +189,7 @@ void main() {
 
       await tapOn(t, button('Turn on'));
       expect((isChosen(t, system), isChosen(t, gemini)), (false, true));
+      await scrollTo(t, lessons);
       expect(lessons, findsOneWidget);
       await scrollTo(t, input);
       expect(shown(t), _mask);
@@ -310,19 +323,24 @@ void main() {
     ) async {
       await open(t, on: true, stored: {'google': _other});
       final recording = File('${folder.path}/note.wav')..createSync();
+      await speech.setReadsTexts(false);
       expect(isChosen(t, gemini), isTrue);
       await scrollTo(t, input);
       expect(shown(t), _mask);
       await tapOn(t, button('Delete key'));
       expect(find.text('Delete the voice key?'), findsOneWidget);
       await tapOn(t, button('Cancel'));
+      await scrollTo(t, gemini);
       expect(isChosen(t, gemini), isTrue);
       await tapOn(t, button('Delete key'));
       await tapOn(t, button('Delete'));
+      await scrollTo(t, system);
       expect((isChosen(t, system), isMarked()), (true, false));
       expect(input, findsNothing);
       expect(await saved(KeySlot.voice), isNull);
       expect(await saved(KeySlot.google), _other);
+      expect(speech.readsTexts, isNull);
+      expect(File('${folder.path}/texts').existsSync(), isFalse);
       expect(recording.existsSync(), isTrue);
       await hear(t);
       expect(sent, isEmpty);
@@ -353,6 +371,16 @@ void main() {
       expect(await saved(KeySlot.voice), 'google $_key');
       await scrollTo(t, gemini);
       expect(isChosen(t, gemini), isTrue);
+    });
+
+    testWidgets('a new one keeps the consent to texts', (t) async {
+      await open(t, on: true);
+      await const AiKeys().agreeToTexts('google');
+      await speech.setReadsTexts(true);
+      await enter(t, _other);
+      await tapOn(t, button('Check and save'));
+      expect(await saved(KeySlot.voice), 'google+texts $_other');
+      expect(speech.readsTexts, isTrue);
     });
 
     testWidgets('a new one takes the failure of the old one away', (t) async {
@@ -534,7 +562,7 @@ void main() {
       expect(rows.first.value, 'Default');
       expect(
         find.text(
-          'A new model reads only words that have no recording yet. '
+          'A new model reads only what has no recording yet. '
           'Finished recordings stay.',
         ),
         findsOneWidget,
@@ -685,20 +713,29 @@ void main() {
     );
 
     for (final (voice, texts, words) in [
-      (true, 'Whole texts are always read by', 'Words will be read by'),
-      (false, 'Gemini doesn’t read whole texts', 'This phone has no voice'),
+      (
+        true,
+        'The system voice reads both words and texts.',
+        'Words will be read by',
+      ),
+      (
+        false,
+        'The phone has nothing to read words and texts with. '
+            'Google Gemini can do it.',
+        'This phone has no voice',
+      ),
     ]) {
       testWidgets('who reads without Gemini: voice on the phone $voice', (
         t,
       ) async {
         await open(t, on: true, voice: voice);
-        final footnote = find.textContaining(texts);
-        await scrollTo(t, footnote);
-        expect(footnote, findsOneWidget);
+        final footnote = find.text(texts);
+        await makeTall(t);
+        expect(footnote, findsNothing, reason: 'the switch tells it');
         await tapOn(t, button('Delete key'));
         expect(find.textContaining(words), findsOneWidget);
+        expect(find.textContaining('for texts too'), findsNothing);
         await tapOn(t, button('Delete'));
-        await scrollTo(t, footnote);
         expect(footnote, findsOneWidget);
       });
     }
@@ -708,6 +745,286 @@ void main() {
       expect(find.text('Audio is on'), findsOneWidget);
       expect(find.byType(AppButton), findsNothing);
     });
+  });
+
+  group('texts', () {
+    final texts = row('Read texts'),
+        title = find.byWidgetPredicate(
+          (w) => w is AppPage && w.title == 'Voice for texts',
+        );
+    final failed = find.textContaining('It could not be turned on.');
+    const say = 'the “Play the text” button';
+    bool isOn(WidgetTester t) => t.widget<AppRow>(texts).toggled!;
+    String subtitle(WidgetTester t) => t.widget<AppRow>(texts).subtitle!;
+    String? decision() {
+      final file = File('${folder.path}/texts');
+      return file.existsSync() ? file.readAsStringSync() : null;
+    }
+
+    testWidgets('the switch is there only with Gemini, off at first', (
+      t,
+    ) async {
+      await open(t);
+      expect(texts, findsNothing);
+      await firstStep(t);
+      await tapOn(t, button('Turn on'));
+      await makeTall(t);
+      expect(isOn(t), isFalse);
+      expect(subtitle(t), 'Texts are read by the system voice now');
+      expect(
+        t.getTopLeft(texts).dy - t.getBottomLeft(row('Model')).dy,
+        inInclusiveRange(0, 1),
+        reason: 'right under the model',
+      );
+      await tapOn(t, system);
+      expect(texts, findsNothing);
+    });
+
+    testWidgets('are turned on after a consent, and nothing is sent', (
+      t,
+    ) async {
+      final semantics = t.ensureSemantics();
+      await open(t, on: true);
+      await tapOn(t, texts);
+      expect(title, findsOneWidget);
+      expect(speech.readsTexts, isNull);
+      expect(
+        find.bySemanticsLabel(
+          'When you press $say on a text, the whole text will go to '
+          'Google, without asking each time.',
+        ),
+        findsOneWidget,
+      );
+      await tapOn(t, button('Turn on'));
+      expect(title, findsNothing);
+      await scrollTo(t, texts);
+      expect((isOn(t), decision()), (true, 'yes'));
+      expect(await saved(KeySlot.voice), 'google+texts $_key');
+      expect(
+        t.getSemantics(texts),
+        isSemantics(
+          label:
+              'Read texts\nA text goes to Google only when you press '
+              '$say on it',
+          hasToggledState: true,
+          isToggled: true,
+          hasTapAction: true,
+        ),
+      );
+      expect(sent, isEmpty);
+
+      // Off and on again: the consent is still there.
+      await tapOn(t, texts);
+      expect((isOn(t), decision()), (false, 'no'));
+      await tapOn(t, texts);
+      expect(title, findsNothing);
+      expect((isOn(t), decision()), (true, 'yes'));
+      expect(sent, isEmpty);
+
+      // Words are read as before.
+      respond = (_) async => voiceAnswer();
+      await hear(t);
+      expect(sent, hasLength(1));
+      semantics.dispose();
+    });
+
+    testWidgets('the voice of the phone is remembered, back is not', (t) async {
+      await open(t, on: true);
+      await tapOn(t, texts);
+      await t.binding.handlePopRoute();
+      await t.pumpAndSettle();
+      expect((isOn(t), decision()), (false, null));
+
+      await tapOn(t, texts);
+      expect(button('Cancel'), findsNothing);
+      await tapOn(t, button('Use the phone’s voice'));
+      expect((isOn(t), decision()), (false, 'no'));
+      expect(await saved(KeySlot.voice), 'google $_key');
+
+      await tapOn(t, texts);
+      expect(title, findsOneWidget, reason: 'there has been no consent');
+      expect(sent, isEmpty);
+    });
+
+    testWidgets('no voice on the phone: Cancel is not remembered', (t) async {
+      await open(t, on: true, voice: false);
+      await scrollTo(t, texts);
+      expect(
+        subtitle(t),
+        'Texts have no voice now: there is none on this phone',
+      );
+      await tapOn(t, texts);
+      expect(button('Use the phone’s voice'), findsNothing);
+      await tapOn(t, button('Cancel'));
+      expect((isOn(t), decision()), (false, null));
+    });
+
+    testWidgets('the phone cannot save the consent', (t) async {
+      await open(t, on: true, keys: const _BrokenKeys());
+      await tapOn(t, texts);
+      await tapOn(t, button('Turn on'));
+      expect(failed, findsOneWidget);
+      expect((speech.readsTexts, decision()), (null, null));
+      await t.binding.handlePopRoute();
+      await t.pumpAndSettle();
+      expect(isOn(t), isFalse);
+    });
+
+    testWidgets('the key has gone: they are not on', (t) async {
+      await open(t, on: true);
+      await tapOn(t, texts);
+      FlutterSecureStorage.setMockInitialValues({});
+      await tapOn(t, button('Turn on'));
+      expect(failed, findsOneWidget);
+      expect((speech.readsTexts, decision()), (null, null));
+      await t.binding.handlePopRoute();
+      await t.pumpAndSettle();
+      expect(isChosen(t, system), isTrue);
+      expect(texts, findsNothing);
+      expect(input, findsNothing);
+    });
+
+    testWidgets('the screen closes only when the consent works', (t) async {
+      final keys = _SlowKeys();
+      await open(t, on: true, keys: keys);
+      await tapOn(t, texts);
+      await scrollTo(t, button('Turn on'));
+      final reading = keys.reading = Completer();
+      await t.tap(button('Turn on'));
+      await t.pump(const Duration(seconds: 1));
+      expect(title, findsOneWidget);
+      expect(speech.readsTexts, isNull);
+      // Too late to change one's mind.
+      await t.binding.handlePopRoute();
+      await t.pump(const Duration(seconds: 1));
+      expect(title, findsOneWidget);
+      reading.complete();
+      await t.pumpAndSettle();
+      expect(title, findsNothing);
+      expect(speech.readsTexts, isTrue);
+    });
+
+    for (final (label, isClosed) in [
+      ('Turn on', false),
+      ('Use the phone’s voice', true),
+    ]) {
+      testWidgets('the phone cannot save the decision: $label', (t) async {
+        await open(t, on: true);
+        await tapOn(t, texts);
+        IOOverrides.global = _NoMark();
+        addTearDown(() => IOOverrides.global = null);
+        await tapOn(t, button(label));
+        expect(find.text('Not enough space on the phone'), findsOneWidget);
+        IOOverrides.global = null;
+        await tapOn(t, button('OK'));
+        expect(title, isClosed ? findsNothing : findsOneWidget);
+        expect((speech.readsTexts ?? false, decision()), (false, null));
+      });
+    }
+
+    for (final voice in [true, false]) {
+      final who = voice
+          ? 'Words and texts without a recording are read by the system voice.'
+          : 'Words and texts without a recording can’t be played for now.';
+      testWidgets('the last failure, a voice on the phone: $voice', (t) async {
+        Future<void> expectNote(int status, String text) async {
+          respond = (_) async => Response('', status);
+          await hear(t);
+          final note = t.widget<Note>(find.byType(Note));
+          expect(
+            '${note.failure} ${note.text}'.replaceAll('\u202F', ' '),
+            text,
+          );
+        }
+
+        await open(
+          t,
+          voice: voice,
+          on: true,
+          stored: {'voice': 'google+texts $_key'},
+        );
+        await speech.setReadsTexts(true);
+        await expectNote(
+          404,
+          'This voice model doesn’t work, 2:20 PM. $who Choose another model.',
+        );
+        store.setSetting(Setting.voiceModel, 'made-up-tts');
+        await expectNote(
+          429,
+          'Google limit reached, 2:20 PM. It is shared by words and texts. '
+          '$who Next try after 2:35 PM.',
+        );
+        now = now.add(const Duration(minutes: 16));
+        await expectNote(401, 'The key stopped working, 2:36 PM. $who');
+      });
+
+      testWidgets('deleting the key takes the consent, a voice on the phone: '
+          '$voice', (t) async {
+        await open(
+          t,
+          voice: voice,
+          on: true,
+          stored: {'voice': 'google+texts $_key'},
+        );
+        // The consent goes even if the switch is off.
+        await speech.setReadsTexts(false);
+        await tapOn(t, button('Delete key'));
+        expect(
+          find.textContaining(
+            voice
+                ? 'Words and texts will be read by the system voice.'
+                : 'This phone has no voice, so',
+          ),
+          findsOneWidget,
+        );
+        expect(
+          find.textContaining('a key and your consent, for texts too.'),
+          findsOneWidget,
+        );
+        await tapOn(t, button('Delete'));
+        expect((speech.mayReadTexts, decision()), (false, null));
+
+        await firstStep(t);
+        await tapOn(t, button('Turn on'));
+        await tapOn(t, texts);
+        expect(title, findsOneWidget);
+      });
+    }
+
+    for (final locale in ['en', 'ru']) {
+      for (final scale in [1.0, 3.0]) {
+        for (final brightness in Brightness.values) {
+          for (final voice in [true, false]) {
+            testWidgets('fit: $locale, x$scale, ${brightness.name}, '
+                'a voice on the phone: $voice', (t) async {
+              t.platformDispatcher.localesTestValue = [Locale(locale)];
+              await open(
+                t,
+                on: true,
+                voice: voice,
+                textScale: scale,
+                brightness: brightness,
+              );
+              final isEnglish = locale == 'en';
+              final texts = row(isEnglish ? 'Read texts' : 'Читать тексты');
+              await tapOn(t, texts);
+              await tapOn(t, button(isEnglish ? 'Turn on' : 'Включить'));
+              await scrollTo(t, texts);
+              expect(t.widget<AppRow>(texts).toggled, isTrue);
+              respond = (_) async => Response('', 429);
+              await hear(t);
+              await tapOn(t, button(isEnglish ? 'Delete key' : 'Удалить ключ'));
+              expect(
+                find.textContaining(
+                  isEnglish ? 'for texts too' : 'для текстов тоже',
+                ),
+                findsOneWidget,
+              );
+            });
+          }
+        }
+      }
+    }
   });
 
   testWidgets('a screen reader hears the choice and the failure', (t) async {
@@ -780,7 +1097,9 @@ void main() {
 base class _NoMark extends IOOverrides {
   @override
   File createFile(String path) =>
-      path.endsWith('/on') ? _FullFile() : super.createFile(path);
+      path.endsWith('/on') || path.endsWith('/texts')
+      ? _FullFile()
+      : super.createFile(path);
 }
 
 class _FullFile extends Fake implements File {
@@ -793,4 +1112,12 @@ class _FullFile extends Fake implements File {
   @override
   void createSync({bool recursive = false, bool exclusive = false}) =>
       throw const FileSystemException('', '', OSError('', 28));
+
+  @override
+  void writeAsStringSync(
+    String contents, {
+    FileMode mode = FileMode.write,
+    Encoding encoding = utf8,
+    bool flush = false,
+  }) => createSync();
 }

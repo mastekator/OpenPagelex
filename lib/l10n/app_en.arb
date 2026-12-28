@@ -419,9 +419,33 @@
   "chooseOtherModel": "Choose another model.",
   "otherModelLimit": "Another model may have its own limit.",
   "voiceModel": "Voice model",
-  "voiceModelText": "A new model reads only words that have no recording yet. Finished recordings stay.",
+  "voiceModelText": "A new model reads only what has no recording yet. Finished recordings stay.",
   "systemVoiceReads": "Words without a recording are read by the system voice.",
   "nobodyReads": "Words without a recording can’t be played for now.",
+  "sharedLimit": "It is shared by words and texts.",
+  "systemVoiceReadsAll": "Words and texts without a recording are read by the system voice.",
+  "nobodyReadsAll": "Words and texts without a recording can’t be played for now.",
+  "onlySystemVoice": "The system voice reads both words and texts.",
+  "noVoiceAtAll": "The phone has nothing to read words and texts with. Google Gemini can do it.",
+  "readTexts": "Read texts",
+  "textsBySystemVoice": "Texts are read by the system voice now",
+  "textsByNobody": "Texts have no voice now: there is none on this phone",
+  "textGoesToGoogle": "A text goes to Google only when you press {button} on it",
+  "@textGoesToGoogle": {
+    "placeholders": {
+      "button": {
+        "type": "String"
+      }
+    }
+  },
+  "readTextButton": "the “{name}” button",
+  "@readTextButton": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
   "nextTry": "Next try after {time}.",
   "@nextTry": {
     "placeholders": {
@@ -430,8 +454,6 @@
       }
     }
   },
-  "systemVoiceReadsTexts": "Whole texts are always read by the system voice.",
-  "nobodyReadsTexts": "Gemini doesn’t read whole texts, they need a voice on the phone.",
   "recordingsKept": "The recordings Gemini has made are kept and will be used if you turn it on again.",
   "voiceKey": "Key for the voice",
   "googleVoiceKey": "Google API key for the voice",
@@ -439,6 +461,8 @@
   "deleteVoiceKeyQuestion": "Delete the voice key?",
   "deleteVoiceKeyText": "Words will be read by the system voice. To turn Gemini on again, you will need a key and your consent. The key for photos and texts will stay.",
   "deleteOnlyVoiceKeyText": "This phone has no voice, so Listen cards and Dictation don’t work without Gemini. To turn Gemini on again, you will need a key and your consent. The key for photos and texts will stay.",
+  "deleteVoiceKeyAndTexts": "Words and texts will be read by the system voice. To turn Gemini on again, you will need a key and your consent, for texts too. The key for photos and texts will stay.",
+  "deleteOnlyVoiceKeyAndTexts": "This phone has no voice, so Listen cards and Dictation don’t work without Gemini. To turn Gemini on again, you will need a key and your consent, for texts too. The key for photos and texts will stay.",
   "newVoiceKey": "A key for the voice",
   "newVoiceKeyText": "The voice has its own key. The key for photos and texts is not used here, but you can paste the same one.",
   "checkAndContinue": "Check and continue",
@@ -471,6 +495,24 @@
   "sentOnce": "Recordings stay on the phone. A word that has one is not sent again unless you ask. You can turn this voice off in settings at any time.",
   "googleVoiceNotice": "Google processes the data under its own terms. On the free plan, it may use the data for its own products.",
   "turnOn": "Turn on",
+  "textsVoice": "Voice for texts",
+  "textsConsent": "When you press {button} on a text, the whole text will go to Google, without asking each time.",
+  "@textsConsent": {
+    "placeholders": {
+      "button": {
+        "type": "String"
+      }
+    }
+  },
+  "textsConsentOnce": "Google already reads words for you. We ask about texts separately, once.",
+  "sentText": "One saved text, all of it",
+  "sentSpeakers": "For a dialogue, also who says what",
+  "notSentTextWords": "The translation and the list of words",
+  "notSentTitles": "The names of the text and the lesson",
+  "textSentOnce": "The recording stays on the phone. A text that has one is not sent again. You can turn texts on or off in the voice settings; words will still be read by Google.",
+  "usePhoneVoice": "Use the phone’s voice",
+  "notTurnedOn": "It could not be turned on.",
+  "notTurnedOnText": "Try again. If that doesn’t help, check the key in the voice settings.",
   "orTurnOnGemini": "Or turn on the Google Gemini voice",
   "orTurnOnGeminiText": "Needs internet and a key. A free one is enough.",
   "turnOnGemini": "Turn on Gemini",
@@ -636,6 +678,10 @@
   "incorrect": "Incorrect",
   "hereItIs": "Here it is",
   "comesBack": "This word will come back in this session.",
+  "more": "More",
+  "@more": {
+    "description": "On a small tag over the button: the answer goes on below"
+  },
   "comesBackSoon": "We’ll ask again",
   "typeIn": "Type it in {language}",
   "@typeIn": {
@@ -1140,6 +1186,11 @@
       }
     }
   },
+  "wordsInSentences": "Words in sentences",
+  "offerTexts": "Review can show words inside sentences. To get them, the AI writes short texts with words from this lesson.",
+  "offerNewText": "Review can show words inside sentences from your texts. The texts you already have don’t work for this, so you need a new one.",
+  "createTexts": "Create texts",
+  "notNow": "Not now",
   "newTextIntro": "The AI will write a text using the words from this lesson.",
   "textLength": "Length",
   "shortText": "Short",
@@ -1297,6 +1348,39 @@
       }
     }
   },
+  "storyPart": "Story, part {part} of {total}",
+  "@storyPart": {
+    "placeholders": {
+      "part": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "nextPart": "Next: part {part} of {total}",
+  "@nextPart": {
+    "placeholders": {
+      "part": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "partWords": "{used} of {total, plural, =1{1 word} other{{total} words}}",
+  "@partWords": {
+    "placeholders": {
+      "used": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
   "saveToLesson": "Save to lesson",
   "saveSeries": "Save all parts",
   "translation": "Translation",
@@ -1320,6 +1404,17 @@
   "textStaysHere": "The text is still on the screen.",
   "deleteTextQuestion": "Delete this text?",
   "deleteTextText": "The words of the lesson will stay.",
+  "textLeavesReview": "Its sentences will leave your review.",
+  "deletePartQuestion": "Delete part {part}?",
+  "@deletePartQuestion": {
+    "placeholders": {
+      "part": {
+        "type": "int"
+      }
+    }
+  },
+  "partLeavesReview": "Its sentences will leave your review.",
+  "otherPartsStay": "The other parts and the words of the lesson will stay.",
   "geminiConsentLesson": "All words of a lesson without a recording go only when you press “Download audio” and confirm it.",
   "geminiSends": "Words go to Google one at a time, when you listen to them. All words of a lesson without a recording go only when you press “Download audio” and confirm it.",
   "countOf": "{count} of {total}",

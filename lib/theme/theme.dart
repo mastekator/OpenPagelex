@@ -396,7 +396,7 @@ abstract final class Motion {
   static const found = Duration(milliseconds: 420);
   static const options = Duration(milliseconds: 360);
 
-  /// The label of a question fades before the top bar cuts it.
+  /// The label of a question fades before the top bar cuts it. "More" comes and goes.
   static const cue = Duration(milliseconds: 200);
 
   /// The tick or the cross of an answer or the check mark of a choice is drawn.
@@ -436,6 +436,9 @@ abstract final class Sizes {
   /// The blots of an empty screen; the one that asks; the one that answers.
   static const double emptyBlot = 170, emptyPink = 64;
   static const double downloadBlot = 52;
+
+  /// The picture of a text in the block that offers to create texts.
+  static const offerPicture = Size(92, 49);
   static const double numberDrop = 32;
   static const double askBlot = 92, askBlotSmall = 64, answerBlot = 112;
 
@@ -460,6 +463,13 @@ abstract final class Sizes {
 
   /// There too: the blot that answers, with and without more room, and how deep it is in the panel.
   static const double columnBlot = 80, columnBlotLow = 72, columnBlotDip = 60;
+
+  /// The blot behind the button, when the options leave it no room.
+  static const double hiddenBlot = 50;
+
+  /// How high the text of an answer fades over the button when it goes on below, at most and at
+  /// least.
+  static const double fade = 36, fadeLow = 8;
 
   /// The largest text of the tag on the border of an option.
   static const double tagText = 28;

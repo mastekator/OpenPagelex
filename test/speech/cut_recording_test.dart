@@ -169,6 +169,30 @@ void main() {
     expect(await cutRecording(wavOf(samples, rate: 0), words), isNull);
   });
 
+  group('a reading of a text', () {
+    // 25 letters: a second of sound at least.
+    const text = 'Mire solu tavi,\nmire — solu tavi 2 a!';
+
+    test('is not shorter than 0.04 s for each letter', () {
+      expect(isWholeReading(wavOf(record([0, 100])), text), isTrue);
+      expect(isWholeReading(wavOf(record([0, 99])), text), isFalse);
+      expect(isWholeReading(wavOf(record([0, 99])), 'Mire'), isTrue);
+    });
+
+    test('is not silence', () {
+      expect(isWholeReading(wavOf(record([200])), text), isFalse);
+      expect(isWholeReading(wavOf(record([])), text), isFalse);
+    });
+
+    test('is a whole WAV file', () {
+      final wav = wavOf(record([0, 200]));
+      expect(isWholeReading(wav, text), isTrue);
+      expect(isWholeReading(wav.sublist(0, wav.length - 2), text), isFalse);
+      expect(isWholeReading(Uint8List(60), text), isFalse);
+      expect(isWholeReading(wavOf(record([0, 200]), rate: 0), text), isFalse);
+    });
+  });
+
   test('only 16-bit mono is accepted', () async {
     final samples = record(good);
     expect(await cutRecording(wavOf(samples, bits: 8), words), isNull);
