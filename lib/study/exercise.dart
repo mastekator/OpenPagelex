@@ -248,7 +248,7 @@ class ExerciseProgress {
         ExerciseMark.notAsked => notAsked,
         ExerciseMark.correct => correct,
         ExerciseMark.needsWork =>
-          given.last.correct && given.last.day == today ? waiting : toFix,
+          _openMistake(given)!.rightOn == today ? waiting : toFix,
       };
       group.add(card.item);
     }
