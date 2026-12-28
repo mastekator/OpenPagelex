@@ -179,8 +179,8 @@ class _LessonCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = AppTheme.of(context);
-    // In very large text the words need the whole width.
-    final hasRoom = pageEms(context) > 11;
+    // In large text the words need the whole width, so first the blot goes, then the arrow.
+    final ems = pageEms(context);
     return AppCard(
       onTap: onTap,
       child: Row(
@@ -202,12 +202,13 @@ class _LessonCard extends StatelessWidget {
               ],
             ),
           ),
-          if (hasRoom) ...[
-            if (lesson.itemCount > 0 &&
-                levels[WordLevel.learned] == lesson.itemCount) ...[
-              const SizedBox(width: Space.s8),
-              const LevelMark(WordLevel.learned, size: Sizes.levelSmall),
-            ],
+          if (ems > 13 &&
+              lesson.itemCount > 0 &&
+              levels[WordLevel.learned] == lesson.itemCount) ...[
+            const SizedBox(width: Space.s8),
+            const LevelMark(WordLevel.learned, size: Sizes.levelSmall),
+          ],
+          if (ems > 11) ...[
             const SizedBox(width: Space.s12),
             AppIcon('chevron_right', color: c.ink2),
           ],
