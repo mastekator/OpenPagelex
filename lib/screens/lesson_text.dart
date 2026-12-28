@@ -321,7 +321,8 @@ class _LessonTextScreenState extends State<LessonTextScreen> {
     onSettings: _openVoiceSettings,
   );
 
-  /// Shows, moves or removes the card after a frame in which its height was measured.
+  /// Shows, moves or removes the card after a frame in which its height was measured. The text
+  /// stays where it is, except under a card that [_showCard] shows.
   void _placeCard() {
     if (!mounted) return;
     final card = _card, placed = _placed;
@@ -357,7 +358,67 @@ class _LessonTextScreenState extends State<LessonTextScreen> {
           : max(0, position.pixels - (position.maxScrollExtent - lost));
     }
     setState(() => _placed = next);
-    _keepText(growth(isUnderTitle: true));
+    final isNew = next?.card != placed?.card;
+    final comes =
+        next != null &&
+        next.isUnderTitle &&
+        (isNew || !(placed?.isUnderTitle ?? false));
+    // Nothing else explains the silence.
+    final isSilent = comes && isNew && _voice == _Voice.quiet;
+    // At the beginning the card opens in its place, and the text goes down.
+    if (!comes || !_isAtStart || _isMovedByFinger) {
+      _keepText(growth(isUnderTitle: true));
+    }
+    if (comes) unawaited(_showCard(next.card, isSilent: isSilent));
+  }
+
+  /// Whether nothing of the text has gone under the top bar yet. A text under an open panel is
+  /// being read.
+  bool get _isAtStart {
+    if (_open != null) return false;
+    final text = _bodies.first.currentContext;
+    // Only what is far below the screen is not built.
+    return text == null ||
+        (text.findRenderObject()! as RenderBox).localToGlobal(Offset.zero).dy >=
+            MediaQuery.paddingOf(text).top;
+  }
+
+  bool get _isMovedByFinger =>
+      PrimaryScrollController.of(context).position.userScrollDirection !=
+      ScrollDirection.idle;
+
+  /// Scrolls to the start of the [card] that has come under the title, if it is not seen whole.
+  /// Who is already in the text stays there, unless it [isSilent].
+  Future<void> _showCard(_Card card, {required bool isSilent}) async {
+    final position = PrimaryScrollController.of(context).position;
+    do {
+      // The page learns the new height of the buttons a frame later.
+      await WidgetsBinding.instance.endOfFrame;
+      await WidgetsBinding.instance.endOfFrame;
+      if (!mounted || _placed?.card != card) return;
+    } while (_isMovedByFinger);
+    if (!isSilent && !_isAtStart) return;
+    // The list builds only what is near the screen: the card may be far above it, or below a title
+    // in very large text.
+    while (_aboveText.currentContext == null) {
+      await _scrollTo(
+        _bodies.first.currentContext != null
+            ? 0
+            : position.pixels + position.viewportDimension,
+      );
+      await WidgetsBinding.instance.endOfFrame;
+      if (!mounted || _placed?.card != card || _isMovedByFinger) return;
+    }
+    final box = _aboveText.currentContext!.findRenderObject()! as RenderBox;
+    final bottom =
+        box.localToGlobal(box.size.bottomLeft(Offset.zero)).dy - Space.s12;
+    final top = bottom - _placed!.height;
+    final screen = MediaQuery.paddingOf(_aboveText.currentContext!);
+    if (top >= screen.top &&
+        bottom <= MediaQuery.sizeOf(context).height - screen.bottom) {
+      return;
+    }
+    await _scrollTo(position.pixels + top - screen.top - Space.s8);
   }
 
   /// To be called when something above the text gets higher by [growth], before the layout. The

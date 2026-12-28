@@ -882,8 +882,8 @@ void main() {
   });
 
   group('the place of the card:', () {
-    final long = LessonText(
-      title: 'Old title',
+    LessonText longOf(String title) => LessonText(
+      title: title,
       body: [for (var i = 0; i < 40; i++) 'Aba nor ebe $i, nor obo.']
           .join('\n\n'),
       translation: 'The old translation.',
@@ -892,6 +892,7 @@ void main() {
       used: 2,
       total: 2,
     );
+    final long = longOf('Old title');
     RenderParagraph paragraph(WidgetTester t) => t.renderObject(
       find.byWidgetPredicate(
         (w) => w is RichText && w.text.toPlainText().startsWith('Aba nor'),
@@ -902,14 +903,14 @@ void main() {
       ('over the buttons', 1200.0, false),
       ('under the title', 460.0, true),
     ]) {
-      for (final from in ['the top', 'the middle', 'the end']) {
+      for (final from in [if (!isUnder) 'the top', 'the middle', 'the end']) {
         testVoice('$name, the text does not jump at $from', (t) async {
           hold();
           await open(t, texts: [long], height: height);
           final scroll = pagePosition(t);
           scroll.jumpTo(switch (from) {
             'the top' => 0,
-            'the middle' => 90,
+            'the middle' => 130,
             _ => scroll.maxScrollExtent,
           });
           await settle(t);
@@ -972,6 +973,110 @@ void main() {
       expect(top(t), closeTo(before - 30, 1));
       await finger.up();
       await settle(t);
+    });
+
+    /// Fails unless the start of the card is seen, between the top bar and the buttons.
+    void expectStartSeen(WidgetTester t) {
+      final page = MediaQuery.paddingOf(t.element(card));
+      final height = t.view.physicalSize.height / t.view.devicePixelRatio;
+      expect(t.getTopLeft(card).dy, greaterThanOrEqualTo(page.top));
+      expect(t.getTopLeft(card).dy, lessThan(height - page.bottom));
+    }
+
+    for (final (width, height) in [
+      (320.0, 568.0),
+      (375.0, 667.0),
+      (393.0, 852.0),
+    ]) {
+      for (final scale in [1.0, 1.35, 1.94, 3.12]) {
+        for (final hasPhone in [true, false]) {
+          testVoice('its start is seen at the beginning of the text: '
+              '$width, x$scale, phone: $hasPhone', (t) async {
+            final answer = hold();
+            await open(
+              t,
+              texts: [longOf(longPhrase)],
+              hasPhone: hasPhone,
+              width: width,
+              height: height,
+              textScale: scale,
+            );
+            await tap(t, say());
+            await settle(t);
+            await settle(t);
+            expect(waiting, findsOne);
+            expectStartSeen(t);
+            answer.complete(status(403));
+            await until(t, () => t.any(card) && !t.any(waiting));
+            await settle(t);
+            await settle(t);
+            expectStartSeen(t);
+          });
+        }
+      }
+    }
+
+    for (final hasPhone in [true, false]) {
+      testVoice('a failure far from the title, phone: $hasPhone', (t) async {
+        final answer = hold();
+        await open(t, texts: [long], height: 460, hasPhone: hasPhone);
+        final scroll = pagePosition(t);
+        scroll.jumpTo(scroll.maxScrollExtent);
+        await tap(t, say());
+        final before = top(t);
+        answer.complete(status(403));
+        await until(t, () => !t.any(ring));
+        await settle(t);
+        await settle(t);
+        if (hasPhone) {
+          expect(top(t), before, reason: 'the text is being read');
+        } else {
+          expectStartSeen(t);
+        }
+      });
+    }
+
+    testVoice('an open word stays while the phone reads', (t) async {
+      final answer = hold();
+      await open(t, texts: [long], height: 460);
+      await tap(t, say());
+      await reveal(t, textWith('Aba nor'));
+      await tapWord(t, 'Aba');
+      final before = top(t);
+      answer.complete(status(403));
+      await until(t, () => !t.any(ring));
+      await settle(t);
+      expect(top(t), closeTo(before, 1));
+    });
+
+    testVoice('with less motion it is there at once', (t) async {
+      hold();
+      await open(t, texts: [long], height: 460, textScale: 1.94);
+      reduceMotion(t, true);
+      await t.pump();
+      await t.tap(say());
+      final seen = <double>{};
+      for (var i = 0; i < 16; i++) {
+        await t.pump(const Duration(milliseconds: 50));
+        seen.add(pagePosition(t).pixels);
+      }
+      expectStartSeen(t);
+      expect(seen, hasLength(2), reason: 'before and after');
+    });
+
+    testVoice('it waits until the finger has left the page', (t) async {
+      hold();
+      await open(t, texts: [long], height: 460);
+      await t.tap(say());
+      final finger = await t.startGesture(const Offset(150, 250));
+      await finger.moveBy(const Offset(0, -40));
+      await settle(t);
+      final before = top(t);
+      await settle(t);
+      expect(top(t), before);
+      await finger.up();
+      await settle(t);
+      expectStartSeen(t);
     });
 
     testVoice('it does not go back and forth', (t) async {
