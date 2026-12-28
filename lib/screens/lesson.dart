@@ -165,10 +165,10 @@ class _LessonScreenState extends State<LessonScreen> {
       openDraft(context, draft.id);
       return;
     }
-    choosePhotoSource(
+    startDraft(
       context,
       title: AppLocalizations.of(context).addByPhoto,
-      onSource: (source) => startDraft(context, source, lessonId: widget.id),
+      lessonId: widget.id,
     );
   }
 
