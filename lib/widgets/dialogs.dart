@@ -9,6 +9,7 @@ import '../ink/ink_motion.dart';
 import '../l10n/app_localizations.dart';
 import '../theme/theme.dart';
 import 'app_button.dart';
+import 'measure_text.dart';
 import 'soft_edge.dart';
 
 /// Question or notice in the middle of the screen. Closes only with its buttons or the
@@ -51,14 +52,14 @@ Future<T?> showAppAlert<T>(
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Text(
+                  FittingParagraph(
                     title,
                     textAlign: TextAlign.center,
                     style: AppText.headline,
                   ),
                   if (text != null) ...[
                     const SizedBox(height: Space.s8),
-                    Text(
+                    FittingParagraph(
                       text,
                       textAlign: TextAlign.center,
                       style: AppText.sub.copyWith(color: c.ink2),
