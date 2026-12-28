@@ -361,7 +361,13 @@ class FakePhoneVoice {
   List<File> get played => [
     for (final call in calls)
       if (call.method == 'play')
-        File((call.arguments as Map)['path'] as String),
+        if ((call.arguments as Map)['path'] case final String path) File(path),
+  ];
+
+  /// The recordings without a file the app asked to play, in order.
+  List<Object?> get playedFromMemory => [
+    for (final call in calls)
+      if (call.method == 'play') ?(call.arguments as Map)['data'],
   ];
 
   /// The words the app asked to read, in order.

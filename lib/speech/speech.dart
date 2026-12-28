@@ -46,12 +46,15 @@ typedef _Asked = ({String? key, String model});
 
 /// Of one request. No [reason] means the words or the text are saved, or were edited or deleted
 /// meanwhile. With [isVoid] the reason says nothing about them or about who would be asked now, so
-/// they are to be sent again.
-typedef _Answer = ({SpeechResult? reason, bool isVoid});
+/// they are to be sent again. [unsaved] is the recording of a text the phone had no space for.
+typedef _Answer = ({SpeechResult? reason, bool isVoid, Uint8List? unsaved});
 
-/// Sends a request and saves the answer. Returns false if the phone could not save it. Throws an
+/// Sends a request and saves the answer, or tells that the phone could not. Throws an
 /// [AiException].
-typedef _Send = Future<bool> Function(String key, String model);
+typedef _Send = Future<({bool isSaved, Uint8List? unsaved})> Function(
+  String key,
+  String model,
+);
 
 /// Reads words of the learning language aloud. One word at a time: a new one interrupts the
 /// previous one.
@@ -300,7 +303,7 @@ class Speech extends ChangeNotifier {
           file,
           () => _request({file: term}, isAgain: true),
           isNeeded: () => _recordings.fileOf(itemId, term) != null,
-        ).whenComplete(() {
+        ).then((answer) => answer.reason).whenComplete(() {
           _again.remove(file.path);
         });
   }
@@ -419,7 +422,7 @@ class Speech extends ChangeNotifier {
           : voiceBatches(fresh).first;
       download.requested = words.keys.toSet();
       notifyListeners();
-      final (:reason, :isVoid) = await _request({
+      final (:reason, :isVoid, unsaved: _) = await _request({
         for (final MapEntry(:key, :value) in words.entries)
           _recordings.fileOf(key, value)!: value,
       }, download: download);
@@ -508,6 +511,10 @@ class Speech extends ChangeNotifier {
   /// to read instead, which also ends the waiting. The phone begins when the future it returns
   /// completes. After the limit is used up the cloud voice is asked again [limitPause] later than
   /// [CloudFailure.at].
+  ///
+  /// After [SpeechResult.noSpace] it is still the cloud voice that reads, once and from memory. If
+  /// that recording does not play, [onFailure] is told again, now [SpeechResult.noAnswer], and the
+  /// phone reads.
   Future<SpeechResult> speakText(
     int textId,
     List<TextLine> lines, {
@@ -540,7 +547,7 @@ class Speech extends ChangeNotifier {
   Future<SpeechResult> _begin(
     _Phrase phrase,
     File? recording,
-    Future<SpeechResult?> Function(_Phrase phrase, File file) fetch,
+    Future<_Answer> Function(_Phrase phrase, File file) fetch,
   ) {
     _end(SpeechResult.interrupted);
     _phrase = phrase;
@@ -556,18 +563,27 @@ class Speech extends ChangeNotifier {
   void _speak(_Phrase phrase, {SpeechResult otherwise = SpeechResult.failed}) {
     final voice = _voice;
     if (voice == null) return _end(otherwise);
-    phrase.recording = null;
+    phrase
+      ..recording = null
+      ..isUnsaved = false;
     _start(phrase, 'speak', {'text': phrase.text, 'voice': voice});
+  }
+
+  /// Tells the screen about the [failure] and waits for it. Returns whether to read on.
+  Future<bool> _tell(_Phrase phrase, CloudFailure failure) async {
+    if (phrase.onFailure case final tell?) {
+      phrase.wait?.cancel();
+      phrase.silence?.cancel();
+      // The end of a recording that has just been stopped is not the end of the phrase.
+      phrase.id = null;
+      await tell(failure);
+    }
+    return phrase == _phrase;
   }
 
   /// Tells the screen about the [failure] before the voice of the phone reads.
   Future<void> _speakInstead(_Phrase phrase, CloudFailure failure) async {
-    if (phrase.onFailure case final tell?) {
-      phrase.wait?.cancel();
-      phrase.silence?.cancel();
-      await tell(failure);
-      if (phrase != _phrase) return;
-    }
+    if (!await _tell(phrase, failure)) return;
     _speak(
       phrase,
       otherwise: failure.reason == SpeechResult.noSpace
@@ -576,10 +592,18 @@ class Speech extends ChangeNotifier {
     );
   }
 
+  /// Plays a recording the phone had no space for. The next time it is requested again.
+  Future<void> _playUnsaved(_Phrase phrase, Uint8List recording) async {
+    final failure = (reason: SpeechResult.noSpace, at: _now());
+    if (!await _tell(phrase, failure)) return;
+    phrase.isUnsaved = true;
+    return _start(phrase, 'play', {'data': recording});
+  }
+
   Future<void> _play(
     _Phrase phrase,
     File recording,
-    Future<SpeechResult?> Function() fetch,
+    Future<_Answer> Function() fetch,
   ) async {
     if (!recording.existsSync()) {
       // The previous word would go on sounding while this one is requested.
@@ -590,9 +614,10 @@ class Speech extends ChangeNotifier {
       if (pending != null || key != null && _refusalOf(key) == null) {
         phrase.startWaiting();
       }
-      final reason = await fetch();
+      final (:reason, :unsaved, isVoid: _) = await fetch();
       if (phrase != _phrase) return;
       if (!recording.existsSync()) {
+        if (unsaved != null) return _playUnsaved(phrase, unsaved);
         return switch (reason) {
           // The word was edited or the text was deleted meanwhile.
           null => _speak(phrase),
@@ -613,7 +638,7 @@ class Speech extends ChangeNotifier {
   }
 
   /// [_fetch] for a word that is waited for: nobody waits long.
-  Future<SpeechResult?> _fetchWord(_Phrase phrase, File file) {
+  Future<_Answer> _fetchWord(_Phrase phrase, File file) {
     final pending = _requests[file.path];
     final asked = pending?.asked ?? _asked;
     return _fetch(
@@ -628,7 +653,7 @@ class Speech extends ChangeNotifier {
         if (!(pending?.isBatch ?? false)) {
           _setCloudFailure(asked, (reason: SpeechResult.noAnswer, at: _now()));
         }
-        return SpeechResult.noAnswer;
+        return (reason: SpeechResult.noAnswer, isVoid: false, unsaved: null);
       },
     );
   }
@@ -652,21 +677,30 @@ class Speech extends ChangeNotifier {
   }
 
   /// The voice of the phone gets a chance after a recording.
-  void _fail(_Phrase phrase) =>
-      phrase.recording == null ? _end(SpeechResult.failed) : _speak(phrase);
+  void _fail(_Phrase phrase) {
+    if (phrase.isUnsaved) {
+      // The screen still says that the cloud voice reads.
+      unawaited(
+        _speakInstead(phrase, (reason: SpeechResult.noAnswer, at: _now())),
+      );
+    } else if (phrase.recording == null) {
+      _end(SpeechResult.failed);
+    } else {
+      _speak(phrase);
+    }
+  }
 
   /// Asks for one recording with [request], or waits for a request that is on its way. If the key
   /// or the model is changed meanwhile, a failure of the old one does not count and the new one is
   /// asked, as long as the recording [isNeeded].
-  Future<SpeechResult?> _fetch(
+  Future<_Answer> _fetch(
     File file,
     Future<_Answer> Function() request, {
     required bool Function() isNeeded,
   }) async {
     while (true) {
-      final (:reason, :isVoid) =
-          await (_requests[file.path]?.answer ?? request());
-      if (!isVoid || !isNeeded()) return reason;
+      final answer = await (_requests[file.path]?.answer ?? request());
+      if (!answer.isVoid || !isNeeded()) return answer;
     }
   }
 
@@ -724,7 +758,7 @@ class Speech extends ChangeNotifier {
     VoiceDownload? download,
     bool isAgain = false,
   }) async {
-    const off = (reason: SpeechResult.noVoice, isVoid: false);
+    const off = (reason: SpeechResult.noVoice, isVoid: false, unsaved: null);
     final timesHidden = _timesHidden;
     final voice = await _keys.readVoiceKey(voiceProvider);
     // Turned off meanwhile.
@@ -735,7 +769,7 @@ class Speech extends ChangeNotifier {
     if (voice == null || isText && readsTexts != true) return off;
     final key = voice.key;
     if (download != null && (_isHidden || !_isRunning(download))) {
-      return (reason: SpeechResult.failed, isVoid: true);
+      return (reason: SpeechResult.failed, isVoid: true, unsaved: null);
     }
 
     final asked = _asked;
@@ -745,14 +779,16 @@ class Speech extends ChangeNotifier {
         (download == null && !isAgain ||
             refusal.reason != SpeechResult.limit)) {
       _setCloudFailure(asked, refusal);
-      return (reason: refusal.reason, isVoid: false);
+      return (reason: refusal.reason, isVoid: false, unsaved: null);
     }
 
     SpeechResult? reason;
+    Uint8List? unsaved;
     var isCutOff = false;
     try {
-      final isSaved = await send(key, asked.model);
-      if (!isSaved) reason = SpeechResult.noSpace;
+      final sent = await send(key, asked.model);
+      unsaved = sent.unsaved;
+      if (!sent.isSaved) reason = SpeechResult.noSpace;
     } on AiException catch (error) {
       reason = switch (error.failure) {
         AiFailure.noNetwork => SpeechResult.noNetwork,
@@ -792,7 +828,11 @@ class Speech extends ChangeNotifier {
     if (!isCutOff && !(isBatch && reason == SpeechResult.noAnswer)) {
       _setCloudFailure(asked, failure);
     }
-    return (reason: reason, isVoid: isCutOff || failure != null && !isCurrent);
+    return (
+      reason: reason,
+      isVoid: isCutOff || failure != null && !isCurrent,
+      unsaved: unsaved,
+    );
   }
 
   /// Why [key] is not to be used now.
@@ -807,7 +847,7 @@ class Speech extends ChangeNotifier {
   };
 
   /// See [_Send].
-  Future<bool> _send(
+  Future<({bool isSaved, Uint8List? unsaved})> _send(
     Map<File, String> words,
     Language language,
     String key,
@@ -847,11 +887,12 @@ class Speech extends ChangeNotifier {
       isSaved = isSaved && _recordings.save(file, recordings[i]);
     }
     notifyListeners();
-    return isSaved;
+    // The phone reads a word instead.
+    return (isSaved: isSaved, unsaved: null);
   }
 
   /// See [_Send].
-  Future<bool> _sendText(
+  Future<({bool isSaved, Uint8List? unsaved})> _sendText(
     File file,
     List<TextLine> lines,
     Language language,
@@ -867,7 +908,7 @@ class Speech extends ChangeNotifier {
     );
     final isSaved = await _recordings.saveText(file, wav);
     notifyListeners();
-    return isSaved;
+    return (isSaved: isSaved, unsaved: isSaved ? null : wav);
   }
 
   /// A wrong key is wrong for every model.
@@ -1041,11 +1082,15 @@ class _Phrase {
   /// Only of a text, see [Speech.speakText].
   final FutureOr<void> Function(CloudFailure failure)? onFailure;
 
-  /// Of the last attempt to read it. Null while the cloud voice is asked.
+  /// Of the last attempt to read it. Null while the cloud voice is asked or the screen is told of a
+  /// failure.
   int? id;
 
-  /// What is being played, null if the voice of the phone reads.
+  /// What is being played, null if the voice of the phone reads or the recording [isUnsaved].
   File? recording;
+
+  /// Whether a recording is played that the phone had no space for. Only the player has it.
+  bool isUnsaved = false;
   final result = Completer<SpeechResult>();
   Timer? silence, wait;
 

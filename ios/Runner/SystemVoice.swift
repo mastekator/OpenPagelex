@@ -50,11 +50,19 @@ class SystemVoice: NSObject, AVSpeechSynthesizerDelegate, AVAudioPlayerDelegate 
       result(nil)
       speak(id, text, voice)
     case "play":
-      guard let phrase = call.arguments as? [String: Any], let id = phrase["id"] as? Int,
-        let path = phrase["path"] as? String
+      guard let phrase = call.arguments as? [String: Any], let id = phrase["id"] as? Int
       else { return result(FlutterMethodNotImplemented) }
+      let player: AVAudioPlayer?
+      if let path = phrase["path"] as? String {
+        player = try? AVAudioPlayer(contentsOf: URL(fileURLWithPath: path))
+      } else if let recording = phrase["data"] as? FlutterStandardTypedData {
+        // There was no space for a file.
+        player = try? AVAudioPlayer(data: recording.data)
+      } else {
+        return result(FlutterMethodNotImplemented)
+      }
       result(nil)
-      play(id, path)
+      play(id, player)
     case "prepareSounds":
       guard let assets = call.arguments as? [String] else { return result(FlutterMethodNotImplemented) }
       prepareSounds(assets, result)
@@ -80,8 +88,7 @@ class SystemVoice: NSObject, AVSpeechSynthesizerDelegate, AVAudioPlayerDelegate 
     synthesizer.speak(utterance)
   }
 
-  private func play(_ id: Int, _ path: String) {
-    let player = try? AVAudioPlayer(contentsOf: URL(fileURLWithPath: path))
+  private func play(_ id: Int, _ player: AVAudioPlayer?) {
     guard begin(id, player) else { return }
     guard let player else { return end("damaged") }
     player.delegate = self
