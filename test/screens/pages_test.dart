@@ -63,6 +63,17 @@ void main() {
     await t.pumpAndSettle();
   }
 
+  /// Preparing reads a real file, also for a page that was not saved: no ring tells about it.
+  Future<void> waitUntil(WidgetTester t, bool Function() isDone) async {
+    for (var i = 0; i < 2000 && !isDone(); i++) {
+      await t.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 5)),
+      );
+      await t.pump();
+    }
+    await t.pumpAndSettle();
+  }
+
   Future<void> tap(WidgetTester t, Finder finder) async {
     await scrollTo(t, finder);
     await t.tap(finder);
@@ -971,7 +982,9 @@ void main() {
       }
       pdf.badPages.addAll({0: 'cannotOpen', 2: 'cannotOpen'});
       await tap(t, add('Add 3\u00a0pages'));
-      expect(find.text('Pages 1 and 3 were not added'), findsOneWidget);
+      final message = find.text('Pages 1 and 3 were not added');
+      await waitUntil(t, () => t.any(message));
+      expect(message, findsOneWidget);
       expect(
         find.text(
           'Take photos of them or try again. The rest are in the draft.',
@@ -1040,10 +1053,14 @@ void main() {
       // The screen is still seen.
       expect(find.byType(PhotosScreen), findsOneWidget);
       expect(store.drafts(), hasLength(1));
+      final photo = photos.of(store.drafts().single.id).single;
       pdf.saving!.complete();
       await t.runAsync(pumpEventQueue);
       await t.pump();
       expect(store.drafts(), isEmpty);
+      // Else it may end after the test, when `photos` is disposed.
+      await waitUntil(t, () => !photos.isBusy(photo));
+      expect(photos.isBusy(photo), isFalse);
       reduceMotion(t, true);
       await t.pumpAndSettle();
       expect(find.textContaining('not added'), findsNothing);
