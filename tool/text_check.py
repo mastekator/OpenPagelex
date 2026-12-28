@@ -212,18 +212,8 @@ def schema(is_dialogue):
                parts=many(obj(title=text, lines=many(obj(speaker=speaker, sentences=sentences)))))
 
 
-def ask(key, model, words, parts, is_dialogue):
-    """The whole response, the same request as in lib/ai/ai_client.dart."""
-    body = {
-        'model': model,
-        'messages': [
-            {'role': 'system', 'content': instruction(parts, is_dialogue)},
-            {'role': 'user', 'content': json.dumps(
-                [{'number': i, 'word': word, 'translation': meaning}
-                 for i, (word, meaning) in enumerate(words, 1)])}],
-        'response_format': {'type': 'json_schema', 'json_schema': {
-            'name': 'answer', 'strict': True, 'schema': schema(is_dialogue)}},
-    }
+def send(key, body):
+    """The whole response to the request."""
     request = urllib.request.Request(URL, json.dumps(body).encode(), {
         'content-type': 'application/json', 'authorization': f'Bearer {key}'})
     try:
@@ -233,6 +223,20 @@ def ask(key, model, words, parts, is_dialogue):
         raise Refused(f'HTTP {error.code}: {explain(error.read(), key)}') from None
     except (OSError, ValueError) as error:
         raise Refused(f'no answer ({type(error).__name__})') from None
+
+
+def ask(key, model, words, parts, is_dialogue):
+    """The same request as in lib/ai/ai_client.dart."""
+    return send(key, {
+        'model': model,
+        'messages': [
+            {'role': 'system', 'content': instruction(parts, is_dialogue)},
+            {'role': 'user', 'content': json.dumps(
+                [{'number': i, 'word': word, 'translation': meaning}
+                 for i, (word, meaning) in enumerate(words, 1)])}],
+        'response_format': {'type': 'json_schema', 'json_schema': {
+            'name': 'answer', 'strict': True, 'schema': schema(is_dialogue)}},
+    })
 
 
 def found(text, words):
