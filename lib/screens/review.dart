@@ -686,11 +686,15 @@ class _ReviewScreenState extends State<ReviewScreen>
       final hasFooter = _levelPlace == _LevelPlace.footer;
       if (hasFooter || _isFixed) {
         // A little further, if that is enough to keep the title clear of the new level, and "Fixed"
-        // clear of the button.
-        final clear =
-            show(title, hasFooter ? Sizes.levelLine : 0) - _riseOf(_clock).dy;
+        // clear of the button. If not, at least the title.
         final most = limit + (hasFooter ? Space.s12 : Space.s16);
-        if (clear <= most) limit = max(limit, clear);
+        for (final end in {title, _title.currentContext!}) {
+          final clear =
+              show(end, hasFooter ? Sizes.levelLine : 0) - _riseOf(_clock).dy;
+          if (clear > most) continue;
+          limit = max(limit, clear);
+          break;
+        }
       }
       offset = [offset, wanted, max(0.0, limit)].reduce(min);
     }

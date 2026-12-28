@@ -455,8 +455,17 @@ void main() {
               await answer(t, options, right: true);
             }
 
+            bool isTitleClear() =>
+                tag.evaluate().isEmpty ||
+                title.evaluate().isEmpty ||
+                !t
+                    .getRect(tag)
+                    .deflate((Sizes.level - Sizes.levelTag) / 2)
+                    .overlaps(t.getRect(title.first));
+
             await show(null);
             expect(fixed, findsNothing);
+            final wasTitleClear = isTitleClear();
             final stood = page(t).pixels;
             final before = rightOption();
             final top = t.getRect(next).top;
@@ -470,6 +479,7 @@ void main() {
               expect(wasTitleSeen, isFalse);
               continue;
             }
+            if (wasTitleClear) expect(isTitleClear(), isTrue);
             final rect = t.getRect(fixed);
             expect(rect.right, lessThanOrEqualTo(width - Space.s16));
             if (wasTitleSeen) {
