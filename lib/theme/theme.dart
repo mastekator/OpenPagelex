@@ -412,6 +412,13 @@ abstract final class Motion {
   static const stroke = Duration(milliseconds: 340);
   static const ease = Cubic(.16, 1, .3, 1), leaveEase = Cubic(.5, 0, .8, .5);
 
+  /// A word has grown: the drop waits at the blot and jumps to the mark of the level, to the side of
+  /// the answer options. Any other new level only waits.
+  static const hopWait = Duration(milliseconds: 220);
+  static const hop = Duration(milliseconds: 420);
+  static const levelWait = Duration(milliseconds: 300);
+  static const hopEase = Cubic(.35, 0, .6, 1), hopArc = Offset(52, -24);
+
   /// Where they come from.
   static const riseFrom = Offset(0, 56);
   static const cardFrom = Offset(18, 0), optionsFrom = Offset(0, 22);
@@ -513,6 +520,15 @@ abstract final class Sizes {
 
   /// The blot of a lesson whose words are all learned.
   static const double learnedBlot = 72;
+
+  /// The new level after an answer: the plate, also in the title, and its largest text, from the
+  /// right edge of the card, the line that it gets over "Next". The drop that jumps to it.
+  static const double levelTag = 24, levelTagInTitle = 28, levelText = 20;
+  static const double levelSide = 14;
+  static const double levelLine = 28, hop = 14;
+
+  /// How much a small mark in a row covers the next one.
+  static const double levelOver = 7;
 
   /// The drop under an icon of the menu.
   static const tabSpot = Size(49, 29);

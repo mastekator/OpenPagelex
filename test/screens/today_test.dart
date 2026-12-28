@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math';
 
 import 'package:flutter/cupertino.dart' show CupertinoPicker;
 import 'package:flutter/rendering.dart';
@@ -8,6 +9,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:openpagelex/data/models.dart';
 import 'package:openpagelex/data/store.dart';
 import 'package:openpagelex/ink/ink_body.dart';
+import 'package:openpagelex/ink/ink_level.dart';
 import 'package:openpagelex/ink/ink_stage.dart';
 import 'package:openpagelex/l10n/app_localizations.dart';
 import 'package:openpagelex/screens/check.dart';
@@ -16,6 +18,7 @@ import 'package:openpagelex/screens/lesson_manual.dart';
 import 'package:openpagelex/screens/photos.dart';
 import 'package:openpagelex/screens/review.dart';
 import 'package:openpagelex/speech/speech.dart';
+import 'package:openpagelex/study/word_level.dart';
 import 'package:openpagelex/theme/theme.dart';
 import 'package:openpagelex/widgets/app_button.dart';
 import 'package:openpagelex/widgets/empty_state.dart';
@@ -347,6 +350,85 @@ void main() {
     expect(find.text('All done for today'), findsOneWidget);
     expect(find.textContaining('30\u00a0cards'), findsOneWidget);
     expect(blot(t).pose, InkPose.day(0, numberOutside: true));
+  });
+
+  group('how many words have grown today', () {
+    List<WordLevel> marks(WidgetTester t) => [
+      for (final mark in t.widgetList<LevelMark>(find.byType(LevelMark)))
+        mark.level,
+    ];
+    const all = [WordLevel.started, WordLevel.growing, WordLevel.learned];
+
+    for (final (count, en, ru) in [
+      (1, '1\u00a0word grew today', 'Сегодня подросло 1\u00a0слово'),
+      (2, '2\u00a0words grew today', 'Сегодня подросло 2\u00a0слова'),
+      (6, '6\u00a0words grew today', 'Сегодня подросло 6\u00a0слов'),
+      (21, '21\u00a0words grew today', 'Сегодня подросло 21\u00a0слово'),
+    ]) {
+      testWidgets('$count', (t) async {
+        final store = readyStore()
+          ..createLesson('Lesson 1', words(max(2, count)))
+          ..setSetting(Setting.newPerDay, count == 1 ? '1' : '99');
+        answer(store, 99);
+        for (final (language, line, scale) in [
+          ('en', en, 1.0),
+          ('ru', ru, 1.0),
+          ('ru', ru, 3.0),
+        ]) {
+          store.setSetting(Setting.interfaceLanguage, language);
+          await pumpApp(t, store: store, height: 2000, textScale: scale);
+          expect(find.text(line), findsOneWidget);
+          expect(marks(t), all.sublist(3 - min(3, count)));
+        }
+      });
+    }
+
+    testWidgets('none: no line', (t) async {
+      var now = testNow();
+      final store = readyStore(now: () => now)
+        ..createLesson('Lesson 1', words(2));
+      for (final days in [1, 1]) {
+        answer(store, 99);
+        now = now.add(Duration(days: days));
+      }
+      await pumpApp(t, store: store, now: () => now);
+      expect(find.text('All done for today'), findsOneWidget);
+      expect(find.textContaining('grew'), findsNothing);
+      expect(marks(t), isEmpty);
+    });
+
+    testWidgets('only on a finished day, with the cards taken after it', (
+      t,
+    ) async {
+      final store = readyStore()
+        ..createLesson('Lesson 1', words(9))
+        ..setSetting(Setting.newPerDay, '9');
+      await pumpApp(t, store: store, width: 393, height: 852);
+      answer(store, 8);
+      await t.pumpAndSettle();
+      expect(find.textContaining('grew'), findsNothing);
+
+      answer(store, 1);
+      await t.pumpAndSettle();
+      final first = store.grownToday();
+      final line = find.textContaining('$first\u00a0word');
+      final button = find.widgetWithText(AppButton, '9\u00a0more new cards');
+      expect(
+        t.getBottomLeft(find.textContaining('Tomorrow')).dy,
+        lessThan(t.getTopLeft(line).dy),
+      );
+      expect(t.getBottomLeft(line).dy, lessThan(t.getTopLeft(button).dy));
+
+      await tapOn(t, button);
+      expect(find.textContaining('grew'), findsNothing);
+      answer(store, 9);
+      await t.pumpAndSettle();
+      expect(store.grownToday(), greaterThan(first));
+      expect(
+        find.textContaining('${store.grownToday()}\u00a0words grew'),
+        findsOneWidget,
+      );
+    });
   });
 
   group('more cards on a finished day', () {
