@@ -202,7 +202,7 @@ class _LessonCard extends StatelessWidget {
               ],
             ),
           ),
-          if (ems > 13 &&
+          if (ems > 14 &&
               lesson.itemCount > 0 &&
               levels[WordLevel.learned] == lesson.itemCount) ...[
             const SizedBox(width: Space.s8),
