@@ -1,0 +1,27 @@
+name: Idea
+description: Something the app could do better
+labels: [enhancement]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Issues are public. Do not attach photos, scans or text of textbook pages. If you need an example, make one up.
+  - type: textarea
+    id: problem
+    attributes:
+      label: What is missing or gets in the way
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: What you suggest
+    validations:
+      required: true
+  - type: checkboxes
+    id: textbook
+    attributes:
+      label: Before you send
+      options:
+        - label: There are no textbook pages or textbook text here.
+          required: true

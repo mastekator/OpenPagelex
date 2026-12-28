@@ -1,0 +1,47 @@
+# Changelog
+
+## 0.1.0 (unreleased)
+
+The first version, for iPhone and Android. You build and install it yourself.
+
+### Lessons
+
+- Add a lesson from up to 4 photos of a textbook page: AI finds the words, you check and correct
+  them. Or enter the words by hand.
+- One language to learn, and one or more languages to translate into.
+- An unfinished lesson stays in a draft.
+
+### Review and exercises
+
+- Spaced repetition in three directions: see a word, recall it, hear it. First with answer options,
+  later by typing.
+- Small typos are accepted and shown.
+- Questions can use a sentence from a saved text of the lesson.
+- Spelling and Dictation exercises that do not change review dates.
+
+### Texts
+
+- AI writes a short text, or a series of texts, from the words of a lesson, with a translation of
+  each sentence.
+- Tap a word in a text to see its translation.
+
+### Voice
+
+- Words are read by the system voice, or by the Google Gemini voice if you add a key for it.
+- Download the audio of a whole lesson to study offline.
+- The system voice reads whole texts.
+
+### AI
+
+- Your own key for Google Gemini, Anthropic or OpenAI. The app has no server of its own.
+- Choose a model from the provider's list.
+
+### Data
+
+- Everything is stored on the phone. Save all of it to a file and restore it on iPhone or Android.
+
+### Look and sound
+
+- Ink blots that react to answers, touch and tilt, and a switch to reduce motion.
+- Light and dark themes. The interface is in English and Russian.
+- Sounds after answers and at the end of a session.
