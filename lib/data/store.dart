@@ -9,6 +9,7 @@ import '../study/answer_check.dart';
 import '../study/options.dart';
 import '../study/schedule.dart';
 import '../study/sentence_question.dart';
+import '../study/word_level.dart';
 import 'disk_full.dart';
 import 'models.dart';
 import 'schema.dart';
@@ -812,8 +813,9 @@ class Store extends ChangeNotifier {
 
   /// Saves an answer. [typed] is what the user entered, if the card was typed.
   ///
-  /// Returns the card to show again in this session, or null if it is done for today.
-  StudyCard? answer(
+  /// `again` is the card to show again in this session, or null if it is done for today. `before`
+  /// and `after` are the levels of the word.
+  ({StudyCard? again, WordLevel before, WordLevel after}) answer(
     StudyCard card, {
     required bool correct,
     required bool canSpeak,
@@ -823,15 +825,17 @@ class Store extends ChangeNotifier {
     final day = dayNumber(now);
     final key = [card.item.id, card.direction.name];
     // Not from [card]: it is as old as the queue.
-    final before = _progress(
-      _db
-          .select('SELECT * FROM card WHERE item_id = ? AND direction = ?', key)
-          .single,
+    final cards = _progressByWord('item_id = ?', [card.item.id]).values.single;
+    final levelBefore = wordLevel(cards.values);
+    final after = afterAnswer(
+      cards[card.direction.name]!,
+      correct: correct,
+      today: day,
     );
-    final after = afterAnswer(before, correct: correct, today: day);
+    cards[card.direction.name] = after;
     _db.execute(
-      'UPDATE card SET step = ?, streak = ?, lapsed = ?, due_on = ?, introduced_on = ?, last_on = ? '
-      'WHERE item_id = ? AND direction = ?',
+      'UPDATE card SET step = ?, streak = ?, lapsed = ?, due_on = ?, introduced_on = ?, '
+      'last_on = ?, wrong_on = ? WHERE item_id = ? AND direction = ?',
       [
         after.step,
         after.streak,
@@ -839,6 +843,7 @@ class Store extends ChangeNotifier {
         after.dueOn,
         after.introducedOn,
         after.lastOn,
+        after.wrongOn,
         ...key,
       ],
     );
@@ -849,10 +854,77 @@ class Store extends ChangeNotifier {
     );
     final words = _words();
     _updateMinLeft(day, words, _cardsOn(day, words, canSpeak));
-    if (correct) return null;
-    final word = words.firstWhere((word) => word.item.id == card.item.id);
-    return _studyCard(word, card.direction, hintLanguages, after, words).card;
+    StudyCard? again;
+    if (!correct) {
+      final word = words.firstWhere((word) => word.item.id == card.item.id);
+      again = _studyCard(
+        word,
+        card.direction,
+        hintLanguages,
+        after,
+        words,
+      ).card;
+    }
+    return (again: again, before: levelBefore, after: wordLevel(cards.values));
   });
+
+  // Levels of words
+
+  /// The level of every word of the lesson by its id.
+  Map<int, WordLevel> wordLevels(int lessonId) => {
+    for (final MapEntry(:key, :value) in _progressByWord(
+      'item_id IN (SELECT id FROM item WHERE lesson_id = ?)',
+      [lessonId],
+    ).entries)
+      key: wordLevel(value.values),
+  };
+
+  /// How many words each lesson has on every level, by its id. A lesson without words has zeros.
+  Map<int, Map<WordLevel, int>> lessonLevels() {
+    final counts = {
+      for (final row in _db.select('SELECT id FROM lesson'))
+        row['id'] as int: {for (final level in WordLevel.values) level: 0},
+    };
+    final cards = _progressByWord('TRUE');
+    for (final row in _db.select('SELECT id, lesson_id FROM item')) {
+      final level = wordLevel(cards[row['id']]!.values);
+      counts[row['lesson_id']]!.update(level, (count) => count + 1);
+    }
+    return counts;
+  }
+
+  /// How many words are on a higher level now than they were when the day began.
+  int grownToday() {
+    final day = dayNumber(_now());
+    const isAnswered =
+        'item_id IN (SELECT item_id FROM card WHERE last_on = ?)';
+    final morning = <(int, String), Progress>{};
+    for (final row in _db.select(
+      'SELECT item_id, direction, day, correct FROM answer '
+      'WHERE $isAnswered AND day < ? ORDER BY at',
+      [day, day],
+    )) {
+      final key = (row['item_id'] as int, row['direction'] as String);
+      morning[key] = afterAnswer(
+        morning[key] ?? const Progress(),
+        correct: row['correct'] == 1,
+        today: row['day'] as int,
+      );
+    }
+    var grown = 0;
+    for (final MapEntry(key: id, value: cards) in _progressByWord(isAnswered, [
+      day,
+    ]).entries) {
+      final before = wordLevel([
+        for (final MapEntry(key: direction, value: current) in cards.entries)
+          current.lastOn == day
+              ? morning[(id, direction)] ?? const Progress()
+              : current,
+      ]);
+      if (wordLevel(cards.values).index > before.index) grown++;
+    }
+    return grown;
+  }
 
   // Helpers
 
@@ -1050,7 +1122,24 @@ class Store extends ChangeNotifier {
     dueOn: row['due_on'] as int?,
     introducedOn: row['introduced_on'] as int?,
     lastOn: row['last_on'] as int?,
+    wrongOn: row['wrong_on'] as int?,
   );
+
+  /// The cards that match [where], by the id of the word and the direction.
+  Map<int, Map<String, Progress>> _progressByWord(
+    String where, [
+    List<Object?> parameters = const [],
+  ]) {
+    final words = <int, Map<String, Progress>>{};
+    for (final row in _db.select(
+      'SELECT * FROM card WHERE $where',
+      parameters,
+    )) {
+      (words[row['item_id'] as int] ??= {})[row['direction'] as String] =
+          _progress(row);
+    }
+    return words;
+  }
 
   void _insertItems(int lessonId, List<ItemInput> items) {
     var position = _int(

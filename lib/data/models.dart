@@ -282,6 +282,7 @@ class Progress {
     this.dueOn,
     this.introducedOn,
     this.lastOn,
+    this.wrongOn,
   });
 
   /// Place on the ladder of intervals, 0 is before the first right answer.
@@ -297,6 +298,9 @@ class Progress {
   /// The day of the first answer, null for a new card.
   final int? introducedOn;
   final int? lastOn;
+
+  /// The day of the last mistake, null if there were none.
+  final int? wrongOn;
 }
 
 /// One question of a review session.

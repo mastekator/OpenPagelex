@@ -137,6 +137,14 @@ ALTER TABLE day ADD COLUMN done_before INTEGER NOT NULL DEFAULT 0;
   '''
 ALTER TABLE day ADD COLUMN new_before INTEGER NOT NULL DEFAULT 0;
 ''',
+  // The day of the last mistake, for the levels of words. Older mistakes are in the history.
+  '''
+ALTER TABLE card ADD COLUMN wrong_on INTEGER;
+UPDATE card SET wrong_on = (
+  SELECT max(day) FROM answer
+  WHERE item_id = card.item_id AND direction = card.direction AND correct = 0
+);
+''',
 ];
 
 /// The file cannot be used by this version of the app. It was not changed.

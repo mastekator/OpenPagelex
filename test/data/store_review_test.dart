@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:openpagelex/data/models.dart';
 import 'package:openpagelex/data/store.dart';
 import 'package:openpagelex/study/schedule.dart';
+import 'package:openpagelex/study/word_level.dart';
 import 'package:sqlite3/sqlite3.dart';
 
 import '../helpers.dart' show fillDatabase, repair;
@@ -43,7 +44,7 @@ void main() {
   );
 
   StudyCard? answer(StudyCard card, {bool correct = true}) =>
-      store.answer(card, correct: correct, canSpeak: true);
+      store.answer(card, correct: correct, canSpeak: true).again;
 
   void answerAll() {
     for (final card in today()) {
@@ -447,17 +448,194 @@ void main() {
     });
   });
 
+  group('levels of words', () {
+    /// Answers a card of the word 'w0' and returns its level before and after.
+    (WordLevel, WordLevel) ask(
+      Direction direction, {
+      bool correct = true,
+      bool canSpeak = true,
+    }) {
+      final (again: _, :before, :after) = store.answer(
+        card('w0', direction),
+        correct: correct,
+        canSpeak: canSpeak,
+      );
+      return (before, after);
+    }
+
+    WordLevel level() {
+      final lesson = store.lessons().first.id;
+      return store.wordLevels(lesson)[store.items(lesson).first.id]!;
+    }
+
+    test('an answer returns the level before and after it', () {
+      store.createLesson('One', words(2));
+      const started = (WordLevel.started, WordLevel.started);
+      expect(ask(Direction.recognize), (WordLevel.fresh, WordLevel.started));
+      expect(ask(Direction.recall), started);
+      expect(ask(Direction.listen), started);
+      nextDay();
+      // The weakest card decides.
+      expect(ask(Direction.recognize), started);
+      expect(ask(Direction.recall), started);
+      expect(ask(Direction.listen), (WordLevel.started, WordLevel.growing));
+      nextDay(3);
+      expect(ask(Direction.recall, correct: false), (
+        WordLevel.growing,
+        WordLevel.started,
+      ));
+      expect(ask(Direction.recall), started);
+      expect(level(), WordLevel.started);
+    });
+
+    test('without mistakes a word is learned in 11 days', () {
+      store.createLesson('One', words(2));
+      final levels = <int, WordLevel>{};
+      for (var day = 0; day <= 11; day++) {
+        answerAll();
+        levels[day] = level();
+        nextDay();
+      }
+      expect(levels, {
+        0: WordLevel.started,
+        for (var day = 1; day < 11; day++) day: WordLevel.growing,
+        11: WordLevel.learned,
+      });
+      // Neither the due day nor missed days change it.
+      nextDay(100);
+      expect(level(), WordLevel.learned);
+      expect(store.grownToday(), 0);
+    });
+
+    test('listening counts from its first answer, also without a voice', () {
+      store.createLesson('One', words(2));
+      for (final days in [1, 3, 7, 1]) {
+        ask(Direction.recognize);
+        ask(Direction.recall);
+        nextDay(days);
+      }
+      expect(level(), WordLevel.learned);
+      expect(ask(Direction.listen), (WordLevel.learned, WordLevel.started));
+      expect(store.grownToday(), 0);
+      nextDay(13);
+      expect(ask(Direction.recognize, canSpeak: false), (
+        WordLevel.started,
+        WordLevel.started,
+      ));
+    });
+
+    test('are counted for every lesson, words come and go', () {
+      final one = store.createLesson('One', words(2));
+      final two = store.createLesson('Two', words(1, prefix: 'x'));
+      final empty = store.createLesson('Empty', []);
+      ask(Direction.recognize);
+      nextDay();
+      ask(Direction.recognize);
+      answer(card('x0', Direction.recall), correct: false);
+
+      Map<WordLevel, int> counts(int fresh, int started, int growing) => {
+        WordLevel.fresh: fresh,
+        WordLevel.started: started,
+        WordLevel.growing: growing,
+        WordLevel.learned: 0,
+      };
+      expect(store.lessonLevels(), {
+        one: counts(1, 0, 1),
+        two: counts(0, 1, 0),
+        empty: counts(0, 0, 0),
+      });
+      expect(store.grownToday(), 2);
+
+      final [w0, _] = store.items(one);
+      store
+        ..addItems(one, words(1, prefix: 'y'))
+        ..updateItem(w0.id, const ItemInput('z', translations: {'aa': 'z-a'}));
+      expect(store.lessonLevels()[one], counts(2, 0, 1));
+      expect(store.wordLevels(one)[w0.id], WordLevel.growing);
+      store.deleteItem(w0.id);
+      expect(store.lessonLevels()[one], counts(2, 0, 0));
+      expect(store.wordLevels(one).keys.toSet(), {
+        for (final item in store.items(one)) item.id,
+      });
+      expect(store.grownToday(), 1);
+    });
+
+    test('a mistake before midnight is corrected right after it', () {
+      store.createLesson('One', words(2));
+      ask(Direction.recognize);
+      // Up to step 8, a mistake there halves it to 4.
+      for (final days in [1, 3, 7, 14, 30, 60, 120, 240]) {
+        nextDay(days);
+        if (days < 240) ask(Direction.recognize);
+      }
+      now = DateTime(now.year, now.month, now.day, 23, 59);
+      expect(ask(Direction.recognize, correct: false), (
+        WordLevel.learned,
+        WordLevel.growing,
+      ));
+      now = DateTime(now.year, now.month, now.day + 1);
+      expect(store.grownToday(), 0);
+      expect(ask(Direction.recognize), (WordLevel.growing, WordLevel.learned));
+      expect(store.grownToday(), 1);
+      now = DateTime(now.year, now.month, now.day + 1);
+      expect(store.grownToday(), 0);
+    });
+
+    test('the history gives the same cards and the same growth of the day', () {
+      final lesson = store.createLesson('One', words(4));
+      setLimit(3);
+      final random = Random(1);
+      final seen = <int>{};
+      for (var i = 0; i < 80; i++) {
+        final morning = store.wordLevels(lesson);
+        for (var cards = today(); cards.isNotEmpty; cards = today()) {
+          now = now.add(const Duration(minutes: 1));
+          answer(cards.first, correct: random.nextInt(5) > 0);
+          final grown = store
+              .wordLevels(lesson)
+              .entries
+              .where((word) => word.value.index > morning[word.key]!.index);
+          expect(store.grownToday(), grown.length);
+          seen.add(grown.length);
+        }
+        nextDay(1 + random.nextInt(4));
+      }
+      expect(seen, containsAll([0, 1, 2]));
+
+      final replayed = <(Object?, Object?), Progress>{};
+      for (final row in db.select('SELECT * FROM answer ORDER BY at')) {
+        final key = (row['item_id'], row['direction']);
+        replayed[key] = afterAnswer(
+          replayed[key] ?? const Progress(),
+          correct: row['correct'] == 1,
+          today: row['day'] as int,
+        );
+      }
+      final cards = db.select('SELECT * FROM card');
+      expect(replayed, hasLength(cards.length));
+      for (final row in cards) {
+        final card = replayed[(row['item_id'], row['direction'])]!;
+        expect([
+          card.step,
+          card.streak,
+          card.lapsed ? 1 : 0,
+          card.dueOn,
+          card.introducedOn,
+          card.lastOn,
+          card.wrongOn,
+        ], row.values.skip(2));
+      }
+    });
+  });
+
   group('an answer', () {
     test('saves the card, the history and the day with one notification', () {
       store.createLesson('One', words(2));
       notifications = 0;
       final first = today().first;
-      final again = store.answer(
-        first,
-        correct: false,
-        canSpeak: true,
-        typed: 'wo',
-      );
+      final again = store
+          .answer(first, correct: false, canSpeak: true, typed: 'wo')
+          .again;
       expect(again!.progress.dueOn, dayNumber(now));
       expect(answer(again), isNull);
       expect(notifications, 2);
