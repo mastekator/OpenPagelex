@@ -72,14 +72,14 @@ void main() {
     expect(find.bySemanticsLabel('Crop photo 1'), findsOneWidget);
 
     take(3);
-    await tap(t, find.text('Add a photo'));
+    await tap(t, find.text('Add more'));
     expect(find.text('Enter words by hand'), findsNothing);
     await tap(t, find.text('Choose from library'));
     expect(picker.limit, 3);
     expect(find.bySemanticsLabel('Delete photo 4'), findsOneWidget);
-    expect(find.text('Add a photo'), findsNothing);
+    expect(find.text('Add more'), findsNothing);
     await tap(t, find.bySemanticsLabel('Delete photo 4'));
-    expect(find.text('Add a photo'), findsOneWidget);
+    expect(find.text('Add more'), findsOneWidget);
 
     await tapOn(t, find.text('Close'));
     expect(find.text('No lessons yet'), findsNothing);
@@ -158,17 +158,17 @@ void main() {
     store.createLesson('Lesson 1', const []);
     await open(t);
     await tapOn(t, find.text('Lesson 1'));
-    Future<void> addByPhoto() async {
+    Future<void> addFromPages() async {
       await tapOn(t, find.bySemanticsLabel('Lesson actions'));
-      await tap(t, find.text('Add words from a photo'));
+      await tap(t, find.text('Add words from pages'));
     }
 
-    await addByPhoto();
+    await addFromPages();
     take(1);
     await tap(t, find.text('Choose from library'));
     await tapOn(t, find.text('Close'));
     expect(find.byType(LessonScreen), findsOneWidget);
-    await addByPhoto();
+    await addFromPages();
     expect(find.byType(PhotosScreen), findsOneWidget);
     expect(store.drafts(), hasLength(1));
 
@@ -267,7 +267,7 @@ void main() {
       await tapOn(t, find.text('OK'));
 
       take(1);
-      await tap(t, find.text('Add a photo'));
+      await tap(t, find.text('Add more'));
       await tap(t, find.text('Choose from library'));
       expectNoSpace();
       await tapOn(t, find.text('OK'));
@@ -495,7 +495,7 @@ void main() {
           await t.runAsync(() => photos.pick(.gallery, lessonId: lesson));
           await open(t, textScale: 3, brightness: brightness);
           await tap(t, find.text('1 photo, not sent yet'));
-          await tap(t, find.text('Add a photo'));
+          await tap(t, find.text('Add more'));
           await back(t);
           await tap(t, find.bySemanticsLabel('Crop photo 1'));
           expect(find.text('Drag the corners'), findsOneWidget);

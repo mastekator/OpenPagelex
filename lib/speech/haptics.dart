@@ -56,6 +56,7 @@ const _usual = <Moment, List<_Touch>>{
     (140, _Kind.crisp, .75),
     (270, _Kind.crisp, 1),
   ],
+  Moment.mark: [(20, _Kind.crisp, .3)],
 };
 
 /// With reduced motion the blot is in its last pose at once.
@@ -66,6 +67,7 @@ const _still = <Moment, List<_Touch>>{
   Moment.session: [(0, _Kind.soft, .5)],
   Moment.day: [(0, _Kind.crisp, 1)],
   Moment.perfect: [(0, _Kind.crisp, 1)],
+  Moment.mark: [(0, _Kind.crisp, .3)],
 };
 
 /// For [HapticAbility.onOff]: one touch, longer instead of stronger. With reduced motion it comes
@@ -77,6 +79,7 @@ const _weak = <Moment, ({int ms, int length})>{
   Moment.session: (ms: 470, length: 25),
   Moment.day: (ms: 800, length: 100),
   Moment.perfect: (ms: 20, length: 100),
+  Moment.mark: (ms: 20, length: 20),
 };
 
 /// Short touches in the hand together with the movements of the blots. They depend neither on

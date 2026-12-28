@@ -14,6 +14,7 @@ import '../widgets/app_button.dart';
 import '../widgets/app_icon.dart';
 import '../widgets/app_page.dart';
 import '../widgets/app_page_route.dart';
+import '../widgets/dashed_border.dart';
 import '../widgets/dialogs.dart';
 import '../widgets/nav_bar.dart';
 import '../widgets/pressable.dart';
@@ -22,13 +23,16 @@ import '../widgets/wait_ring.dart';
 import 'check.dart';
 import 'crop.dart';
 import 'lesson_manual.dart';
+import 'pages.dart';
 import 'send_photos.dart';
 
-/// Asks where to take photos from. [byHand] adds the way without them.
+/// Asks where to take photos from. [onPdf] gets what opens the camera, the other way when the file
+/// does not open. [byHand] adds the way without photos.
 Future<void> _choosePhotoSource(
   BuildContext context, {
   required String title,
   required ValueChanged<ImageSource> onSource,
+  required VoidCallback onPdf,
   VoidCallback? byHand,
 }) async {
   // The panel closes with what to do next.
@@ -54,6 +58,8 @@ Future<void> _choosePhotoSource(
                 'pic',
                 () => onSource(ImageSource.gallery),
               ),
+              const Hairline(),
+              row(l10n.chooseFromPdf, 'pdf', onPdf),
               if (byHand != null) ...[
                 const Hairline(),
                 row(l10n.enterByHand, 'pen', byHand),
@@ -75,17 +81,57 @@ Future<void> startDraft(
   int? lessonId,
   ValueChanged<int>? onSaved,
   VoidCallback? byHand,
-}) => _choosePhotoSource(
-  context,
-  title: title,
-  onSource: (source) async {
+}) {
+  Future<void> pick(ImageSource source) async {
     final id = await _pick(context, source, lessonId: lessonId);
     if (id != null && context.mounted) {
       await openDraft(context, id, onSaved: onSaved);
     }
-  },
-  byHand: byHand,
-);
+  }
+
+  return _choosePhotoSource(
+    context,
+    title: title,
+    onSource: pick,
+    onPdf: () async {
+      final wantsPhoto = await _choosePages(
+        context,
+        lessonId: lessonId,
+        onSaved: onSaved,
+      );
+      if (wantsPhoto && context.mounted) await pick(ImageSource.camera);
+    },
+    byHand: byHand,
+  );
+}
+
+/// Asks for a PDF and for its pages, which go to [draftId] or to a new draft, see [PagesScreen].
+/// True if the user wants to take a photo instead.
+Future<bool> _choosePages(
+  BuildContext context, {
+  int? draftId,
+  int? lessonId,
+  ValueChanged<int>? onSaved,
+}) async {
+  final choice = await PagesScreen.pickFile();
+  if (choice == null) return false;
+  if (!context.mounted) {
+    unawaited(choice.file?.close());
+    return false;
+  }
+  final wantsPhoto = await Navigator.of(context, rootNavigator: true).push(
+    AppPageRoute<bool>(
+      fullscreenDialog: true,
+      builder: (_) => PagesScreen(
+        choice.file,
+        draftId: draftId,
+        lessonId: lessonId,
+        onSaved: onSaved,
+      ),
+    ),
+  );
+  return wantsPhoto ?? false;
+}
 
 /// Over the tabs. The words that are already found open instead of the photos.
 ///
@@ -184,23 +230,25 @@ Future<bool> _showNoCamera(
 
 Future<void> _showProblem(BuildContext context, PhotoProblem problem) {
   final l10n = AppLocalizations.of(context);
-  final (title, text) = switch (problem) {
-    PhotoProblem.cannotOpen => (l10n.badPhoto, null),
-    PhotoProblem.noSpace => (l10n.noSpace, l10n.noSpaceText),
+  return switch (problem) {
+    PhotoProblem.cannotOpen => _tell(context, l10n.badPhoto),
+    PhotoProblem.noSpace => _tell(context, l10n.noSpace, l10n.noSpaceText),
   };
-  return showAppAlert<void>(
-    context,
-    title: title,
-    text: text,
-    buttons: (context) => [
-      AppButton(
-        l10n.ok,
-        kind: AppButtonKind.quiet,
-        onTap: () => Navigator.pop(context),
-      ),
-    ],
-  );
 }
+
+Future<void> _tell(BuildContext context, String title, [String? text]) =>
+    showAppAlert<void>(
+      context,
+      title: title,
+      text: text,
+      buttons: (context) => [
+        AppButton(
+          AppLocalizations.of(context).ok,
+          kind: AppButtonKind.quiet,
+          onTap: () => Navigator.pop(context),
+        ),
+      ],
+    );
 
 /// The photos of a draft. Everything is saved right away, so closing asks nothing.
 class PhotosScreen extends StatefulWidget {
@@ -219,6 +267,9 @@ class _PhotosScreenState extends State<PhotosScreen> {
   late final DraftPhotos _photos = AppScope.of(context).photos;
   bool _isStarted = false;
 
+  /// From the start of closing: the draft may be opened again before this screen is gone.
+  bool _isLeft = false;
+
   /// The user may be back from freeing up space.
   late final AppLifecycleListener _lifecycle;
 
@@ -231,6 +282,8 @@ class _PhotosScreenState extends State<PhotosScreen> {
   @override
   void dispose() {
     _lifecycle.dispose();
+    // The answer of the AI removes the screen without closing it.
+    if (!_isLeft) _photos.hide(widget.draftId);
     super.dispose();
   }
 
@@ -239,13 +292,33 @@ class _PhotosScreenState extends State<PhotosScreen> {
     super.didChangeDependencies();
     if (_isStarted) return;
     _isStarted = true;
+    _photos.show(widget.draftId);
     // After the frame: it notifies the listeners.
     WidgetsBinding.instance.addPostFrameCallback((_) => _prepare());
   }
 
+  void _leave() {
+    _isLeft = true;
+    _photos
+      ..hide(widget.draftId)
+      ..deleteIfEmpty(widget.draftId);
+  }
+
   Future<void> _prepare() async {
-    for (final problem in await _photos.prepare(widget.draftId)) {
-      if (!mounted) return;
+    final problems = await _photos.prepare(widget.draftId);
+    // What is not told now is told when the draft is opened again.
+    if (!mounted || _isLeft) return;
+    final failed = _photos.takeFailed(widget.draftId);
+    if (failed.containsValue(PhotoProblem.noSpace)) {
+      problems.add(PhotoProblem.noSpace);
+    }
+    final pages = [
+      for (final MapEntry(key: page, value: problem) in failed.entries)
+        if (problem == PhotoProblem.cannotOpen) page + 1,
+    ];
+    if (pages.isNotEmpty) await _showFailedPages(pages);
+    for (final problem in problems) {
+      if (!mounted || _isLeft) return;
       // The first message about space may still be open, a second one would lie over it.
       if (problem == PhotoProblem.noSpace &&
           !ModalRoute.of(context)!.isCurrent) {
@@ -255,12 +328,35 @@ class _PhotosScreenState extends State<PhotosScreen> {
     }
   }
 
+  Future<void> _showFailedPages(List<int> pages) {
+    final l10n = AppLocalizations.of(context);
+    return _tell(
+      context,
+      l10n.pagesNotAdded(
+        pages.length,
+        pages.take(pages.length - 1).join(', '),
+        pages.last,
+      ),
+      [
+        if (_photos.of(widget.draftId).isNotEmpty) l10n.restInDraft,
+        l10n.pagesNotAddedText(pages.length),
+      ].join(' '),
+    );
+  }
+
+  Future<void> _pickMore(ImageSource source) async {
+    await _pick(context, source, draftId: widget.draftId);
+    await _prepare();
+  }
+
   void _add() => _choosePhotoSource(
     context,
-    title: AppLocalizations.of(context).addPhoto,
-    onSource: (source) async {
-      await _pick(context, source, draftId: widget.draftId);
-      await _prepare();
+    title: AppLocalizations.of(context).addMore,
+    onSource: _pickMore,
+    onPdf: () async {
+      final wantsPhoto = await _choosePages(context, draftId: widget.draftId);
+      if (!mounted) return;
+      await (wantsPhoto ? _pickMore(ImageSource.camera) : _prepare());
     },
   );
 
@@ -294,9 +390,16 @@ class _PhotosScreenState extends State<PhotosScreen> {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
+    // With large text the photos would start below the screen.
+    final isIntroLast =
+        MediaQuery.textScalerOf(context).scale(1) > DisplayTextScale.large;
+    final intro = Text(
+      l10n.photosIntro,
+      style: AppText.sub.copyWith(color: AppTheme.of(context).ink2),
+    );
     return PopScope(
       onPopInvokedWithResult: (didPop, _) {
-        if (didPop) _photos.deleteIfEmpty(widget.draftId);
+        if (didPop) _leave();
       },
       child: ListenableBuilder(
         listenable: _photos,
@@ -320,11 +423,7 @@ class _PhotosScreenState extends State<PhotosScreen> {
                   : null,
             ),
             children: [
-              Text(
-                l10n.photosIntro,
-                style: AppText.sub.copyWith(color: AppTheme.of(context).ink2),
-              ),
-              const SizedBox(height: Space.s16),
+              if (!isIntroLast) ...[intro, const SizedBox(height: Space.s16)],
               LayoutBuilder(
                 builder: (context, box) => Wrap(
                   spacing: Space.s16,
@@ -345,11 +444,15 @@ class _PhotosScreenState extends State<PhotosScreen> {
                     if (photos.length < maxPhotos)
                       SizedBox(
                         width: (box.maxWidth - Space.s16) / 2,
-                        child: _AddTile(onTap: _add),
+                        // One file at a time, and the camera would get in between the pages.
+                        child: _AddTile(
+                          onTap: _photos.isAdding(widget.draftId) ? null : _add,
+                        ),
                       ),
                   ],
                 ),
               ),
+              if (isIntroLast) ...[const SizedBox(height: Space.s16), intro],
             ],
           );
         },
@@ -422,30 +525,35 @@ class _PhotoTile extends StatelessWidget {
 class _AddTile extends StatelessWidget {
   const _AddTile({required this.onTap});
 
-  final VoidCallback onTap;
+  /// Null means disabled.
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
     final c = AppTheme.of(context);
+    final color = onTap == null ? c.line : c.link;
     return Pressable(
       onTap: onTap,
       child: AspectRatio(
         aspectRatio: Sizes.photoTile,
         child: CustomPaint(
-          painter: _DashedBorder(c.line),
+          painter: DashedBorder(
+            c.line,
+            radius: const BorderRadius.all(Radius.circular(Radii.work)),
+          ),
           child: Padding(
             padding: const EdgeInsets.all(Space.s8),
             child: Column(
               mainAxisAlignment: MainAxisAlignment.center,
               spacing: Space.s8,
               children: [
-                AppIcon('plus', color: c.link),
+                AppIcon('plus', color: color),
                 Flexible(
                   child: DisplayTextScale(
                     child: Text(
-                      AppLocalizations.of(context).addPhoto,
+                      AppLocalizations.of(context).addMore,
                       textAlign: TextAlign.center,
-                      style: AppText.headline.copyWith(color: c.link),
+                      style: AppText.headline.copyWith(color: color),
                     ),
                   ),
                 ),
@@ -456,33 +564,4 @@ class _AddTile extends StatelessWidget {
       ),
     );
   }
-}
-
-class _DashedBorder extends CustomPainter {
-  _DashedBorder(this.color);
-
-  final Color color;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final border = Path()
-      ..addRRect(
-        RRect.fromRectAndRadius(
-          (Offset.zero & size).deflate(1),
-          const Radius.circular(Radii.work),
-        ),
-      );
-    final paint = Paint()
-      ..color = color
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 2;
-    for (final line in border.computeMetrics()) {
-      for (var at = 0.0; at < line.length; at += Space.s12) {
-        canvas.drawPath(line.extractPath(at, at + Space.s8), paint);
-      }
-    }
-  }
-
-  @override
-  bool shouldRepaint(_DashedBorder old) => color != old.color;
 }

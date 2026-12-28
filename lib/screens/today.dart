@@ -211,8 +211,8 @@ class _TodayScreenState extends State<TodayScreen>
                 if (draft == null) ...[
                   EmptyState(l10n.startWithPage, l10n.startWithPageText),
                   AppButton(
-                    l10n.photograph,
-                    icon: 'cam',
+                    l10n.addPages,
+                    icon: 'plus',
                     onTap: () => startDraft(context, title: l10n.newLesson),
                   ),
                 ] else ...[

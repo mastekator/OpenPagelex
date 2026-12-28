@@ -71,6 +71,12 @@ class DraftPhotos extends ChangeNotifier {
   /// Pages of a PDF whose originals are not saved yet. Their numbers are already taken.
   final _coming = <DraftPhoto>{};
 
+  /// Pages that were not saved, by draft, until [takeFailed].
+  final _failed = <int, Map<int, PhotoProblem>>{};
+
+  /// Drafts whose screen of photos is open.
+  final _shown = <int>{};
+
   /// A number is not used twice: a deleted photo may still be in the queue or in the image cache.
   int _lastNumber = 0;
 
@@ -100,7 +106,7 @@ class DraftPhotos extends ChangeNotifier {
         for (final file in folder.listSync())
           ?int.tryParse(file.uri.pathSegments.last),
       for (final page in _coming)
-        if (page._original.parent.path == folder.path)
+        if (_isIn(page, draftId))
           int.parse(page._original.uri.pathSegments.last),
     ]..sort();
   }
@@ -108,6 +114,26 @@ class DraftPhotos extends ChangeNotifier {
   /// Whether the photo is being prepared now or waits for it.
   bool isBusy(DraftPhoto photo) =>
       _busy.contains(photo) || _coming.contains(photo);
+
+  /// Whether pages of a PDF are still being saved into [draftId].
+  bool isAdding(int draftId) => _coming.any((page) => _isIn(page, draftId));
+
+  bool _isIn(DraftPhoto photo, int draftId) =>
+      photo._original.parent.path == _folder(draftId).path;
+
+  /// To be called when the photos of [draftId] are shown: the draft stays even if it gets empty.
+  void show(int draftId) => _shown.add(draftId);
+
+  /// To be called as soon as they start to close.
+  void hide(int draftId) => _shown.remove(draftId);
+
+  /// The pages that [addPages] could not save and that nobody has been told about yet.
+  Map<int, PhotoProblem> takeFailed(int draftId) =>
+      _failed.remove(draftId) ?? const {};
+
+  void _deleteIfLeft(int draftId) {
+    if (!_shown.contains(draftId)) deleteIfEmpty(draftId);
+  }
 
   /// Lets the user take or choose photos for [draftId], or for a new draft, which may belong to a
   /// lesson. Returns the draft, or null if the user chose nothing for a new one.
@@ -163,9 +189,10 @@ class DraftPhotos extends ChangeNotifier {
 
   /// Adds [pages] of an open [file] to [draftId], or to a new draft, which may belong to a lesson.
   /// They take their places at once, in the order of the file, and are saved one by one. [file] is
-  /// closed after the last one, or if the draft was not made.
+  /// closed after the last one, or if the draft was not made. The photos of the draft have to be
+  /// shown next, see [show].
   ///
-  /// `failed` has the pages that were not saved, when all is done.
+  /// `failed` has the pages that were not saved, when all is done. So has [takeFailed].
   ({int draftId, Future<Map<int, PhotoProblem>> failed}) addPages(
     PdfFile file,
     Set<int> pages, {
@@ -189,15 +216,18 @@ class DraftPhotos extends ChangeNotifier {
         page: _photo(id, ++_lastNumber),
     };
     _coming.addAll(photos.values);
+    // The screen comes only in the next frame, and all the pages may fail before that.
+    show(id);
     notifyListeners();
     // In the same queue, so [prepare] gets to these photos after the last page.
-    final failed = _queue.then((_) => _savePages(file, photos));
+    final failed = _queue.then((_) => _savePages(file, id, photos));
     _queue = failed;
     return (draftId: id, failed: failed);
   }
 
   Future<Map<int, PhotoProblem>> _savePages(
     PdfFile file,
+    int draftId,
     Map<int, DraftPhoto> photos,
   ) async {
     final failed = <int, PhotoProblem>{};
@@ -210,6 +240,8 @@ class DraftPhotos extends ChangeNotifier {
     } finally {
       await file.close();
     }
+    if (failed.isNotEmpty) (_failed[draftId] ??= {}).addAll(failed);
+    _deleteIfLeft(draftId);
     return failed;
   }
 
@@ -298,6 +330,7 @@ class DraftPhotos extends ChangeNotifier {
     } finally {
       _busy.remove(photo);
       notifyListeners();
+      _deleteIfLeft(int.parse(photo._original.parent.path.split('/').last));
     }
   }
 
@@ -354,8 +387,9 @@ class DraftPhotos extends ChangeNotifier {
   }
 
   void _deleteOrphans() {
-    if (_coming.isEmpty && !_root.existsSync()) return;
+    if (_coming.isEmpty && _failed.isEmpty && !_root.existsSync()) return;
     final ids = {for (final draft in _store.drafts()) '${draft.id}'};
+    _failed.removeWhere((draftId, _) => !ids.contains('$draftId'));
     _coming.removeWhere(
       (page) => !ids.contains(page._original.parent.path.split('/').last),
     );

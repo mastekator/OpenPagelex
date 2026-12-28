@@ -378,6 +378,19 @@ abstract final class Motion {
   static const breathe = Duration(milliseconds: 800);
   static const double dimBar = .62, dimRing = .35;
 
+  /// A file that opens sooner is shown at once, without a screen of waiting.
+  static const openFile = Duration(milliseconds: 400);
+
+  /// The eyes of the file look around while it opens. A page that is not ready fades to
+  /// [blankDim] and back.
+  static const look = Duration(milliseconds: 2400);
+  static const blank = Duration(milliseconds: 1400);
+  static const double blankDim = .35;
+
+  /// A marked page takes its place among the four, or there is no room for it.
+  static const place = Duration(milliseconds: 320);
+  static const shake = Duration(milliseconds: 320);
+
   /// How long it is written at a button why its word is not heard.
   static const reason = Duration(seconds: 4);
 
@@ -455,6 +468,23 @@ abstract final class Sizes {
 
   /// Frame of a crop and the dot on its corner; a photo tile is 3 by 4.
   static const double cropFrame = 3, cropDot = 20, photoTile = 3 / 4;
+
+  /// The mark on a page of a file, how far it goes over the corner, its outline and the room
+  /// around it. The frame of a marked page and the gap under it.
+  static const double check = 32, checkOver = 6, checkLine = 2.5, checkGap = 3;
+  static const double pageFrame = 4, pageGap = 2;
+
+  /// The only page of a file, as a share of the width.
+  static const double onePage = .72;
+
+  /// The places for four pages: beside the words and under them.
+  static const place = Size(44, 52), placeLow = Size(66, 44);
+
+  /// On a narrower screen the places are under the words.
+  static const double narrow = 360;
+
+  /// The file with a face, usual and with large text.
+  static const file = Size(128, 136), fileSmall = Size(76, 81);
 
   /// Width of a small photo and height of the bar that runs while the AI is working.
   static const double thumb = 78, waitBar = 20;
@@ -577,7 +607,7 @@ abstract final class Sizes {
 }
 
 abstract final class Radii {
-  static const double study = 26, work = 16, mark = 6;
+  static const double study = 26, work = 16, mark = 6, page = 4;
 
   /// Hand-cut corners: about the same radius, never twice the same corner.
   static const blobby = BorderRadius.only(
@@ -630,6 +660,30 @@ abstract final class Radii {
     bottomRight: Radius.elliptical(30, 34),
     bottomLeft: Radius.elliptical(34, 28),
   );
+
+  /// The mark on a page of a file.
+  static const check = BorderRadius.only(
+    topLeft: Radius.elliptical(17, 15),
+    topRight: Radius.elliptical(14, 18),
+    bottomRight: Radius.elliptical(18, 13),
+    bottomLeft: Radius.elliptical(13, 16),
+  );
+
+  /// The places for pages take turns.
+  static const places = [
+    BorderRadius.only(
+      topLeft: Radius.circular(11),
+      topRight: Radius.circular(9),
+      bottomRight: Radius.circular(12),
+      bottomLeft: Radius.circular(8),
+    ),
+    BorderRadius.only(
+      topLeft: Radius.circular(9),
+      topRight: Radius.circular(12),
+      bottomRight: Radius.circular(8),
+      bottomLeft: Radius.circular(11),
+    ),
+  ];
 
   /// Ink over one line of text.
   static const smear = BorderRadius.only(
@@ -832,11 +886,16 @@ abstract final class AppText {
 class DisplayTextScale extends StatelessWidget {
   const DisplayTextScale({super.key, required this.child});
 
+  static const double max = 1.7;
+
+  /// Above this a page with pictures gives the text its own line.
+  static const double large = 1.2;
+
   final Widget child;
 
   @override
   Widget build(BuildContext context) => MediaQuery.withClampedTextScaling(
-    maxScaleFactor: 1.7 * min(1, MediaQuery.widthOf(context) / 393),
+    maxScaleFactor: max * min(1, MediaQuery.widthOf(context) / 393),
     child: child,
   );
 }

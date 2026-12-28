@@ -180,6 +180,7 @@ void main() {
     test('a photo deleted during its preparation stays deleted', () async {
       final id = await newDraft(1);
       final photo = photos.of(id).single;
+      photos.show(id);
       final done = photos.prepare(id);
       photos.delete(photo);
       expect(await done, isEmpty);
@@ -374,6 +375,50 @@ void main() {
         expect(await failed, {1: PhotoProblem.noSpace});
         photos.deleteIfEmpty(draftId);
         expect(store.drafts(), isEmpty);
+      });
+
+      group('when nothing was saved', () {
+        setUp(() => pdf.badPages[1] = 'cannotOpen');
+
+        test('the draft stays until its photos start to close', () async {
+          final (:draftId, :failed) = photos.addPages(await open(), {1});
+          // The screen has not come yet.
+          await failed;
+          expect(store.drafts(), hasLength(1));
+          photos
+            ..hide(draftId)
+            ..deleteIfEmpty(draftId);
+          expect(store.drafts(), isEmpty);
+        });
+
+        test('it is deleted at once if its photos are closed', () async {
+          pdf.saving = Completer();
+          final (:draftId, :failed) = photos.addPages(await open(), {1});
+          photos
+            ..hide(draftId)
+            ..deleteIfEmpty(draftId);
+          // Another one waits for the camera.
+          final other = store.createDraft();
+          expect(store.drafts(), hasLength(2));
+          pdf.saving!.complete();
+          await failed;
+          expect(store.drafts().single.id, other);
+          expect(photos.takeFailed(draftId), isEmpty);
+        });
+
+        test('it stays if its photos are open again', () async {
+          pdf.saving = Completer();
+          final (:draftId, :failed) = photos.addPages(await open(), {1});
+          photos
+            ..hide(draftId)
+            ..deleteIfEmpty(draftId)
+            ..show(draftId);
+          pdf.saving!.complete();
+          await failed;
+          expect(store.drafts(), hasLength(1));
+          expect(photos.takeFailed(draftId), {1: PhotoProblem.cannotOpen});
+          expect(photos.takeFailed(draftId), isEmpty);
+        });
       });
 
       test('the file is closed if the draft was not made', () async {

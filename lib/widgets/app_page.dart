@@ -22,9 +22,11 @@ class AppPage extends StatefulWidget {
     this.footerColor,
     this.more,
     required this.children,
+    this.sliver,
     this.bottom,
     this.backdrop,
-  }) : assert(title != null || bar != null);
+  }) : assert(title != null || bar != null),
+       assert(sliver == null || bottom == null);
 
   /// Null on a screen with its own [bar].
   final String? title;
@@ -52,6 +54,9 @@ class AppPage extends StatefulWidget {
   /// there on the right. Not read aloud.
   final ({double fade, Widget tag})? more;
   final List<Widget> children;
+
+  /// Goes on after the [children], for a long list that is not built whole.
+  final Widget? sliver;
 
   /// As wide as the page and goes down to its end, even if there are few [children]. Has to leave
   /// room for the [footer], which is the bottom padding of [MediaQuery].
@@ -185,7 +190,9 @@ class _AppPageState extends State<AppPage> with WidgetsBindingObserver {
                               Space.s16,
                               top + Space.s12,
                               Space.s16,
-                              widget.bottom == null ? bottom + Space.s20 : 0,
+                              widget.bottom == null && widget.sliver == null
+                                  ? bottom + Space.s20
+                                  : 0,
                             ),
                             sliver: SliverList.list(
                               children: [
@@ -210,6 +217,16 @@ class _AppPageState extends State<AppPage> with WidgetsBindingObserver {
                               ],
                             ),
                           ),
+                          if (widget.sliver case final sliver?)
+                            SliverPadding(
+                              padding: EdgeInsets.fromLTRB(
+                                Space.s16,
+                                0,
+                                Space.s16,
+                                bottom + Space.s20,
+                              ),
+                              sliver: sliver,
+                            ),
                           if (widget.bottom case final bottom?)
                             SliverFillRemaining(
                               hasScrollBody: false,
