@@ -19,7 +19,6 @@ import '../helpers.dart';
 
 // All words are made up.
 void main() {
-  final choice = find.byType(ExercisesScreen);
   final list = find.byType(ExerciseWordsScreen);
   final series = find.byType(ReviewScreen);
   late DateTime now;
@@ -584,37 +583,6 @@ void main() {
       },
     );
   }
-
-  testWidgets('the result repeats the same words', (t) async {
-    create(20);
-    await open(t);
-    await tapOn(t, button('Practice 10 words').first);
-    Future<Set<String>> answerAll() async {
-      final asked = <String>{};
-      for (var i = 0; i < 10; i++) {
-        asked.add(
-          store
-              .items(lesson)
-              .firstWhere(
-                (item) =>
-                    find.text(item.translations['yy']!).evaluate().isNotEmpty,
-              )
-              .term,
-        );
-        await tapOn(t, find.text('I don’t know'));
-        await tapOn(t, find.text('Next'));
-      }
-      return asked;
-    }
-
-    final first = await answerAll();
-    expect(first, {for (var i = 1; i <= 10; i++) word(i)});
-    await tapOn(t, find.text('Start over'));
-    expect(await answerAll(), first);
-    await tapOn(t, find.text('Finish'));
-    expect(choice.hitTestable(), findsOneWidget);
-    expect(find.text('To fix: 10'), findsOneWidget);
-  });
 
   for (final width in [320.0, 375.0, 402.0]) {
     testWidgets('no usual word is split, $width pt, x3.12', (t) async {

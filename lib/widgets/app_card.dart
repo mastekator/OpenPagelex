@@ -22,6 +22,8 @@ class AppCard extends StatelessWidget {
   final Widget? trailing;
   final Widget child;
 
+  static const border = 2.0;
+
   @override
   Widget build(BuildContext context) {
     final c = AppTheme.of(context);
@@ -36,7 +38,7 @@ class AppCard extends StatelessWidget {
       decoration: BoxDecoration(
         color: isOff ? null : c.surf,
         borderRadius: Radii.blobbyCard,
-        border: Border.all(color: isOff ? c.line : c.edge, width: 2),
+        border: Border.all(color: isOff ? c.line : c.edge, width: border),
       ),
       child: Align(
         alignment: AlignmentDirectional.centerStart,

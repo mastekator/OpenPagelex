@@ -67,13 +67,15 @@ enum _LevelPlace { card, title, footer }
 class ReviewScreen extends StatefulWidget {
   const ReviewScreen({super.key, this.lessonId})
     : exercise = null,
-      cards = null;
+      cards = null,
+      isFix = false;
 
   const ReviewScreen.exercise(
     Exercise this.exercise, {
     super.key,
     required int this.lessonId,
     required List<StudyCard> this.cards,
+    this.isFix = false,
   });
 
   /// Null means all lessons.
@@ -84,6 +86,9 @@ class ReviewScreen extends StatefulWidget {
 
   /// The words of the exercise. A review finds its own.
   final List<StudyCard>? cards;
+
+  /// Whether [cards] are the mistakes of the round before.
+  final bool isFix;
 
   @override
   State<ReviewScreen> createState() => _ReviewScreenState();
@@ -530,11 +535,14 @@ class _ReviewScreenState extends State<ReviewScreen>
       correct: _correct,
       mistakes: _mistakes,
       skipped: _skipped,
+      isFix: widget.isFix,
     );
-    Navigator.pushReplacement<void, void>(
-      context,
-      AppPageRoute(fullscreenDialog: true, builder: (_) => result),
+    final route = AppPageRoute<void>(
+      fullscreenDialog: true,
+      builder: (_) => result,
     );
+    Navigator.pushReplacement<void, void>(context, route);
+    result.focusWhenOpen(route);
     // After that: a new screen cancels the sounds of the previous one.
     if (result.moment case final moment?) {
       sounds.play(moment, reduceMotion: reduceMotion);
@@ -792,7 +800,9 @@ class _ReviewScreenState extends State<ReviewScreen>
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    final result = _result;
+    // An exercise skips the word at once. After the last one its closing screen stays as it was.
+    final isSkipped = widget.exercise != null && _result == _Result.postponed;
+    final result = isSkipped ? null : _result;
     final colors = _colors;
     // An answer leaves the question where it is.
     final coming = result == null ? _clock : kAlwaysCompleteAnimation;

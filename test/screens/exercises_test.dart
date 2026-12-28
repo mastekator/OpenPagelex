@@ -239,7 +239,7 @@ void main() {
       await answer(t, asked().term);
       await next(t);
     }
-    expect(find.text('All 3 words correct'), findsOneWidget);
+    expect(find.text('All 3 words correct'), findsNWidgets(2));
     expect(find.text('Mistakes'), findsNothing);
     expect(phone.sounds, [
       for (var i = 1; i <= 3; i++) 'drops/correct-$i',
@@ -253,10 +253,11 @@ void main() {
     );
     final place = t
         .getRect(picture.first)
-        .expandToInclude(t.getRect(find.text('You are ready for class.')));
+        .expandToInclude(t.getRect(find.byType(ExerciseBar)));
+    expect(find.text('You are ready for class.'), findsOneWidget);
     final button = t.getRect(find.widgetWithText(AppButton, 'Finish'));
     expect(place.center.dy, closeTo((40 + Sizes.navBar + button.top) / 2, 20));
-    await tapOn(t, find.text('Start over'));
+    await tapOn(t, find.text('Practice again'));
     expect(result, findsNothing);
     expect(find.text('1 of 3'), findsOneWidget);
     for (var i = 0; i < 3; i++) {
@@ -495,6 +496,28 @@ void main() {
     expect(find.text('1 word skipped'), findsOneWidget);
   });
 
+  testWidgets('the last word is skipped with the keyboard open', (t) async {
+    create(words.take(2).toList());
+    final phone = await open(t);
+    await start(t, 'Dictation');
+    await phone.finished('spoken');
+    await answer(t, phone.words.last! as String);
+    await next(t);
+    reduceMotion(t, false);
+    await t.pump();
+    await phone.finished('failed');
+    await t.pump();
+    // The keyboard goes away and builds the closing screen again.
+    t.view.viewInsets = const FakeViewPadding(bottom: 100);
+    await t.pump(const Duration(milliseconds: 50));
+    expect(series, findsOneWidget);
+    expect(t.takeException(), isNull);
+    expect(find.textContaining('for later'), findsNothing);
+    reduceMotion(t, true);
+    await t.pumpAndSettle();
+    expect(find.text('1 of 1 correct'), findsOneWidget);
+  });
+
   group('a dictation with the cloud voice only:', () {
     late List<int> codes;
 
@@ -532,7 +555,7 @@ void main() {
       expect(find.text('4 words skipped'), findsOneWidget);
       for (final reason in ['no internet', 'Gemini did not answer']) {
         final group = find.text(
-          'They couldn’t be played: $reason. They are not in the score.',
+          'They couldn’t be played: $reason. Nothing changed for them.',
         );
         await scrollTo(t, group);
         expect(group, findsOneWidget);
@@ -689,10 +712,15 @@ void main() {
     expectHeading('Spelling');
     expectHeading('0 of 3 correct');
     final order = readingOrder(t);
-    expect(order.take(3), ['Spelling', '0 of 3 correct', 'Mistakes']);
-    expect(order.sublist(order.length - 2), ['Finish', 'Start over']);
+    expect(order.take(4), [
+      'Spelling',
+      '0 of 3 correct',
+      '0 of 3 correct so far\nTo fix: 3',
+      'Mistakes',
+    ]);
+    expect(order.sublist(order.length - 2), ['Fix 3 words', 'Finish']);
 
-    await tapOn(t, find.text('Start over'));
+    await tapOn(t, find.text('Fix 3 words'));
     for (var i = 0; i < 3; i++) {
       await answer(t, asked().term);
       await next(t);
@@ -774,7 +802,10 @@ void main() {
 
           // Nothing is played at all.
           phone.voices = [];
-          await tapOn(t, find.text(isRu ? 'Пройти ещё раз' : 'Start over'));
+          await tapOn(
+            t,
+            find.text(isRu ? 'Доработать 2 слова' : 'Fix 2 words'),
+          );
           await failAll(t, phone);
           await scrollTo(t, find.text('nothing'));
           await t.binding.handlePopRoute();
