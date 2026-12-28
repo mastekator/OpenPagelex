@@ -1,4 +1,5 @@
 import 'dart:math';
+import 'dart:ui' show Offset;
 
 import 'package:flutter/foundation.dart';
 
@@ -181,6 +182,7 @@ class InkDrop {
     this.r, {
     required double delay,
     required void Function() this._onJoin,
+    this._flight = .36,
   }) : _age = -delay;
 
   /// Runs down to [_floor], growing to [_fullR], and soaks away there.
@@ -199,6 +201,9 @@ class InkDrop {
   void Function()? _onJoin;
   double? _floor;
   double _fullR = 0;
+
+  /// How long it flies to the blot, in seconds.
+  double _flight = .36;
 
   /// How much of a fallen drop has not soaked away yet, 1..0.
   double wet = 1;
@@ -294,6 +299,9 @@ class InkBody {
 
   /// Offset from its place while it flies there, and the speed.
   double x = 0, y = 0, vx = 0, vy = 0;
+
+  /// Where the drops of [pour] come from, seen from its place.
+  Offset source = Offset.zero;
 
   /// Where the tilt pulls it, to the right and down, and how far it may go.
   double pullX = 0, pullY = 0;
@@ -496,6 +504,40 @@ class InkBody {
     }
   }
 
+  /// The opposite of [drain]: [n] drops leave [source] and join, each brings a part of what is
+  /// missing. The first one brings [pose], the last one the text. At first the blot is not larger
+  /// than [from].
+  void pour(InkPose pose, int n, double from) {
+    scale = _size = min(scale, from);
+    this.pose = _pose.alone;
+    _hideText();
+    var joined = 0;
+    void join() {
+      _size = sqrt(_lerp(from * from, 1, ++joined / n));
+      _scaleV += .5;
+      if (joined == 1) this.pose = pose;
+      if (joined < n) return;
+      hop(90);
+      _isTextComing = true;
+    }
+
+    for (var i = 0; i < n; i++) {
+      final side = i - (n - 1) / 2;
+      drops.add(
+        InkDrop._flying(
+          source.dx + side * 17,
+          source.dy,
+          side * 24,
+          -60,
+          i.isEven ? 12 : 10,
+          delay: .06 + const [2, 0, 3, 1, 4][i] * .08,
+          onJoin: join,
+          flight: .42,
+        ),
+      );
+    }
+  }
+
   /// It takes its own size again.
   void fill() => _size = 1;
 
@@ -665,8 +707,8 @@ class InkBody {
     final onJoin = d._onJoin;
     final back = onJoin != null || d._age > d._back;
     final (k, c) = switch (back) {
-      // A quarter of a swing takes .36 seconds.
-      _ when onJoin != null => (pow(pi / 2 / .36, 2), 0.0),
+      // A quarter of a swing.
+      _ when onJoin != null => (pow(pi / 2 / d._flight, 2), 0.0),
       true => (150.0, 3.0),
       false => (0.0, 4.0),
     };

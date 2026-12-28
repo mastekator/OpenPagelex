@@ -22,6 +22,11 @@ final scenes = <String, (InkScene Function(), InkPose, double)>{
       left == 0 ? 2.8 : 2,
     ),
   },
+  'more cards': (
+    () => InkScene.fill(day(1), .44, const Offset(200, 500)),
+    day(1),
+    2.8,
+  ),
   for (final (name, pose) in [('calm', InkPose.calm), ('good', InkPose.good)])
     for (final i in [0, 1]) ...{
       'launch, small $i, $name': (
@@ -31,6 +36,11 @@ final scenes = <String, (InkScene Function(), InkPose, double)>{
       ),
       'after a review, small $i, $name': (
         () => InkScene.drainSmall(pose, i),
+        pose,
+        2.4,
+      ),
+      'more cards, small $i, $name': (
+        () => InkScene.fillSmall(pose, i),
         pose,
         2.4,
       ),

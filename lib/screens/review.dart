@@ -30,6 +30,7 @@ import '../widgets/measure_text.dart';
 import '../widgets/nav_bar.dart';
 import '../widgets/pressable.dart';
 import '../widgets/note.dart';
+import '../widgets/reader_focus.dart';
 import '../widgets/sentence_card.dart';
 import '../widgets/soft_edge.dart';
 import '../widgets/speak_button.dart';
@@ -480,7 +481,7 @@ class _ReviewScreenState extends State<ReviewScreen>
       _move(pink: InkScene.ask(), leaving: leaving);
     });
     PrimaryScrollController.of(context).jumpTo(0);
-    _focus(_question);
+    moveReaderFocus(_question);
   }
 
   void _finish() {
@@ -505,7 +506,7 @@ class _ReviewScreenState extends State<ReviewScreen>
   }
 
   void _onAnswerShown() {
-    _focus(_title);
+    moveReaderFocus(_title);
     void scroll(Duration _) {
       final panel = _panel.currentContext;
       if (panel == null) return;
@@ -678,13 +679,6 @@ class _ReviewScreenState extends State<ReviewScreen>
     }
     return false;
   }
-
-  /// Moves the focus of a screen reader.
-  void _focus(GlobalKey key) => WidgetsBinding.instance.addPostFrameCallback(
-    (_) => key.currentContext?.findRenderObject()?.sendSemanticsEvent(
-      const FocusSemanticEvent(),
-    ),
-  );
 
   ({Color face, Color text}) get _colors {
     final c = AppTheme.of(context);

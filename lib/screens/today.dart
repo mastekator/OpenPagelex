@@ -1,5 +1,6 @@
 import 'dart:math';
 
+import 'package:flutter/rendering.dart';
 import 'package:flutter/widgets.dart';
 import 'package:image_picker/image_picker.dart';
 
@@ -16,7 +17,9 @@ import '../widgets/app_card.dart';
 import '../widgets/app_icon.dart';
 import '../widgets/app_page.dart';
 import '../widgets/empty_state.dart';
+import '../widgets/reader_focus.dart';
 import '../widgets/row_group.dart';
+import '../widgets/try_save.dart';
 import 'exercises.dart';
 import 'lesson_manual.dart';
 import 'photos.dart';
@@ -33,7 +36,8 @@ class TodayScreen extends StatefulWidget {
 /// A movement of each blot.
 typedef _Scenes = ({InkScene blot, InkScene pink, InkScene amber});
 
-class _TodayScreenState extends State<TodayScreen> {
+class _TodayScreenState extends State<TodayScreen>
+    with SingleTickerProviderStateMixin {
   /// `minLeft` of `Store.overview` that is drawn now.
   double _left = 1;
 
@@ -43,6 +47,65 @@ class _TodayScreenState extends State<TodayScreen> {
   /// The last review begun from here: another one may begin while it still closes.
   Future<void>? _session;
   _Scenes? _scenes;
+
+  final _more = GlobalKey(), _number = GlobalKey(), _listTitle = GlobalKey();
+
+  /// Runs once more cards are taken. Nothing moves at its end.
+  late final _taken = AnimationController(
+    vsync: this,
+    duration: Motion.comes * 2,
+    value: 1,
+  );
+  late final _newCardsCome = CurvedAnimation(
+    parent: _taken,
+    curve: const Interval(.5, 1),
+  );
+  _ListWay? _listWay;
+
+  @override
+  void dispose() {
+    _newCardsCome.dispose();
+    _taken.dispose();
+    super.dispose();
+  }
+
+  /// Takes a set of [count] new cards on a finished day.
+  void _takeMore(int count) {
+    final AppScopeData(:store, :hasVoice, :reduceMotion) = AppScope.of(context);
+    final source = centerOnPage(_more.currentContext!, ModalRoute.of(context));
+    var isTaken = false;
+    final isSaved = trySave(
+      context,
+      () => isTaken = store.takeMoreCards(canSpeak: hasVoice!),
+    );
+    // Not taken after a second quick press or on a new day: the page shows what there is.
+    if (!isSaved || !isTaken) return;
+    final scroll = PrimaryScrollController.of(context);
+    final title = _listTitle.currentContext?.findRenderObject() as RenderBox?;
+    final pose = InkPose.day(
+      1,
+      numberOutside: !_Pool.isInside(context, 1, count),
+    );
+    final small = _Pool.smallPose(count);
+    setState(() {
+      _scenes = (
+        blot: InkScene.fill(
+          pose,
+          InkPose.dayWidth(0, 1) / InkPose.dayWidth(1, 1),
+          source,
+        ),
+        pink: InkScene.fillSmall(small, 0),
+        amber: InkScene.fillSmall(small, 1),
+      );
+      _listWay = title == null || scroll.offset > 0 || reduceMotion
+          ? null
+          : _ListWay(title.localToGlobal(Offset.zero).dy, _taken);
+    });
+    if (!reduceMotion) _taken.forward(from: 0);
+    // With a large text the button is far below the blot.
+    scroll.jumpTo(0);
+    moveReaderFocus(_number);
+  }
 
   Future<void> _review({int? lessonId}) async {
     setState(() {
@@ -107,6 +170,7 @@ class _TodayScreenState extends State<TodayScreen> {
       count: count,
       scenes: _scenes,
       isHeld: _before != null,
+      numberKey: _number,
     );
   }
 
@@ -177,8 +241,12 @@ class _TodayScreenState extends State<TodayScreen> {
     );
     final sub = AppText.sub.copyWith(color: AppTheme.of(context).ink2);
     if (isFinished) {
+      final more = store.moreCards(canSpeak: hasVoice);
+      final limit = store.newPerDay;
+      final count = min(more, limit);
       return [
         _pool(minLeft, 0),
+        const SizedBox(height: Space.s20),
         BlotText(
           child: DisplayTextScale(
             child: Text(
@@ -199,7 +267,37 @@ class _TodayScreenState extends State<TodayScreen> {
             style: sub,
           ),
         ),
-        GroupTitle(l10n.practiceBeforeClass, style: AppText.card),
+        const SizedBox(height: Space.s20),
+        if (count > 0) ...[
+          BlotObstacle(
+            child: AppButton(
+              l10n.moreNewCards(count),
+              key: _more,
+              kind: AppButtonKind.secondary,
+              onTap: () => _takeMore(count),
+            ),
+          ),
+          const SizedBox(height: Space.s8),
+        ],
+        Text(
+          switch (count) {
+            0 => more == 0 ? l10n.noNewCards : l10n.newCardsOff,
+            // Not a plural form: in Russian 21 has the same one as 1.
+            1 => [if (more == 1) l10n.lastNewCard, l10n.cardReturns].join(' '),
+            _ => [
+              if (more <= limit) l10n.lastNewCards,
+              l10n.cardsReturn,
+            ].join(' '),
+          },
+          textAlign: TextAlign.center,
+          style: sub,
+        ),
+        const SizedBox(height: Space.s8),
+        GroupTitle(
+          l10n.practiceBeforeClass,
+          key: _listTitle,
+          style: AppText.card,
+        ),
         for (final lesson in lessons)
           if (lesson.itemCount > 0)
             _LessonCard(
@@ -239,16 +337,101 @@ class _TodayScreenState extends State<TodayScreen> {
         if (postponedBecause case final reason? when isOnlyListen)
           l10n.onlyListenLeft(reason.name),
       ])
-        Padding(
-          padding: const EdgeInsets.only(top: Space.s8),
-          child: Text(text, textAlign: TextAlign.center, style: sub),
+        FadeTransition(
+          opacity: _newCardsCome,
+          alwaysIncludeSemantics: true,
+          child: Padding(
+            padding: const EdgeInsets.only(top: Space.s8),
+            child: Text(text, textAlign: TextAlign.center, style: sub),
+          ),
         ),
-      GroupTitle(l10n.reviewOneLesson, style: AppText.card),
+      _InList(
+        _listWay,
+        child: GroupTitle(l10n.reviewOneLesson, style: AppText.card),
+      ),
       // No number: lessons share the limit of new cards, so the numbers would not add up.
       for (final lesson in lessons)
         if ((byLesson[lesson.id] ?? 0) > 0)
-          _LessonCard(lesson, onTap: () => _review(lessonId: lesson.id)),
+          _InList(
+            _listWay,
+            key: ValueKey(lesson.id),
+            child: _LessonCard(
+              lesson,
+              onTap: () => _review(lessonId: lesson.id),
+            ),
+          ),
     ];
+  }
+}
+
+/// How the list of lessons goes to its new place after more cards are taken. Only a drawing tells
+/// how far that is: the title comes first and measures it for the cards.
+class _ListWay {
+  _ListWay(this.from, Animation<double> clock)
+    : progress = clock.drive(
+        CurveTween(
+          curve: Interval(
+            0,
+            Motion.lessons.inMilliseconds / (Motion.comes * 2).inMilliseconds,
+            curve: Motion.ease,
+          ),
+        ),
+      );
+
+  /// The top of the title on the phone screen before that.
+  final double from;
+  final Animation<double> progress;
+  double? length;
+}
+
+/// The title or a card of the list on its [way]. Touches go to its new place at once.
+class _InList extends SingleChildRenderObjectWidget {
+  const _InList(this.way, {super.key, required Widget super.child});
+
+  final _ListWay? way;
+
+  @override
+  RenderObject createRenderObject(BuildContext context) => _RenderInList(way);
+
+  @override
+  void updateRenderObject(BuildContext context, RenderObject renderObject) =>
+      (renderObject as _RenderInList).way = way;
+}
+
+class _RenderInList extends RenderProxyBox {
+  _RenderInList(this._way);
+
+  _ListWay? _way;
+
+  set way(_ListWay? way) {
+    if (way == _way) return;
+    if (attached) {
+      _way?.progress.removeListener(markNeedsPaint);
+      way?.progress.addListener(markNeedsPaint);
+    }
+    _way = way;
+    markNeedsPaint();
+  }
+
+  @override
+  void attach(PipelineOwner owner) {
+    super.attach(owner);
+    _way?.progress.addListener(markNeedsPaint);
+  }
+
+  @override
+  void detach() {
+    _way?.progress.removeListener(markNeedsPaint);
+    super.detach();
+  }
+
+  @override
+  void paint(PaintingContext context, Offset offset) {
+    if (_way case final way?) {
+      way.length ??= way.from - localToGlobal(Offset.zero).dy;
+      offset += Offset(0, way.length! * (1 - way.progress.value));
+    }
+    super.paint(context, offset);
   }
 }
 
@@ -283,6 +466,7 @@ class _Pool extends StatelessWidget {
     required this.count,
     required this.scenes,
     required this.isHeld,
+    required this.numberKey,
   });
 
   /// `minLeft` of `Store.overview`.
@@ -294,13 +478,14 @@ class _Pool extends StatelessWidget {
 
   /// See [Blot.isHeld].
   final bool isHeld;
+  final GlobalKey numberKey;
 
   /// Whether the number is inside the big blot.
   static bool isInside(BuildContext context, double left, int count) =>
-      count > 0 &&
-      left >= .75 &&
-      count < 1000 &&
-      MediaQuery.textScalerOf(context).scale(1) <= 1.2;
+      count > 0 && left >= .75 && count < 1000 && !_isTextLarge(context);
+
+  static bool _isTextLarge(BuildContext context) =>
+      MediaQuery.textScalerOf(context).scale(1) > 1.2;
 
   static InkPose smallPose(int count) =>
       count == 0 ? InkPose.good : InkPose.calm;
@@ -313,15 +498,21 @@ class _Pool extends StatelessWidget {
     final small = .68 + .32 * left;
     final pinkWidth = min(Sizes.pink, Sizes.pinkShare * width) * small;
     final pose = smallPose(count);
+    // The pink one ends where the big one does, not to lie on the text below.
+    final pinkTop = switch (count) {
+      0 => Sizes.poolTop + blotWidth - pinkWidth,
+      _ when _isTextLarge(context) => blotWidth - pinkWidth,
+      _ => null,
+    };
     return ConstrainedBox(
-      constraints: const BoxConstraints(minHeight: Sizes.pool),
+      constraints: BoxConstraints(minHeight: count == 0 ? 0 : Sizes.pool),
       child: Stack(
         alignment: Alignment.center,
         children: [
           Positioned(
             left: 0,
-            top: count == 0 ? 120 : null,
-            bottom: count == 0 ? null : 0,
+            top: pinkTop,
+            bottom: pinkTop == null ? 0 : null,
             child: Blot(
               Ink.pink,
               pose: pose,
@@ -344,6 +535,7 @@ class _Pool extends StatelessWidget {
           Column(
             mainAxisSize: MainAxisSize.min,
             children: [
+              SizedBox(height: count == 0 ? Sizes.poolTop : 0),
               Stack(
                 children: [
                   Blot(
@@ -362,6 +554,7 @@ class _Pool extends StatelessWidget {
                       bottom: blotWidth * .15,
                       child: _Number(
                         count,
+                        readerKey: numberKey,
                         style: AppText.num,
                         color: AppTheme.of(context).onBlot,
                         isInside: true,
@@ -374,7 +567,11 @@ class _Pool extends StatelessWidget {
                 // Clear of the pink blot with any text size.
                 Padding(
                   padding: EdgeInsets.symmetric(horizontal: pinkWidth),
-                  child: _Number(count, style: AppText.numOutside),
+                  child: _Number(
+                    count,
+                    readerKey: numberKey,
+                    style: AppText.numOutside,
+                  ),
                 ),
               ],
             ],
@@ -389,12 +586,16 @@ class _Pool extends StatelessWidget {
 class _Number extends StatelessWidget {
   const _Number(
     this.count, {
+    required this.readerKey,
     required this.style,
     this.color,
     this.isInside = false,
   });
 
   final int count;
+
+  /// Of what a screen reader reads.
+  final GlobalKey readerKey;
   final TextStyle style;
   final Color? color;
 
@@ -407,6 +608,7 @@ class _Number extends StatelessWidget {
     return BlotText(
       isInside: isInside,
       child: Semantics(
+        key: readerKey,
         container: true,
         label: '$count $cards',
         excludeSemantics: true,

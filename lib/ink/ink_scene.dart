@@ -1,9 +1,17 @@
+import 'dart:ui' show Offset;
+
 import 'ink_body.dart';
 
 /// A movement that a `Blot` plays once. Every new object is a new movement, so
 /// a rebuild with the same one plays nothing.
 class InkScene {
-  InkScene(this.play, {this.fromBelow = false, this.hidesText = false});
+  InkScene(
+    this.play, {
+    this.fromBelow = false,
+    this.hidesText = false,
+    this.keepsLook = false,
+    this.source,
+  });
 
   /// The app has started: the blot of the day gathers from drops, in a place of [width] points.
   InkScene.launch(InkPose pose, double width)
@@ -48,6 +56,30 @@ class InkScene {
               ..hop(pose.joyful ? 260 : 90),
           );
       });
+
+  /// A finished day goes on: the blot is still [from] of its new width and glad, then drops leave
+  /// [source] on the page and fill it.
+  InkScene.fill(InkPose pose, double from, Offset source)
+    : this(
+        (b) => b.pour(pose, 5, from),
+        hidesText: true,
+        keepsLook: true,
+        source: source,
+      );
+
+  /// A small blot next to it changes with a hop.
+  InkScene.fillSmall(InkPose pose, int i)
+    : this((b) {
+        final delay = .3 + i * .12;
+        b
+          ..wait(pose, delay)
+          ..later(
+            delay,
+            () => b
+              ..fill()
+              ..hop(160),
+          );
+      }, keepsLook: true);
 
   /// A right answer: a hop and a splash.
   InkScene.good()
@@ -108,6 +140,12 @@ class InkScene {
 
   /// The text in the way of the blot comes only when it has left the place.
   final bool hidesText;
+
+  /// It starts from the look that the blot had in the same place, not from the new one.
+  final bool keepsLook;
+
+  /// Where on the page its drops come from.
+  final Offset? source;
 
   /// Who has played it or could not in time: a blot built again, for example after scrolling,
   /// does not start it once more.

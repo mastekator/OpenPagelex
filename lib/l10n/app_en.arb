@@ -621,7 +621,7 @@
     }
   },
   "allDone": "All done for today",
-  "reviewedToday": "{count, plural, =1{1 card reviewed.} other{{count} cards reviewed.}}",
+  "reviewedToday": "{count, plural, =1{1 card reviewed.} other{{count} cards reviewed.}}",
   "@reviewedToday": {
     "placeholders": {
       "count": {
@@ -629,7 +629,7 @@
       }
     }
   },
-  "tomorrow": "{count, plural, =0{Nothing to review tomorrow.} other{Tomorrow: {count}.}}",
+  "tomorrow": "{count, plural, =0{Nothing to review tomorrow.} other{Tomorrow: {count}.}}",
   "@tomorrow": {
     "placeholders": {
       "count": {
@@ -637,6 +637,20 @@
       }
     }
   },
+  "moreNewCards": "{count, plural, =1{1 more new card} other{{count} more new cards}}",
+  "@moreNewCards": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "cardReturns": "You’ll review it in the coming days.",
+  "cardsReturn": "You’ll review them in the coming days.",
+  "lastNewCard": "This is your last new card.",
+  "lastNewCards": "These are your last new cards.",
+  "noNewCards": "No new cards for now. Add a lesson to keep learning.",
+  "newCardsOff": "New cards are off: the limit in Settings is 0 a day.",
   "draftStarted": "You started a new lesson",
   "draftStartedText": "It’s saved as a draft. Finish it, and its words will be ready to review.",
   "continueDraft": "Continue draft",
