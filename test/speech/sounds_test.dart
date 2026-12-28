@@ -33,6 +33,8 @@ void main() {
   }
 
   for (final (moment, moving, still) in [
+    (Moment.launch, [('drops/gather', 0)], <(String, int)>[]),
+    (Moment.moreCards, [('drops/gather', 0)], null),
     (Moment.correct, [('drops/correct-1', 20)], null),
     (Moment.typo, [('drops/typo', 20)], null),
     (Moment.mistake, [('drops/mistake', 20)], null),
@@ -288,6 +290,98 @@ void main() {
         await t.pump();
         expect(phone.sounds, ['notes/skip']);
       }
+    });
+  });
+
+  group('the sound of the gathering blot', () {
+    testWidgets('is not played late, others wait for the files', (t) async {
+      final phone = FakePhoneVoice();
+      final loading = Completer<void>();
+      phone.loading = loading.future;
+      final sounds = testSounds(store);
+      for (final moment in [Moment.launch, Moment.moreCards]) {
+        sounds.play(moment, reduceMotion: false);
+        await t.pump();
+        await t.pump(const Duration(milliseconds: 100));
+      }
+      loading.complete();
+      expect(await listen(t, phone), isEmpty);
+      sounds.play(Moment.launch, reduceMotion: false);
+      expect(await listen(t, phone), [('drops/gather', 0)]);
+    });
+
+    testWidgets('waits for the last chosen set, not for the first', (t) async {
+      final phone = FakePhoneVoice();
+      final first = Completer<void>(), last = Completer<void>();
+      phone.loading = first.future;
+      final sounds = testSounds(store);
+      phone.loading = last.future;
+      store.setSetting(Setting.soundSet, 'notes');
+      first.complete();
+      await t.pump();
+      sounds.play(Moment.launch, reduceMotion: false);
+      expect(await listen(t, phone), isEmpty);
+      last.complete();
+      await t.pump();
+      sounds.play(Moment.launch, reduceMotion: false);
+      expect(await listen(t, phone), [('notes/gather', 0)]);
+    });
+
+    testWidgets('fades out once when its screen is gone', (t) async {
+      final phone = FakePhoneVoice();
+      final sounds = testSounds(store)
+        ..play(Moment.launch, reduceMotion: false);
+      expect(await listen(t, phone), hasLength(1));
+      expect(phone.count('hushSound'), 0);
+      sounds
+        ..cancel()
+        ..cancel();
+      expect(phone.count('hushSound'), 1);
+      // A new sound takes its place too.
+      sounds.play(Moment.launch, reduceMotion: false);
+      expect(await listen(t, phone), hasLength(1));
+      sounds.play(Moment.day, reduceMotion: false);
+      expect(phone.count('hushSound'), 2);
+      expect(await listen(t, phone), hasLength(2));
+      sounds.cancel();
+      expect(phone.count('hushSound'), 2);
+    });
+
+    testWidgets('fades out also before the phone answers', (t) async {
+      final started = Completer<void>();
+      final calls = <String>[];
+      final messenger = t.binding.defaultBinaryMessenger
+        ..setMockMethodCallHandler(FakePhoneVoice.channel, (call) async {
+          calls.add(call.method);
+          if (call.method == 'playSound') await started.future;
+          return null;
+        });
+      addTearDown(
+        () => messenger.setMockMethodCallHandler(FakePhoneVoice.channel, null),
+      );
+      final sounds = testSounds(store);
+      await t.pump();
+      sounds.play(Moment.launch, reduceMotion: false);
+      await t.pump();
+      await t.pump(const Duration(milliseconds: 1));
+      sounds.cancel();
+      expect(calls, ['prepareSounds', 'playSound', 'hushSound']);
+      started.complete();
+      await t.pump();
+      sounds.cancel();
+      expect(calls, hasLength(3));
+    });
+
+    testWidgets('others go on when the screen is gone', (t) async {
+      final phone = FakePhoneVoice();
+      final sounds = testSounds(store);
+      for (final moment in Moment.values) {
+        if (moment == Moment.launch || moment == Moment.moreCards) continue;
+        sounds.play(moment, reduceMotion: false);
+        await listen(t, phone);
+        sounds.cancel();
+      }
+      expect(phone.count('hushSound'), 0);
     });
   });
 

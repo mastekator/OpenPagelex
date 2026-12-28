@@ -1,6 +1,6 @@
-# Sounds of answers and of the end of a session
+# Sounds of the launch, of answers and of the end of a session
 
-Two sets with the same eight files: `drops` (a thick drop of ink, the default) and `notes` (a soft mallet on wooden bars).
+Two sets with the same nine files: `drops` (a thick drop of ink, the default) and `notes` (a soft mallet on wooden bars).
 WAV, 44.1 kHz, 16 bit, mono. When each file plays is in `lib/speech/sounds.dart`.
 
 ## Origin and licence

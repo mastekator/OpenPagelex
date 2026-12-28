@@ -1224,7 +1224,7 @@
   "deleteDraft": "Delete draft",
   "soundAndMotion": "Sound and motion",
   "sounds": "Sounds",
-  "soundsText": "After answers and at the end of a session",
+  "soundsText": "At launch, after answers and at the end of a session",
   "soundSet": "{set, select, notes{Notes} other{Drops}}",
   "@soundSet": {
     "placeholders": {

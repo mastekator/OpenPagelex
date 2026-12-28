@@ -14,9 +14,10 @@ class InkScene {
   });
 
   /// The app has started: the blot of the day gathers from drops, in a place of [width] points.
-  InkScene.launch(InkPose pose, double width)
+  /// [onFirst] runs when the first drop joins it, never if nobody sees that.
+  InkScene.launch(InkPose pose, double width, {void Function()? onFirst})
     : this(
-        (b) => b.gather(pose, 235 * 120 / width, 330 * 120 / width),
+        (b) => b.gather(pose, 235 * 120 / width, 330 * 120 / width, onFirst),
         hidesText: true,
       );
 
@@ -58,14 +59,18 @@ class InkScene {
       });
 
   /// A finished day goes on: the blot is still [from] of its new width and glad, then drops leave
-  /// [source] on the page and fill it.
-  InkScene.fill(InkPose pose, double from, Offset source)
-    : this(
-        (b) => b.pour(pose, 5, from),
-        hidesText: true,
-        keepsLook: true,
-        source: source,
-      );
+  /// [source] on the page and fill it. [onFirst] is as in [InkScene.launch].
+  InkScene.fill(
+    InkPose pose,
+    double from,
+    Offset source, {
+    void Function()? onFirst,
+  }) : this(
+         (b) => b.pour(pose, 5, from, onFirst),
+         hidesText: true,
+         keepsLook: true,
+         source: source,
+       );
 
   /// A small blot next to it changes with a hop.
   InkScene.fillSmall(InkPose pose, int i)

@@ -121,6 +121,7 @@ void main() {
         await open(t, language: language, textScale: scale);
         final l10n = lookupAppLocalizations(Locale(language));
         for (final text in [
+          l10n.soundsText,
           l10n.vibration,
           l10n.vibrationText,
           l10n.vibrationOnPhone,

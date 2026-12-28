@@ -112,6 +112,10 @@ class SystemVoice(private val context: Context, messenger: BinaryMessenger) {
                 result.success(null)
                 playSound(call.arguments()!!)
             }
+            "hushSound" -> {
+                result.success(null)
+                hush(80)
+            }
             "stop" -> {
                 result.success(null)
                 end("interrupted")
