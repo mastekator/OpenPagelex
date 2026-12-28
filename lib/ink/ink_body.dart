@@ -426,8 +426,8 @@ class InkBody {
   }
 
   /// Seven drops from all sides become the blot, one after another. [rx] and [ry] tell how far they
-  /// start. The drops around a joyful blot come last.
-  void gather(InkPose pose, double rx, double ry) {
+  /// start. The drops around a joyful blot come last. [onFirst] runs when the first one joins.
+  void gather(InkPose pose, double rx, double ry, [void Function()? onFirst]) {
     const n = 7;
     settle(pose._asleep);
     scale = _size = .3;
@@ -436,6 +436,7 @@ class InkBody {
     void join() {
       _size = sqrt(.1 + .9 * ++joined / n);
       _scaleV += .6;
+      if (joined == 1) onFirst?.call();
       if (joined < n) return;
       this.pose = pose.alone;
       hop(90);
@@ -507,8 +508,8 @@ class InkBody {
 
   /// The opposite of [drain]: [n] drops leave [source] and join, each brings a part of what is
   /// missing. The first one brings [pose], the last one the text. At first the blot is not larger
-  /// than [from].
-  void pour(InkPose pose, int n, double from) {
+  /// than [from]. [onFirst] runs when the first one joins.
+  void pour(InkPose pose, int n, double from, [void Function()? onFirst]) {
     scale = _size = min(scale, from);
     this.pose = _pose.alone;
     _hideText();
@@ -516,7 +517,10 @@ class InkBody {
     void join() {
       _size = sqrt(_lerp(from * from, 1, ++joined / n));
       _scaleV += .5;
-      if (joined == 1) this.pose = pose;
+      if (joined == 1) {
+        this.pose = pose;
+        onFirst?.call();
+      }
       if (joined < n) return;
       hop(90);
       _isTextComing = true;

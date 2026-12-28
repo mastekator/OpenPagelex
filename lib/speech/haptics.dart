@@ -34,13 +34,28 @@ typedef _Touch = (int ms, _Kind kind, double strength);
 /// The user may have looked away from a wait of this length, and its end is felt.
 const longWait = Duration(seconds: 3);
 
-// Everything the user feels. The time is in milliseconds from the first frame of the `InkScene`,
-// the strength is from 0 to 1. A moment that is not here has no touch.
+// Everything the user feels. The time is in milliseconds from the first frame of the `InkScene`, or
+// from the first drop that joins the blot, the strength is from 0 to 1. A moment that is not here has no touch.
 
 const _usual = <Moment, List<_Touch>>{
   Moment.correct: [(20, _Kind.crisp, .6)],
   Moment.typo: [(20, _Kind.crisp, .3)],
   Moment.mistake: [(20, _Kind.soft, .8)],
+  // The drops join the blot, the last one closes it.
+  Moment.launch: [
+    (0, _Kind.soft, .25),
+    (75, _Kind.soft, .25),
+    (150, _Kind.soft, .3),
+    (215, _Kind.soft, .3),
+    (285, _Kind.soft, .65),
+  ],
+  Moment.moreCards: [
+    (0, _Kind.soft, .25),
+    (75, _Kind.soft, .32),
+    (150, _Kind.soft, .4),
+    (215, _Kind.soft, .48),
+    (285, _Kind.soft, .6),
+  ],
   // The drops touch the ground.
   Moment.session: [
     (470, _Kind.soft, .5),
@@ -68,6 +83,7 @@ const _still = <Moment, List<_Touch>>{
   Moment.correct: [(0, _Kind.crisp, .6)],
   Moment.typo: [(0, _Kind.crisp, .3)],
   Moment.mistake: [(0, _Kind.soft, .8)],
+  Moment.moreCards: [(0, _Kind.soft, .6)],
   Moment.session: [(0, _Kind.soft, .5)],
   Moment.day: [(0, _Kind.crisp, 1)],
   Moment.perfect: [(0, _Kind.crisp, 1)],
@@ -76,11 +92,13 @@ const _still = <Moment, List<_Touch>>{
 };
 
 /// For [HapticAbility.onOff]: one touch, longer instead of stronger. With reduced motion it comes
-/// at once.
+/// at once, if [_still] has the moment.
 const _weak = <Moment, ({int ms, int length})>{
   Moment.correct: (ms: 20, length: 30),
   Moment.typo: (ms: 20, length: 20),
   Moment.mistake: (ms: 20, length: 60),
+  Moment.launch: (ms: 285, length: 30),
+  Moment.moreCards: (ms: 285, length: 30),
   Moment.session: (ms: 470, length: 25),
   Moment.day: (ms: 800, length: 100),
   Moment.perfect: (ms: 20, length: 100),
@@ -162,7 +180,8 @@ class Haptics {
       switch (_ability.value) {
         HapticAbility.none => const [],
         HapticAbility.onOff => [
-          if (_weak[moment] case (:final ms, :final length))
+          if (_weak[moment] case (:final ms, :final length)
+              when !reduceMotion || _still.containsKey(moment))
             (reduceMotion ? 0 : ms, {'length': length}),
         ],
         HapticAbility.strength => [

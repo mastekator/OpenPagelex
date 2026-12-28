@@ -12,6 +12,7 @@ import 'package:openpagelex/ink/ink_stage.dart';
 import 'package:openpagelex/screens/exercises.dart';
 import 'package:openpagelex/screens/review.dart';
 import 'package:openpagelex/widgets/app_button.dart';
+import 'package:sqlite3/sqlite3.dart';
 
 import '../helpers.dart';
 
@@ -600,6 +601,218 @@ void main() {
     });
   });
 
+  /// The launch is over, and what was heard and felt is forgotten.
+  Future<void> untilSettled(
+    WidgetTester t,
+    FakePhoneVoice phone,
+    FakeMotor motor,
+  ) async {
+    await play(t, 2600);
+    phone.calls.clear();
+    motor.touches.clear();
+  }
+
+  group('the sound and the vibration of the gathering blot:', () {
+    const launch = [.25, .25, .3, .3, .65], more = [.25, .32, .4, .48, .6];
+    final moreCards = find.textContaining('more new cards');
+    late FakePhoneVoice phone;
+    late FakeMotor motor;
+
+    setUp(() {
+      phone = FakePhoneVoice();
+      motor = FakeMotor();
+    });
+
+    void finish() {
+      store.setSetting(Setting.newPerDay, '4');
+      answer(4);
+    }
+
+    /// Until the first of [count] drops has joined the blot. Nothing is heard or felt before.
+    Future<void> untilFirstDrop(WidgetTester t, int count) async {
+      // Before them are those that were around a joyful blot.
+      final drops = body(t).drops.reversed.take(count).toList();
+      expect(drops, hasLength(count));
+      for (var i = 0; drops.every(body(t).drops.contains); i++) {
+        expect(i, lessThan(60));
+        expect(phone.sounds, isEmpty);
+        expect(motor.touches, isEmpty);
+        await t.pump(frame);
+      }
+      // The timers of this frame.
+      await t.pump(Duration.zero);
+    }
+
+    void expectSilence() {
+      expect(phone.sounds, isEmpty);
+      expect(motor.touches, isEmpty);
+    }
+
+    for (final isDone in [false, true]) {
+      testWidgets('launch${isDone ? ', all done for today' : ''}: once, from '
+          'the first drop', (t) async {
+        if (isDone) finish();
+        await start(t, voice: phone);
+        await untilFirstDrop(t, 7);
+        expect(phone.sounds, ['drops/gather']);
+        expect(motor.strengths, launch.take(1));
+        await play(t, 320);
+        expect(motor.strengths, launch);
+        await play(t, 2600);
+        store.setSetting(Setting.newPerDay, '30');
+        await play(t, 1000);
+        expect(phone.sounds, ['drops/gather']);
+        expect(motor.strengths, launch);
+        expect(phone.count('hushSound'), 0);
+      });
+    }
+
+    for (final (name, width, height, scale) in [
+      ('usual', 393.0, 852.0, 1.0),
+      ('large text', 393.0, 1400.0, 1.5),
+      ('the largest text', 320.0, 2600.0, 3.12),
+    ]) {
+      testWidgets('more cards, $name: once, from the first drop', (t) async {
+        finish();
+        await start(
+          t,
+          voice: phone,
+          width: width,
+          height: height,
+          textScale: scale,
+        );
+        await untilSettled(t, phone, motor);
+        await t.tap(moreCards);
+        await t.pump();
+        await untilFirstDrop(t, 5);
+        expect(phone.sounds, ['drops/gather']);
+        expect(motor.strengths, more.take(1));
+        await play(t, 320);
+        expect(motor.strengths, more);
+        await play(t, 2600);
+        expect(phone.sounds, ['drops/gather']);
+        expect(motor.strengths, more);
+      });
+    }
+
+    testWidgets('no space for more cards: none', (t) async {
+      final db = sqlite3.openInMemory();
+      store = readyStore(db: db)..createLesson('Lesson 1', words(4));
+      finish();
+      await start(t, voice: phone);
+      await untilSettled(t, phone, motor);
+      fillDatabase(db);
+      await t.tap(moreCards);
+      await play(t, 1000);
+      expectSilence();
+    });
+
+    testWidgets('reduced motion: none at launch, one touch for more cards', (
+      t,
+    ) async {
+      reduceMotion(t, true);
+      finish();
+      await start(t, voice: phone);
+      await play(t, 1000);
+      expectSilence();
+      await t.tap(moreCards);
+      await t.pump();
+      await t.pump(Duration.zero);
+      expect(phone.sounds, ['drops/gather']);
+      expect(motor.strengths, [.6]);
+      await play(t, 1000);
+      expect(phone.sounds, hasLength(1));
+      expect(motor.touches, hasLength(1));
+    });
+
+    for (final (setting, sounds, touches) in [
+      (Setting.sounds, <String>[], launch),
+      (Setting.vibration, ['drops/gather'], <double>[]),
+    ]) {
+      testWidgets('only ${setting.name} are off', (t) async {
+        store.setSetting(setting, '0');
+        await start(t, voice: phone);
+        await play(t, 1000);
+        expect(phone.sounds, sounds);
+        expect(motor.strengths, touches);
+      });
+    }
+
+    testWidgets('a review begun meanwhile: it fades out, no more touches', (
+      t,
+    ) async {
+      await start(t, voice: phone);
+      await untilFirstDrop(t, 7);
+      await play(t, 80);
+      final felt = motor.touches.length;
+      expect(felt, inInclusiveRange(1, 3));
+      await t.tap(review);
+      await play(t, 1000);
+      expect(session, findsOneWidget);
+      expect(phone.count('hushSound'), 1);
+      expect(phone.sounds, ['drops/gather']);
+      expect(motor.touches, hasLength(felt));
+      // The review waits for the voice until it is closed.
+      await t.binding.handlePopRoute();
+      await play(t, 700);
+    });
+
+    for (final isTab in [true, false]) {
+      testWidgets('${isTab ? 'another tab' : 'a review'} opened before the '
+          'first drop: none, also after the return', (t) async {
+        await start(t, voice: phone);
+        await play(t, 100);
+        await t.tap(isTab ? find.text('Settings').last : review);
+        await play(t, 1000);
+        expectSilence();
+        if (isTab) {
+          await t.tap(find.text('Today').last);
+        } else {
+          await t.binding.handlePopRoute();
+        }
+        await play(t, 2600);
+        expectSilence();
+        expectFinal(t);
+      });
+    }
+
+    testWidgets('the background before the first drop: none, also after the '
+        'return', (t) async {
+      await start(t, voice: phone);
+      await play(t, 100);
+      for (final state in [
+        AppLifecycleState.inactive,
+        AppLifecycleState.hidden,
+        AppLifecycleState.paused,
+      ]) {
+        t.binding.handleAppLifecycleStateChanged(state);
+      }
+      await t.binding.delayed(const Duration(seconds: 2));
+      expectSilence();
+      for (final state in [
+        AppLifecycleState.hidden,
+        AppLifecycleState.inactive,
+        AppLifecycleState.resumed,
+      ]) {
+        t.binding.handleAppLifecycleStateChanged(state);
+      }
+      await play(t, 2600);
+      expectSilence();
+      expectFinal(t);
+    });
+
+    testWidgets('the first start and Today without lessons: none', (t) async {
+      store = readyStore();
+      await start(t, voice: phone);
+      await play(t, 1000);
+      expectSilence();
+      store = newStore();
+      await start(t, voice: phone);
+      await play(t, 1000);
+      expectSilence();
+    });
+  });
+
   group('the sound and the vibration after a review:', () {
     /// Goes on for longer than any sound waits.
     Future<List<String>> heard(WidgetTester t, FakePhoneVoice phone) async {
@@ -621,7 +834,7 @@ void main() {
         final motor = FakeMotor();
         await start(t, voice: phone);
         reduceMotion(t, isStill);
-        await play(t, 2600);
+        await untilSettled(t, phone, motor);
         await reviewSome(t, count);
         while (session.evaluate().isNotEmpty) {
           expect(phone.sounds, isEmpty, reason: 'not before the scene');
@@ -640,7 +853,7 @@ void main() {
       final phone = FakePhoneVoice();
       final motor = FakeMotor();
       await start(t, voice: phone);
-      await play(t, 2600);
+      await untilSettled(t, phone, motor);
       await t.tap(find.text('Lessons').last);
       await play(t, 100);
       await t.tap(find.text('Lesson 1').last);
@@ -662,7 +875,7 @@ void main() {
         final phone = FakePhoneVoice();
         final motor = FakeMotor();
         await start(t, voice: phone);
-        await play(t, 2600);
+        await untilSettled(t, phone, motor);
         await reviewSome(t, 6);
         if (isClosed) await untilClosed(t);
         await play(t, 250);
@@ -679,7 +892,7 @@ void main() {
       final phone = FakePhoneVoice();
       final motor = FakeMotor();
       await start(t, voice: phone);
-      await play(t, 2600);
+      await untilSettled(t, phone, motor);
       await reviewSome(t, 12);
       await play(t, 250);
       expect(session, findsOneWidget);

@@ -95,6 +95,7 @@ class _TodayScreenState extends State<TodayScreen>
           pose,
           InkPose.dayWidth(0, 1) / InkPose.dayWidth(1, 1),
           source,
+          onFirst: () => _play(Moment.moreCards),
         ),
         pink: InkScene.fillSmall(small, 0),
         amber: InkScene.fillSmall(small, 1),
@@ -103,7 +104,12 @@ class _TodayScreenState extends State<TodayScreen>
           ? null
           : _ListWay(title.localToGlobal(Offset.zero).dy, _taken);
     });
-    if (!reduceMotion) _taken.forward(from: 0);
+    if (reduceMotion) {
+      // No drop will come.
+      _play(Moment.moreCards);
+    } else {
+      _taken.forward(from: 0);
+    }
     // With a large text the button is far below the blot.
     scroll.jumpTo(0);
     moveReaderFocus(_number);
@@ -118,10 +124,14 @@ class _TodayScreenState extends State<TodayScreen>
     await session;
     if (!mounted || session != _session) return;
     setState(() => _before = null);
+    if (_scenes != null) _play(_left == 0 ? Moment.day : Moment.session);
+  }
+
+  /// What is heard and felt with the movement of the blot of the day.
+  void _play(Moment moment) {
     // The user may already be on the way to another screen.
-    if (_scenes == null || !isOnTop(context)) return;
+    if (!mounted || !isOnTop(context)) return;
     final AppScopeData(:sounds, :haptics, :reduceMotion) = AppScope.of(context);
-    final moment = _left == 0 ? Moment.day : Moment.session;
     sounds.play(moment, reduceMotion: reduceMotion);
     haptics.play(moment, reduceMotion: reduceMotion);
   }
@@ -140,6 +150,7 @@ class _TodayScreenState extends State<TodayScreen>
             numberOutside: !_Pool.isInside(context, left, count),
           ),
           InkPose.dayWidth(left, width),
+          onFirst: () => _play(Moment.launch),
         ),
         pink: InkScene.launchSmall(small, 0),
         amber: InkScene.launchSmall(small, 1),

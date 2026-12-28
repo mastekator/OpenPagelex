@@ -8,6 +8,12 @@ import '../data/store.dart';
 
 /// What the user hears and feels. Nothing else has a sound.
 enum Moment {
+  /// The first drop has joined the blot of the day after the start of the app.
+  launch,
+
+  /// The same after more cards are taken on a finished day.
+  moreCards,
+
   correct,
   typo,
   mistake,
@@ -58,7 +64,12 @@ class Sounds {
     'skip',
     'drops',
     'finish',
+    _gather,
   ];
+
+  /// The only sound that has no sense without its movement: not played late, and not heard to the
+  /// end when its screen is gone.
+  static const _gather = 'gather';
 
   /// How long the files sound, in milliseconds.
   static const lengths = {
@@ -71,6 +82,7 @@ class Sounds {
       'skip': 136,
       'drops': 536,
       'finish': 1119,
+      _gather: 566,
     },
     SoundSet.notes: {
       'correct-1': 649,
@@ -81,6 +93,7 @@ class Sounds {
       'skip': 230,
       'drops': 882,
       'finish': 1569,
+      _gather: 595,
     },
   };
 
@@ -90,9 +103,12 @@ class Sounds {
   static String asset(SoundSet set, String file) =>
       'assets/sounds/${set.name}/$file.wav';
 
-  /// Files and when they start, in milliseconds from the first frame of the `InkScene`.
+  /// Files and when they start, in milliseconds from the first frame of the `InkScene` or, for
+  /// [_gather], from the first drop that joins the blot.
   static List<(String, int)> _plan(Moment moment, bool reduceMotion) =>
       switch (moment) {
+        Moment.launch when reduceMotion => const [],
+        Moment.launch || Moment.moreCards => const [(_gather, 0)],
         Moment.correct => const [('correct', 20)],
         Moment.typo => const [('typo', 20)],
         Moment.mistake => const [('mistake', 20)],
@@ -114,11 +130,17 @@ class Sounds {
   /// What the phone has been told to prepare. Null when the sounds are off.
   SoundSet? _set;
   Future<void> _ready = Future.value();
+
+  /// How many sets are still being loaded.
+  int _loading = 0;
   int _turn = 0;
 
   /// Changes when everything that has not started is cancelled.
   int _request = 0;
   final _timers = <Timer>[];
+
+  /// Whether [_gather] was the last to start.
+  bool _isGathering = false;
 
   void dispose() {
     cancel();
@@ -132,10 +154,11 @@ class Sounds {
     if (set == _set) return;
     _set = set;
     cancel();
+    _loading++;
     _ready = _tell('prepareSounds', [
       if (set != null)
         for (final file in files) asset(set, file),
-    ]);
+    ]).whenComplete(() => _loading--);
   }
 
   /// To be called together with the change that starts the scene: the time is counted from the
@@ -163,11 +186,14 @@ class Sounds {
   }
 
   Future<void> _start(String file, int request, VoidCallback? then) async {
+    if (file == _gather && _loading > 0) return;
     // A set chosen a moment ago is still being loaded.
     await _ready;
     final set = _set;
     if (request != _request || set == null) return;
     final name = file == 'correct' ? _correct[_turn++ % _correct.length] : file;
+    // Before the phone answers: the user may leave meanwhile.
+    _isGathering = file == _gather;
     await _tell('playSound', asset(set, name));
     // Cancelled while the phone was answering.
     if (request != _request || then == null) return;
@@ -175,16 +201,20 @@ class Sounds {
     _timers.add(Timer(Duration(milliseconds: length), then));
   }
 
-  /// Cancels what has not started yet: its screen is gone. A sound that is heard goes on.
+  /// Cancels what has not started yet: its screen is gone. A sound that is heard goes on,
+  /// except [_gather].
   void cancel() {
     _request++;
     for (final timer in _timers) {
       timer.cancel();
     }
     _timers.clear();
+    if (!_isGathering) return;
+    _isGathering = false;
+    unawaited(_tell('hushSound'));
   }
 
-  Future<void> _tell(String method, Object arguments) async {
+  Future<void> _tell(String method, [Object? arguments]) async {
     try {
       await _channel.invokeMethod<void>(method, arguments);
     } on PlatformException catch (_) {
