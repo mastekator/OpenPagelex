@@ -7,8 +7,11 @@ import 'package:openpagelex/ink/ink_level.dart';
 import 'package:openpagelex/ink/ink_stage.dart';
 import 'package:openpagelex/ink/ink_trail.dart';
 import 'package:openpagelex/screens/lesson.dart';
+import 'package:openpagelex/study/exercise.dart';
+import 'package:openpagelex/study/schedule.dart';
 import 'package:openpagelex/study/word_level.dart';
 import 'package:openpagelex/widgets/app_card.dart';
+import 'package:openpagelex/widgets/note.dart';
 import 'package:openpagelex/widgets/word_levels.dart';
 import 'package:sqlite3/sqlite3.dart';
 
@@ -41,6 +44,32 @@ void main() {
         ],
       );
     }
+  }
+
+  var time = 0;
+
+  /// A mistake in [place], yesterday or, with a right answer after it, today.
+  void addMistake(int id, AnswerPlace place, {bool isRightToday = false}) {
+    final day = dayNumber(testNow()) - (isRightToday ? 0 : 1);
+    void add(int correct) => db.execute(
+      place.isReview
+          ? 'INSERT INTO answer (item_id, direction, day, at, correct) '
+                'VALUES (?, ?, ?, ?, ?)'
+          : 'INSERT INTO exercise_answer (item_id, exercise, day, at, correct) '
+                'VALUES (?, ?, ?, ?, ?)',
+      [id, place.name, day, time++, correct],
+    );
+    if (place.isReview) {
+      db.execute(
+        'UPDATE card SET last_on = ?, wrong_on = ? '
+        'WHERE item_id = ? AND direction = ?',
+        [day, day, id, place.name],
+      );
+      // The first answer only introduces the word.
+      add(1);
+    }
+    add(0);
+    if (isRightToday) add(1);
   }
 
   /// A lesson with that many learned, growing, started and new words.
@@ -369,6 +398,106 @@ void main() {
       expect(find.textContaining('Recall starts'), findsNothing);
     });
 
+    const recognize = AnswerPlace.recognize, recall = AnswerPlace.recall;
+    const listen = AnswerPlace.listen, spelling = AnswerPlace.spelling;
+    const dictation = AnswerPlace.dictation;
+    const one = 'It leaves the list after a correct answer on another\u00a0day';
+    const many =
+        'It leaves the list after correct answers on another\u00a0day:';
+    const today =
+        'Correct today. We’ll check on another\u00a0day, and it leaves the '
+        'list.';
+    const ruOne = 'Уйдёт после верного ответа в другой\u00a0день';
+    const ruMany = 'Уйдёт после верных ответов в другой\u00a0день:';
+    for (final (places, rightToday, en, ru) in const [
+      (
+        [recognize],
+        <AnswerPlace>[],
+        'Mistake in: “Recognize”. $one in review or in Spelling.',
+        'Ошибка: «Узнавание». $ruOne в повторении или в «Написании».',
+      ),
+      (
+        [listen],
+        <AnswerPlace>[],
+        'Mistake in: “Listen”. $one in a Listen card or in Dictation.',
+        'Ошибка: «На\u00a0слух». $ruOne на слух в повторении или в «Диктанте».',
+      ),
+      (
+        [spelling, dictation],
+        <AnswerPlace>[],
+        'Mistakes in: “Spelling”, “Dictation”. $many in Spelling and in '
+            'Dictation.',
+        'Ошибки: «Написание», «Диктант». $ruMany в «Написании» и в '
+            '«Диктанте».',
+      ),
+      // One answer in the exercise makes up for all of them.
+      (
+        [recognize, recall, spelling],
+        <AnswerPlace>[],
+        'Mistakes in: “Recognize”, “Recall”, “Spelling”. $one in Spelling.',
+        'Ошибки: «Узнавание», «Вспоминание», «Написание». $ruOne в '
+            '«Написании».',
+      ),
+      (
+        [listen, dictation],
+        <AnswerPlace>[],
+        'Mistakes in: “Listen”, “Dictation”. $one in Dictation.',
+        'Ошибки: «На\u00a0слух», «Диктант». $ruOne в «Диктанте».',
+      ),
+      (
+        [recognize, recall],
+        <AnswerPlace>[],
+        'Mistakes in: “Recognize”, “Recall”. $many in review or in Spelling.',
+        'Ошибки: «Узнавание», «Вспоминание». $ruMany в повторении или в '
+            '«Написании».',
+      ),
+      (
+        <AnswerPlace>[],
+        [recognize],
+        'Mistake in: “Recognize”. $today',
+        'Ошибка: «Узнавание». Сегодня верно. Проверим в другой\u00a0день, и '
+            'слово уйдёт из доработки.',
+      ),
+      (
+        [spelling],
+        [dictation],
+        'Mistakes in: “Spelling”, “Dictation”. $many in Spelling and in '
+            'Dictation.',
+        'Ошибки: «Написание», «Диктант». $ruMany в «Написании» и в '
+            '«Диктанте».',
+      ),
+    ]) {
+      testWidgets('to fix: $en', (t) async {
+        for (final (locale, lead, text) in [
+          ('en', 'To fix.', en),
+          ('ru', 'На доработке.', ru),
+        ]) {
+          t.platformDispatcher.localesTestValue = [Locale(locale)];
+          await t.pumpWidget(const SizedBox());
+          final id = store.createLesson('Lesson 1', const [
+            ItemInput('aba', translations: {'yy': 'one'}),
+          ]);
+          final item = store.items(id).single.id;
+          for (final place in places) {
+            addMistake(item, place);
+          }
+          for (final place in rightToday) {
+            addMistake(item, place, isRightToday: true);
+          }
+          await openLesson(t, id);
+          await tapOn(t, find.text('aba').last);
+          final note = t.widget<Note>(find.byType(Note));
+          expect((note.lead, note.text), (lead, text));
+        }
+      });
+    }
+
+    testWidgets('without mistakes has no note', (t) async {
+      await openWord(t, const [growing, growing, growing]);
+      expect(find.byType(WordLevels), findsOneWidget);
+      expect(find.byType(Note), findsNothing);
+    });
+
     testWidgets('that is not saved has no level', (t) async {
       await openLesson(t, addLesson([0, 0, 0, 0]));
       await tapOn(t, find.text('Add a word'));
@@ -405,6 +534,8 @@ void main() {
             for (final item in [first, second]) {
               setLevels(item.id, List.filled(3, learned));
             }
+            addMistake(second.id, AnswerPlace.listen);
+            addMistake(second.id, AnswerPlace.spelling);
             await pumpApp(
               t,
               store: store,
@@ -424,10 +555,12 @@ void main() {
             await t.pumpAndSettle();
             expectWhole(t, LessonLevels);
             final cards = find.byType(AppCard);
-            expect(cards, findsNWidgets(2));
+            // With the one that offers to fix words.
+            expect(cards, findsNWidgets(3));
             expect(t.getSize(cards.first).width, width - 32);
             await t.tap(cards.last);
             await t.pumpAndSettle();
+            expect(find.byType(Note), findsOneWidget);
             expectWhole(t, WordLevels);
           });
         }

@@ -450,6 +450,93 @@ void main() {
     });
   });
 
+  group('an answer that makes up for the last mistake', () {
+    const spelling = Exercise.spelling, dictation = Exercise.dictation;
+    late int lesson, id;
+
+    setUp(() {
+      lesson = store.createLesson('One', words(1));
+      id = store.items(lesson).single.id;
+    });
+
+    /// Whether the word is fixed by this answer. The list of the lesson always agrees.
+    bool check(bool Function() answer) {
+      now = now.add(const Duration(minutes: 1));
+      final before = store.toFix(lesson);
+      final isFixed = answer();
+      final after = store.toFix(lesson);
+      expect(isFixed, before.isNotEmpty && after.isEmpty);
+      expect(
+        store.mistakesOf(id),
+        after.isEmpty ? isEmpty : after.single.mistakes,
+      );
+      return isFixed;
+    }
+
+    bool practice(Exercise exercise, {bool correct = true}) =>
+        check(() => store.answerExercise(id, exercise, correct: correct));
+
+    bool review(Direction direction, {bool correct = true}) => check(
+      () => store
+          .answer(
+            StudyCard(
+              item: store.items(lesson).single,
+              direction: direction,
+              language: 'aa',
+              progress: const Progress(),
+              isTyped: false,
+            ),
+            correct: correct,
+            canSpeak: true,
+          )
+          .isFixed,
+    );
+
+    test('only on another day', () {
+      expect(practice(spelling, correct: false), isFalse);
+      expect(practice(spelling), isFalse);
+      nextDay();
+      expect(practice(spelling, correct: false), isFalse);
+      nextDay();
+      expect(practice(spelling), isTrue);
+      expect(practice(spelling), isFalse);
+    });
+
+    test('is the second one of two', () {
+      practice(spelling, correct: false);
+      practice(dictation, correct: false);
+      nextDay();
+      expect(practice(spelling), isFalse);
+      expect(practice(dictation), isTrue);
+    });
+
+    test('may be in the review or in the exercise that asks the same', () {
+      // The first answer only introduces the word.
+      expect(review(Direction.recognize, correct: false), isFalse);
+      expect(store.mistakesOf(id), isEmpty);
+      for (final direction in Direction.values) {
+        review(direction, correct: false);
+        nextDay();
+        expect(review(direction), isTrue, reason: direction.name);
+        nextDay();
+      }
+      review(Direction.recognize, correct: false);
+      review(Direction.recall, correct: false);
+      nextDay();
+      expect(practice(dictation), isFalse);
+      expect(practice(spelling), isTrue);
+      review(Direction.listen, correct: false);
+      nextDay();
+      expect(practice(spelling), isFalse);
+      expect(practice(dictation), isTrue);
+      // The review does not make up for a mistake in an exercise.
+      practice(spelling, correct: false);
+      nextDay();
+      expect(review(Direction.recall), isFalse);
+      expect(practice(spelling), isTrue);
+    });
+  });
+
   group('levels of words', () {
     /// Answers a card of the word 'w0' and returns its level before and after.
     (WordLevel, WordLevel) ask(
@@ -457,7 +544,7 @@ void main() {
       bool correct = true,
       bool canSpeak = true,
     }) {
-      final (again: _, :before, :after) = store.answer(
+      final (again: _, :before, :after, isFixed: _) = store.answer(
         card('w0', direction),
         correct: correct,
         canSpeak: canSpeak,

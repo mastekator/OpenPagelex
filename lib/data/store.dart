@@ -815,8 +815,8 @@ class Store extends ChangeNotifier {
   /// Saves an answer. [typed] is what the user entered, if the card was typed.
   ///
   /// `again` is the card to show again in this session, or null if it is done for today. `before`
-  /// and `after` are the levels of the word.
-  ({StudyCard? again, WordLevel before, WordLevel after}) answer(
+  /// and `after` are the levels of the word. `isFixed`: this answer made up for its last mistake.
+  ({StudyCard? again, WordLevel before, WordLevel after, bool isFixed}) answer(
     StudyCard card, {
     required bool correct,
     required bool canSpeak,
@@ -828,6 +828,7 @@ class Store extends ChangeNotifier {
     // Not from [card]: it is as old as the queue.
     final cards = _progressByWord('item_id = ?', [card.item.id]).values.single;
     final levelBefore = wordLevel(cards.values);
+    final hadMistakes = correct && mistakesOf(card.item.id).isNotEmpty;
     final after = afterAnswer(
       cards[card.direction.name]!,
       correct: correct,
@@ -866,18 +867,25 @@ class Store extends ChangeNotifier {
         words,
       ).card;
     }
-    return (again: again, before: levelBefore, after: wordLevel(cards.values));
+    return (
+      again: again,
+      before: levelBefore,
+      after: wordLevel(cards.values),
+      isFixed: hadMistakes && mistakesOf(card.item.id).isEmpty,
+    );
   });
 
   // Exercises
 
-  /// Saves an answer in [exercise]. Cards, levels and review dates stay as they are.
-  void answerExercise(
+  /// Saves an answer in [exercise]. Cards, levels and review dates stay as they are. Whether it made
+  /// up for the last mistake of the word.
+  bool answerExercise(
     int itemId,
     Exercise exercise, {
     required bool correct,
   }) => _write(() {
     final now = _now();
+    final hadMistakes = correct && mistakesOf(itemId).isNotEmpty;
     _insertWithId(
       'INSERT INTO exercise_answer (id, item_id, exercise, day, at, correct) '
       'VALUES (?, ?, ?, ?, ?, ?)',
@@ -889,6 +897,7 @@ class Store extends ChangeNotifier {
         correct ? 1 : 0,
       ],
     );
+    return hadMistakes && mistakesOf(itemId).isEmpty;
   });
 
   /// The answers in [exercise] by the id of the word, from the oldest. A word of the lesson that
@@ -914,11 +923,20 @@ class Store extends ChangeNotifier {
   }
 
   /// The words of the lesson that need work, in the order of their list, see [wordsToFix].
-  List<WordToFix> toFix(int lessonId) {
+  List<WordToFix> toFix(int lessonId) =>
+      wordsToFix(items(lessonId), _suspectAnswers('lesson_id = ?', lessonId));
+
+  /// Where a saved word needs work. Empty when it does not.
+  Map<AnswerPlace, OpenMistake> mistakesOf(int itemId) =>
+      openMistakes(_suspectAnswers('id = ?', itemId)[itemId] ?? const []);
+
+  /// All answers about those words [where] there may be an open mistake, from the oldest, by the id
+  /// of the word.
+  Map<int, List<PlacedAnswer>> _suspectAnswers(String where, int id) {
     final answers = <int, List<PlacedAnswer>>{};
     // Only the words that may have an open mistake: the whole history is long.
     for (final row in _db.select(
-      'WITH word AS (SELECT id FROM item WHERE lesson_id = ?), '
+      'WITH word AS (SELECT id FROM item WHERE $where), '
       'suspect AS ('
       'SELECT item_id FROM card '
       'WHERE item_id IN (SELECT id FROM word) AND last_on <= wrong_on '
@@ -929,7 +947,7 @@ class Store extends ChangeNotifier {
       'UNION ALL SELECT item_id, exercise, day, at, correct '
       'FROM exercise_answer WHERE item_id IN (SELECT item_id FROM suspect) '
       'ORDER BY at',
-      [lessonId],
+      [id],
     )) {
       (answers[row['item_id'] as int] ??= []).add((
         AnswerPlace.values.byName(row['place'] as String),
@@ -940,7 +958,7 @@ class Store extends ChangeNotifier {
         ),
       ));
     }
-    return wordsToFix(items(lessonId), answers);
+    return answers;
   }
 
   // Levels of words

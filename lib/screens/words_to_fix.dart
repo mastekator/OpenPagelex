@@ -269,7 +269,7 @@ class WordsToFixScreen extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   WordSummary(word.item, style: AppText.wordM),
-                  WordMark.mistakes(_mistakesIn(l10n, word)),
+                  WordMark.mistakes(mistakesIn(l10n, word.mistakes.keys)),
                   ?switch (waits[word.item.id]) {
                     null => null,
                     FixWait.anotherDay => WordMark.checked(l10n.checkLater),
@@ -290,18 +290,3 @@ class WordsToFixScreen extends StatelessWidget {
     );
   });
 }
-
-String _mistakesIn(AppLocalizations l10n, WordToFix word) => l10n.mistakesIn(
-  word.mistakes.length,
-  [
-    for (final place in AnswerPlace.values)
-      if (word.mistakes.containsKey(place))
-        l10n.inQuotes(switch (place) {
-          AnswerPlace.recognize => directionName(l10n, Direction.recognize),
-          AnswerPlace.recall => directionName(l10n, Direction.recall),
-          AnswerPlace.listen => directionName(l10n, Direction.listen),
-          AnswerPlace.spelling => l10n.spelling,
-          AnswerPlace.dictation => l10n.dictation,
-        }),
-  ].join(', '),
-);

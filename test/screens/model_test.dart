@@ -218,7 +218,7 @@ void main() {
         final semantics = t.ensureSemantics();
         final store = await open(t, model: _own, respond: respond);
         final note = t.widget<Note>(find.byType(Note));
-        expect((note.failure, note.text), (title, text));
+        expect((note.lead, note.text), (title, text));
         expect(
           t.getSemantics(find.byType(Note)),
           isSemantics(label: '$title $text', isLiveRegion: true),
