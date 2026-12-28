@@ -197,7 +197,7 @@ void main() {
       'drops/drops',
     ]);
     expect(series, findsNothing);
-    expect(shown('1 of 3 correct'), findsOneWidget);
+    expect(shown('1\u00a0of\u00a03 correct'), findsOneWidget);
     expect(shown('Mistakes'), findsOneWidget);
     expect(shown(wrong.term), findsOneWidget);
     expect(shown(unknown.term), findsOneWidget);
@@ -239,7 +239,7 @@ void main() {
       await answer(t, asked().term);
       await next(t);
     }
-    expect(find.text('All 3 words correct'), findsNWidgets(2));
+    expect(find.text('All 3\u00a0words correct'), findsNWidgets(2));
     expect(find.text('Mistakes'), findsNothing);
     expect(phone.sounds, [
       for (var i = 1; i <= 3; i++) 'drops/correct-$i',
@@ -264,7 +264,7 @@ void main() {
       await tapOn(t, find.text('I don’t know'));
       await next(t);
     }
-    expect(find.text('0 of 3 correct'), findsOneWidget);
+    expect(find.text('0\u00a0of\u00a03 correct'), findsOneWidget);
   });
 
   testWidgets('the blots of a perfect result hop once', (t) async {
@@ -446,7 +446,7 @@ void main() {
       }
       await next(t);
     }
-    expect(find.text('0 of 2 correct'), findsOneWidget);
+    expect(find.text('0\u00a0of\u00a02 correct'), findsOneWidget);
   });
 
   testWidgets('a word that cannot be played is skipped', (t) async {
@@ -469,10 +469,10 @@ void main() {
       await answer(t, word);
       await next(t);
     }
-    expect(find.text('2 of 2 correct'), findsOneWidget);
+    expect(find.text('2\u00a0of\u00a02 correct'), findsOneWidget);
     expect(phone.sounds.last, 'drops/drops', reason: 'not all were heard');
     expect(find.text('Mistakes'), findsNothing);
-    expect(find.text('1 word skipped'), findsOneWidget);
+    expect(find.text('1\u00a0word skipped'), findsOneWidget);
     expect(find.textContaining('the voice did not answer'), findsOneWidget);
     expect(find.text(skipped), findsOneWidget);
     expect(answers(), {
@@ -492,8 +492,8 @@ void main() {
     await phone.finished('failed');
     await t.pumpAndSettle();
     expect(series, findsNothing);
-    expect(find.text('0 of 2 correct'), findsOneWidget);
-    expect(find.text('1 word skipped'), findsOneWidget);
+    expect(find.text('0\u00a0of\u00a02 correct'), findsOneWidget);
+    expect(find.text('1\u00a0word skipped'), findsOneWidget);
   });
 
   testWidgets('the last word is skipped with the keyboard open', (t) async {
@@ -515,7 +515,7 @@ void main() {
     expect(find.textContaining('for later'), findsNothing);
     reduceMotion(t, true);
     await t.pumpAndSettle();
-    expect(find.text('1 of 1 correct'), findsOneWidget);
+    expect(find.text('1\u00a0of\u00a01 correct'), findsOneWidget);
   });
 
   group('a dictation with the cloud voice only:', () {
@@ -550,9 +550,9 @@ void main() {
       await phone.finished('spoken');
       await tapOn(t, find.text('I don’t know'));
       await next(t);
-      expect(find.text('0 of 1 correct'), findsOneWidget);
-      await scrollTo(t, find.text('4 words skipped'));
-      expect(find.text('4 words skipped'), findsOneWidget);
+      expect(find.text('0\u00a0of\u00a01 correct'), findsOneWidget);
+      await scrollTo(t, find.text('4\u00a0words skipped'));
+      expect(find.text('4\u00a0words skipped'), findsOneWidget);
       for (final reason in ['no internet', 'Gemini did not answer']) {
         final group = find.text(
           'They couldn’t be played: $reason. Nothing changed for them.',
@@ -710,22 +710,22 @@ void main() {
       await next(t);
     }
     expectHeading('Spelling');
-    expectHeading('0 of 3 correct');
+    expectHeading('0\u00a0of\u00a03 correct');
     final order = readingOrder(t);
     expect(order.take(4), [
       'Spelling',
-      '0 of 3 correct',
-      '0 of 3 correct so far\nTo fix: 3',
+      '0\u00a0of\u00a03 correct',
+      '0\u00a0of\u00a03 correct so far\nTo fix: 3',
       'Mistakes',
     ]);
-    expect(order.sublist(order.length - 2), ['Fix 3 words', 'Finish']);
+    expect(order.sublist(order.length - 2), ['Fix 3\u00a0words', 'Finish']);
 
-    await tapOn(t, find.text('Fix 3 words'));
+    await tapOn(t, find.text('Fix 3\u00a0words'));
     for (var i = 0; i < 3; i++) {
       await answer(t, asked().term);
       await next(t);
     }
-    expect(find.text('All 3 words correct'), findsOneWidget);
+    expect(find.text('All 3\u00a0words correct'), findsOneWidget);
     expectHeading('Spelling');
     semantics.dispose();
   });
@@ -795,7 +795,9 @@ void main() {
             await tapOn(t, find.text(isRu ? 'Дальше' : 'Next'));
           }
           expect(
-            find.text(isRu ? 'Верно 0 из 2' : '0 of 2 correct'),
+            find.text(
+              isRu ? 'Верно 0\u00a0из\u00a02' : '0\u00a0of\u00a02 correct',
+            ),
             findsOneWidget,
           );
           await scrollTo(t, find.text('nothing'));
@@ -804,7 +806,7 @@ void main() {
           phone.voices = [];
           await tapOn(
             t,
-            find.text(isRu ? 'Доработать 2 слова' : 'Fix 2 words'),
+            find.text(isRu ? 'Доработать 2\u00a0слова' : 'Fix 2\u00a0words'),
           );
           await failAll(t, phone);
           await scrollTo(t, find.text('nothing'));
@@ -812,7 +814,7 @@ void main() {
           await t.pumpAndSettle();
           // The choice without a voice and with a part of the words.
           final part = find.textContaining(
-            isRu ? 'Верно 0 из 2' : '0 of 2 correct',
+            isRu ? 'Верно 0\u00a0из\u00a02' : '0\u00a0of\u00a02 correct',
           );
           await scrollTo(t, part);
           expect(part.hitTestable(), findsOne);

@@ -22,6 +22,7 @@ class AppButton extends StatelessWidget {
     this.kind = AppButtonKind.primary,
     this.icon,
     this.work = false,
+    this.isSmall = false,
     this.busy,
     this.colors,
     this.semanticsLabel,
@@ -37,6 +38,9 @@ class AppButton extends StatelessWidget {
 
   /// Calmer look for work screens and sheets: no shadow or rim, an outline on white.
   final bool work;
+
+  /// Next to a text in a card: lower and with a smaller label.
+  final bool isSmall;
 
   /// Shows that the action is going on; until it ends the button is disabled. Null in a button
   /// that never waits: the others keep the place for the ring, so that the label stays put.
@@ -67,11 +71,15 @@ class AppButton extends StatelessWidget {
               };
     final content = Container(
       constraints: BoxConstraints(
-        minHeight: raised ? Sizes.button : Sizes.quietButton,
+        minHeight: raised && !isSmall ? Sizes.button : Sizes.quietButton,
       ),
       padding: EdgeInsets.symmetric(
-        horizontal: busy == null ? AppButton.padding : Space.s8,
-        vertical: Space.s12,
+        horizontal: isSmall
+            ? Space.s12
+            : busy == null
+            ? AppButton.padding
+            : Space.s8,
+        vertical: isSmall ? Space.s8 : Space.s12,
       ),
       child: Row(
         mainAxisAlignment: MainAxisAlignment.center,
@@ -92,9 +100,13 @@ class AppButton extends StatelessWidget {
               label,
               semanticsLabel: semanticsLabel,
               textAlign: TextAlign.center,
-              style: (raised ? AppText.button : AppText.headline).copyWith(
-                color: color,
-              ),
+              style:
+                  (!raised
+                          ? AppText.headline
+                          : isSmall
+                          ? AppText.buttonSmall
+                          : AppText.button)
+                      .copyWith(color: color),
             ),
           ),
           if (busy != null) const SizedBox(width: Sizes.ringSmall),

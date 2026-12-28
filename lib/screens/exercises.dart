@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:flutter/widgets.dart';
 
 import '../app_scope.dart';
@@ -31,11 +33,12 @@ void showExercises(
   ),
 );
 
-/// Asks [cards] over the current screen, or in its place if it [replaces] it. [isFix] when they are
-/// the mistakes of the round before.
+/// Asks [cards] over the tabs, or in place of the current screen if it [replaces] it. Without an
+/// [exercise] these are words to fix, each asked by its own one. [isFix] when they are the mistakes
+/// of the round before.
 void startExercise(
   BuildContext context,
-  Exercise exercise,
+  Exercise? exercise,
   List<StudyCard> cards, {
   required int lessonId,
   bool replaces = false,
@@ -50,7 +53,7 @@ void startExercise(
       isFix: isFix,
     ),
   );
-  final navigator = Navigator.of(context);
+  final navigator = Navigator.of(context, rootNavigator: true);
   replaces
       ? navigator.pushReplacement<void, void>(route)
       : navigator.push(route);
@@ -72,6 +75,9 @@ ExerciseProgress exerciseProgress(
     today: dayNumber(now()),
   );
 }
+
+/// For a text that only tells one word from several: by the Russian rules 21 is like 1.
+int oneOrMany(int count) => min(count, 2);
 
 String exerciseName(AppLocalizations l10n, Exercise exercise) =>
     switch (exercise) {

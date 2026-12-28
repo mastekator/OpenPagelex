@@ -1207,7 +1207,7 @@
       }
     }
   },
-  "allForToday": "That’s all for today. {count, plural, =1{We’ll check 1 word on another\u00a0day.} other{We’ll check {count} words on another\u00a0day.}}",
+  "allForToday": "That’s all for today. {count, plural, =1{We’ll check 1\u00a0word on another\u00a0day.} other{We’ll check {count}\u00a0words on another\u00a0day.}}",
   "@allForToday": {
     "placeholders": {
       "count": {
@@ -1259,7 +1259,7 @@
     }
   },
   "typeWhatYouHear": "Type what you hear",
-  "score": "{correct} of {total} correct",
+  "score": "{correct}\u00a0of\u00a0{total} correct",
   "@score": {
     "placeholders": {
       "correct": {
@@ -1271,7 +1271,7 @@
     }
   },
   "mistakes": "Mistakes",
-  "allCorrect": "{count, plural, =1{The word is correct} =2{Both words correct} other{All {count} words correct}}",
+  "allCorrect": "{count, plural, =1{The word is correct} =2{Both words correct} other{All {count}\u00a0words correct}}",
   "@allCorrect": {
     "placeholders": {
       "count": {
@@ -1281,7 +1281,7 @@
   },
   "readyForClass": "You are ready for class.",
   "finish": "Finish",
-  "scoreSoFar": "{correct} of {total} correct so far",
+  "scoreSoFar": "{correct}\u00a0of\u00a0{total} correct so far",
   "@scoreSoFar": {
     "description": "In the whole lesson, not only in this batch",
     "placeholders": {
@@ -1293,7 +1293,7 @@
       }
     }
   },
-  "fixWords": "Fix {count, plural, =1{1 word} other{{count} words}}",
+  "fixWords": "Fix {count, plural, =1{1\u00a0word} other{{count}\u00a0words}}",
   "@fixWords": {
     "placeholders": {
       "count": {
@@ -1301,7 +1301,7 @@
       }
     }
   },
-  "moreWords": "{count, plural, =1{1 more word} other{{count} more words}}",
+  "moreWords": "{count, plural, =1{1\u00a0more word} other{{count}\u00a0more words}}",
   "@moreWords": {
     "description": "A button that starts the next batch",
     "placeholders": {
@@ -1326,7 +1326,7 @@
       }
     }
   },
-  "skippedWords": "{count, plural, =1{1 word skipped} other{{count} words skipped}}",
+  "skippedWords": "{count, plural, =1{1\u00a0word skipped} other{{count}\u00a0words skipped}}",
   "@skippedWords": {
     "placeholders": {
       "count": {
@@ -1368,6 +1368,113 @@
   },
   "nothingPlayedMixed": "None of the words could be played. Try again a little later.",
   "toSpelling": "Practice spelling instead",
+  "fixCount": "Fix {count}",
+  "@fixCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "correctToday": "{words}, {count}\u00a0correct today",
+  "@correctToday": {
+    "description": "words is wordCount",
+    "placeholders": {
+      "words": {
+        "type": "String"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "allDoneToday": "{words}. That’s all for today, we’ll check on another\u00a0day.",
+  "@allDoneToday": {
+    "description": "words is wordCount",
+    "placeholders": {
+      "words": {
+        "type": "String"
+      }
+    }
+  },
+  "leavesToFix": "A word leaves this list after a correct answer on another\u00a0day. Review dates do not change.",
+  "mistakesIn": "{count, plural, =1{Mistake} other{Mistakes}} in: {places}",
+  "@mistakesIn": {
+    "description": "places are directions of the review and exercises, each inQuotes",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "places": {
+        "type": "String"
+      }
+    }
+  },
+  "inQuotes": "“{name}”",
+  "@inQuotes": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "waitsForVoice": "Waits for a voice",
+  "needsTranslation": "No {language} translation: add it",
+  "@needsTranslation": {
+    "placeholders": {
+      "language": {
+        "type": "String"
+      }
+    }
+  },
+  "needsTranslationOrReview": "No {language} translation: add it or answer in review",
+  "@needsTranslationOrReview": {
+    "placeholders": {
+      "language": {
+        "type": "String"
+      }
+    }
+  },
+  "theseLater": "That’s all for today. {count, plural, =1{We’ll check this word on another\u00a0day.} other{We’ll check these words on another\u00a0day.}}",
+  "@theseLater": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "allWordsFixed": "All words are fixed",
+  "allWordsFixedText": "If a word slips again, it will be back in this list.",
+  "wordsFixed": "{count, plural, =1{1\u00a0word is fixed.} other{{count}\u00a0words are fixed.}}",
+  "@wordsFixed": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "moreLater": "{count, plural, =1{We’ll check one more on another\u00a0day.} other{We’ll check {count}\u00a0more on another\u00a0day.}}",
+  "@moreLater": {
+    "description": "After wordsFixed",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "skippedToFix": "{count, plural, =1{It couldn’t be played: {why}. It stays in “To fix”.} other{They couldn’t be played: {why}. They stay in “To fix”.}}",
+  "@skippedToFix": {
+    "description": "Like skippedText, for the words to fix",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "why": {
+        "type": "String"
+      }
+    }
+  },
+  "byEarNeedsVoice": "Words by ear need a voice",
   "texts": "Texts",
   "newText": "New text",
   "noTexts": "No texts yet. The AI will write a short text with the words of this lesson.",

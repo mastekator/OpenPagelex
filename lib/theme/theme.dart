@@ -671,6 +671,13 @@ abstract final class AppText {
     fontSize: 20,
     height: 1.2,
   );
+  static const buttonSmall = TextStyle(
+    fontFamily: _shantell,
+    fontVariations: _w800,
+    fontWeight: FontWeight.w800,
+    fontSize: 17,
+    height: 1.2,
+  );
   static const card = TextStyle(
     fontFamily: _shantell,
     fontVariations: _w700,

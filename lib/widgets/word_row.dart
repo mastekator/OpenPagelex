@@ -70,31 +70,47 @@ class WordMark extends StatelessWidget {
   /// The word was answered right today.
   const WordMark.checked(this.text, {super.key}) : _icon = 'ok';
 
+  /// The word cannot be asked without a voice.
+  const WordMark.noVoice(this.text, {super.key}) : _icon = 'mute';
+
+  /// The word cannot be asked without a translation.
+  const WordMark.noTranslation(this.text, {super.key}) : _icon = 'pen';
+
+  /// Quiet, where the mistakes were.
+  const WordMark.mistakes(this.text, {super.key}) : _icon = null;
+
   final String text;
-  final String _icon;
+  final String? _icon;
 
   @override
   Widget build(BuildContext context) {
     final c = AppTheme.of(context);
-    final color = _icon == 'warn' ? c.warn : c.ink;
+    final icon = _icon;
+    final color = switch (icon) {
+      'warn' => c.warn,
+      null => c.ink2,
+      _ => c.ink,
+    };
     return Padding(
       padding: const EdgeInsets.only(top: Space.s4),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         spacing: Space.s4,
         children: [
-          AppIcon(_icon, color: color),
+          if (icon != null) AppIcon(icon, color: color),
           Flexible(
             child: Container(
               // A single line may be lower than the icon and stands in the middle of it.
-              constraints: BoxConstraints(minHeight: AppIcon.sizeOf(context)),
+              constraints: BoxConstraints(
+                minHeight: icon == null ? 0 : AppIcon.sizeOf(context),
+              ),
               alignment: AlignmentDirectional.centerStart,
               child: LayoutBuilder(
                 builder: (context, box) => FittingText(
                   text,
                   style: AppText.foot.copyWith(
                     color: color,
-                    fontWeight: FontWeight.w600,
+                    fontWeight: icon == null ? null : FontWeight.w600,
                   ),
                   width: box.maxWidth,
                 ),
