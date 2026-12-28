@@ -796,6 +796,22 @@ void main() {
       semantics.dispose();
     });
 
+    testVoice('announces the same reason again after another tap', (t) async {
+      respond = (_) async => status(429);
+      await open(t, hasPhone: false);
+      turnOn(t);
+      await tap(t, say());
+      await until(t, () => t.any(card));
+      final news = find.byWidgetPredicate(
+        (w) => w is Semantics && (w.properties.liveRegion ?? false),
+      );
+      await t.pump(const Duration(seconds: 3));
+      expect(news, findsNothing);
+      await tap(t, say());
+      expect(sent, hasLength(1), reason: 'the limit is still used up');
+      expect(find.descendant(of: card, matching: news), findsOne);
+    });
+
     for (final isPanel in [false, true]) {
       testVoice('finds the buttons where they are after the card has left '
           'under a ${isPanel ? 'panel' : 'question'}', (t) async {

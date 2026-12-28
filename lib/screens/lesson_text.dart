@@ -43,8 +43,9 @@ typedef _OpenPanel = ({GlobalKey key, ValueNotifier<_Place> place});
 /// What the voice does. Until [waiting] is worth showing it is only [starting].
 enum _Voice { quiet, starting, waiting, reading }
 
-/// The card about the voice: a null [failure] means that the recording is being prepared.
-typedef _Card = ({CloudFailure? failure});
+/// The card about the voice: a null [failure] means that the recording is being prepared. The same
+/// failure of another [reading] is a new card.
+typedef _Card = ({CloudFailure? failure, int? reading});
 
 /// Where a card is: over the bottom buttons, or under the title if they would take too much of the
 /// screen together.
@@ -198,8 +199,11 @@ class _LessonTextScreenState extends State<LessonTextScreen> {
     await _scrollTo(PrimaryScrollController.of(context).offset + top - goal);
   }
 
-  _Card? get _card =>
-      _failure != null || _voice == _Voice.waiting ? (failure: _failure) : null;
+  _Card? get _card => _failure != null
+      ? (failure: _failure, reading: _lastReading)
+      : _voice == _Voice.waiting
+      ? (failure: null, reading: null)
+      : null;
 
   bool get _isPreparing =>
       _voice == _Voice.starting || _voice == _Voice.waiting;
