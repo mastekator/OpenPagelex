@@ -6,12 +6,14 @@ import '../data/languages.dart';
 import '../theme/theme.dart';
 import 'app_icon.dart';
 
-/// Width of the longest part that a line break cannot split and of the whole text in one line.
-({double word, double line}) measureText(
+/// Width of the longest part that a line break cannot split and of the whole text in one line, and
+/// the height in lines of [maxWidth].
+({double word, double line, double height}) measureText(
   BuildContext context,
   String text,
-  TextStyle style,
-) {
+  TextStyle style, {
+  double maxWidth = double.infinity,
+}) {
   final painter = TextPainter(
     text: TextSpan(
       text: text,
@@ -24,10 +26,11 @@ import 'app_icon.dart';
     ),
     textDirection: Directionality.of(context),
     textScaler: MediaQuery.textScalerOf(context),
-  )..layout();
+  )..layout(maxWidth: maxWidth);
   final result = (
     word: painter.minIntrinsicWidth,
     line: painter.maxIntrinsicWidth,
+    height: painter.height,
   );
   painter.dispose();
   return result;
