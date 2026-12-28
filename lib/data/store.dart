@@ -711,6 +711,33 @@ class Store extends ChangeNotifier {
     lessonId: lessonId,
   ).cards.length;
 
+  /// How many new cards there are for one more set, not looking further than one above the daily
+  /// limit. It makes sense only on a finished day: due cards would count too.
+  int moreCards({required bool canSpeak}) => _cardsOn(
+    dayNumber(_now()),
+    _words(),
+    canSpeak,
+    newLeft: newPerDay + 1,
+  ).cards.length;
+
+  /// Gives a finished day as many new cards as the daily limit allows, or fewer if there are not so
+  /// many. Returns false and changes nothing if today is not finished or there is nothing to take.
+  bool takeMoreCards({required bool canSpeak}) => _write(() {
+    final day = dayNumber(_now());
+    final words = _words();
+    final today = _cardsOn(day, words, canSpeak);
+    final more = _cardsOn(day, words, canSpeak, newLeft: newPerDay);
+    if (!_isFinished(words, today) || more.cards.isEmpty) return false;
+    // The share of the finished day may have not been saved yet, and the new set needs its row.
+    _updateMinLeft(day, words, today);
+    _db.execute('UPDATE day SET new_before = ? WHERE day = ?', [
+      _startedOn(day),
+      day,
+    ]);
+    _updateMinLeft(day, words, more);
+    return true;
+  });
+
   /// The answer to [card] and wrong ones in random order, two to four in total.
   List<Item> options(StudyCard card, Random random) {
     final words = _words();
@@ -864,18 +891,19 @@ class Store extends ChangeNotifier {
       (row['item_id'] as int, row['direction'] as String): _progress(row),
   };
 
-  /// [progress] is [_progressOn] the same [day], if it is known already.
+  /// [progress] is [_progressOn] the same [day], if it is known already. [newLeft] is how many new
+  /// cards to take at most, by default what the limit still allows.
   _Day _cardsOn(
     int day,
     List<Word> words,
     bool canSpeak, {
     int? lessonId,
     Map<(int, String), Progress>? progress,
+    int? newLeft,
   }) {
     progress ??= _progressOn(day);
-    var newLeft =
-        newPerDay -
-        _int('SELECT count(*) FROM card WHERE introduced_on = ?', [day]);
+    // Deleted words may leave fewer started cards than there were before the set.
+    var left = newLeft ?? newPerDay - max(0, _startedOn(day) - _newBefore(day));
     final languages = hintLanguages;
     final cards = <StudyCard>[];
     var isWaiting = false;
@@ -885,7 +913,7 @@ class Store extends ChangeNotifier {
         final before = progress[(word.item.id, direction.name)];
         if (before == null) continue;
         final isNew = before.introducedOn == null;
-        if (isNew && newLeft <= 0) continue;
+        if (isNew && left <= 0) continue;
         if (direction == Direction.listen && !canSpeak) continue;
         final (:card, :isTranslated) = _studyCard(
           word,
@@ -899,7 +927,7 @@ class Store extends ChangeNotifier {
           continue;
         }
         cards.add(card);
-        if (isNew) newLeft--;
+        if (isNew) left--;
       }
     }
     return (
@@ -999,6 +1027,14 @@ class Store extends ChangeNotifier {
     }
     return left;
   }
+
+  /// Cards that were new until [day].
+  int _startedOn(int day) =>
+      _int('SELECT count(*) FROM card WHERE introduced_on = ?', [day]);
+
+  /// How many of them were started before the last set was taken.
+  int _newBefore(int day) =>
+      _int('SELECT coalesce(max(new_before), 0) FROM day WHERE day = ?', [day]);
 
   /// Cards answered on [day] that do not come back on it.
   int _doneOn(int day, [int? lessonId]) => _int(

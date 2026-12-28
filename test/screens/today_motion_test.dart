@@ -97,6 +97,20 @@ void main() {
     }
   }
 
+  /// Where a text in the list of lessons is painted, which is not where touches find it.
+  double paintedTop(WidgetTester t, Finder text) {
+    final moved = find.ancestor(
+      of: text,
+      matching: find.byElementPredicate(
+        (e) => '${e.widget.runtimeType}' == '_InList',
+      ),
+    );
+    final recorded = _PaintedAt();
+    final box = t.renderObject<RenderBox>(moved);
+    box.paint(recorded, Offset.zero);
+    return t.getTopLeft(text).dy + recorded.child.dy;
+  }
+
   /// Starts the app: the first frame of [home] has been drawn after that.
   Future<void> start(
     WidgetTester t, {
@@ -444,6 +458,148 @@ void main() {
     });
   });
 
+  group('more cards:', () {
+    final more = find.textContaining('more new cards');
+    final list = find.text('Review one lesson');
+
+    void finish() {
+      store.setSetting(Setting.newPerDay, '4');
+      answer(4);
+    }
+
+    for (final (name, width, height, scale) in [
+      ('usual', 393.0, 852.0, 1.0),
+      ('large text', 393.0, 1400.0, 1.5),
+    ]) {
+      testWidgets('drops from the button fill the blot once, $name', (t) async {
+        finish();
+        await start(t, width: width, height: height, textScale: scale);
+        await play(t, 2600);
+        final looks = {for (final who in Ink.values) who: seen(t, who)};
+        final button = t.getCenter(find.byType(AppButton));
+        final title = t.getTopLeft(find.text('Practice before class')).dy;
+        await t.tap(more);
+        await t.pump();
+        for (final who in Ink.values) {
+          expectSeen(seen(t, who), looks[who]!);
+        }
+        expectTexts(t, shown: false);
+        expect(review.hitTestable(), findsOneWidget);
+        // Five drops stand in a row around the place of the button.
+        final drops = [
+          for (final d in body(t).drops)
+            if (d.isWaiting)
+              t.getCenter(blot()) + Offset(d.x, d.y) * blotUnit(t),
+        ];
+        expect(drops, hasLength(5));
+        expect((drops[2] - button).distance, lessThan(1.5));
+        expect(paintedTop(t, list), closeTo(title, 1));
+
+        var size = 0.0;
+        for (var ms = 0; ms < 2600; ms += 16) {
+          await t.pump(frame);
+          final now = body(t);
+          if (ms < 400) expect(now.text, 0, reason: 'at $ms ms');
+          if (now.scale > size) size = now.scale;
+          if (ms > 1300) expect(now.text, 1, reason: 'at $ms ms');
+        }
+        expect(size, lessThan(1.2));
+        expect(paintedTop(t, list), closeTo(t.getTopLeft(list).dy, .1));
+        expectFinal(t);
+        // Nothing plays again when the page is built once more.
+        store.setSetting(Setting.sounds, '0');
+        await t.pump();
+        await t.pump(frame);
+        expectFinal(t);
+      });
+    }
+
+    testWidgets('a scrolled page goes to its top, the list is in place', (
+      t,
+    ) async {
+      finish();
+      await start(t, width: 320, height: 568, textScale: 1.5);
+      await play(t, 2600);
+      final scroll = t.state<ScrollableState>(find.byType(Scrollable).first);
+      while (more.hitTestable().evaluate().isEmpty) {
+        scroll.position.jumpTo(scroll.position.pixels + 60);
+        await t.pump();
+      }
+      expect(scroll.position.pixels, greaterThan(0));
+      await play(t, 200);
+      await t.tap(more);
+      await t.pump();
+      expect(scroll.position.pixels, 0);
+      await play(t, 2600);
+      expectFinal(t);
+      while (list.evaluate().isEmpty) {
+        scroll.position.jumpTo(scroll.position.pixels + 60);
+        await t.pump();
+      }
+      expect(paintedTop(t, list), closeTo(t.getTopLeft(list).dy, .1));
+    });
+
+    testWidgets('reduced motion: everything is there at once', (t) async {
+      reduceMotion(t, true);
+      finish();
+      await start(t, width: 393, height: 852);
+      await t.pumpAndSettle();
+      await t.tap(more);
+      await t.pump();
+      expectTexts(t, shown: true);
+      expect(paintedTop(t, list), closeTo(t.getTopLeft(list).dy, .1));
+      expect(
+        t
+            .widget<FadeTransition>(
+              find
+                  .ancestor(
+                    of: find.text('4 of them are new'),
+                    matching: find.byType(FadeTransition),
+                  )
+                  .first,
+            )
+            .opacity
+            .value,
+        1,
+      );
+      await t.pumpAndSettle();
+      expectSeen(seen(t), t.getRect(blot()));
+    });
+
+    testWidgets('reviewed at once: the review has its own scene', (t) async {
+      finish();
+      await start(t, width: 393, height: 852);
+      await play(t, 2600);
+      await t.tap(more);
+      await t.pump();
+      await reviewSome(t, 2);
+      await untilClosed(t);
+      await play(t, 2600);
+      expect(left(), .5);
+      expectFinal(t);
+    });
+
+    testWidgets('a review that ends after midnight: no scene', (t) async {
+      var now = testNow();
+      store = readyStore(now: () => now)..createLesson('Lesson 1', words(4));
+      finish();
+      await start(t, width: 393, height: 852);
+      await play(t, 2600);
+      await t.tap(more);
+      await t.pump();
+      await play(t, 2600);
+      await t.tap(review);
+      await play(t, 700);
+      answer(2);
+      now = now.add(const Duration(days: 1));
+      await t.binding.handlePopRoute();
+      await untilClosed(t);
+      expect(left(), 1);
+      expect(body(t).drops, isEmpty);
+      expect(body(t).text, 1);
+    });
+  });
+
   group('the sound after a review:', () {
     /// Goes on for longer than any sound waits.
     Future<List<String>> heard(WidgetTester t, FakePhoneVoice phone) async {
@@ -654,3 +810,11 @@ double blotUnit(WidgetTester t) =>
         .getSize(find.byWidgetPredicate((w) => w is Blot && w.who == Ink.blot))
         .width /
     120;
+
+/// Keeps where a render object paints its child and draws nothing.
+class _PaintedAt extends Fake implements PaintingContext {
+  late Offset child;
+
+  @override
+  void paintChild(RenderObject child, Offset offset) => this.child = offset;
+}

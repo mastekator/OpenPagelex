@@ -132,6 +132,11 @@ CREATE INDEX sentence_word_sentence ON sentence_word (text_id, position);
   '''
 ALTER TABLE day ADD COLUMN done_before INTEGER NOT NULL DEFAULT 0;
 ''',
+  // More new cards on a finished day: `new_before` cards were started before they were taken and do
+  // not count towards the limit.
+  '''
+ALTER TABLE day ADD COLUMN new_before INTEGER NOT NULL DEFAULT 0;
+''',
 ];
 
 /// The file cannot be used by this version of the app. It was not changed.

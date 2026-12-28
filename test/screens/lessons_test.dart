@@ -470,7 +470,7 @@ void main() {
       await t.pumpAndSettle();
       expect(enabled(t, 'Review'), isFalse);
       expect(
-        find.bySemanticsLabel('All done for today. Tomorrow: 6.'),
+        find.bySemanticsLabel('All done for today. Tomorrow:\u00a06.'),
         findsOneWidget,
       );
       semantics.dispose();

@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/cupertino.dart' show CupertinoPicker;
 import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:openpagelex/data/models.dart';
@@ -13,6 +14,7 @@ import 'package:openpagelex/screens/check.dart';
 import 'package:openpagelex/screens/lesson.dart';
 import 'package:openpagelex/screens/lesson_manual.dart';
 import 'package:openpagelex/screens/photos.dart';
+import 'package:openpagelex/screens/review.dart';
 import 'package:openpagelex/speech/speech.dart';
 import 'package:openpagelex/theme/theme.dart';
 import 'package:openpagelex/widgets/app_button.dart';
@@ -343,8 +345,199 @@ void main() {
     answer(store, 10);
     await t.pumpAndSettle();
     expect(find.text('All done for today'), findsOneWidget);
-    expect(find.textContaining('30 cards'), findsOneWidget);
+    expect(find.textContaining('30\u00a0cards'), findsOneWidget);
     expect(blot(t).pose, InkPose.day(0, numberOutside: true));
+  });
+
+  group('more cards on a finished day', () {
+    final returns = find.text('You’ll review them in the coming days.');
+    Finder more(int count) =>
+        find.widgetWithText(AppButton, '$count\u00a0more new cards');
+
+    /// A finished day with [count] words, three new cards in each.
+    Store finished(int count, {int limit = 4}) {
+      final store = readyStore()
+        ..createLesson('Lesson 1', words(count))
+        ..setSetting(Setting.newPerDay, '$limit');
+      answer(store, limit);
+      return store;
+    }
+
+    testWidgets('are taken as many as the button tells, again and again', (
+      t,
+    ) async {
+      final semantics = t.ensureSemantics();
+      final store = finished(4);
+      await pumpApp(t, store: store, width: 393, height: 852);
+      expect(find.bySemanticsLabel('4\u00a0more new cards'), findsOneWidget);
+      expect(returns, findsOneWidget);
+      expect(find.text('Practice before class'), findsOneWidget);
+      await tapOn(t, more(4));
+      expect(find.bySemanticsLabel('4 cards'), findsOneWidget);
+      expect(find.text('4 of them are new'), findsOneWidget);
+      expect(find.byType(ReviewScreen), findsNothing);
+      expect(more(4), findsNothing);
+      expect(blot(t).pose, InkPose.day(1, numberOutside: false));
+      expect(blot(t).width, Sizes.blot);
+      expect(store.newPerDay, 4);
+
+      answer(store, 4);
+      await t.pumpAndSettle();
+      expect(find.textContaining('8\u00a0cards reviewed.'), findsOneWidget);
+      expect(
+        find.text(
+          'These are your last new cards. You’ll review them in the coming days.',
+        ),
+        findsOneWidget,
+      );
+      await tapOn(t, more(4));
+      answer(store, 4);
+      await t.pumpAndSettle();
+      expect(more(4), findsNothing);
+      expect(
+        find.text('No new cards for now. Add a lesson to keep learning.'),
+        findsOneWidget,
+      );
+      semantics.dispose();
+    });
+
+    testWidgets('one card', (t) async {
+      final store = finished(2, limit: 5);
+      await pumpApp(t, store: store);
+      expect(
+        find.text(
+          'This is your last new card. You’ll review it in the coming days.',
+        ),
+        findsOneWidget,
+      );
+      await tapOn(t, find.text('1\u00a0more new card'));
+      expect(find.bySemanticsLabel('1 card'), findsOneWidget);
+    });
+
+    testWidgets('one card of many, by the limit', (t) async {
+      await pumpApp(t, store: finished(2, limit: 1));
+      expect(find.text('1\u00a0more new card'), findsOneWidget);
+      expect(find.text('You’ll review it in the coming days.'), findsOneWidget);
+    });
+
+    testWidgets('without a voice the number is the same', (t) async {
+      final store = readyStore()
+        ..createLesson('Lesson 1', words(3))
+        ..setSetting(Setting.newPerDay, '4');
+      for (final card in store.today(canSpeak: false).cards) {
+        store.answer(card, correct: true, canSpeak: false);
+      }
+      await pumpApp(
+        t,
+        store: store,
+        voice: FakePhoneVoice(voices: []),
+      );
+      await tapOn(t, more(2));
+      expect(find.bySemanticsLabel('2 cards'), findsOneWidget);
+    });
+
+    testWidgets('are off with the limit of 0, but no cards come first', (
+      t,
+    ) async {
+      final store = finished(2);
+      store.setSetting(Setting.newPerDay, '0');
+      await pumpApp(t, store: store);
+      final off = find.text(
+        'New cards are off: the limit in Settings is 0\u00a0a\u00a0day.',
+      );
+      expect(off, findsOneWidget);
+      expect(find.textContaining('more new'), findsNothing);
+      store.setSetting(Setting.newPerDay, '20');
+      answer(store, 20);
+      store.setSetting(Setting.newPerDay, '0');
+      await t.pumpAndSettle();
+      expect(off, findsNothing);
+      expect(find.textContaining('No new cards for now.'), findsOneWidget);
+    });
+
+    testWidgets('a quick second press takes nothing', (t) async {
+      final store = finished(9);
+      await pumpApp(t, store: store, width: 393, height: 852);
+      await t.tap(more(4));
+      await t.tap(more(4));
+      await t.pumpAndSettle();
+      expect(store.today(canSpeak: true).cards, hasLength(4));
+      expect(find.text('OK'), findsNothing);
+    });
+
+    testWidgets('after midnight there is the new day and no message', (
+      t,
+    ) async {
+      var now = testNow();
+      final store = readyStore(now: () => now)
+        ..createLesson('Lesson 1', words(9))
+        ..setSetting(Setting.newPerDay, '4');
+      answer(store, 4);
+      await pumpApp(t, store: store, now: () => now, width: 393, height: 852);
+      now = now.add(const Duration(days: 1));
+      await tapOn(t, more(4));
+      expect(find.text('OK'), findsNothing);
+      expect(find.bySemanticsLabel('8 cards'), findsOneWidget);
+    });
+
+    testWidgets('a screen reader goes to the number', (t) async {
+      final semantics = t.ensureSemantics();
+      final focused = <int>[];
+      t.binding.defaultBinaryMessenger.setMockDecodedMessageHandler<Object?>(
+        SystemChannels.accessibility,
+        (message) async {
+          if (message case {'type': 'focus', 'nodeId': final int id}) {
+            focused.add(id);
+          }
+          return null;
+        },
+      );
+      addTearDown(
+        () => t.binding.defaultBinaryMessenger
+            .setMockDecodedMessageHandler<Object?>(
+              SystemChannels.accessibility,
+              null,
+            ),
+      );
+      await pumpApp(t, store: finished(9), textScale: 3);
+      await tapOn(t, more(4));
+      expect(focused, [t.getSemantics(find.bySemanticsLabel('4 cards')).id]);
+      semantics.dispose();
+    });
+
+    for (final (locale, scale) in [
+      for (final locale in ['en', 'ru'])
+        for (final scale in [1.0, 1.5, 3.0]) (locale, scale),
+    ]) {
+      testWidgets('fit a narrow phone, $locale, x$scale', (t) async {
+        t.platformDispatcher.localesTestValue = [Locale(locale)];
+        addTearDown(t.platformDispatcher.clearLocalesTestValue);
+        final store = readyStore()
+          ..setSetting(Setting.newPerDay, '99')
+          ..createLesson(longPhrase, words(40))
+          ..createLesson(longWord, words(40, 'x'));
+        answer(store, 99);
+        await pumpApp(t, store: store, textScale: scale);
+        final pink = t.getRect(
+          find.byWidgetPredicate((w) => w is Blot && w.who == Ink.pink),
+        );
+        expect(
+          pink.bottom,
+          closeTo(t.getRect(find.byWidget(blot(t))).bottom, .1),
+        );
+        final button = find.textContaining(RegExp('99\u00a0(more|новых)'));
+        await scrollTo(t, button);
+        final paragraph = t.renderObject<RenderParagraph>(button);
+        expect(paragraph.didExceedMaxLines, isFalse);
+        expect(paragraph.size.width, lessThan(320));
+        await scrollTo(t, find.text(longWord));
+        await tapOn(t, button);
+        expect(
+          find.bySemanticsLabel(RegExp('^99 (cards|карточек)\$')),
+          findsOneWidget,
+        );
+      });
+    }
   });
 
   testWidgets('a finished day tells about tomorrow', (t) async {
@@ -354,7 +547,10 @@ void main() {
     answer(store, 6);
     await pumpApp(t, store: store, now: () => now);
     expect(find.text('All done for today'), findsOneWidget);
-    expect(find.text('6 cards reviewed. Tomorrow: 6.'), findsOneWidget);
+    expect(
+      find.text('6\u00a0cards reviewed. Tomorrow:\u00a06.'),
+      findsOneWidget,
+    );
     expect(review, findsNothing);
     expect(blot(t).pose, InkPose.day(0, numberOutside: true));
 
@@ -376,7 +572,7 @@ void main() {
     answer(store, 6);
     await t.pumpAndSettle();
     expect(
-      find.text('6 cards reviewed. Nothing to review tomorrow.'),
+      find.text('6\u00a0cards reviewed. Nothing to review tomorrow.'),
       findsOneWidget,
     );
   });
