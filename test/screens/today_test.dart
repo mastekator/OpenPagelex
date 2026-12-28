@@ -22,6 +22,7 @@ import 'package:openpagelex/study/word_level.dart';
 import 'package:openpagelex/theme/theme.dart';
 import 'package:openpagelex/widgets/app_button.dart';
 import 'package:openpagelex/widgets/empty_state.dart';
+import 'package:openpagelex/widgets/row_group.dart';
 
 import '../helpers.dart';
 
@@ -68,6 +69,62 @@ void main() {
     expect(blot(t).pose, InkPose.calm);
     await tapOn(t, find.text('Enter words by hand'));
     expect(find.text('Lesson name'), findsOneWidget);
+  });
+
+  group('the photo button without lessons asks where to take photos from', () {
+    final button = find.widgetWithText(AppButton, 'Take a photo');
+
+    for (final (source, count) in [
+      ('Take a photo', 1),
+      ('Choose from library', 2),
+    ]) {
+      testWidgets(source, (t) async {
+        final store = readyStore();
+        final picker = FakePicker()
+          ..pictures.addAll([for (var i = 0; i < 2; i++) testPicture()]);
+        final photos = testPhotos(store, picker: picker);
+        await pumpApp(t, store: store, photos: photos);
+        await tapOn(t, button);
+        expect(find.text('New lesson'), findsOneWidget);
+        // It is on the screen under the panel already.
+        expect(
+          find.widgetWithText(AppRow, 'Enter words by hand'),
+          findsNothing,
+        );
+        expect(store.drafts(), isEmpty);
+
+        await t.tap(find.widgetWithText(AppRow, source));
+        await settlePhotos(t);
+        expect(find.byType(PhotosScreen), findsOneWidget);
+        expect(photos.of(store.drafts().single.id), hasLength(count));
+      });
+    }
+
+    testWidgets('a closed panel leaves no draft', (t) async {
+      final store = readyStore();
+      await pumpApp(t, store: store);
+      await tapOn(t, button);
+      await t.binding.handlePopRoute();
+      await t.pumpAndSettle();
+      expect(find.text('Choose from library'), findsNothing);
+      expect(store.drafts(), isEmpty);
+      expect(button, findsOneWidget);
+    });
+
+    for (final locale in ['en', 'ru']) {
+      testWidgets('fits a narrow phone with a large text, $locale', (t) async {
+        t.platformDispatcher.localesTestValue = [Locale(locale)];
+        final l10n = lookupAppLocalizations(Locale(locale));
+        await pumpApp(t, store: readyStore(), width: 320, textScale: 3);
+        await tapOn(t, find.widgetWithText(AppButton, l10n.photograph));
+        for (final text in [l10n.takePhoto, l10n.chooseFromLibrary]) {
+          final row = find.widgetWithText(AppRow, text);
+          await scrollTo(t, row);
+          expect(row.hitTestable(), findsOneWidget);
+        }
+        expect(t.takeException(), isNull);
+      });
+    }
   });
 
   group('a draft without lessons', () {
