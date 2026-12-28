@@ -39,6 +39,9 @@ class PdfFile {
 
   final _closed = Completer<void>();
 
+  /// The pages whose thumbnail has failed. One that is drawn later leaves it.
+  final badPages = ValueNotifier(const <int>{});
+
   /// Shows the window of the system. Null if the user chose nothing.
   static Future<PdfFile?> pick() async {
     final file = await _invoke<Map<Object?, Object?>>('pick');
@@ -73,6 +76,14 @@ class PdfFile {
     'thumbnail',
     {'page': page, 'width': 516, 'height': 1032},
   ))!;
+
+  void _mark(int page, {required bool isBad}) {
+    // Nothing can be drawn after that, whatever the page is.
+    if (_closed.isCompleted || badPages.value.contains(page) == isBad) return;
+    badPages.value = isBad
+        ? {...badPages.value, page}
+        : badPages.value.difference({page});
+  }
 
   /// Writes a JPEG of the page. Its size is the most that a photo is read with.
   Future<void> save(int page, File to) =>
@@ -128,8 +139,11 @@ class PdfPageImage extends ImageProvider<PdfPageImage> {
   Future<ui.Codec> _load(ImageDecoderCallback decode) async {
     try {
       final jpeg = await file._thumbnail(page);
-      return await decode(await ui.ImmutableBuffer.fromUint8List(jpeg));
+      final codec = await decode(await ui.ImmutableBuffer.fromUint8List(jpeg));
+      file._mark(page, isBad: false);
+      return codec;
     } catch (_) {
+      file._mark(page, isBad: true);
       // The cache would keep the failure. It has not got the image yet, hence later.
       scheduleMicrotask(() => PaintingBinding.instance.imageCache.evict(this));
       rethrow;

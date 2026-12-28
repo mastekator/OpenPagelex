@@ -1,9 +1,11 @@
 import 'dart:async';
 
 import 'package:flutter/cupertino.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:openpagelex/data/draft_photos.dart';
 import 'package:openpagelex/data/models.dart';
+import 'package:openpagelex/data/pdf.dart';
 import 'package:openpagelex/data/store.dart';
 import 'package:openpagelex/l10n/app_localizations.dart';
 import 'package:openpagelex/screens/pages.dart';
@@ -45,15 +47,11 @@ void main() {
     brightness: brightness,
   );
 
-  /// Also waits for the pages that are seen. A bad one never gets its picture.
+  /// Also waits for the pages that are seen.
   Future<void> settle(WidgetTester t) async {
     await settlePhotos(t);
     final loading = find.bySemanticsLabel(RegExp(r'(Loading|Загружается)$'));
-    for (
-      var i = 0;
-      i < 200 && loading.evaluate().length > pdf.badPages.length;
-      i++
-    ) {
+    for (var i = 0; i < 200 && loading.evaluate().isNotEmpty; i++) {
       await t.runAsync(
         () => Future<void>.delayed(const Duration(milliseconds: 5)),
       );
@@ -93,6 +91,22 @@ void main() {
     await tap(t, find.text('Continue draft'));
     expect(find.byType(PhotosScreen), findsOneWidget);
     return id!;
+  }
+
+  /// Every word of the text of [finder] is in one line.
+  void expectWhole(WidgetTester t, Finder finder) {
+    final paragraph = t.renderObject<RenderParagraph>(
+      find.descendant(
+        of: finder,
+        matching: find.byType(RichText),
+        matchRoot: true,
+      ),
+    );
+    expect(
+      paragraph.getMinIntrinsicWidth(double.infinity),
+      lessThanOrEqualTo(paragraph.constraints.maxWidth),
+      reason: paragraph.text.toPlainText(),
+    );
   }
 
   Future<void> choosePdfForDraft(WidgetTester t) async {
@@ -328,54 +342,191 @@ void main() {
       expect(find.text('Mark the pages'), findsOneWidget);
     });
 
-    testWidgets('that fails offers another file or a photo', (t) async {
+    const other = 'Choose another file', photo = 'Take a photo';
+    const again = 'Try again';
+    for (final (code, mood, title, text, buttons) in [
+      (
+        'password',
+        FileMood.locked,
+        'This file has a password',
+        'OpenPagelex can’t open files like this. Choose another one or take photos of the pages.',
+        [other, photo],
+      ),
+      (
+        'cannotOpen',
+        FileMood.bad,
+        'The file did not open',
+        'It may be damaged or protected by the store. Choose another one or take photos of the pages.',
+        [other, photo],
+      ),
+      (
+        'cannotLoad',
+        FileMood.lost,
+        'The file did not download',
+        'It is in the cloud, and there is no internet. Connect and try again. '
+            'A file saved to the phone opens without internet.',
+        [again, photo],
+      ),
+      (
+        'noSpace',
+        FileMood.calm,
+        'Not enough space on the phone',
+        'Free up some space and try again.',
+        [again, other],
+      ),
+    ]) {
+      testWidgets('that fails with $code says so and offers a way out', (
+        t,
+      ) async {
+        prepare();
+        final reports = <String>[];
+        final report = FlutterError.onError;
+        FlutterError.onError = (details) => reports.add('$details');
+        pdf.openError = code;
+        await open(t);
+        await choosePdf(t);
+        FlutterError.onError = report;
+        expect(reports, isEmpty);
+        expect(find.text(title), findsOneWidget);
+        expect(find.text(text), findsOneWidget);
+        expect(find.text(FakePdf.name), findsOneWidget);
+        expect(t.widget<FileFace>(find.byType(FileFace)).mood, mood);
+        expect([
+          for (final button in t.widgetList<AppButton>(
+            find.descendant(
+              of: find.byType(PagesScreen),
+              matching: find.byType(AppButton),
+            ),
+          ))
+            button.label,
+        ], buttons);
+        await tap(t, find.text('Close'));
+        expect(find.byType(PagesScreen), findsNothing);
+        expect(pdf.calls, ['open 1', 'close 1']);
+        expect(store.drafts(), isEmpty);
+      });
+
+      testWidgets('for a draft that fails with $code keeps its photos', (
+        t,
+      ) async {
+        prepare();
+        final id = await openDraftWith(t, 2);
+        final before = photos.of(id);
+        pdf.openError = code;
+        await choosePdfForDraft(t);
+        expect(
+          find.text('$text The photos in the draft are safe.'),
+          findsOneWidget,
+        );
+        expect(photos.of(id), before);
+        if (buttons.contains(photo)) {
+          picker.pictures.add(testPicture());
+          await tap(t, find.text(photo));
+          expect(photos.of(id), [...before, anything]);
+        } else {
+          await tap(t, find.text('Close'));
+          expect(photos.of(id), before);
+        }
+        expect(find.byType(PhotosScreen), findsOneWidget);
+        expect(pdf.calls.last, 'close 1');
+      });
+
+      if (buttons.contains(photo)) {
+        testWidgets('that fails with $code leads to the camera', (t) async {
+          prepare();
+          pdf.openError = code;
+          picker.pictures.add(testPicture());
+          await open(t);
+          await choosePdf(t);
+          await tap(t, find.text(photo));
+          expect(find.byType(PagesScreen), findsNothing);
+          expect(find.bySemanticsLabel('Crop photo 1'), findsOneWidget);
+        });
+      }
+
+      if (buttons.contains(other)) {
+        testWidgets('that fails with $code leads to another file', (t) async {
+          prepare();
+          pdf.openError = code;
+          await open(t);
+          await choosePdf(t);
+
+          // Nothing is chosen instead: all is as it was.
+          pdf.isCancelled = true;
+          await tap(t, find.text(other));
+          expect(find.text(title), findsOneWidget);
+          expect(pdf.calls, ['open 1']);
+
+          pdf
+            ..isCancelled = false
+            ..openError = null
+            ..fileName = 'Another.pdf';
+          await tap(t, find.text(other));
+          expect(find.text('Another.pdf'), findsOneWidget);
+          expect(find.text('Mark the pages'), findsOneWidget);
+          expect(pdf.calls.take(3), ['open 1', 'close 1', 'open 2']);
+        });
+      }
+
+      if (buttons.contains(again)) {
+        testWidgets('that fails with $code can be tried again', (t) async {
+          prepare();
+          pdf.openError = code;
+          await open(t);
+          await choosePdf(t);
+          if (buttons.contains(other)) {
+            pdf.isCancelled = true;
+            await tap(t, find.text(other));
+          }
+          await tap(t, find.text(again));
+          expect(find.text(title), findsOneWidget);
+
+          pdf
+            ..openError = null
+            ..opening = Completer();
+          await t.tap(find.text(again));
+          await t.pump();
+          // At once. The phone did not say that the file was in the cloud, the failure did.
+          expect(find.text('Opening the file'), findsOneWidget);
+          expect(
+            find.textContaining('coming from the cloud'),
+            code == 'cannotLoad' ? findsOneWidget : findsNothing,
+          );
+          pdf.opening!.complete();
+          await settle(t);
+          expect(find.text('Mark the pages'), findsOneWidget);
+          expect(pdf.calls.take(4), [
+            for (var i = 0; i < 3; i++) 'open 1',
+            'thumbnail 1 0',
+          ]);
+          await tap(t, find.text('Cancel'));
+          expect(pdf.calls.where((c) => c.startsWith('close')), ['close 1']);
+        });
+      }
+    }
+
+    testWidgets('from the cloud says so and can be cancelled', (t) async {
       prepare();
-      pdf.openError = 'password';
-      await open(t);
-      await choosePdf(t);
-      expect(find.text('The file did not open'), findsOneWidget);
-      expect(find.text(FakePdf.name), findsOneWidget);
-      expect(find.textContaining('in the draft'), findsNothing);
-      expect(pdf.calls, ['open 1', 'close 1']);
-
-      // Nothing is chosen instead.
-      pdf.isCancelled = true;
-      await tap(t, find.text('Choose another file'));
-      expect(find.text('The file did not open'), findsOneWidget);
-
       pdf
-        ..isCancelled = false
-        ..openError = null
-        ..fileName = 'Another.pdf';
-      await tap(t, find.text('Choose another file'));
-      expect(find.text('Another.pdf'), findsOneWidget);
-      expect(find.text('Mark the pages'), findsOneWidget);
-    });
-
-    testWidgets('that fails leads to the camera', (t) async {
-      prepare();
-      pdf.openError = 'cannotOpen';
-      picker.pictures.add(testPicture());
+        ..isInCloud = true
+        ..opening = Completer();
       await open(t);
-      await choosePdf(t);
-      await tap(t, find.text('Take a photo'));
-      expect(find.byType(PagesScreen), findsNothing);
-      expect(find.bySemanticsLabel('Crop photo 1'), findsOneWidget);
-    });
-
-    testWidgets('that fails for a draft says that it is safe', (t) async {
-      prepare();
-      final id = await openDraftWith(t, 1);
-      pdf.openError = 'cannotOpen';
-      await choosePdfForDraft(t);
+      await choosePdf(t, isSettled: false);
+      await t.pump();
+      await t.pump(const Duration(milliseconds: 500));
+      await t.pump(const Duration(milliseconds: 500));
+      expect(find.text('Opening the file'), findsOneWidget);
       expect(
-        find.textContaining('The photos in the draft are safe.'),
+        find.text(
+          'It is coming from the cloud. How long it takes depends on the internet.',
+        ),
         findsOneWidget,
       );
-      picker.pictures.add(testPicture());
-      await tap(t, find.text('Take a photo'));
-      expect(photos.of(id), hasLength(2));
-      expect(find.byType(PhotosScreen), findsOneWidget);
+      await t.tap(find.text('Cancel'));
+      await t.pumpAndSettle();
+      expect(find.byType(PagesScreen), findsNothing);
+      expect(pdf.calls, ['open 1', 'close 1']);
+      expect(store.drafts(), isEmpty);
     });
 
     testWidgets('fails without a name when there is no window', (t) async {
@@ -389,16 +540,93 @@ void main() {
     });
   });
 
-  testWidgets('a page without a picture cannot be marked', (t) async {
-    prepare();
-    pdf.badPages[1] = 'cannotOpen';
-    await open(t);
-    await choosePdf(t);
-    await t.tap(find.bySemanticsLabel('Page 2 of 12. Loading'));
-    await t.pumpAndSettle();
-    expect(find.text('Mark the pages'), findsOneWidget);
-    expect(motor.touches, isEmpty);
-    expect(t.takeException(), isNull);
+  group('a page that did not open', () {
+    testWidgets('cannot be marked and says why', (t) async {
+      final semantics = t.ensureSemantics();
+      final broken = find.bySemanticsLabel('Page 2 of 12. Did not open');
+      prepare();
+      pdf.badPages[1] = 'cannotOpen';
+      await open(t);
+      await choosePdf(t);
+      expect(find.text('Did not open'), findsOneWidget);
+      expect(
+        t.getSemantics(broken),
+        isSemantics(
+          label: 'Page 2 of 12. Did not open',
+          hasCheckedState: true,
+          isChecked: false,
+          hasEnabledState: true,
+          isEnabled: false,
+          hasTapAction: false,
+        ),
+      );
+      await tap(t, page(1));
+      motor.touches.clear();
+      await tap(t, broken);
+      expect(find.text('Page 2 did not open'), findsOneWidget);
+      expect(find.text('You can take a photo of it.'), findsOneWidget);
+      expect(find.text('1 marked'), findsNothing);
+      expect(place(2), findsNothing);
+      expect(motor.touches, isEmpty);
+
+      await tap(t, page(3));
+      expect(find.text('Page 2 did not open'), findsNothing);
+      expect(find.text('2 marked'), findsOneWidget);
+      expect(t.takeException(), isNull);
+      semantics.dispose();
+    });
+
+    testWidgets(
+      'loses its mark and gets another chance when it is seen again',
+      (t) async {
+        prepare();
+        pdf.count = 100;
+        await open(t);
+        await choosePdf(t);
+        await tap(t, page(1, of: 100));
+        await tap(t, page(2, of: 100));
+        final position = t
+            .state<ScrollableState>(find.byType(Scrollable).last)
+            .position;
+        Future<void> comeBack() async {
+          position.jumpTo(position.maxScrollExtent);
+          await settle(t);
+          imageCache.clear();
+          position.jumpTo(0);
+          await settle(t);
+        }
+
+        pdf.badPages[1] = 'cannotOpen';
+        await comeBack();
+        final broken = find.bySemanticsLabel('Page 2 of 100. Did not open');
+        expect(broken, findsOneWidget);
+        expect(find.text('1 marked'), findsOneWidget);
+        expect(place(2), findsNothing);
+
+        await tap(t, broken);
+        pdf.badPages.clear();
+        await comeBack();
+        expect(find.text('Page 2 did not open'), findsNothing);
+        await tap(t, page(2, of: 100));
+        expect(find.text('2 marked'), findsOneWidget);
+      },
+    );
+
+    testWidgets('like all the others means that the file did not', (t) async {
+      prepare();
+      pdf
+        ..count = 3
+        ..badPages.addAll({for (var i = 0; i < 3; i++) i: 'cannotOpen'});
+      await open(t);
+      await choosePdf(t);
+      expect(find.text('The file did not open'), findsOneWidget);
+
+      // The next one does not wait for it for ever.
+      pdf.badPages.clear();
+      await tap(t, find.text('Choose another file'));
+      expect(find.text('Mark the pages'), findsOneWidget);
+      expect(page(1, of: 3), findsOneWidget);
+    });
   });
 
   group('photos', () {
@@ -449,7 +677,7 @@ void main() {
       expect(find.text('Pages 1 and 3 were not added'), findsOneWidget);
       expect(
         find.text(
-          'The rest are in the draft. Take photos of them or try again.',
+          'Take photos of them or try again. The rest are in the draft.',
         ),
         findsOneWidget,
       );
@@ -639,19 +867,86 @@ void main() {
       });
     }
 
-    testWidgets('a failure fits a narrow phone, $locale', (t) async {
+    for (final problem in PdfProblem.values) {
+      testWidgets('$problem fits a narrow phone, $locale', (t) async {
+        prepare();
+        store.setSetting(Setting.interfaceLanguage, locale);
+        final l10n = lookupAppLocalizations(Locale(locale));
+        pdf
+          ..fileName = '$longWord$longWord.pdf'
+          ..openError = problem.name;
+        await open(t, width: 320, height: 568, textScale: 3.12);
+        await tapOn(t, find.widgetWithText(AppButton, l10n.addPages));
+        await tap(t, find.widgetWithText(AppRow, l10n.chooseFromPdf));
+        final (title, text) = switch (problem) {
+          .password => (l10n.fileLocked, l10n.fileLockedText),
+          .cannotOpen => (l10n.fileNotOpened, l10n.fileNotOpenedText),
+          .cannotLoad => (l10n.fileNotLoaded, l10n.fileNotLoadedText),
+          .noSpace => (l10n.noSpace, l10n.noSpaceText),
+        };
+        expectWhole(t, find.text(title));
+        expectWhole(t, find.text(text));
+        final buttons = find.byType(AppButton).hitTestable();
+        expect(buttons, findsNWidgets(2));
+        expect(t.takeException(), isNull);
+      });
+    }
+
+    testWidgets('no word is split on a narrow phone, $locale', (t) async {
       prepare();
       store.setSetting(Setting.interfaceLanguage, locale);
       final l10n = lookupAppLocalizations(Locale(locale));
-      pdf
-        ..fileName = '$longWord$longWord.pdf'
-        ..openError = 'cannotOpen';
+      pdf.badPages[1] = 'cannotOpen';
       await open(t, width: 320, height: 568, textScale: 3.12);
       await tapOn(t, find.widgetWithText(AppButton, l10n.addPages));
       await tap(t, find.widgetWithText(AppRow, l10n.chooseFromPdf));
-      expect(find.text(l10n.fileNotOpened), findsOneWidget);
-      expect(find.text(l10n.chooseAnotherFile).hitTestable(), findsOneWidget);
+      expectWhole(t, find.text(l10n.pagesInFile(12)));
+      expectWhole(t, find.text(l10n.markPages));
+      expectWhole(t, find.text(l10n.markUpTo(4)));
+      final broken = find.bySemanticsLabel(l10n.pageBroken(l10n.pageOf(2, 12)));
+      await tap(t, broken);
+      expectWhole(t, find.text(l10n.didNotOpen));
+      expectWhole(t, find.text(l10n.pageDidNotOpen(2)));
+      expectWhole(t, find.text(l10n.pageDidNotOpenText));
+
+      for (final number in [1, 3]) {
+        final tile = find.bySemanticsLabel(l10n.pageOf(number, 12));
+        // Between the bar and the footer, which leave little room here.
+        await Scrollable.ensureVisible(t.element(tile), alignment: .3);
+        await settle(t);
+        await t.tap(tile);
+        await settle(t);
+      }
+      pdf.badPages[0] = 'cannotOpen';
+      await t.tap(find.text(l10n.addPagesCount(2)));
+      await settle(t);
+      final title = find.text(l10n.pagesNotAdded(1, '', 1));
+      final text = find.text(
+        '${l10n.pagesNotAddedText(1)} ${l10n.restInDraft}',
+      );
+      expectWhole(t, title);
+      expectWhole(t, text);
       expect(t.takeException(), isNull);
     });
   }
+
+  testWidgets('one page that was not added: first what to do, then the rest', (
+    t,
+  ) async {
+    prepare();
+    store.setSetting(Setting.interfaceLanguage, 'ru');
+    await open(t);
+    await tapOn(t, find.widgetWithText(AppButton, 'Добавить страницы'));
+    await tap(t, find.widgetWithText(AppRow, 'Выбрать из PDF'));
+    await tap(t, find.bySemanticsLabel('Страница 1 из 12'));
+    await tap(t, find.bySemanticsLabel('Страница 2 из 12'));
+    pdf.badPages[0] = 'cannotOpen';
+    await tap(t, add('Добавить 2\u00a0страницы'));
+    expect(
+      find.text(
+        'Сфотографируйте эту страницу или попробуйте ещё раз. Остальные в черновике.',
+      ),
+      findsOneWidget,
+    );
+  });
 }

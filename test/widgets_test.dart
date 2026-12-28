@@ -19,6 +19,7 @@ import 'package:openpagelex/widgets/measure_text.dart';
 import 'package:openpagelex/widgets/nav_bar.dart';
 import 'package:openpagelex/widgets/note.dart';
 import 'package:openpagelex/widgets/row_group.dart';
+import 'package:openpagelex/widgets/steps.dart';
 import 'package:openpagelex/widgets/tab_shell.dart';
 
 import 'helpers.dart';
@@ -576,6 +577,30 @@ void main() {
       }
     });
   });
+
+  for (final width in [200.0, 256.0, 288.0]) {
+    testWidgets('a bold word keeps the mark after it, $width pt', (t) async {
+      await t.pumpWidget(
+        Directionality(
+          textDirection: TextDirection.ltr,
+          child: MediaQuery(
+            data: const MediaQueryData(textScaler: TextScaler.linear(3.12)),
+            child: Center(
+              child: SizedBox(
+                width: width,
+                child: const MarkedText('Open Settings, then *Accessibility*.'),
+              ),
+            ),
+          ),
+        ),
+      );
+      final text = t.renderObject<RenderParagraph>(find.byType(RichText));
+      expect(
+        text.getMinIntrinsicWidth(double.infinity),
+        lessThanOrEqualTo(width),
+      );
+    });
+  }
 
   testWidgets('the back button says what it does', (t) async {
     final semantics = t.ensureSemantics();
