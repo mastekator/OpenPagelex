@@ -130,6 +130,7 @@ void main() {
     Brightness brightness = Brightness.light,
     List<Map<String, Object?>> voices = const [FakePhoneVoice.xaxa],
     Future<http.Response> Function(http.Request)? cloud,
+    DateTime Function() now = testNow,
   }) async {
     t.binding.defaultBinaryMessenger.setMockMethodCallHandler(
       const MethodChannel('openpagelex/screen'),
@@ -148,6 +149,7 @@ void main() {
       speech: speech,
       textScale: textScale,
       brightness: brightness,
+      now: now,
       respond: (request) {
         sent.add(request);
         return respond();
@@ -1230,6 +1232,29 @@ void main() {
         expect(find.text('Save to lesson'), findsOneWidget);
       }
     });
+  });
+
+  testWidgets('the end of a long wait is felt: a text and "Rewrite"', (
+    t,
+  ) async {
+    final motor = FakeMotor();
+    var now = testNow();
+    await open(t, now: () => now);
+    await openSend(t);
+    for (final strengths in [
+      [.8],
+      [.8, .8],
+    ]) {
+      final wait = Completer<http.Response>();
+      respond = () => wait.future;
+      await send(t);
+      now = now.add(const Duration(seconds: 3));
+      wait.complete(answer('Aba.'));
+      await t.pumpAndSettle();
+      expect(find.byType(LessonTextScreen), findsOneWidget);
+      expect(motor.strengths, strengths);
+      await tapOn(t, find.text('Rewrite'));
+    }
   });
 
   testWidgets('"Cancel" stops the request, a late answer is dropped', (

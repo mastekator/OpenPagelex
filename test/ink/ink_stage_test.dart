@@ -227,6 +227,28 @@ void main() {
     expect(await moves(t), greaterThan(20));
   });
 
+  testWidgets('a touch is felt once, however long the finger stays', (t) async {
+    final motor = FakeMotor();
+    await show(t, blot());
+    final finger = await t.startGesture(t.getCenter(find.byType(Blot)));
+    expect(motor.strengths, [.3]);
+    await moves(t);
+    await finger.moveBy(const Offset(30, 0));
+    await finger.moveBy(const Offset(0, 300));
+    await finger.moveBy(const Offset(0, -300));
+    await finger.up();
+    expect(motor.strengths, [.3]);
+    await t.tap(find.byType(Blot));
+    expect(motor.strengths, [.3, .3]);
+    await t.tapAt(const Offset(5, 100));
+    expect(motor.strengths, [.3, .3], reason: 'beside the blot');
+
+    reduceMotion(t, true);
+    await t.pump();
+    await t.tap(find.byType(Blot), warnIfMissed: false);
+    expect(motor.strengths, [.3, .3]);
+  });
+
   testWidgets('reduced motion: the final pose, no clock, no timer', (t) async {
     addTearDown(t.platformDispatcher.clearAllTestValues);
     final content = await show(t, blot());

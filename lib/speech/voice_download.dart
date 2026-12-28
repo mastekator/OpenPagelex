@@ -3,9 +3,10 @@ import 'speech.dart';
 /// How the download of the recordings of one lesson goes, or how it has ended. Only [Speech]
 /// changes it. It is not saved: after a restart the files alone tell what is there.
 class VoiceDownload {
-  VoiceDownload(this.lessonId, this.words);
+  VoiceDownload(this.lessonId, this.words, this.start);
 
   final int lessonId;
+  final DateTime start;
 
   /// The words the user has agreed to send, by their ids. A word added or edited later is not one
   /// of them.

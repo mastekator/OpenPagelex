@@ -18,6 +18,7 @@ import 'package:openpagelex/screens/voice_download_card.dart';
 import 'package:openpagelex/speech/speech.dart';
 import 'package:openpagelex/widgets/app_button.dart';
 import 'package:openpagelex/widgets/app_card.dart';
+import 'package:openpagelex/widgets/dialogs.dart';
 import 'package:openpagelex/widgets/ink_bars.dart';
 
 import '../helpers.dart';
@@ -733,6 +734,260 @@ void main() {
       await tap(t, find.text('Lessons').last);
       expect(text('Audio downloaded'), findsOneWidget);
       expect((blot(t).pose, blot(t).scene), (InkPose.calm, null));
+    });
+  });
+
+  group('the end is felt', () {
+    late FakeMotor motor;
+    setUp(() => motor = FakeMotor());
+    void pass(int seconds) => now = now.add(Duration(seconds: seconds));
+
+    testCard('as a right answer when all is downloaded', (t) async {
+      final answers = hold();
+      await open(t, numbered(2));
+      await start(t);
+      pass(3);
+      answers[0].complete(voiceAnswer());
+      await settle(t);
+      expect(motor.touches, isEmpty);
+      answers[1].complete(voiceAnswer());
+      await settle(t);
+      expect(text('Audio downloaded'), findsOneWidget);
+      expect(motor.strengths, [.6]);
+      store.renameLesson(lesson, 'Lesson one');
+      await settle(t);
+      expect(motor.strengths, [.6], reason: 'once');
+    });
+
+    testCard('not after a short wait', (t) async {
+      final answers = hold();
+      await open(t, numbered(1));
+      await start(t);
+      now = now.add(const Duration(milliseconds: 2999));
+      answers.single.complete(voiceAnswer());
+      await settle(t);
+      expect(text('Audio downloaded'), findsOneWidget);
+      expect(motor.touches, isEmpty);
+    });
+
+    testCard('when it has stopped, and "Continue" is a new wait', (t) async {
+      final answers = hold();
+      await open(t, numbered(1));
+      await start(t);
+      pass(3);
+      answers[0].completeError(http.ClientException('no network'));
+      await settle(t);
+      expect(text('No internet'), findsWidgets);
+      expect(motor.strengths, [.8]);
+      await tap(t, button('Continue'));
+      await tap(t, send);
+      expect(answers, hasLength(2));
+      answers[1].completeError(http.ClientException('no network'));
+      await settle(t);
+      expect(motor.strengths, [.8]);
+    });
+
+    testCard('when some words are missing, not when they are heard later', (
+      t,
+    ) async {
+      final answers = hold();
+      await open(t, numbered(2));
+      await start(t);
+      pass(3);
+      answers[0].complete(status(500));
+      await settle(t);
+      answers[1].complete(voiceAnswer());
+      await settle(t);
+      expect(text('Some audio is missing'), findsOneWidget);
+      expect(motor.strengths, [.8]);
+      respond = (request) async => good(request);
+      final item = store.items(lesson).firstWhere((i) => i.term == 'aba 1');
+      speech.speak(item.term, itemId: item.id).ignore();
+      await settle(t);
+      expect(text('Audio downloaded'), findsOneWidget);
+      expect(motor.strengths, [.8]);
+    });
+
+    testCard('when a word was added meanwhile', (t) async {
+      final answers = hold();
+      await open(t, numbered(1));
+      await start(t);
+      store.addItems(lesson, const [ItemInput('ebe 1')]);
+      pass(3);
+      answers.single.complete(voiceAnswer());
+      await settle(t);
+      expect(text('1\u00a0of\u00a02 ready'), findsOneWidget);
+      expect(motor.strengths, [.8]);
+    });
+
+    testCard('not when it is cancelled, also with failed words', (t) async {
+      final answers = hold();
+      await open(t, numbered(2));
+      await start(t);
+      answers[0].complete(status(500));
+      await settle(t);
+      expect(speech.failedWords, ['aba 1']);
+      pass(3);
+      await tap(t, find.text('Cancel'));
+      expect(text('0\u00a0of\u00a02 ready'), findsOneWidget);
+      answers[1].complete(voiceAnswer());
+      await settle(t);
+      expect(motor.touches, isEmpty);
+    });
+
+    testCard('not the pause for the limit, but the end after it', (t) async {
+      final answers = hold();
+      await open(t, numbered(1));
+      await start(t);
+      pass(3);
+      answers[0].complete(status(429));
+      await settle(t);
+      expect(text('Waiting for Google'), findsOneWidget);
+      expect(motor.touches, isEmpty);
+      pass(60);
+      await t.pump(const Duration(seconds: 60));
+      await settle(t);
+      expect(motor.touches, isEmpty);
+      answers[1].complete(voiceAnswer());
+      await settle(t);
+      expect(motor.strengths, [.6]);
+    });
+
+    testCard('counted from the start, not from when the screen was opened', (
+      t,
+    ) async {
+      final answers = hold();
+      await open(t, numbered(1));
+      await start(t);
+      pass(3);
+      await t.binding.handlePopRoute();
+      await settle(t);
+      await tap(t, find.text('Lesson 1'));
+      answers.single.complete(voiceAnswer());
+      await settle(t);
+      expect(motor.strengths, [.6]);
+    });
+
+    for (final (name, hide, show)
+        in <
+          (
+            String,
+            Future<void> Function(WidgetTester),
+            Future<void> Function(WidgetTester),
+          )
+        >[
+          (
+            'on another tab',
+            (t) => t.tap(find.text('Today').last),
+            (t) => t.tap(find.text('Lessons').last),
+          ),
+          (
+            'under another screen',
+            (t) async => unawaited(
+              Navigator.of(t.element(card)).push(
+                PageRouteBuilder<void>(
+                  pageBuilder: (_, _, _) => const SizedBox.expand(),
+                ),
+              ),
+            ),
+            (t) => t.binding.handlePopRoute(),
+          ),
+          (
+            'under a panel over the tabs',
+            (t) async => unawaited(
+              showAppSheet<void>(
+                t.element(card),
+                title: 'Panel',
+                builder: (_) => const SizedBox(height: 100),
+              ),
+            ),
+            (t) => t.binding.handlePopRoute(),
+          ),
+          (
+            'in the background',
+            (t) async => [
+              AppLifecycleState.inactive,
+              AppLifecycleState.hidden,
+              AppLifecycleState.paused,
+            ].forEach(t.binding.handleAppLifecycleStateChanged),
+            (t) async => [
+              AppLifecycleState.hidden,
+              AppLifecycleState.inactive,
+              AppLifecycleState.resumed,
+            ].forEach(t.binding.handleAppLifecycleStateChanged),
+          ),
+        ]) {
+      testCard('not $name, nor after the return', (t) async {
+        final answers = hold();
+        await open(t, numbered(1));
+        await start(t);
+        await hide(t);
+        await settle(t);
+        pass(3);
+        answers.single.complete(voiceAnswer());
+        await settle(t);
+        expect(speech.download!.isRunning, isFalse);
+        await show(t);
+        await settle(t);
+        expect(text('Audio downloaded'), findsOneWidget);
+        expect(motor.touches, isEmpty);
+      });
+    }
+
+    testCard('only while the card is between the bar and the tabs', (t) async {
+      final answers = hold();
+      await open(t, numbered(40));
+      await start(t);
+      final page = t
+          .state<ScrollableState>(
+            find.ancestor(of: card, matching: find.byType(Scrollable)).first,
+          )
+          .position;
+      final bottom = t.getRect(card).bottom;
+      final covered = MediaQuery.paddingOf(t.element(card)).top;
+
+      // One point of it is seen under the bar, then none.
+      for (final (offset, strengths) in [
+        (bottom - covered - 1, [.8]),
+        (bottom - covered + 1, [.8]),
+      ]) {
+        page.jumpTo(offset);
+        await settle(t);
+        expect(card, findsOneWidget);
+        pass(3);
+        answers.last.completeError(http.ClientException('no network'));
+        await settle(t);
+        expect(speech.download!.isRunning, isFalse);
+        expect(motor.strengths, strengths);
+        speech
+          ..closeDownload()
+          ..downloadLesson(lesson);
+        await settle(t);
+      }
+    });
+
+    testCard('not while the card is behind the tabs', (t) async {
+      final answers = hold();
+      await open(t, numbered(1));
+      await start(t);
+      final top = t.getRect(card).top;
+      final covered = MediaQuery.paddingOf(t.element(card)).bottom;
+
+      // One point of it is seen over the tabs, then none.
+      for (final height in [top + covered + 1, top + covered - 1]) {
+        t.view.physicalSize = Size(t.view.physicalSize.width, height);
+        await settle(t);
+        expect(t.getRect(card).top, top);
+        pass(3);
+        answers.last.completeError(http.ClientException('no network'));
+        await settle(t);
+        expect(speech.download!.isRunning, isFalse);
+        expect(motor.strengths, [.8]);
+        speech
+          ..closeDownload()
+          ..downloadLesson(lesson);
+        await settle(t);
+      }
     });
   });
 

@@ -339,7 +339,7 @@ class Speech extends ChangeNotifier {
     final download = _download = VoiceDownload(lessonId, {
       for (final item in _store.items(lessonId))
         if (!hasRecording(item.id, item.term)) item.id: item.term,
-    });
+    }, _now());
     _replacements = _store.replacements;
     keepScreenOn(true);
     notifyListeners();
@@ -349,14 +349,15 @@ class Speech extends ChangeNotifier {
   /// Cancels the download or forgets how it has ended. An answer on its way is still saved: the
   /// request is already spent.
   void closeDownload() {
-    if (_download == null) return;
-    _endDownload();
+    final download = _download;
+    if (download == null) return;
+    // First, or it would look like an end that the user has waited for.
     _download = null;
+    _endDownload(download);
     notifyListeners();
   }
 
-  void _endDownload([SpeechResult? reason]) {
-    final download = _download!;
+  void _endDownload(VoiceDownload download, [SpeechResult? reason]) {
     if (!download.isRunning) return;
     download
       ..isRunning = false
@@ -396,10 +397,6 @@ class Speech extends ChangeNotifier {
         notifyListeners();
         continue;
       }
-      if (_isHidden) {
-        await _sleep();
-        continue;
-      }
       final missing = _missing(download)
         ..removeWhere((id, _) => download.failed.contains(id));
       if (_requests.isNotEmpty) {
@@ -415,7 +412,11 @@ class Speech extends ChangeNotifier {
         ]);
         continue;
       }
-      if (missing.isEmpty) return _endDownload();
+      if (missing.isEmpty) return _endDownload(download);
+      if (_isHidden) {
+        await _sleep();
+        continue;
+      }
 
       final fresh = {...missing}..removeWhere((id, _) => alone.contains(id));
       final words = failedBatches == 2 || fresh.isEmpty
@@ -446,21 +447,21 @@ class Speech extends ChangeNotifier {
             download.oneByOne += saved;
           }
           failedInRow = 0;
-          if (reason != null) return _endDownload(reason);
+          if (reason != null) return _endDownload(download, reason);
         case SpeechResult.noAnswer when isBatch:
           download.batches++;
           failedBatches++;
           alone.addAll(words.keys);
         case SpeechResult.noAnswer:
           download.failed.addAll(words.keys);
-          if (++failedInRow == 3) return _endDownload(reason);
+          if (++failedInRow == 3) return _endDownload(download, reason);
         case SpeechResult.limit when limited != _asked:
           limited = _asked;
           download.waitsUntil = _now().add(_limitWait);
           notifyListeners();
           continue;
         case _:
-          return _endDownload(reason);
+          return _endDownload(download, reason);
       }
       limited = null;
     }

@@ -9,6 +9,8 @@ import '../ink/ink_body.dart';
 import '../ink/ink_scene.dart';
 import '../ink/ink_stage.dart';
 import '../l10n/app_localizations.dart';
+import '../speech/haptics.dart';
+import '../speech/sounds.dart';
 import '../speech/speech.dart';
 import '../speech/voice_download.dart';
 import '../speech/voice_request.dart';
@@ -95,7 +97,32 @@ class _VoiceDownloadCardState extends State<VoiceDownloadCard> {
     _speech?.removeListener(_onChange);
   }
 
-  void _onChange() => setState(_read);
+  void _onChange() {
+    final before = _download;
+    final wasGoing = _look == _Look.running || _look == _Look.waiting;
+    setState(_read);
+    // A cancelled download is not there any more.
+    if (!wasGoing || _download != before || before!.isRunning) return;
+    final AppScopeData(:now, :haptics, :reduceMotion) = AppScope.of(context);
+    if (now().difference(before.start) < longWait ||
+        !isOnTop(context) ||
+        !_isInView) {
+      return;
+    }
+    haptics.play(
+      _look == _Look.done ? Moment.correct : Moment.waited,
+      reduceMotion: reduceMotion,
+    );
+  }
+
+  /// Some of it is between the top bar and the tabs.
+  bool get _isInView {
+    final box = context.findRenderObject()! as RenderBox;
+    final top = box.localToGlobal(Offset.zero).dy;
+    final covered = MediaQuery.paddingOf(context);
+    return top + box.size.height > covered.top &&
+        top < MediaQuery.heightOf(context) - covered.bottom;
+  }
 
   void _read() {
     final store = _store!, speech = _speech!;
