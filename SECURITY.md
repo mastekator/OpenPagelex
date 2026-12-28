@@ -31,7 +31,7 @@ the providers you give a key for: Google, Anthropic or OpenAI for photos and tex
 voice. Their addresses are written in the code and all use HTTPS.
 
 What a provider does with the data is up to its own terms. **On Google's free plan, Google may use
-the photos and words you send for its own products.** The app says so too.
+the photos, words and texts you send for its own products.** The app says so too.
 
 **The AI for photos and texts**, when you press the button that sends:
 
@@ -48,9 +48,13 @@ The screen before each request shows what will be sent.
 |---|---|
 | Play a word that has no recording yet, or record it again | The word, the name of its language, an instruction to read it aloud |
 | Download the audio of a lesson | The words that have no recording yet, up to 15 in one request, the name of their language, an instruction. The app asks before it starts |
+| Play a saved text that has no recording yet, if you have also agreed to that | The whole text, the name of its language, an instruction to read it aloud. In a dialogue also which lines are of the woman and which are of the man, but not the names over the lines. The translation, the title and the words of the lesson are not in it |
 
-Once you have agreed, single words go without asking each time. The app asks Google not to store
-these requests.
+Once you have agreed, single words go without asking each time. Texts need a consent of their own:
+after it, a text goes when you press the speaker on it. Writing, saving or opening a text sends
+nothing to the voice, and a text that is not saved is read only by the phone. The recording stays on
+the phone and is deleted together with the text, so a text is not sent again while it has one. You
+can turn texts off in the voice settings. The app asks Google not to store these requests.
 
 These requests also carry your key and the name of the model. To check a key or to load the list of
 models, the app sends the key and nothing else.
