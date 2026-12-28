@@ -72,6 +72,9 @@ class SystemVoice: NSObject, AVSpeechSynthesizerDelegate, AVAudioPlayerDelegate 
       result(nil)
       // The word is more important, and later the sound would be out of place.
       if current == nil { soundQueue.async { self.playSound(asset) } }
+    case "hushSound":
+      result(nil)
+      soundQueue.async { self.hush(0.08) }
     case "stop":
       result(nil)
       end("interrupted")

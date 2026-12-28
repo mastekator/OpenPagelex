@@ -14,7 +14,11 @@ SOUNDS = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))
 
 # Loudness of each sound, dB, by the loudest 200 ms after the filters in phone_loudness().
 # The system voice reads a word at -15 to -18 on the same scale, so every sound stays below it.
-LEVEL = {'correct-1': -23, 'correct-2': -23, 'correct-3': -23, 'typo': -25, 'mistake': -25, 'skip': -29, 'drops': -24, 'finish': -20}
+LEVEL = {'correct-1': -23, 'correct-2': -23, 'correct-3': -23, 'typo': -25, 'mistake': -25, 'skip': -29, 'drops': -24, 'finish': -20, 'gather': -27}
+
+# "gather": small drops join one after another into the big blot. When each one joins, seconds from the first; the last one closes the shape.
+# It fits both scenes: 7 drops in 0.29 s at the app start, 5 drops in 0.30 s for "more new cards"
+JOIN = (0, 0.075, 0.150, 0.215, 0.285)
 
 
 def silence(seconds):
@@ -116,7 +120,11 @@ def drops_set():
         add(finish, 0.02 + 0.50 * k ** 1.1 + rnd.uniform(0, 0.018), lump((300 + 380 * k) * rnd.uniform(0.86, 1.16), 0.6, rnd.uniform(0.028, 0.045), wet=0.3, seed=30 + i), rnd.uniform(0.4, 0.75))
     for at, f, g in ((0.60, 410, 0.95), (0.74, 530, 1.0), (0.91, 700, 0.8)):
         add(finish, at, lump(f, 0.75, 0.065, seed=int(f)), g)
-    return {'correct-1': correct(430, 1), 'correct-2': correct(480, 2), 'correct-3': correct(390, 3), 'typo': typo, 'mistake': mistake,
+    gather = []  # the opposite of "drops": they join, nothing falls. Every lump is bigger, lower and louder than the one before, the last is round and closes the shape
+    for i, (at, f, fade, g) in enumerate(zip(JOIN, (780, 660, 560, 480), (0.019, 0.022, 0.026, 0.030), (0.24, 0.32, 0.40, 0.50))):
+        add(gather, at, lump(f, 0.35, fade, attack=0.006, wet=0.12, seed=40 + i), g)
+    add(gather, JOIN[4], lump(400, 0.5, 0.090, attack=0.014, wet=0.25, seed=44))
+    return {'gather': gather, 'correct-1': correct(430, 1), 'correct-2': correct(480, 2), 'correct-3': correct(390, 3), 'typo': typo, 'mistake': mistake,
             'skip': lump(320, 0.12, 0.042, attack=0.012, wet=0.2, seed=9), 'drops': drops, 'finish': finish}
 
 
@@ -158,7 +166,12 @@ def notes_set():
     for i, (at, s, hit, fade) in enumerate(((0, -5, .5, .08), (.052, 0, .55, .08), (.108, 4, .75, .11), (.226, 2, .5, .08), (.274, 7, .6, .09), (.33, 9, .8, .12),
                                             (.462, 0, .6, .2), (.478, 4, .5, .2), (.497, 7, .65, .22), (.52, 12, 1, .24), (.66, 16, .42, .14))):
         add(finish, at, bar(note(s), fade, hit, i))
-    return {'correct-1': correct((-5, 0, 4), 1), 'correct-2': correct((-3, 2, 5), 4), 'correct-3': correct((0, -5, 4), 7), 'typo': wood(typo), 'mistake': wood(mistake, 0.25, 0.3),
+    gather = silence(0.01)  # tones from above and below close in on the home tone; it comes with its lower octave, so many become one
+    for i, (at, s, hit) in enumerate(zip(JOIN, (7, -5, 4, 2), (0.26, 0.30, 0.34, 0.38))):
+        add(gather, at, bar(note(s), 0.045, hit, 40 + i))
+    add(gather, JOIN[4], bar(note(0), 0.075, 0.62, 44))
+    add(gather, JOIN[4], bar(note(-12), 0.075, 0.22, 45))
+    return {'gather': wood(gather, 0.25, 0.26), 'correct-1': correct((-5, 0, 4), 1), 'correct-2': correct((-3, 2, 5), 4), 'correct-3': correct((0, -5, 4), 7), 'typo': wood(typo), 'mistake': wood(mistake, 0.25, 0.3),
             'skip': wood(bar(note(-8), 0.045, 0.35), 0.2, 0.2), 'drops': wood(drops), 'finish': wood(finish, 0.4, 0.55)}
 
 
@@ -230,7 +243,7 @@ def render(name):
         start = next(n for n, v in enumerate(x) if abs(v) > peak * 0.3) / RATE * 1000
         save(path, x)
         lines.append(f'{name + "/" + sound:20}{len(x) / RATE * 1000:6.0f}{20 * math.log10(peak):8.1f}{phone_loudness(x):8.1f}{start:10.1f}{os.path.getsize(path) / 1000:6.0f}')
-        assert peak < 0.7 and abs(x[0]) < 0.001 and abs(x[-1]) < 0.001 and len(x) < 1.6 * RATE, (name, sound)
+        assert peak < 0.7 and abs(x[0]) < 0.001 and abs(x[-1]) < 0.001 and len(x) < (0.7 if sound == 'gather' else 1.6) * RATE, (name, sound)
     return lines
 
 

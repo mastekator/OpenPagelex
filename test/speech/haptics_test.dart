@@ -14,7 +14,7 @@ void main() {
   late Store store;
   setUp(() => store = readyStore());
 
-  /// What is asked from now on, with the time from the next frame.
+  /// What is asked from now on, with the time from the next frame, to the next 10 ms.
   /// Lists and not records: a matcher does not look into those.
   Future<List<List<Object>>> feel(WidgetTester t, FakeMotor motor) async {
     var seen = motor.touches.length;
@@ -43,8 +43,30 @@ void main() {
   Map<Object?, Object?> only(int length) => {'length': length};
 
   final joy = [crisp(.6), crisp(.75), crisp(1)];
-  // The usual touches, those with reduced motion, and the start and the length on a weak phone.
+  // The usual touches, the one with reduced motion, and the start and the length on a weak phone.
   final expected = {
+    Moment.launch: (
+      [
+        [0, soft(.25)],
+        [80, soft(.25)],
+        [150, soft(.3)],
+        [220, soft(.3)],
+        [290, soft(.65)],
+      ],
+      null,
+      (290, 30),
+    ),
+    Moment.moreCards: (
+      [
+        [0, soft(.25)],
+        [80, soft(.32)],
+        [150, soft(.4)],
+        [220, soft(.48)],
+        [290, soft(.6)],
+      ],
+      soft(.6),
+      (290, 30),
+    ),
     Moment.correct: (
       [
         [20, crisp(.6)],
@@ -119,14 +141,9 @@ void main() {
       haptics.play(moment, reduceMotion: false);
       expect(await feel(t, motor), touches?.$1 ?? isEmpty);
       haptics.play(moment, reduceMotion: true);
-      expect(
-        await feel(t, motor),
-        touches == null
-            ? isEmpty
-            : [
-                [0, touches.$2],
-              ],
-      );
+      expect(await feel(t, motor), [
+        if (touches?.$2 case final still?) [0, still],
+      ]);
     });
 
     testWidgets('${moment.name}: one signal of a weak motor', (t) async {
@@ -144,14 +161,10 @@ void main() {
               ],
       );
       haptics.play(moment, reduceMotion: true);
-      expect(
-        await feel(t, motor),
-        signal == null
-            ? isEmpty
-            : [
-                [0, only(signal.$2)],
-              ],
-      );
+      expect(await feel(t, motor), [
+        // What has no touch at all with reduced motion has none here.
+        if (touches?.$2 != null) [0, only(signal!.$2)],
+      ]);
     });
   }
 

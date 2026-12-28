@@ -436,7 +436,7 @@
   "deleteDraft": "Удалить черновик",
   "soundAndMotion": "Звук и движение",
   "sounds": "Звуки",
-  "soundsText": "После ответа и в конце занятия",
+  "soundsText": "При запуске, после ответа и в конце занятия",
   "soundSet": "{set, select, notes{Нотки} other{Капли}}",
   "soundsInSilentMode": "В беззвучном режиме звуков нет, а слова озвучиваются как обычно.",
   "vibration": "Вибрация",
