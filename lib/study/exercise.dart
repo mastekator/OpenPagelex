@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import '../data/models.dart';
 
 /// Practice with the words of a lesson. Its answers are saved apart from the review and do not move
@@ -32,26 +34,79 @@ List<StudyCard> exerciseCards(
       ),
 ];
 
-/// One answer in an exercise: the local calendar [day] and the UTC milliseconds [at].
+/// One answer about a word: the local calendar [day] and the UTC milliseconds [at].
 typedef ExerciseAnswer = ({int day, int at, bool correct});
+
+/// Where a word was answered: a [Direction] of the review or an [Exercise], under the same names.
+enum AnswerPlace {
+  recognize(Exercise.spelling),
+  recall(Exercise.spelling),
+  listen(Exercise.dictation),
+  spelling(Exercise.spelling),
+  dictation(Exercise.dictation);
+
+  const AnswerPlace(this.exercise);
+
+  /// Asks again about a mistake made here. It makes up for the mistake, as this place itself does.
+  final Exercise exercise;
+
+  bool get isReview => name != exercise.name;
+
+  /// Whether a right answer here counts for a mistake made in [other].
+  bool counts(AnswerPlace other) =>
+      this == other || !isReview && exercise == other.exercise;
+}
+
+typedef PlacedAnswer = (AnswerPlace, ExerciseAnswer);
+
+/// A mistake that is not made up for: how many there were since the place needs work, when the last
+/// one was made, and the day of a right answer after it, which was too early to make up for it.
+typedef OpenMistake = ({int count, int day, int at, int? rightOn});
+
+/// Where a word needs work by all its [answers], from the oldest. Only a right answer on a later
+/// day makes up for a mistake.
+Map<AnswerPlace, OpenMistake> openMistakes(Iterable<PlacedAnswer> answers) {
+  final open = <AnswerPlace, OpenMistake>{};
+  var isMet = false;
+  for (final (place, (:day, :at, :correct)) in answers) {
+    // The first answer of the review only introduces the word.
+    if (place.isReview && !isMet) {
+      isMet = true;
+      continue;
+    }
+    if (!correct) {
+      final count = (open[place]?.count ?? 0) + 1;
+      open[place] = (count: count, day: day, at: at, rightOn: null);
+      continue;
+    }
+    open.removeWhere((other, it) => place.counts(other) && day > it.day);
+    open.updateAll(
+      (other, it) => place.counts(other)
+          ? (count: it.count, day: it.day, at: it.at, rightOn: day)
+          : it,
+    );
+  }
+  return open;
+}
 
 /// What the answers in one exercise say about a word.
 enum ExerciseMark { notAsked, correct, needsWork }
 
-/// The mark of a word by its [answers] in one exercise, from the oldest. Only a right answer on a
-/// later day makes up for a mistake.
-ExerciseMark exerciseMark(List<ExerciseAnswer> answers) {
-  if (answers.isEmpty) return ExerciseMark.notAsked;
-  int? wrongOn;
-  for (final (:day, at: _, :correct) in answers) {
-    if (!correct) {
-      wrongOn = day;
-    } else if (wrongOn != null && day > wrongOn) {
-      wrongOn = null;
-    }
-  }
-  return wrongOn == null ? ExerciseMark.correct : ExerciseMark.needsWork;
-}
+/// The mark of a word by its [answers] in one exercise, from the oldest.
+ExerciseMark exerciseMark(List<ExerciseAnswer> answers) => answers.isEmpty
+    ? ExerciseMark.notAsked
+    : _openMistake(answers) == null
+    ? ExerciseMark.correct
+    : ExerciseMark.needsWork;
+
+/// The mistake in one exercise by the [answers] in it. The rule is the same for all exercises.
+OpenMistake? _openMistake(List<ExerciseAnswer> answers) => openMistakes([
+  for (final answer in answers) (AnswerPlace.spelling, answer),
+])[AnswerPlace.spelling];
+
+/// The first words of [from] that make one portion. The rest is never less than 5 words.
+List<T> _portionOf<T>(List<T> from) =>
+    from.length <= 14 ? from : from.sublist(0, 10);
 
 /// The words to ask now, out of [cards] in the order of the lesson. [answers] are those in the
 /// same exercise by the id of the word, from the oldest.
@@ -71,10 +126,8 @@ ExerciseMark exerciseMark(List<ExerciseAnswer> answers) {
       [...asked]..sort((a, b) => of(a).last.at.compareTo(of(b).last.at));
 
   final needWork = oldestFirst(
-    marked(ExerciseMark.needsWork).where((card) {
-      final last = of(card).last;
-      return !last.correct || last.day != today;
-    }),
+    marked(ExerciseMark.needsWork)
+        .where((card) => _openMistake(of(card))!.rightOn != today),
   );
   final toAsk = [
     ...needWork.take(5),
@@ -83,9 +136,99 @@ ExerciseMark exerciseMark(List<ExerciseAnswer> answers) {
   ];
   final isRepeat = toAsk.isEmpty && cards.isNotEmpty;
   final from = isRepeat ? oldestFirst(cards) : toAsk;
-  // The rest is never less than 5 words.
+  return (cards: _portionOf(from), isRepeat: isRepeat);
+}
+
+/// A word with a mistake in the review or in an exercise that is not made up for.
+class WordToFix {
+  const WordToFix(this.item, this.mistakes, {required this.askedAt});
+
+  final Item item;
+
+  /// Never empty.
+  final Map<AnswerPlace, OpenMistake> mistakes;
+
+  /// When it was last answered anywhere.
+  final int askedAt;
+
+  int get _count => mistakes.values.fold(0, (sum, it) => sum + it.count);
+  int get _wrongAt => mistakes.values.map((it) => it.at).reduce(max);
+
+  /// The exercises that have to ask it on the day [today].
+  Set<Exercise> _exercises(int today) => {
+    for (final MapEntry(key: place, value: mistake) in mistakes.entries)
+      if (mistake.rightOn != today) place.exercise,
+  };
+}
+
+/// Those of [items] that need work by their [answers], see [openMistakes]: first the words with more
+/// mistakes, then with a more recent one.
+List<WordToFix> wordsToFix(
+  Iterable<Item> items,
+  Map<int, List<PlacedAnswer>> answers,
+) {
+  final words = <WordToFix>[];
+  for (final item in items) {
+    final given = answers[item.id];
+    if (given == null) continue;
+    final mistakes = openMistakes(given);
+    if (mistakes.isEmpty) continue;
+    words.add(WordToFix(item, mistakes, askedAt: given.last.$2.at));
+  }
+  return words..sort((a, b) {
+    final byCount = b._count.compareTo(a._count);
+    return byCount != 0 ? byCount : b._wrongAt.compareTo(a._wrongAt);
+  });
+}
+
+/// Why a word that needs work is not asked now.
+enum FixWait {
+  /// It has to be asked by ear, and there is no voice.
+  voice,
+
+  /// It has to be asked by the translation into the main language, and there is none.
+  translation,
+
+  /// It was right today and is checked on another day.
+  anotherDay,
+}
+
+/// The questions about [words] to ask now, for a `ReviewQueue`: one or two about a word. The words
+/// asked longest ago go first.
+///
+/// `wordCount` is how many words they are about. `waits` has every word that cannot be asked today,
+/// by its id. The others may still be left for the next portion.
+({List<StudyCard> cards, int wordCount, Map<int, FixWait> waits}) fixPortion(
+  List<WordToFix> words, {
+  required String mainLanguage,
+  required bool canSpeak,
+  required int today,
+}) {
+  final waits = <int, FixWait>{};
+  final toAsk = <({int askedAt, List<StudyCard> cards})>[];
+  for (final word in words) {
+    final exercises = word._exercises(today);
+    final cards = [
+      for (final exercise in exercises)
+        if (exercise != Exercise.dictation || canSpeak)
+          ...exerciseCards(exercise, [word.item], mainLanguage: mainLanguage),
+    ];
+    if (cards.isNotEmpty) {
+      toAsk.add((askedAt: word.askedAt, cards: cards));
+    } else {
+      waits[word.item.id] = exercises.isEmpty
+          ? FixWait.anotherDay
+          : exercises.contains(Exercise.dictation)
+          ? FixWait.voice
+          : FixWait.translation;
+    }
+  }
+  final portion = _portionOf(
+    toAsk..sort((a, b) => a.askedAt.compareTo(b.askedAt)),
+  );
   return (
-    cards: from.length <= 14 ? from : from.sublist(0, 10),
-    isRepeat: isRepeat,
+    cards: [for (final word in portion) ...word.cards],
+    wordCount: portion.length,
+    waits: waits,
   );
 }

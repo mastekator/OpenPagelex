@@ -566,6 +566,14 @@ void main() {
               ],
         reason: 'v$version',
       );
+      expect(
+        [
+          for (final word in store.toFix(lesson))
+            if (word.mistakes.containsKey(AnswerPlace.spelling)) word.item.term,
+        ],
+        [if (version >= 7) 'blumo'],
+        reason: 'v$version',
+      );
       final levels = store.wordLevels(lesson);
       expect(
         [for (final item in store.items(lesson)) levels[item.id]],
