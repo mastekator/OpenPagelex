@@ -234,7 +234,8 @@ typedef InkLean = ({double x, double y, double eyesX, double eyesY});
 
 const inkUpright = (x: 0.0, y: 0.0, eyesX: 0.0, eyesY: 0.0);
 
-class _Spring {
+/// One number that goes to its goal and keeps its speed when the goal changes.
+class InkSpring {
   double at = 0, v = 0;
 
   void step(double goal, double k, double c) {
@@ -265,8 +266,8 @@ class InkBody {
 
   /// The farthest shift in points when the phone is tilted, and the spring.
   final ({double way, double k, double c}) tilt;
-  final _leanX = _Spring(), _leanY = _Spring();
-  final _eyesX = _Spring(), _eyesY = _Spring();
+  final _leanX = InkSpring(), _leanY = InkSpring();
+  final _eyesX = InkSpring(), _eyesY = InkSpring();
   InkPose _pose = InkPose.calm;
   List<double> _goal = InkPose.calm._values;
   final _face = Float64List(11), _faceV = Float64List(11);
