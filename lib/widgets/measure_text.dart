@@ -4,6 +4,7 @@ import 'package:flutter/widgets.dart';
 
 import '../data/languages.dart';
 import '../theme/theme.dart';
+import 'app_icon.dart';
 
 /// Width of the longest part that a line break cannot split and of the whole text in one line.
 ({double word, double line}) measureText(
@@ -32,6 +33,9 @@ import '../theme/theme.dart';
   return result;
 }
 
+/// An icon inside a sentence. [label] stands there for a screen reader.
+typedef InlineIcon = ({String name, String label});
+
 /// Smaller only when its longest word is wider than [width], so that no word is split, but not
 /// below [AppText.minSize]. Names such as `made-up-3` keep their size and go on in the next line.
 /// The width has to be given: a [LayoutBuilder] here would not work where the parent asks for the
@@ -42,6 +46,7 @@ class FittingText extends StatelessWidget {
     super.key,
     this.lead,
     this.language,
+    this.icon,
     required this.style,
     required this.width,
   });
@@ -52,8 +57,14 @@ class FittingText extends StatelessWidget {
 
   /// Of a word or a translation: see `LanguageText`.
   final Language? language;
+
+  /// Drawn in place of [iconMark] in the [text]. Only for sentences of the app: words of the user
+  /// may have any character.
+  final InlineIcon? icon;
   final TextStyle style;
   final double width;
+
+  static const iconMark = '\uFFFC';
 
   // shortcut: a long part of a usual word with a hyphen can still be split, measure the parts
   // between hyphens when such a word appears in the app.
@@ -68,6 +79,7 @@ class FittingText extends StatelessWidget {
     double wordOf(String text, TextStyle style) =>
         measureText(context, text.replaceAll(_names, ''), style).word;
     final lead = this.lead;
+    final icon = this.icon;
     final word = max(
       wordOf(text, style),
       lead == null ? 0.0 : wordOf(lead, style.merge(_bold)),
@@ -80,9 +92,27 @@ class FittingText extends StatelessWidget {
           locale: language?.locale,
           children: [
             if (lead != null) TextSpan(text: '$lead ', style: _bold),
-            TextSpan(text: text, locale: language?.locale),
+            if (icon == null)
+              TextSpan(text: text, locale: language?.locale)
+            else
+              for (final (i, part) in text.split(iconMark).indexed) ...[
+                if (i > 0)
+                  WidgetSpan(
+                    alignment: PlaceholderAlignment.middle,
+                    // Grows with the text by itself.
+                    child: AppIcon(
+                      icon.name,
+                      color: AppTheme.of(context).link,
+                      size: size * 1.25,
+                    ),
+                  ),
+                TextSpan(text: part),
+              ],
           ],
         ),
+        semanticsLabel: icon == null
+            ? null
+            : text.replaceAll(iconMark, icon.label),
         locale: language?.locale,
         textDirection: language?.direction,
         style: style,

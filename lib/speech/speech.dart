@@ -181,6 +181,10 @@ class Speech extends ChangeNotifier {
   bool? get readsTexts =>
       _readsTexts == true && !_mayReadTexts ? null : _readsTexts;
   late bool? _readsTexts = _recordings.readsTexts;
+
+  /// Whether the user has agreed to send texts. It goes away only with the key, so the user is not
+  /// asked again after turning the texts off.
+  bool get mayReadTexts => _mayReadTexts;
   bool _mayReadTexts = false;
 
   /// With true only after [AiKeys.agreeToTexts]. Recordings stay. Throws if the phone cannot save
