@@ -842,6 +842,11 @@ void main() {
           await t.pump(frame);
         }
         expect(await heard(t, phone), sounds);
+        // The line has no touch of its own.
+        expect(
+          find.textContaining('grew today'),
+          count == 12 ? findsOneWidget : findsNothing,
+        );
         // A new build of the page is not a new scene.
         store.setSetting(Setting.newPerDay, '30');
         expect(await heard(t, phone), sounds);

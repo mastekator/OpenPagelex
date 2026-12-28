@@ -7,6 +7,7 @@ import 'package:openpagelex/data/models.dart';
 import 'package:openpagelex/data/store.dart';
 import 'package:openpagelex/speech/haptics.dart';
 import 'package:openpagelex/speech/sounds.dart';
+import 'package:openpagelex/theme/theme.dart';
 
 import '../helpers.dart';
 
@@ -168,11 +169,36 @@ void main() {
     });
   }
 
+  for (final moment in [Moment.correct, Moment.typo]) {
+    for (final ability in [HapticAbility.strength, HapticAbility.onOff]) {
+      testWidgets('${moment.name}, the word has grown, ${ability.name}: one '
+          'more touch when the drop is at the mark', (t) async {
+        final motor = FakeMotor(ability);
+        final haptics = testHaptics(store);
+        await t.pump();
+        final (usual, still, (_, length)) = expected[moment]!;
+        final isWeak = ability == HapticAbility.onOff;
+        haptics.play(moment, reduceMotion: false, hasGrown: true);
+        expect(await feel(t, motor), [
+          if (isWeak) [20, only(length)] else ...usual,
+          [
+            (Motion.hopWait + Motion.hop).inMilliseconds,
+            if (isWeak) only(20) else crisp(.4),
+          ],
+        ]);
+        haptics.play(moment, reduceMotion: true, hasGrown: true);
+        expect(await feel(t, motor), [
+          [0, isWeak ? only(length) : still],
+        ]);
+      });
+    }
+  }
+
   testWidgets('silent on a phone that cannot vibrate', (t) async {
     final motor = FakeMotor(HapticAbility.none);
     final haptics = testHaptics(store);
     await t.pump();
-    haptics.play(Moment.correct, reduceMotion: false);
+    haptics.play(Moment.correct, reduceMotion: false, hasGrown: true);
     expect(await feel(t, motor), isEmpty);
   });
 
