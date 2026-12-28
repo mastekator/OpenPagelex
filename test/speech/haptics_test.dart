@@ -59,6 +59,13 @@ void main() {
       crisp(.3),
       (20, 20),
     ),
+    Moment.mark: (
+      [
+        [20, crisp(.3)],
+      ],
+      crisp(.3),
+      (20, 20),
+    ),
     Moment.mistake: (
       [
         [20, soft(.8)],

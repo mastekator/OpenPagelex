@@ -65,14 +65,14 @@ void main() {
     final store = readyStore();
     await pumpApp(t, store: store);
     expect(find.text('Start with a page from your textbook'), findsOneWidget);
-    expect(find.widgetWithText(AppButton, 'Take a photo'), findsOneWidget);
+    expect(find.widgetWithText(AppButton, 'Add pages'), findsOneWidget);
     expect(blot(t).pose, InkPose.calm);
     await tapOn(t, find.text('Enter words by hand'));
     expect(find.text('Lesson name'), findsOneWidget);
   });
 
   group('the photo button without lessons asks where to take photos from', () {
-    final button = find.widgetWithText(AppButton, 'Take a photo');
+    final button = find.widgetWithText(AppButton, 'Add pages');
 
     for (final (source, count) in [
       ('Take a photo', 1),
@@ -116,8 +116,12 @@ void main() {
         t.platformDispatcher.localesTestValue = [Locale(locale)];
         final l10n = lookupAppLocalizations(Locale(locale));
         await pumpApp(t, store: readyStore(), width: 320, textScale: 3);
-        await tapOn(t, find.widgetWithText(AppButton, l10n.photograph));
-        for (final text in [l10n.takePhoto, l10n.chooseFromLibrary]) {
+        await tapOn(t, find.widgetWithText(AppButton, l10n.addPages));
+        for (final text in [
+          l10n.takePhoto,
+          l10n.chooseFromLibrary,
+          l10n.chooseFromPdf,
+        ]) {
           final row = find.widgetWithText(AppRow, text);
           await scrollTo(t, row);
           expect(row.hitTestable(), findsOneWidget);
@@ -129,7 +133,7 @@ void main() {
 
   group('a draft without lessons', () {
     final goOn = find.widgetWithText(AppButton, 'Continue draft');
-    final takePhoto = find.widgetWithText(AppButton, 'Take a photo');
+    final takePhoto = find.widgetWithText(AppButton, 'Add pages');
     const found = WordsAnswer(
       title: 'Lesson 1',
       words: [

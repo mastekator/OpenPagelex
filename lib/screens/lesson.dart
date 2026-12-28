@@ -126,9 +126,9 @@ class _LessonScreenState extends State<LessonScreen> {
           Column(
             children: [
               AppRow(
-                l10n.addByPhoto,
-                icon: 'cam',
-                onTap: () => Navigator.pop(context, _addByPhoto),
+                l10n.addFromPages,
+                icon: 'pages',
+                onTap: () => Navigator.pop(context, _addFromPages),
               ),
               const Hairline(),
               AppRow(
@@ -156,7 +156,7 @@ class _LessonScreenState extends State<LessonScreen> {
   }
 
   /// A lesson has one draft at most: the one that is already started opens.
-  void _addByPhoto() {
+  void _addFromPages() {
     final draft = AppScope.of(context).store
         .drafts()
         .where((draft) => draft.lesson?.id == widget.id)
@@ -167,7 +167,7 @@ class _LessonScreenState extends State<LessonScreen> {
     }
     startDraft(
       context,
-      title: AppLocalizations.of(context).addByPhoto,
+      title: AppLocalizations.of(context).addFromPages,
       lessonId: widget.id,
     );
   }

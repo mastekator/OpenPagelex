@@ -17,6 +17,7 @@ import '../widgets/dialogs.dart';
 import '../widgets/ink_bars.dart';
 import '../widgets/nav_bar.dart';
 import '../widgets/note.dart';
+import '../widgets/status_page.dart';
 import '../widgets/steps.dart';
 import '../widgets/try_save.dart';
 import 'ai_settings.dart';
@@ -324,7 +325,7 @@ class _AiRequestScreenState<T extends Object>
 
   Widget _waiting(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    return _StatusPage(
+    return StatusPage(
       preview: widget.preview,
       title: widget.waiting,
       text: widget.waitingText,
@@ -370,7 +371,7 @@ class _AiRequestScreenState<T extends Object>
     final byHand = [
       if (widget.byHand case final byHand?) quiet(l10n.byHand, byHand),
     ];
-    return _StatusPage(
+    return StatusPage(
       preview: widget.preview,
       title: title,
       text: [
@@ -413,96 +414,6 @@ class _AiRequestScreenState<T extends Object>
           _Problem.noSpace ||
           _Problem.notSaved => [button(l10n.tryAgain, _save)],
         },
-      ),
-    );
-  }
-}
-
-/// What is happening, in the middle of the screen.
-class _StatusPage extends StatelessWidget {
-  const _StatusPage({
-    required this.preview,
-    required this.title,
-    required this.text,
-    this.leading,
-    required this.footer,
-    this.child,
-  });
-
-  final Widget? preview;
-  final String title;
-
-  /// The parts between asterisks are bold.
-  final String text;
-  final NavButton? leading;
-  final Widget footer;
-  final Widget? child;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = AppTheme.of(context);
-    return ColoredBox(
-      color: c.bgWork,
-      child: SafeArea(
-        child: Column(
-          children: [
-            NavBar(leading: leading, title: '', showTitle: false),
-            Expanded(
-              child: LayoutBuilder(
-                builder: (context, box) => SingleChildScrollView(
-                  child: ConstrainedBox(
-                    constraints: BoxConstraints(minHeight: box.maxHeight),
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: Space.s24,
-                        vertical: Space.s16,
-                      ),
-                      child: Column(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          if (preview case final preview?) ...[
-                            preview,
-                            const SizedBox(height: Space.s24),
-                          ],
-                          Semantics(
-                            header: true,
-                            liveRegion: true,
-                            child: DisplayTextScale(
-                              child: Text(
-                                title,
-                                textAlign: TextAlign.center,
-                                style: AppText.title,
-                              ),
-                            ),
-                          ),
-                          const SizedBox(height: Space.s8),
-                          MarkedText(
-                            text,
-                            textAlign: TextAlign.center,
-                            style: AppText.sub.copyWith(color: c.ink2),
-                          ),
-                          if (child case final child?) ...[
-                            const SizedBox(height: Space.s24),
-                            child,
-                          ],
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-            ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(
-                Space.s16,
-                Space.s8,
-                Space.s16,
-                Space.s8,
-              ),
-              child: footer,
-            ),
-          ],
-        ),
       ),
     );
   }

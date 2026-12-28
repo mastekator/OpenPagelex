@@ -9,6 +9,7 @@ class Pressable extends StatefulWidget {
     this.hint,
     this.selected,
     this.toggled,
+    this.checked,
     this.sinks = true,
     required this.child,
   });
@@ -25,6 +26,9 @@ class Pressable extends StatefulWidget {
 
   /// Not null for a switch.
   final bool? toggled;
+
+  /// Not null for a check box.
+  final bool? checked;
 
   /// False when [child] moves under the finger by itself.
   final bool sinks;
@@ -48,8 +52,9 @@ class _PressableState extends State<Pressable> {
     final enabled = widget.onTap != null;
     return Semantics(
       container: true,
-      button: widget.toggled == null,
+      button: widget.toggled == null && widget.checked == null,
       toggled: widget.toggled,
+      checked: widget.checked,
       enabled: enabled,
       selected: widget.selected,
       label: widget.label,

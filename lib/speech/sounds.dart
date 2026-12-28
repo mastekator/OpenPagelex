@@ -6,7 +6,7 @@ import 'package:flutter/widgets.dart';
 import '../data/models.dart';
 import '../data/store.dart';
 
-/// What the user hears. Nothing else has a sound.
+/// What the user hears and feels. Nothing else has a sound.
 enum Moment {
   correct,
   typo,
@@ -26,6 +26,9 @@ enum Moment {
 
   /// The result of any other exercise.
   result,
+
+  /// A page is marked or unmarked. Only for the hand, without a sound.
+  mark,
 }
 
 /// Plays short sounds together with the movements of the blots. A word read aloud is more
@@ -98,6 +101,7 @@ class Sounds {
         Moment.day => const [('drops', 390), ('finish', 800)],
         Moment.perfect => const [('finish', 20)],
         Moment.result => const [('drops', 0)],
+        Moment.mark => const [],
       };
 
   final Store _store;

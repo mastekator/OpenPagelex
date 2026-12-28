@@ -1,0 +1,657 @@
+import 'dart:async';
+
+import 'package:flutter/cupertino.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:openpagelex/data/draft_photos.dart';
+import 'package:openpagelex/data/models.dart';
+import 'package:openpagelex/data/store.dart';
+import 'package:openpagelex/l10n/app_localizations.dart';
+import 'package:openpagelex/screens/pages.dart';
+import 'package:openpagelex/screens/photos.dart';
+import 'package:openpagelex/widgets/app_button.dart';
+import 'package:openpagelex/widgets/file_face.dart';
+import 'package:openpagelex/widgets/row_group.dart';
+
+import '../helpers.dart';
+
+void main() {
+  late Store store;
+  late FakePicker picker;
+  late DraftPhotos photos;
+  late FakePdf pdf;
+  late FakeMotor motor;
+
+  void prepare() {
+    store = readyStore();
+    picker = FakePicker();
+    photos = testPhotos(store, picker: picker);
+    pdf = FakePdf();
+    motor = FakeMotor();
+  }
+
+  Future<void> open(
+    WidgetTester t, {
+    double width = 393,
+    double height = 800,
+    double textScale = 1,
+    Brightness brightness = Brightness.light,
+  }) => pumpApp(
+    t,
+    store: store,
+    photos: photos,
+    width: width,
+    height: height,
+    textScale: textScale,
+    brightness: brightness,
+  );
+
+  /// Also waits for the pages that are seen. A bad one never gets its picture.
+  Future<void> settle(WidgetTester t) async {
+    await settlePhotos(t);
+    final loading = find.bySemanticsLabel(RegExp(r'(Loading|Загружается)$'));
+    for (
+      var i = 0;
+      i < 200 && loading.evaluate().length > pdf.badPages.length;
+      i++
+    ) {
+      await t.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 5)),
+      );
+      await t.pump();
+    }
+    await t.pumpAndSettle();
+  }
+
+  Future<void> tap(WidgetTester t, Finder finder) async {
+    await scrollTo(t, finder);
+    await t.tap(finder);
+    await settle(t);
+  }
+
+  /// Opens the panel on "Today" and chooses the third row in it. [isSettled] is false to look at the
+  /// first moments of the screen.
+  Future<void> choosePdf(WidgetTester t, {bool isSettled = true}) async {
+    await tapOn(t, find.widgetWithText(AppButton, 'Add pages'));
+    final row = find.widgetWithText(AppRow, 'Choose from a PDF');
+    await scrollTo(t, row);
+    await t.tap(row);
+    if (isSettled) await settle(t);
+  }
+
+  Finder page(int number, {int of = 12}) =>
+      find.bySemanticsLabel('Page $number of $of');
+  Finder place(int number) =>
+      find.bySemanticsLabel('Page $number is marked. Show it');
+  Finder add(String label) => find.widgetWithText(AppButton, label);
+
+  /// A draft with [count] photos whose screen is open.
+  Future<int> openDraftWith(WidgetTester t, int count) async {
+    picker.pictures.addAll([for (var i = 0; i < count; i++) testPicture()]);
+    final id = await t.runAsync(() => photos.pick(.gallery));
+    await t.runAsync(() => photos.prepare(id!));
+    await open(t);
+    await tap(t, find.text('Continue draft'));
+    expect(find.byType(PhotosScreen), findsOneWidget);
+    return id!;
+  }
+
+  Future<void> choosePdfForDraft(WidgetTester t) async {
+    await tap(t, find.text('Add more'));
+    await tap(t, find.text('Choose from a PDF'));
+  }
+
+  testWidgets('marked pages become a new draft in the order of the file', (
+    t,
+  ) async {
+    prepare();
+    await open(t);
+    await choosePdf(t);
+    expect(find.text(FakePdf.name), findsOneWidget);
+    expect(find.textContaining('12\u00a0pages'), findsOneWidget);
+    expect(find.text('Mark the pages'), findsOneWidget);
+    expect(find.text('Up to 4'), findsOneWidget);
+    expect(t.widget<AppButton>(add('Add')).onTap, isNull);
+
+    await tap(t, page(3));
+    expect(find.text('1 marked'), findsOneWidget);
+    expect(find.text('You can add 3 more'), findsOneWidget);
+    await tap(t, page(1));
+    await tap(t, page(2));
+    await tap(t, page(2));
+    expect(place(2), findsNothing);
+    expect(t.getCenter(place(1)).dx, lessThan(t.getCenter(place(3)).dx));
+    expect(store.drafts(), isEmpty);
+
+    await tap(t, add('Add 2\u00a0pages'));
+    expect(find.byType(PagesScreen), findsNothing);
+    expect(find.byType(PhotosScreen), findsOneWidget);
+    expect(pdf.calls.where((c) => c.startsWith('save')), [
+      'save 1 0',
+      'save 1 2',
+    ]);
+    expect(pdf.calls.last, 'close 1');
+    expect(find.bySemanticsLabel('Crop photo 2'), findsOneWidget);
+    expect(t.widget<AppButton>(add('Next')).onTap, isNotNull);
+
+    // "Back" does not lead to the pages.
+    await t.binding.handlePopRoute();
+    await t.pumpAndSettle();
+    expect(find.text('Continue draft'), findsOneWidget);
+    expect(photos.of(store.drafts().single.id), hasLength(2));
+  });
+
+  group('nothing changes when', () {
+    testWidgets('the window of the system is closed', (t) async {
+      prepare();
+      pdf.isCancelled = true;
+      await open(t);
+      await choosePdf(t);
+      expect(find.byType(PagesScreen), findsNothing);
+      expect(store.drafts(), isEmpty);
+    });
+
+    for (final (way, close) in <(String, Future<void> Function(WidgetTester))>[
+      ('"Cancel"', (t) => t.tap(find.text('Cancel'))),
+      ('"back"', (t) => t.binding.handlePopRoute()),
+      ('a swipe from the edge', swipeBack),
+    ]) {
+      testWidgets('the pages are closed with $way', (t) async {
+        prepare();
+        await open(t);
+        await choosePdf(t);
+        await tap(t, page(1));
+        await close(t);
+        await t.pumpAndSettle();
+        expect(find.byType(PagesScreen), findsNothing);
+        expect(store.drafts(), isEmpty);
+        expect(pdf.calls.last, 'close 1');
+      });
+    }
+
+    testWidgets('the pages for a draft are closed', (t) async {
+      prepare();
+      final id = await openDraftWith(t, 2);
+      final before = photos.of(id);
+      await choosePdfForDraft(t);
+      await tap(t, page(1));
+      await tap(t, find.text('Cancel'));
+      expect(find.byType(PhotosScreen), findsOneWidget);
+      expect(photos.of(id), before);
+      expect(pdf.calls.last, 'close 1');
+    });
+  });
+
+  group('the limit counts the draft:', () {
+    for (final (have, first, full) in [
+      (0, 'Up to 4', '4 of 4 marked'),
+      (1, 'Up to 3. 1 already in the draft', '3 of 3 marked'),
+      (3, 'Only 1. 3 already in the draft', '1 of 1 marked'),
+    ]) {
+      testWidgets('$have photos', (t) async {
+        prepare();
+        if (have == 0) {
+          await open(t);
+          await choosePdf(t);
+        } else {
+          await openDraftWith(t, have);
+          await choosePdfForDraft(t);
+        }
+        expect(find.text(first), findsOneWidget);
+        final room = maxPhotos - have;
+        for (var i = 1; i <= room; i++) {
+          await tap(t, page(i));
+        }
+        expect(find.text(full), findsOneWidget);
+        expect(find.textContaining('No more room.'), findsOneWidget);
+        expect(motor.strengths, List.filled(room, .3));
+
+        motor.touches.clear();
+        await tap(t, page(room + 1));
+        expect(motor.strengths, [.8]);
+        expect(place(room + 1), findsNothing);
+
+        await tap(t, page(1));
+        await tap(t, page(room + 1));
+        expect(place(room + 1), findsOneWidget);
+        final button = add(
+          room == 1 ? 'Add 1\u00a0page' : 'Add $room\u00a0pages',
+        );
+        await tap(t, button);
+        expect(photos.of(store.drafts().single.id), hasLength(maxPhotos));
+        expect(find.text('Add more'), findsNothing);
+      });
+    }
+  });
+
+  testWidgets('added pages are not counted twice while the screen closes', (
+    t,
+  ) async {
+    prepare();
+    await openDraftWith(t, 1);
+    await choosePdfForDraft(t);
+    for (var i = 1; i <= 3; i++) {
+      await tap(t, page(i));
+    }
+    reduceMotion(t, false);
+    await t.pump();
+    await t.tap(add('Add 3\u00a0pages'));
+    await t.pump();
+    await t.pump(const Duration(milliseconds: 100));
+    // The screen is still seen.
+    expect(find.byType(PagesScreen), findsOneWidget);
+    expect(find.text('3 of 3 marked'), findsOneWidget);
+    reduceMotion(t, true);
+    await settle(t);
+    expect(find.byType(PagesScreen), findsNothing);
+  });
+
+  testWidgets('a place shows its page and keeps the mark', (t) async {
+    prepare();
+    pdf.count = 500;
+    await open(t);
+    await choosePdf(t);
+    await tap(t, page(2, of: 500));
+    final position = t
+        .state<ScrollableState>(find.byType(Scrollable).last)
+        .position;
+    position.jumpTo(position.maxScrollExtent);
+    await settle(t);
+    expect(page(500, of: 500).hitTestable(), findsOneWidget);
+    // Only what is seen is built and drawn.
+    expect(pdf.calls.where((c) => c.startsWith('thumb')).length, lessThan(40));
+    await tap(t, page(499, of: 500));
+    await t.tap(place(2));
+    await settle(t);
+    expect(page(2, of: 500).hitTestable(), findsOneWidget);
+    // Right under the bar.
+    expect(t.getRect(page(2, of: 500)).top, 40 + 44 + 12);
+    expect(place(2), findsOneWidget);
+    await t.tap(place(499));
+    await settle(t);
+    expect(page(499, of: 500).hitTestable(), findsOneWidget);
+  });
+
+  group('opening', () {
+    testWidgets('is not explained when it is quick', (t) async {
+      prepare();
+      pdf.opening = Completer();
+      await open(t);
+      await choosePdf(t, isSettled: false);
+      await t.pump();
+      await t.pump(const Duration(milliseconds: 390));
+      expect(find.byType(PagesScreen), findsOneWidget);
+      expect(find.text('Opening the file'), findsNothing);
+      pdf.opening!.complete();
+      await t.pump();
+      await t.pump(const Duration(milliseconds: 100));
+      expect(find.text('Opening the file'), findsNothing);
+      expect(find.text('Mark the pages'), findsOneWidget);
+      await settle(t);
+    });
+
+    testWidgets('can be cancelled', (t) async {
+      prepare();
+      pdf.opening = Completer();
+      await open(t);
+      await choosePdf(t, isSettled: false);
+      await t.pump();
+      await t.pump(const Duration(milliseconds: 500));
+      await t.pump(const Duration(milliseconds: 500));
+      expect(find.text('Opening the file'), findsOneWidget);
+      expect(find.text(FakePdf.name), findsOneWidget);
+      await t.tap(find.text('Cancel'));
+      await t.pumpAndSettle();
+      expect(find.byType(PagesScreen), findsNothing);
+      expect(pdf.calls, ['open 1', 'close 1']);
+      expect(store.drafts(), isEmpty);
+    });
+
+    testWidgets('waits until the pages of another draft are saved', (t) async {
+      prepare();
+      pdf.saving = Completer();
+      final first = await pdf.pick();
+      await first.open();
+      final id = photos.addPages(first, {1}).draftId;
+      photos.hide(id);
+      await open(t);
+      // There is a draft already, so not from "Today".
+      await tapOn(t, find.text('Lessons').last);
+      await tapOn(t, find.bySemanticsLabel('New lesson').first);
+      await t.tap(find.text('Choose from a PDF'));
+      for (var i = 0; i < 10; i++) {
+        await t.pump(const Duration(milliseconds: 100));
+      }
+      expect(find.text('Opening the file'), findsOneWidget);
+      expect(pdf.calls, isNot(contains('open 2')));
+      pdf.saving!.complete();
+      await settle(t);
+      expect(find.text('Mark the pages'), findsOneWidget);
+    });
+
+    testWidgets('that fails offers another file or a photo', (t) async {
+      prepare();
+      pdf.openError = 'password';
+      await open(t);
+      await choosePdf(t);
+      expect(find.text('The file did not open'), findsOneWidget);
+      expect(find.text(FakePdf.name), findsOneWidget);
+      expect(find.textContaining('in the draft'), findsNothing);
+      expect(pdf.calls, ['open 1', 'close 1']);
+
+      // Nothing is chosen instead.
+      pdf.isCancelled = true;
+      await tap(t, find.text('Choose another file'));
+      expect(find.text('The file did not open'), findsOneWidget);
+
+      pdf
+        ..isCancelled = false
+        ..openError = null
+        ..fileName = 'Another.pdf';
+      await tap(t, find.text('Choose another file'));
+      expect(find.text('Another.pdf'), findsOneWidget);
+      expect(find.text('Mark the pages'), findsOneWidget);
+    });
+
+    testWidgets('that fails leads to the camera', (t) async {
+      prepare();
+      pdf.openError = 'cannotOpen';
+      picker.pictures.add(testPicture());
+      await open(t);
+      await choosePdf(t);
+      await tap(t, find.text('Take a photo'));
+      expect(find.byType(PagesScreen), findsNothing);
+      expect(find.bySemanticsLabel('Crop photo 1'), findsOneWidget);
+    });
+
+    testWidgets('that fails for a draft says that it is safe', (t) async {
+      prepare();
+      final id = await openDraftWith(t, 1);
+      pdf.openError = 'cannotOpen';
+      await choosePdfForDraft(t);
+      expect(
+        find.textContaining('The photos in the draft are safe.'),
+        findsOneWidget,
+      );
+      picker.pictures.add(testPicture());
+      await tap(t, find.text('Take a photo'));
+      expect(photos.of(id), hasLength(2));
+      expect(find.byType(PhotosScreen), findsOneWidget);
+    });
+
+    testWidgets('fails without a name when there is no window', (t) async {
+      prepare();
+      pdf.pickError = 'cannotOpen';
+      await open(t);
+      await choosePdf(t);
+      expect(find.text('The file did not open'), findsOneWidget);
+      await tap(t, find.text('Close'));
+      expect(find.byType(PagesScreen), findsNothing);
+    });
+  });
+
+  testWidgets('a page without a picture cannot be marked', (t) async {
+    prepare();
+    pdf.badPages[1] = 'cannotOpen';
+    await open(t);
+    await choosePdf(t);
+    await t.tap(find.bySemanticsLabel('Page 2 of 12. Loading'));
+    await t.pumpAndSettle();
+    expect(find.text('Mark the pages'), findsOneWidget);
+    expect(motor.touches, isEmpty);
+    expect(t.takeException(), isNull);
+  });
+
+  group('photos', () {
+    testWidgets('take nothing more while the pages are being saved', (t) async {
+      prepare();
+      pdf.saving = Completer();
+      await open(t);
+      await choosePdf(t);
+      await t.tap(page(1));
+      await t.pumpAndSettle();
+      await t.tap(add('Add 1\u00a0page'));
+      for (var i = 0; i < 10; i++) {
+        await t.pump(const Duration(milliseconds: 100));
+      }
+      expect(find.bySemanticsLabel('Please wait'), findsOneWidget);
+      expect(t.widget<AppButton>(add('Next')).onTap, isNull);
+      await t.tap(find.text('Add more'));
+      await t.pump(const Duration(seconds: 1));
+      expect(find.text('Choose from a PDF'), findsNothing);
+
+      // Closed meanwhile: the draft is there.
+      await t.tap(find.text('Close'));
+      await t.pump();
+      await t.pump(const Duration(seconds: 1));
+      expect(find.text('Continue draft'), findsOneWidget);
+      await t.tap(find.text('Continue draft'));
+      await t.pump();
+      await t.pump(const Duration(seconds: 1));
+      pdf.saving!.complete();
+      await settle(t);
+      expect(find.bySemanticsLabel('Crop photo 1'), findsOneWidget);
+      await tap(t, find.text('Add more'));
+      expect(find.text('Choose from a PDF'), findsOneWidget);
+    });
+
+    testWidgets('tell once about the pages that were not added', (t) async {
+      prepare();
+      pdf.badPages[4] = 'cannotOpen';
+      final id = await openDraftWith(t, 1);
+      await choosePdfForDraft(t);
+      pdf.badPages.clear();
+      // The thumbnail of page 5 is not there, those of the others are.
+      for (final number in [1, 2, 3]) {
+        await tap(t, page(number));
+      }
+      pdf.badPages.addAll({0: 'cannotOpen', 2: 'cannotOpen'});
+      await tap(t, add('Add 3\u00a0pages'));
+      expect(find.text('Pages 1 and 3 were not added'), findsOneWidget);
+      expect(
+        find.text(
+          'The rest are in the draft. Take photos of them or try again.',
+        ),
+        findsOneWidget,
+      );
+      expect(photos.of(id), hasLength(2));
+      await tap(t, find.text('OK'));
+      expect(find.textContaining('not added'), findsNothing);
+      t.binding
+        ..handleAppLifecycleStateChanged(AppLifecycleState.inactive)
+        ..handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await settle(t);
+      expect(find.textContaining('not added'), findsNothing);
+    });
+
+    testWidgets('of an empty draft stay open and do not mention the rest', (
+      t,
+    ) async {
+      prepare();
+      await open(t);
+      await choosePdf(t);
+      await tap(t, page(1));
+      // Fails before the next screen is there.
+      pdf.badPages[0] = 'cannotOpen';
+      await tap(t, add('Add 1\u00a0page'));
+      expect(find.text('Page 1 was not added'), findsOneWidget);
+      expect(
+        find.text('Take a photo of this page or try again.'),
+        findsOneWidget,
+      );
+      expect(store.drafts(), hasLength(1));
+      await tap(t, find.text('OK'));
+      await tap(t, find.text('Close'));
+      expect(store.drafts(), isEmpty);
+    });
+
+    testWidgets('say once that there is no space', (t) async {
+      prepare();
+      await open(t);
+      await choosePdf(t);
+      await tap(t, page(1));
+      await tap(t, page(2));
+      pdf.badPages.addAll({0: 'noSpace', 1: 'noSpace'});
+      await tap(t, add('Add 2\u00a0pages'));
+      expect(find.text('Not enough space on the phone'), findsOneWidget);
+      await tap(t, find.text('OK'));
+      expect(find.text('Not enough space on the phone'), findsNothing);
+    });
+
+    testWidgets('that are closing let the empty draft go', (t) async {
+      prepare();
+      pdf.saving = Completer();
+      await open(t);
+      await choosePdf(t);
+      await tap(t, page(1));
+      pdf.badPages[0] = 'cannotOpen';
+      await t.tap(add('Add 1\u00a0page'));
+      await t.pump();
+      await t.pump(const Duration(seconds: 1));
+      reduceMotion(t, false);
+      await t.pump();
+      await t.tap(find.text('Close'));
+      await t.pump();
+      await t.pump(const Duration(milliseconds: 100));
+      // The screen is still seen.
+      expect(find.byType(PhotosScreen), findsOneWidget);
+      expect(store.drafts(), hasLength(1));
+      pdf.saving!.complete();
+      await t.runAsync(pumpEventQueue);
+      await t.pump();
+      expect(store.drafts(), isEmpty);
+      reduceMotion(t, true);
+      await t.pumpAndSettle();
+      expect(find.textContaining('not added'), findsNothing);
+    });
+  });
+
+  testWidgets('a screen reader hears the page, its mark and the limit', (
+    t,
+  ) async {
+    final semantics = t.ensureSemantics();
+    prepare();
+    await open(t);
+    await choosePdf(t);
+    expect(
+      t.getSemantics(page(1)),
+      isSemantics(
+        label: 'Page 1 of 12',
+        hint: '',
+        hasCheckedState: true,
+        isChecked: false,
+        isButton: false,
+        isEnabled: true,
+        hasTapAction: true,
+      ),
+    );
+    for (var i = 1; i <= 4; i++) {
+      await tap(t, page(i));
+    }
+    expect(t.getSemantics(page(1)), isSemantics(isChecked: true, hint: ''));
+    expect(
+      t.getSemantics(find.text('4 of 4 marked')),
+      isSemantics(
+        label:
+            '4 of 4 marked\n'
+            'No more room. Tap a number to find a page and unmark it.',
+        isLiveRegion: true,
+      ),
+    );
+    await scrollTo(t, page(5));
+    expect(
+      t.getSemantics(page(5)).getSemanticsData().hint,
+      startsWith('No more room.'),
+    );
+    semantics.dispose();
+  });
+
+  testWidgets('nothing moves with reduced motion', (t) async {
+    prepare();
+    pdf.opening = Completer();
+    await open(t);
+    await choosePdf(t, isSettled: false);
+    await t.pump();
+    await t.pump(const Duration(seconds: 1));
+    expect(find.byType(FileFace), findsOneWidget);
+    // The bar only breathes, as everywhere.
+    pdf.opening!.complete();
+    await settle(t);
+    await t.tap(page(1));
+    await t.pump();
+    expect(t.hasRunningAnimations, isFalse);
+  });
+
+  for (final locale in ['en', 'ru']) {
+    for (final (what, name, count) in [
+      ('80 characters', '$longPhrase.pdf', 1204),
+      ('40 characters without spaces', '$longWord.pdf', 1),
+      ('right to left', 'كتاب المظلة الزرقاء.pdf', 120),
+    ]) {
+      testWidgets('fits a narrow phone with the largest text: $what, $locale', (
+        t,
+      ) async {
+        prepare();
+        store.setSetting(Setting.interfaceLanguage, locale);
+        final l10n = lookupAppLocalizations(Locale(locale));
+        pdf
+          ..fileName = name
+          ..count = count
+          ..opening = Completer();
+        await open(t, width: 320, height: 568, textScale: 3.12);
+        await tapOn(t, find.widgetWithText(AppButton, l10n.addPages));
+        final row = find.widgetWithText(AppRow, l10n.chooseFromPdf);
+        await scrollTo(t, row);
+        await t.tap(row);
+        await t.pump();
+        await t.pump(const Duration(seconds: 1));
+        expect(find.text(l10n.openingFile), findsOneWidget);
+        expect(t.takeException(), isNull);
+        pdf.opening!.complete();
+        await settle(t);
+        final direction = t.widget<Text>(find.text(name)).textDirection;
+        expect(
+          direction,
+          what == 'right to left' ? TextDirection.rtl : TextDirection.ltr,
+        );
+        final position = t
+            .state<ScrollableState>(find.byType(Scrollable).last)
+            .position;
+        position.jumpTo(position.maxScrollExtent);
+        await settle(t);
+        for (var i = count; i > count - 4 && i > 0; i--) {
+          final last = find.bySemanticsLabel(l10n.pageOf(i, count));
+          await Scrollable.ensureVisible(t.element(last), alignment: .5);
+          await settle(t);
+          await t.tap(last);
+          await t.pumpAndSettle();
+        }
+        expect(
+          find.text(l10n.addPagesCount(count == 1 ? 1 : maxPhotos)),
+          findsOneWidget,
+        );
+        expect(t.takeException(), isNull);
+        final button = find.byType(AppButton).hitTestable();
+        await t.tap(button);
+        await settle(t);
+        expect(find.byType(PhotosScreen), findsOneWidget);
+        await scrollTo(t, find.text(l10n.photosIntro));
+        expect(t.takeException(), isNull);
+      });
+    }
+
+    testWidgets('a failure fits a narrow phone, $locale', (t) async {
+      prepare();
+      store.setSetting(Setting.interfaceLanguage, locale);
+      final l10n = lookupAppLocalizations(Locale(locale));
+      pdf
+        ..fileName = '$longWord$longWord.pdf'
+        ..openError = 'cannotOpen';
+      await open(t, width: 320, height: 568, textScale: 3.12);
+      await tapOn(t, find.widgetWithText(AppButton, l10n.addPages));
+      await tap(t, find.widgetWithText(AppRow, l10n.chooseFromPdf));
+      expect(find.text(l10n.fileNotOpened), findsOneWidget);
+      expect(find.text(l10n.chooseAnotherFile).hitTestable(), findsOneWidget);
+      expect(t.takeException(), isNull);
+    });
+  }
+}

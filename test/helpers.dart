@@ -108,8 +108,12 @@ class FakePdf {
   final calls = <String>[];
   bool isInCloud = false, isCancelled = false;
 
+  /// Of the next file: its name and the number of pages.
+  String fileName = name;
+  int count = 12;
+
   /// Codes of the problems. The text of the system may have the name in it.
-  String? openError;
+  String? pickError, openError;
   final badPages = <int, String>{};
 
   /// Hold the answer until they are completed.
@@ -125,8 +129,9 @@ class FakePdf {
 
   Future<Object?> _answer(MethodCall call) async {
     if (call.method == 'pick') {
+      if (pickError case final code?) _fail(code);
       if (isCancelled) return null;
-      return {'id': ++_lastId, 'name': name, 'isInCloud': isInCloud};
+      return {'id': ++_lastId, 'name': fileName, 'isInCloud': isInCloud};
     }
     final arguments = call.arguments as Map;
     final page = arguments['page'] as int?;
@@ -135,7 +140,7 @@ class FakePdf {
       case 'open':
         await opening?.future;
         if (openError case final code?) _fail(code);
-        return 12;
+        return count;
       case 'save' || 'thumbnail':
         if (call.method == 'save') await saving?.future;
         if (badPages[page] case final code?) _fail(code);

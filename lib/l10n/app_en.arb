@@ -603,7 +603,8 @@
   "takePhoto": "Take a photo",
   "chooseFromLibrary": "Choose from library",
   "enterByHand": "Enter words by hand",
-  "addByPhoto": "Add words from a photo",
+  "chooseFromPdf": "Choose from a PDF",
+  "addFromPages": "Add words from pages",
   "draft": "Draft",
   "draftFor": "Draft for “{title}”",
   "@draftFor": {
@@ -630,8 +631,126 @@
   "openSettings": "Open Settings",
   "badPhoto": "This photo could not be opened. Choose another one.",
   "photos": "Photos",
-  "photosIntro": "Up to 4 photos. Crop them so only the lesson is left.",
-  "addPhoto": "Add a photo",
+  "photosIntro": "Up to 4 photos or PDF pages. Crop them so only the lesson is left.",
+  "addMore": "Add more",
+  "pages": "Pages",
+  "openingFile": "Opening the file",
+  "openingFileText": "A large textbook takes a few seconds.",
+  "fileNotOpened": "The file did not open",
+  "fileNotOpenedText": "It may be damaged or protected by the store. Choose another one or take photos of the pages.",
+  "photosAreSafe": "The photos in the draft are safe.",
+  "chooseAnotherFile": "Choose another file",
+  "pagesInFile": "{count, plural, =1{1 page} other{{count} pages}}. They are numbered as in the file. The printed numbers may differ.",
+  "@pagesInFile": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "pageOf": "Page {page} of {count}",
+  "@pageOf": {
+    "placeholders": {
+      "page": {
+        "type": "int"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "pageLoading": "{page}. Loading",
+  "@pageLoading": {
+    "placeholders": {
+      "page": {
+        "type": "String"
+      }
+    }
+  },
+  "markPages": "Mark the pages",
+  "markUpTo": "{count, plural, =1{Only 1} other{Up to {count}}}",
+  "@markUpTo": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "pagesMarked": "{count} marked",
+  "@pagesMarked": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "canMarkMore": "You can add {count} more",
+  "@canMarkMore": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "alreadyInDraft": "{text}. {count} already in the draft",
+  "@alreadyInDraft": {
+    "placeholders": {
+      "text": {
+        "type": "String"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "allPagesMarked": "{count} of {count} marked",
+  "@allPagesMarked": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "noMorePages": "No more room. Tap a number to find a page and unmark it.",
+  "showMarkedPage": "Page {page} is marked. Show it",
+  "@showMarkedPage": {
+    "placeholders": {
+      "page": {
+        "type": "int"
+      }
+    }
+  },
+  "addPagesCount": "{count, plural, =0{Add} =1{Add 1 page} other{Add {count} pages}}",
+  "@addPagesCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "pagesNotAdded": "{count, plural, =1{Page {last} was not added} other{Pages {others} and {last} were not added}}",
+  "@pagesNotAdded": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "others": {
+        "type": "String"
+      },
+      "last": {
+        "type": "int"
+      }
+    }
+  },
+  "restInDraft": "The rest are in the draft.",
+  "pagesNotAddedText": "{count, plural, =1{Take a photo of this page or try again.} other{Take photos of them or try again.}}",
+  "@pagesNotAddedText": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "cropPhoto": "Crop photo {number}",
   "@cropPhoto": {
     "placeholders": {
@@ -747,8 +866,8 @@
   "draftStartedText": "It’s saved as a draft. Finish it, and its words will be ready to review.",
   "continueDraft": "Continue draft",
   "startWithPage": "Start with a page from your textbook",
-  "startWithPageText": "Take a photo of a lesson. Its words will be ready to review in a couple of minutes.",
-  "photograph": "Take a photo",
+  "startWithPageText": "Take a photo of a lesson or choose its pages in a PDF. The words will be ready to review in a couple of minutes.",
+  "addPages": "Add pages",
   "oneMoreWord": "Add at least one more word",
   "oneMoreWordText": "Answer options need at least two words with different translations.",
   "endSession": "End session",
