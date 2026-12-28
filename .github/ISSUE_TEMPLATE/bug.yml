@@ -1,0 +1,48 @@
+name: Bug
+description: Something does not work as it should
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Issues are public. Do not attach photos, scans or text of textbook pages, and never paste your AI key. If a word matters, use a made-up one.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happens
+      description: What you see, and what you expected instead.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: How to repeat it
+      placeholder: |
+        1. Open …
+        2. Tap …
+    validations:
+      required: true
+  - type: input
+    id: phone
+    attributes:
+      label: Phone and system version
+      placeholder: iPhone 15, iOS 26.1
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: App version or commit
+      description: "In the repository folder: git rev-parse --short HEAD"
+  - type: input
+    id: settings
+    attributes:
+      label: Accessibility settings, if they are on
+      placeholder: VoiceOver, largest text, Reduce Motion
+  - type: checkboxes
+    id: textbook
+    attributes:
+      label: Before you send
+      options:
+        - label: There are no textbook pages or textbook text here, and no AI key.
+          required: true
