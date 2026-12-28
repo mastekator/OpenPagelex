@@ -176,6 +176,37 @@ void main() {
     });
   });
 
+  test('version 6 finds the last mistake of every card', () {
+    withFile((db) {
+      migrate(db, migrations: schemaMigrations.sublist(0, 5));
+      db.execute(
+        "INSERT INTO lesson VALUES (1, 'One', 0, 0);"
+        "INSERT INTO item VALUES (2, 1, 'blumo', '', 0), (3, 1, 'arbo', '', 1);"
+        'INSERT INTO card VALUES '
+        "(2, 'recognize', 4, 2, 0, 130, 100, 116),"
+        "(2, 'recall', 2, 2, 0, 104, 100, 101),"
+        "(2, 'listen', 0, 0, 0, NULL, NULL, NULL),"
+        "(3, 'recognize', 0, 0, 1, 100, 100, 100);"
+        'INSERT INTO answer VALUES '
+        "(1, 2, 'recognize', 109, 5, 0, NULL),"
+        "(2, 2, 'recognize', 100, 1, 0, 'blum'),"
+        "(3, 2, 'recognize', 116, 6, 1, NULL),"
+        "(4, 2, 'recall', 100, 2, 1, NULL),"
+        "(5, 2, 'recall', 101, 4, 1, NULL),"
+        "(6, 3, 'recognize', 100, 3, 0, NULL);",
+      );
+    });
+    withFile((db) {
+      final before = db.select('SELECT * FROM card ORDER BY rowid').rows;
+      migrate(db);
+      expect(db.select('SELECT * FROM card ORDER BY rowid').rows, [
+        for (final (i, wrongOn) in [109, null, null, 100].indexed)
+          [...before[i], wrongOn],
+      ]);
+      expect(db.select('SELECT * FROM answer'), hasLength(6));
+    });
+  });
+
   test('a migration that rebuilds a table keeps the rows that refer to it', () {
     const tables =
         'CREATE TABLE tree (id INTEGER PRIMARY KEY) STRICT;'

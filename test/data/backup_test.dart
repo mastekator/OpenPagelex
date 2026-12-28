@@ -11,6 +11,7 @@ import 'package:openpagelex/data/backup.dart';
 import 'package:openpagelex/data/models.dart';
 import 'package:openpagelex/data/schema.dart';
 import 'package:openpagelex/data/store.dart';
+import 'package:openpagelex/study/word_level.dart';
 import 'package:sqlite3/sqlite3.dart';
 
 import '../helpers.dart';
@@ -538,6 +539,22 @@ void main() {
       expect(
         (dump['sentence']!.length, dump['sentence_word']!.length),
         version < 3 ? (0, 0) : (1, 1),
+        reason: 'v$version',
+      );
+      final lesson = store.lessons().single.id;
+      final levels = store.wordLevels(lesson);
+      expect(
+        [for (final item in store.items(lesson)) levels[item.id]],
+        [WordLevel.started, WordLevel.fresh],
+        reason: 'v$version',
+      );
+      // Only newer backups have a mistake: the word was not recalled.
+      expect(
+        [
+          for (final card in dump['card']!)
+            if (!card.endsWith('|null')) card.split('|')[1],
+        ],
+        [if (version >= 4) 'recall'],
         reason: 'v$version',
       );
       expect(

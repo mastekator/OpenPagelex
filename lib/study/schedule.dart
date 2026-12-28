@@ -40,5 +40,6 @@ Progress afterAnswer(
         : today,
     introducedOn: before.introducedOn ?? today,
     lastOn: today,
+    wrongOn: correct ? before.wrongOn : today,
   );
 }

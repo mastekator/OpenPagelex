@@ -49,6 +49,20 @@ void main() {
     expect(second.lastOn, _today + 1);
   });
 
+  test('the last mistake is remembered until the next one', () {
+    var card = afterAnswer(const Progress(), correct: true, today: _today);
+    expect(card.wrongOn, isNull);
+    for (final (day, correct, wrongOn) in [
+      (1, false, 1),
+      (1, true, 1),
+      (2, true, 1),
+      (5, false, 5),
+    ]) {
+      card = afterAnswer(card, correct: correct, today: _today + day);
+      expect(card.wrongOn, _today + wrongOn);
+    }
+  });
+
   test('a mistake halves the step and leaves the card for today', () {
     for (final (step, half) in [(0, 0), (1, 0), (4, 2), (5, 2), (9, 4)]) {
       expect(_after(_card(step: step, streak: 5), correct: false), (

@@ -405,12 +405,14 @@ class _ReviewScreenState extends State<ReviewScreen>
     if (widget.exercise == null) {
       final isSaved = trySave(
         context,
-        () => again = AppScope.of(context).store.answer(
-          _card,
-          correct: isCorrect,
-          canSpeak: _canSpeak,
-          typed: _typed,
-        ),
+        () => again = AppScope.of(context).store
+            .answer(
+              _card,
+              correct: isCorrect,
+              canSpeak: _canSpeak,
+              typed: _typed,
+            )
+            .again,
       );
       if (!isSaved) {
         // The same question again, with the typed text in the field.
