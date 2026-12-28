@@ -488,17 +488,19 @@ class _ReviewScreenState extends State<ReviewScreen>
         pink: result == _Result.correct ? InkScene.goodAsker() : null,
       );
     });
-    final AppScopeData(:sounds, :reduceMotion) = AppScope.of(context);
+    final AppScopeData(:sounds, :haptics, :reduceMotion) = AppScope.of(context);
+    final moment = switch (result) {
+      _Result.correct => Moment.correct,
+      _Result.typo => Moment.typo,
+      _Result.wrong => Moment.mistake,
+      _Result.unknown || _Result.postponed => Moment.skip,
+    };
     sounds.play(
-      switch (result) {
-        _Result.correct => Moment.correct,
-        _Result.typo => Moment.typo,
-        _Result.wrong => Moment.mistake,
-        _Result.unknown || _Result.postponed => Moment.skip,
-      },
+      moment,
       reduceMotion: reduceMotion,
       then: _card.direction == Direction.recall ? _sayAnswer : null,
     );
+    haptics.play(moment, reduceMotion: reduceMotion);
     _onAnswerShown();
   }
 
@@ -512,9 +514,10 @@ class _ReviewScreenState extends State<ReviewScreen>
     final route = ModalRoute.of(context)!;
     // A second tap while the screen is closing.
     if (!route.isCurrent) return;
-    final AppScopeData(:speech, :sounds) = AppScope.of(context);
+    final AppScopeData(:speech, :sounds, :haptics) = AppScope.of(context);
     speech.stop(owner: route);
     sounds.cancel();
+    haptics.cancel();
     final queue = _queue!;
     if (_result == _Result.postponed) {
       queue.postpone(_postponed);
@@ -535,7 +538,7 @@ class _ReviewScreenState extends State<ReviewScreen>
 
   void _finish() {
     if (widget._isReview) return Navigator.pop(context);
-    final AppScopeData(:sounds, :reduceMotion) = AppScope.of(context);
+    final AppScopeData(:sounds, :haptics, :reduceMotion) = AppScope.of(context);
     final result = ExerciseResultScreen(
       widget.exercise,
       lessonId: widget.lessonId!,
@@ -550,9 +553,10 @@ class _ReviewScreenState extends State<ReviewScreen>
     );
     Navigator.pushReplacement<void, void>(context, route);
     result.focusWhenOpen(route);
-    // After that: a new screen cancels the sounds of the previous one.
+    // After that: a new screen cancels the sounds and touches of the previous one.
     if (result.moment case final moment?) {
       sounds.play(moment, reduceMotion: reduceMotion);
+      haptics.play(moment, reduceMotion: reduceMotion);
     }
   }
 

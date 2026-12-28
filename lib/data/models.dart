@@ -24,6 +24,9 @@ enum Setting {
 
   /// A name of [SoundSet].
   soundSet,
+
+  /// '0' when the user has turned the vibration off.
+  vibration,
 }
 
 /// Folders of `assets/sounds`. The names are also stored in the database: do not rename them.

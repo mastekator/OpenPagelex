@@ -23,6 +23,7 @@ import 'package:openpagelex/ink/ink_body.dart';
 import 'package:openpagelex/ink/ink_painter.dart';
 import 'package:openpagelex/ink/ink_stage.dart';
 import 'package:openpagelex/screens/exercises.dart';
+import 'package:openpagelex/speech/haptics.dart';
 import 'package:openpagelex/speech/sounds.dart';
 import 'package:openpagelex/speech/speech.dart';
 import 'package:openpagelex/theme/theme.dart';
@@ -397,6 +398,36 @@ class FakePhoneVoice {
       );
 }
 
+/// The motor of the phone. Install it before creating [Haptics].
+class FakeMotor {
+  FakeMotor([this.ability = HapticAbility.strength]) {
+    final messenger =
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    messenger.setMockMethodCallHandler(channel, (call) async {
+      if (call.method == 'ability') {
+        await answer;
+        return ability.name;
+      }
+      touches.add(call.arguments as Map);
+      return null;
+    });
+    addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+  }
+
+  static const channel = MethodChannel('openpagelex/haptics');
+
+  final HapticAbility ability;
+
+  /// What the phone waits for before it tells what it can.
+  Future<void>? answer;
+  final touches = <Map<Object?, Object?>>[];
+
+  /// The strengths of [touches].
+  List<Object?> get strengths => [
+    for (final touch in touches) touch['strength'],
+  ];
+}
+
 /// The accelerometer of the phone. It is silent until [hold].
 class FakeSensor {
   FakeSensor({this.isMissing = false}) {
@@ -479,6 +510,13 @@ Sounds testSounds(Store store) {
   return sounds;
 }
 
+/// The phone cannot vibrate without a [FakeMotor].
+Haptics testHaptics(Store store) {
+  final haptics = Haptics(store);
+  addTearDown(haptics.dispose);
+  return haptics;
+}
+
 /// As the phone does it.
 void reduceMotion(WidgetTester t, bool on) =>
     t.platformDispatcher.accessibilityFeaturesTestValue =
@@ -534,6 +572,7 @@ Future<void> pumpApp(
           ai: testAi(respond),
           speech: speech ?? testSpeech(store),
           sounds: testSounds(store),
+          haptics: testHaptics(store),
           child: home == null
               ? const OpenPagelexApp()
               : OpenPagelexApp(home: home),

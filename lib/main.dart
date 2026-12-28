@@ -16,6 +16,7 @@ import 'data/languages.dart';
 import 'data/schema.dart';
 import 'data/store.dart';
 import 'screens/data_error.dart';
+import 'speech/haptics.dart';
 import 'speech/sounds.dart';
 import 'speech/speech.dart';
 
@@ -87,6 +88,7 @@ Future<Widget> startApp(
       folder: Directory('${folder.path}/voice'),
     ),
     sounds: Sounds(store),
+    haptics: Haptics(store),
     child: OpenPagelexApp(home: home),
   );
 }

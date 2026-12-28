@@ -206,6 +206,31 @@ void main() {
     await phone.finished('spoken');
   });
 
+  testWidgets('the word does not cancel the touch', (t) async {
+    keepOnly(Direction.recall);
+    store.setSetting(Setting.sounds, '0');
+    final motor = FakeMotor();
+    final phone = await open(t);
+    final word = asked();
+    await tap(t, word);
+    expect(phone.words, [word]);
+    expect(motor.touches, isEmpty);
+    await t.pump(const Duration(milliseconds: 20));
+    expect(motor.strengths, [.6]);
+    expect(phone.count('stop'), 0, reason: 'the voice goes on');
+    await phone.finished('spoken');
+  });
+
+  testWidgets('"Next" cancels the touch', (t) async {
+    keepOnly(Direction.recall);
+    final motor = FakeMotor();
+    final phone = await open(t);
+    await tap(t, asked());
+    await tap(t, 'Next');
+    await listen(t, phone);
+    expect(motor.touches, isEmpty);
+  });
+
   testWidgets('an answer that is not saved has no word', (t) async {
     keepOnly(Direction.recall);
     final phone = await open(t);

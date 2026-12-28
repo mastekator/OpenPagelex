@@ -120,7 +120,8 @@ void main() {
       ..setSetting(Setting.newPerDay, '35')
       ..setSetting(Setting.reduceMotion, '1')
       ..setSetting(Setting.sounds, '0')
-      ..setSetting(Setting.soundSet, 'notes');
+      ..setSetting(Setting.soundSet, 'notes')
+      ..setSetting(Setting.vibration, '0');
     final lesson = store.createLesson('Lesson 1', [
       ItemInput(word, translations: const {'yy': 'flower'}, note: 'a note'),
       const ItemInput('arbo', translations: {'yy': 'tree', 'zz-Aaaa': 'tri'}),
@@ -195,6 +196,7 @@ void main() {
 
     store.createLesson('Lesson 2', const [ItemInput('nova')]);
     store.setSetting(Setting.newPerDay, '5');
+    store.setSetting(Setting.vibration, null);
     final exportedAt = store.setting(Setting.exportedAt);
     store.setSetting(Setting.exportedAt, null);
     var notifications = 0;
@@ -210,6 +212,7 @@ void main() {
     expect(dialogue.names, _dialogue.names);
     expect(dialogue.dialogue!.speakers, _dialogue.dialogue!.speakers);
     expect(store.setting(Setting.exportedAt), exportedAt);
+    expect(store.hasVibration, isFalse);
     expect((notifications, store.replacements), (1, 1));
     expectNoTraces();
 
@@ -247,6 +250,14 @@ void main() {
     store.setSetting(Setting.noVoiceTipSeen, '1');
     expect(latin1.decode(await saved()), isNot(contains('noVoiceTipSeen')));
     expect(store.setting(Setting.noVoiceTipSeen), '1');
+  });
+
+  test('a copy without the vibration setting opens with it on', () async {
+    store.setSetting(Setting.vibration, null);
+    files.toOpen = await saved();
+    store.setSetting(Setting.vibration, '0');
+    backup.restore((await backup.choose())!);
+    expect(store.hasVibration, isTrue);
   });
 
   test('a model of any name survives a restart and a backup', () async {

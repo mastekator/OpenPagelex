@@ -1,3 +1,4 @@
+import CoreHaptics
 import Flutter
 import UIKit
 
@@ -45,6 +46,29 @@ import UIKit
       result(
         UIImagePickerController.isSourceTypeAvailable(.camera)
           && UIImagePickerController.isCameraDeviceAvailable(.rear))
+    }
+    // Kept between touches: a new generator is late with its first one.
+    let soft = UIImpactFeedbackGenerator(style: .soft)
+    let crisp = UIImpactFeedbackGenerator(style: .rigid)
+    FlutterMethodChannel(
+      name: "openpagelex/haptics",
+      binaryMessenger: engineBridge.applicationRegistrar.messenger()
+    ).setMethodCallHandler { call, result in
+      switch call.method {
+      case "ability":
+        result(CHHapticEngine.capabilitiesForHardware().supportsHaptics ? "strength" : "none")
+      case "touch":
+        guard let touch = call.arguments as? [String: Any], let isSoft = touch["isSoft"] as? Bool,
+          let strength = touch["strength"] as? Double
+        else { return result(FlutterMethodNotImplemented) }
+        let generator = isSoft ? soft : crisp
+        generator.impactOccurred(intensity: strength)
+        // The next touch of the scene comes in about a tenth of a second.
+        generator.prepare()
+        result(nil)
+      default:
+        result(FlutterMethodNotImplemented)
+      }
     }
   }
 }

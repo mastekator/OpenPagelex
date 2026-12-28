@@ -132,6 +132,7 @@ void main() {
     group('${direction.name}:', () {
       testWidgets('a right answer', (t) async {
         keep(direction);
+        final motor = FakeMotor();
         final phone = await open(t);
         expect(text(hint), findsOneWidget);
         expect(progress(1, 4), findsOneWidget);
@@ -143,6 +144,7 @@ void main() {
         final item = asked(t);
         await tapOn(t, text(answerOf(item)));
         expect(phone.sounds, ['drops/correct-1']);
+        expect(motor.strengths, [.6]);
         expect(text('Correct!'), findsOneWidget);
         expect(text('Correct answer'), findsNothing);
         expect(text('This word will come back in this session.'), findsNothing);
@@ -375,12 +377,14 @@ void main() {
       final semantics = t.ensureSemantics();
       keep(Direction.listen);
       final before = store.overview(canSpeak: true).minLeft;
+      final motor = FakeMotor();
       final phone = await open(t);
       final word = phone.words.single! as String;
       await phone.finished('failed');
       await t.pumpAndSettle();
       expect(text('Let’s keep it for later'), findsOneWidget);
       expect(phone.sounds, isEmpty);
+      expect(motor.touches, isEmpty);
       expect(text('This is not a mistake.'), findsOneWidget);
       expect(text('The voice did not answer'), findsOneWidget);
       // It will be asked again.

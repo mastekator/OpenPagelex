@@ -10,6 +10,7 @@ import 'data/backup.dart';
 import 'data/draft_photos.dart';
 import 'data/languages.dart';
 import 'data/store.dart';
+import 'speech/haptics.dart';
 import 'speech/sounds.dart';
 import 'speech/speech.dart';
 import 'study/schedule.dart';
@@ -27,6 +28,7 @@ class AppScope extends StatefulWidget {
     required this.ai,
     required this.speech,
     required this.sounds,
+    required this.haptics,
     required this.child,
   });
 
@@ -40,6 +42,7 @@ class AppScope extends StatefulWidget {
   final AiClient ai;
   final Speech speech;
   final Sounds sounds;
+  final Haptics haptics;
   final Widget child;
 
   static AppScopeData of(BuildContext context) =>
@@ -86,6 +89,7 @@ class _AppScopeState extends State<AppScope> with WidgetsBindingObserver {
     unawaited(_subscription?.cancel());
     widget.speech.removeListener(_rebuild);
     widget.sounds.cancel();
+    widget.haptics.cancel();
     widget.store.removeListener(_onStoreChange);
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
@@ -116,6 +120,7 @@ class _AppScopeState extends State<AppScope> with WidgetsBindingObserver {
       ai: widget.ai,
       speech: widget.speech,
       sounds: widget.sounds,
+      haptics: widget.haptics,
       hasVoice: widget.speech.hasVoice,
       postponedBecause: widget.speech.postponedBecause,
       hasSystemVoice: widget.speech.hasSystemVoice,
@@ -140,6 +145,7 @@ class AppScopeData extends InheritedWidget {
     required this.ai,
     required this.speech,
     required this.sounds,
+    required this.haptics,
     required this.hasVoice,
     required this.postponedBecause,
     required this.hasSystemVoice,
@@ -165,6 +171,7 @@ class AppScopeData extends InheritedWidget {
   final AiClient ai;
   final Speech speech;
   final Sounds sounds;
+  final Haptics haptics;
 
   /// See [Speech.hasVoice].
   final bool? hasVoice;
@@ -192,6 +199,7 @@ class AppScopeData extends InheritedWidget {
       ai != oldWidget.ai ||
       speech != oldWidget.speech ||
       sounds != oldWidget.sounds ||
+      haptics != oldWidget.haptics ||
       hasVoice != oldWidget.hasVoice ||
       postponedBecause != oldWidget.postponedBecause ||
       hasSystemVoice != oldWidget.hasSystemVoice ||

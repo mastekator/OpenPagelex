@@ -6,6 +6,7 @@ import '../app_scope.dart';
 import '../data/models.dart';
 import '../data/store.dart';
 import '../l10n/app_localizations.dart';
+import '../speech/haptics.dart';
 import '../speech/sounds.dart';
 import '../speech/voice_request.dart' show voiceTitle;
 import '../theme/theme.dart';
@@ -13,6 +14,7 @@ import '../widgets/app_button.dart';
 import '../widgets/app_page.dart';
 import '../widgets/app_page_route.dart';
 import '../widgets/dialogs.dart';
+import '../widgets/measure_text.dart';
 import '../widgets/note.dart';
 import '../widgets/row_group.dart';
 import '../widgets/try_save.dart';
@@ -33,6 +35,7 @@ class SettingsScreen extends StatelessWidget {
       :languages,
       :speech,
       :sounds,
+      :haptics,
       :hasVoice,
       :phoneReducesMotion,
       :reduceMotion,
@@ -43,7 +46,7 @@ class SettingsScreen extends StatelessWidget {
         Navigator.push(context, AppPageRoute<void>(builder: (_) => screen));
     void sample() => sounds.play(Moment.correct, reduceMotion: reduceMotion);
     return ListenableBuilder(
-      listenable: Listenable.merge([store, speech]),
+      listenable: Listenable.merge([store, speech, haptics.ability]),
       builder: (context, _) {
         final learning = languages[store.learningLanguage!].label;
         final appLanguage = store.setting(Setting.interfaceLanguage);
@@ -163,11 +166,36 @@ class SettingsScreen extends StatelessWidget {
               ],
             ),
             const SizedBox(height: Space.s8),
-            Text(
-              l10n.soundsInSilentMode,
-              style: AppText.foot.copyWith(color: AppTheme.of(context).ink2),
-            ),
+            _CardNote(l10n.soundsInSilentMode),
             const SizedBox(height: Space.s16),
+            if (haptics.ability.value != HapticAbility.none) ...[
+              RowGroup(
+                children: [
+                  AppRow(
+                    l10n.vibration,
+                    subtitle: l10n.vibrationText,
+                    toggled: store.hasVibration,
+                    onTap: () {
+                      final isOn = !store.hasVibration;
+                      if (trySave(
+                            context,
+                            () => store.setSetting(
+                              Setting.vibration,
+                              isOn ? null : '0',
+                            ),
+                          ) &&
+                          isOn) {
+                        // A sample is the same with reduced motion: nothing moves here.
+                        haptics.play(Moment.correct, reduceMotion: false);
+                      }
+                    },
+                  ),
+                ],
+              ),
+              const SizedBox(height: Space.s8),
+              _CardNote(l10n.vibrationOnPhone),
+              const SizedBox(height: Space.s16),
+            ],
             RowGroup(
               children: [
                 AppRow(
@@ -198,6 +226,22 @@ class SettingsScreen extends StatelessWidget {
       },
     );
   }
+}
+
+/// A small text under a card. It gets smaller where a word would be split.
+class _CardNote extends StatelessWidget {
+  const _CardNote(this.text);
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, box) => FittingText(
+      text,
+      style: AppText.foot.copyWith(color: AppTheme.of(context).ink2),
+      width: box.maxWidth,
+    ),
+  );
 }
 
 /// Only "Done" saves.

@@ -120,11 +120,10 @@ class _TodayScreenState extends State<TodayScreen>
     setState(() => _before = null);
     // The user may already be on the way to another screen.
     if (_scenes == null || !_isOnTop) return;
-    final AppScopeData(:sounds, :reduceMotion) = AppScope.of(context);
-    sounds.play(
-      _left == 0 ? Moment.day : Moment.session,
-      reduceMotion: reduceMotion,
-    );
+    final AppScopeData(:sounds, :haptics, :reduceMotion) = AppScope.of(context);
+    final moment = _left == 0 ? Moment.day : Moment.session;
+    sounds.play(moment, reduceMotion: reduceMotion);
+    haptics.play(moment, reduceMotion: reduceMotion);
   }
 
   /// Neither another tab nor a screen over all tabs hides it.
