@@ -4,6 +4,7 @@ import 'dart:math';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:openpagelex/data/models.dart';
 import 'package:openpagelex/data/store.dart';
+import 'package:openpagelex/study/exercise.dart';
 import 'package:openpagelex/study/schedule.dart';
 import 'package:openpagelex/study/word_level.dart';
 import 'package:sqlite3/sqlite3.dart';
@@ -1045,6 +1046,90 @@ void main() {
       answerAll();
       expect(minLeft(), 0);
       expect(today(), isEmpty);
+    });
+  });
+
+  group('answers in exercises', () {
+    test('are kept by exercise and lesson, from the oldest', () {
+      final one = store.createLesson('One', words(3));
+      final two = store.createLesson('Two', words(1, prefix: 'x'));
+      final [w0, w1, _] = store.items(one);
+      final x0 = store.items(two).single;
+      notifications = 0;
+      final start = now;
+      for (final (minute, item, exercise, correct) in [
+        (0, w0, Exercise.spelling, false),
+        (1, w1, Exercise.spelling, true),
+        (2, w0, Exercise.dictation, true),
+        (3, w0, Exercise.spelling, true),
+        (4, x0, Exercise.spelling, true),
+      ]) {
+        now = start.add(Duration(minutes: minute));
+        store.answerExercise(item.id, exercise, correct: correct);
+      }
+      expect(notifications, 5);
+      ExerciseAnswer at(int minute, bool correct) => (
+        day: dayNumber(start),
+        at: start.add(Duration(minutes: minute)).millisecondsSinceEpoch,
+        correct: correct,
+      );
+      expect(store.exerciseAnswers(one, Exercise.spelling), {
+        w0.id: [at(0, false), at(3, true)],
+        w1.id: [at(1, true)],
+      });
+      expect(store.exerciseAnswers(one, Exercise.dictation), {
+        w0.id: [at(2, true)],
+      });
+    });
+
+    test('do not touch the review', () {
+      final lesson = store.createLesson('One', words(3));
+      answer(today().first);
+      List<Object?> review() => [
+        for (final table in ['card', 'answer', 'day'])
+          db.select('SELECT * FROM $table').rows,
+        names(today()),
+        store.wordLevels(lesson),
+        store.grownToday(),
+      ];
+      final before = review();
+      for (final item in store.items(lesson)) {
+        store.answerExercise(item.id, Exercise.spelling, correct: false);
+      }
+      expect(count('exercise_answer'), 3);
+      expect(review(), before);
+    });
+
+    test('are saved as a whole or not at all', () {
+      final lesson = store.createLesson('One', words(1));
+      final id = store.items(lesson).single.id;
+      notifications = 0;
+      fillDatabase(db);
+      void save() =>
+          store.answerExercise(id, Exercise.dictation, correct: true);
+      expect(save, throwsA(isA<SqliteException>()));
+      expect((notifications, count('exercise_answer')), (0, 0));
+      repair(db);
+      save();
+      expect((notifications, count('exercise_answer')), (1, 1));
+    });
+
+    test('a mistake before midnight is corrected right after it', () {
+      final lesson = store.createLesson('One', words(1));
+      final id = store.items(lesson).single.id;
+      ExerciseMark mark() => exerciseMark(
+        store.exerciseAnswers(lesson, Exercise.spelling)[id] ?? const [],
+      );
+      expect(mark(), ExerciseMark.notAsked);
+      for (final (time, correct, expected) in [
+        (DateTime(2027, 1, 10, 23, 58), false, ExerciseMark.needsWork),
+        (DateTime(2027, 1, 10, 23, 59), true, ExerciseMark.needsWork),
+        (DateTime(2027, 1, 11), true, ExerciseMark.correct),
+      ]) {
+        now = time;
+        store.answerExercise(id, Exercise.spelling, correct: correct);
+        expect(mark(), expected, reason: '$time');
+      }
     });
   });
 

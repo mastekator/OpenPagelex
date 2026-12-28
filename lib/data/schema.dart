@@ -7,7 +7,8 @@ const applicationId = 0x4F504C58;
 
 /// The migration at index N takes the schema from version N to N + 1. Never change a released one.
 ///
-/// Ids of `lesson`, `item`, `answer`, `lesson_text` and `draft` are random and created by `Store`.
+/// Ids of `lesson`, `item`, `answer`, `exercise_answer`, `lesson_text` and `draft` are random and
+/// created by `Store`.
 /// Times (`*_at`, `at`) are UTC milliseconds, days (`*_on`, `day`) are local calendar day numbers.
 const schemaMigrations = [
   '''
@@ -144,6 +145,18 @@ UPDATE card SET wrong_on = (
   SELECT max(day) FROM answer
   WHERE item_id = card.item_id AND direction = card.direction AND correct = 0
 );
+''',
+  // Answers in exercises, apart from the review history.
+  '''
+CREATE TABLE exercise_answer (
+  id INTEGER PRIMARY KEY,
+  item_id INTEGER NOT NULL REFERENCES item (id) ON DELETE CASCADE,
+  exercise TEXT NOT NULL CHECK (exercise IN ('spelling', 'dictation')),
+  day INTEGER NOT NULL,
+  at INTEGER NOT NULL,
+  correct INTEGER NOT NULL CHECK (correct IN (0, 1))
+) STRICT;
+CREATE INDEX exercise_answer_item ON exercise_answer (item_id);
 ''',
 ];
 

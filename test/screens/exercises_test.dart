@@ -127,6 +127,17 @@ void main() {
       for (final row in db.select('SELECT * FROM $table')) row.values,
   ];
 
+  /// The saved answers in exercises by the word.
+  Map<String, (String, int)> answers() => {
+    for (final row in db.select(
+      'SELECT term, exercise, correct FROM exercise_answer '
+      'JOIN item ON item.id = item_id',
+    ))
+      row['term'] as String: (row['exercise'] as String, row['correct'] as int),
+  };
+
+  int answerCount() => db.select('SELECT * FROM exercise_answer').length;
+
   /// [text] is read aloud once, as a heading.
   void expectHeading(String text) => expect(
     find.semantics.byLabel(text).evaluate().single,
@@ -138,7 +149,7 @@ void main() {
       .firstWhere((blot) => blot.who == Ink.blot)
       .pose;
 
-  testWidgets('spelling: every word once, a typo is right, nothing is saved', (
+  testWidgets('spelling: every word once, a typo is right, the review stays', (
     t,
   ) async {
     final phone = await open(t);
@@ -168,9 +179,15 @@ void main() {
           await tapOn(t, find.text('I don’t know'));
           expect(find.text('Here it is'), findsOneWidget);
       }
+      expect(answerCount(), i + 1, reason: 'saved before "Next"');
       expect(find.byType(SpeakButton).hitTestable(), findsOneWidget);
       await next(t);
     }
+    expect(answers(), {
+      seen.first: ('spelling', 1),
+      wrong.term: ('spelling', 0),
+      unknown.term: ('spelling', 0),
+    });
     expect(seen.toSet(), hasLength(3));
     expect(phone.sounds, [
       'drops/typo',
@@ -192,6 +209,27 @@ void main() {
     expect(choice, findsNothing);
     expect(lessonScreen, findsOneWidget);
     expect(saved(), before);
+  });
+
+  testWidgets('left in the middle: the given answers are saved', (t) async {
+    await open(t);
+    await tapOn(t, find.text('Spelling'));
+    final first = asked().term;
+    await answer(t, first);
+    await next(t);
+    final second = asked().term;
+    final dontKnow = find.text('I don’t know');
+    // Two taps before the next frame are one answer.
+    await t.tap(dontKnow);
+    await t.tap(dontKnow);
+    await t.pumpAndSettle();
+    await next(t);
+    await t.enterText(field, 'some');
+    await close(t);
+    await t.pumpAndSettle();
+    expect(series, findsNothing);
+    expect(answerCount(), 2);
+    expect(answers(), {first: ('spelling', 1), second: ('spelling', 0)});
   });
 
   testWidgets('all right, then once more from zero', (t) async {
@@ -283,6 +321,11 @@ void main() {
       expect(
         find.text('Incorrect'),
         isSpelling ? findsNothing : findsOneWidget,
+      );
+      expect(
+        answers(),
+        isSpelling ? isEmpty : {'lumeta': ('dictation', 0)},
+        reason: 'a new try is not an answer',
       );
     }
   });
@@ -431,6 +474,10 @@ void main() {
     expect(find.text('1 word skipped'), findsOneWidget);
     expect(find.textContaining('the voice did not answer'), findsOneWidget);
     expect(find.text(skipped), findsOneWidget);
+    expect(answers(), {
+      for (final word in words)
+        if (word.term != skipped) word.term: ('dictation', 1),
+    });
   });
 
   testWidgets('the last word is skipped: the result opens', (t) async {

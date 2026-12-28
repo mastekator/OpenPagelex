@@ -48,6 +48,7 @@ void main() {
         'card',
         'day',
         'draft',
+        'exercise_answer',
         'hint_language',
         'item',
         'lesson',
@@ -204,6 +205,35 @@ void main() {
           [...before[i], wrongOn],
       ]);
       expect(db.select('SELECT * FROM answer'), hasLength(6));
+    });
+  });
+
+  test('version 7 keeps the review and has no answers in exercises', () {
+    const tables = ['item', 'card', 'answer'];
+    List<List<List<Object?>>> rows(Database db) => [
+      for (final table in tables) db.select('SELECT * FROM $table').rows,
+    ];
+    final before = withFile((db) {
+      migrate(db, migrations: schemaMigrations.sublist(0, 6));
+      db.execute(
+        "INSERT INTO lesson VALUES (1, 'One', 0, 0);"
+        "INSERT INTO item VALUES (2, 1, 'blumo', '', 0);"
+        "INSERT INTO card VALUES (2, 'recall', 2, 2, 0, 104, 100, 101, 100);"
+        "INSERT INTO answer VALUES (1, 2, 'recall', 100, 1, 0, 'blum');",
+      );
+      return rows(db);
+    });
+    withFile((db) {
+      migrate(db);
+      expect(rows(db), before);
+      expect(db.select('SELECT * FROM exercise_answer'), isEmpty);
+      expect(
+        () => db.execute(
+          "INSERT INTO exercise_answer VALUES (1, 2, 'recall', 100, 1, 0)",
+        ),
+        throwsA(isA<SqliteException>()),
+        reason: 'not an exercise',
+      );
     });
   });
 

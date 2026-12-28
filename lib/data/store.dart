@@ -6,6 +6,7 @@ import 'package:flutter/foundation.dart';
 import 'package:sqlite3/sqlite3.dart';
 
 import '../study/answer_check.dart';
+import '../study/exercise.dart';
 import '../study/options.dart';
 import '../study/schedule.dart';
 import '../study/sentence_question.dart';
@@ -867,6 +868,50 @@ class Store extends ChangeNotifier {
     }
     return (again: again, before: levelBefore, after: wordLevel(cards.values));
   });
+
+  // Exercises
+
+  /// Saves an answer in [exercise]. Cards, levels and review dates stay as they are.
+  void answerExercise(
+    int itemId,
+    Exercise exercise, {
+    required bool correct,
+  }) => _write(() {
+    final now = _now();
+    _insertWithId(
+      'INSERT INTO exercise_answer (id, item_id, exercise, day, at, correct) '
+      'VALUES (?, ?, ?, ?, ?, ?)',
+      [
+        itemId,
+        exercise.name,
+        dayNumber(now),
+        now.millisecondsSinceEpoch,
+        correct ? 1 : 0,
+      ],
+    );
+  });
+
+  /// The answers in [exercise] by the id of the word, from the oldest. A word of the lesson that
+  /// was not asked is absent.
+  Map<int, List<ExerciseAnswer>> exerciseAnswers(
+    int lessonId,
+    Exercise exercise,
+  ) {
+    final answers = <int, List<ExerciseAnswer>>{};
+    for (final row in _db.select(
+      'SELECT item_id, day, at, correct FROM exercise_answer '
+      'WHERE item_id IN (SELECT id FROM item WHERE lesson_id = ?) '
+      'AND exercise = ? ORDER BY at',
+      [lessonId, exercise.name],
+    )) {
+      (answers[row['item_id'] as int] ??= []).add((
+        day: row['day'] as int,
+        at: row['at'] as int,
+        correct: row['correct'] == 1,
+      ));
+    }
+    return answers;
+  }
 
   // Levels of words
 
