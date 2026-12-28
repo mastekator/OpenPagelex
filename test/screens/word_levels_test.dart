@@ -82,8 +82,8 @@ void main() {
     for (final (counts, en, ru) in const [
       (
         [0, 0, 0, 34],
-        'Not started yet · 34 words',
-        'Ещё не начинали · 34 слова',
+        'Not started yet · 34\u00a0words',
+        'Ещё не начинали · 34\u00a0слова',
       ),
       ([0, 4, 17, 99], 'Started 21 of 120', 'Начали 21 из 120'),
       ([0, 64, 56, 0], 'Started 120 of 120', 'Начали 120 из 120'),
@@ -95,8 +95,8 @@ void main() {
       ([60, 48, 12, 0], 'Learned 60 of 120', 'Выучили 60 из 120'),
       (
         [21, 0, 0, 0],
-        'All words learned · 21 words',
-        'Все слова выучены · 21 слово',
+        'All words learned · 21\u00a0words',
+        'Все слова выучены · 21\u00a0слово',
       ),
       ([0, 0, 0, 0], 'No words', 'Нет слов'),
     ]) {
@@ -131,8 +131,8 @@ void main() {
       await pumpApp(t, store: store);
       await tapOn(t, find.text('Lessons').last);
       for (final card in [
-        'Lesson 1\nAll words learned · 2 words, 1 text',
-        'Lesson 2\nLearned 1 of 2 · 1 text',
+        'Lesson 1\nAll words learned · 2\u00a0words, 1\u00a0text',
+        'Lesson 2\nLearned 1 of 2 · 1\u00a0text',
       ]) {
         expect(find.bySemanticsLabel(card), findsOneWidget);
       }

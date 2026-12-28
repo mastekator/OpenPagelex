@@ -165,7 +165,7 @@ String _progressLine(
   final rest = [
     if (showsWords) l10n.wordCount(total),
     if (lesson.textCount > 0) l10n.textCount(lesson.textCount),
-  ].join(', ');
+  ].map((count) => count.replaceAll(' ', '\u00a0')).join(', ');
   return rest.isEmpty ? progress : '$progress · $rest';
 }
 

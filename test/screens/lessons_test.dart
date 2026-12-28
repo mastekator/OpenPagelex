@@ -104,7 +104,7 @@ void main() {
       await scrollTo(t, find.text('ebe'));
       expect(find.text('ebe'), findsOneWidget);
       await back(t);
-      expect(find.text('Not started yet · 2 words'), findsOneWidget);
+      expect(find.text('Not started yet · 2\u00a0words'), findsOneWidget);
     });
 
     testWidgets('asks for a name when only the name is missing', (t) async {
@@ -960,7 +960,7 @@ void main() {
         ItemInput('aba$i', translations: const {'yy': 'one'}),
     ]);
     await open(t, store);
-    expect(find.text('Not started yet · 52 words'), findsOneWidget);
+    expect(find.text('Not started yet · 52\u00a0words'), findsOneWidget);
     await tapOn(t, find.text('Lesson 1'));
     await tapOn(t, find.text('aba52'));
     expect(field('Xaxa'), findsOneWidget);
