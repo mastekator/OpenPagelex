@@ -870,6 +870,14 @@ class Store extends ChangeNotifier {
 
   // Levels of words
 
+  /// The cards of a saved word.
+  Map<Direction, Progress> cardsOf(int itemId) => {
+    for (final MapEntry(:key, :value) in _progressByWord('item_id = ?', [
+      itemId,
+    ]).values.single.entries)
+      Direction.values.byName(key): value,
+  };
+
   /// The level of every word of the lesson by its id.
   Map<int, WordLevel> wordLevels(int lessonId) => {
     for (final MapEntry(:key, :value) in _progressByWord(

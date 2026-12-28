@@ -47,6 +47,7 @@ void main() {
     final semantics = t.ensureSemantics();
     final phone = FakePhoneVoice();
     await openLesson(t, phone);
+    await scrollTo(t, play('aba'));
     expect(
       t.getSemantics(play('aba')),
       isSemantics(isButton: true, hasTapAction: true),
@@ -178,6 +179,8 @@ void main() {
   testWidgets('nothing to press until the voice is known', (t) async {
     final gate = Completer<void>();
     await openLesson(t, FakePhoneVoice()..answer = gate.future);
+    await scrollTo(t, find.text('aba'));
+    expect(find.text('aba'), findsOneWidget);
     expect(find.byType(SpeakButton), findsNothing);
     gate.complete();
     await t.pumpAndSettle();
@@ -218,6 +221,8 @@ void main() {
       expect(find.byType(NoVoiceScreen), findsNothing);
       for (final title in ['Lesson 1', 'Lesson 2']) {
         await open(t, title);
+        expect(tip, findsNothing);
+        await scrollTo(t, find.text('aba'));
         expect(find.text('aba'), findsOneWidget);
         expect(tip, findsNothing);
       }
@@ -315,7 +320,7 @@ void main() {
               store: lesson,
               voice: phone,
               home: LessonScreen(lesson.lessons().first.id),
-              height: 2000,
+              height: 2600,
               textScale: scale,
             );
             final buttons = t.getRect(find.text(l10n.exercises));

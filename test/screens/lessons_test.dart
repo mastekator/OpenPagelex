@@ -101,9 +101,10 @@ void main() {
       final lesson = store.lessons().single;
       expect((lesson.title, lesson.itemCount), ('Lesson 1', 2));
       expect(find.byType(LessonScreen), findsOneWidget);
+      await scrollTo(t, find.text('ebe'));
       expect(find.text('ebe'), findsOneWidget);
       await back(t);
-      expect(find.text('2 words'), findsOneWidget);
+      expect(find.text('Not started yet · 2 words'), findsOneWidget);
     });
 
     testWidgets('asks for a name when only the name is missing', (t) async {
@@ -420,6 +421,7 @@ void main() {
       await tapOn(t, find.text('Cancel'));
       expect(store.lessons(), hasLength(1));
 
+      await scrollTo(t, find.text('aba'));
       await tapOn(t, menu);
       await tapOn(t, find.text('Delete lesson'));
       reduceMotion(t, false);
@@ -538,6 +540,7 @@ void main() {
         (item.term, item.translations['yy'], item.note),
         ('aba', 'one', 'hm'),
       );
+      await scrollTo(t, find.text('aba'));
       expect(find.text('aba'), findsOneWidget);
     });
 
@@ -659,6 +662,7 @@ void main() {
       ..createLesson('Lesson 1', const [word]);
     await open(t, store, lesson: 'Lesson 1');
 
+    await scrollTo(t, find.text('aba'));
     final text = t.widget<Text>(find.text('aba'));
     expect(text.textDirection, TextDirection.rtl);
     expect(t.widget<Text>(find.text('one')).textDirection, TextDirection.ltr);
@@ -672,7 +676,13 @@ void main() {
       ];
     }
 
-    expect(voices(find.widgetWithText(AppCard, 'aba')), ['zz-Aaaa', 'yy']);
+    final card = find.widgetWithText(AppCard, 'aba');
+    expect(voices(card), ['zz-Aaaa', 'yy']);
+    // The level is read last, after the words in their own voices.
+    expect(
+      t.getSemantics(card).label.replaceAll(RegExp('[\u202a-\u2069]'), ''),
+      'aba\nYoyo\none\nLevel: New',
+    );
 
     await tapOn(t, find.text('aba'));
     expect(direction('Zuzu'), TextDirection.rtl);
@@ -950,7 +960,7 @@ void main() {
         ItemInput('aba$i', translations: const {'yy': 'one'}),
     ]);
     await open(t, store);
-    expect(find.text('52 words'), findsOneWidget);
+    expect(find.text('Not started yet · 52 words'), findsOneWidget);
     await tapOn(t, find.text('Lesson 1'));
     await tapOn(t, find.text('aba52'));
     expect(field('Xaxa'), findsOneWidget);

@@ -128,7 +128,7 @@ void main() {
       voice: phone,
       now: () => now,
       width: 393,
-      height: 852,
+      height: 1000,
       home: home?.call(lesson),
     );
     if (home != null) return;

@@ -177,11 +177,12 @@ void main() {
     final id = store.items(lesson).first.id;
     db
       ..execute(
-        "DELETE FROM card WHERE item_id <> $id OR direction <> 'recall'",
+        'UPDATE card SET introduced_on = 1, last_on = 1, '
+        'due_on = ${dayNumber(now) + 9}',
       )
       ..execute(
-        'UPDATE card SET step = 3, streak = 3, due_on = ${dayNumber(now)}, '
-        'introduced_on = 1, last_on = 1',
+        'UPDATE card SET step = 3, streak = 3, due_on = ${dayNumber(now)} '
+        "WHERE item_id = $id AND direction = 'recall'",
       );
     final phone = FakePhoneVoice();
     await pumpApp(t, store: store, voice: phone, now: () => now);

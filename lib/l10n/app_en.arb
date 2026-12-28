@@ -267,6 +267,90 @@
   "noMainTranslation": "Without it, this word is skipped in Recall",
   "note": "Note, optional",
   "progressStays": "Editing does not reset progress.",
+  "levelFresh": "New",
+  "levelStarted": "Started",
+  "levelGrowing": "Growing",
+  "levelLearned": "Learned",
+  "levelMeaning": "{level, select, fresh{Not shown yet} started{You have met it} growing{You recall it on different days} other{You remember it after a week’s break}}",
+  "@levelMeaning": {
+    "placeholders": {
+      "level": {
+        "type": "String"
+      }
+    }
+  },
+  "levelIs": "Level: {level}",
+  "@levelIs": {
+    "placeholders": {
+      "level": {
+        "type": "String"
+      }
+    }
+  },
+  "wordLevel": "Level of the word",
+  "wordLevels": "Levels of words",
+  "notStartedYet": "Not started yet",
+  "allWordsLearned": "All words learned",
+  "learnedComeBack": "They will still come back for review now and then.",
+  "startedOf": "Started {started} of {total}",
+  "@startedOf": {
+    "placeholders": {
+      "started": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "startedLearnedOf": "Started {started}, learned {learned} of {total}",
+  "@startedLearnedOf": {
+    "placeholders": {
+      "started": {
+        "type": "int"
+      },
+      "learned": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "learnedOf": "Learned {learned} of {total}",
+  "@learnedOf": {
+    "placeholders": {
+      "learned": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "recognize": "Recognize",
+  "recall": "Recall",
+  "listen": "Listen",
+  "weakestSide": "The word’s level follows its weakest side: {side}.",
+  "@weakestSide": {
+    "placeholders": {
+      "side": {
+        "type": "String"
+      }
+    }
+  },
+  "weakestSides": "The word’s level follows its weakest side: {first} and {second}.",
+  "@weakestSides": {
+    "placeholders": {
+      "first": {
+        "type": "String"
+      },
+      "second": {
+        "type": "String"
+      }
+    }
+  },
+  "recallNeedsMain": "Recall starts when the word has a translation into the main language.",
   "deleteWord": "Delete word",
   "deleteWordQuestion": "Delete “{word}”?",
   "@deleteWordQuestion": {

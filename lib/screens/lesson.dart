@@ -6,7 +6,9 @@ import '../ai/providers.dart';
 import '../app_scope.dart';
 import '../data/models.dart';
 import '../data/store.dart';
+import '../ink/ink_level.dart';
 import '../l10n/app_localizations.dart';
+import '../study/word_level.dart';
 import '../theme/theme.dart';
 import '../widgets/app_button.dart';
 import '../widgets/app_card.dart';
@@ -23,6 +25,7 @@ import '../widgets/row_group.dart';
 import '../widgets/segments.dart';
 import '../widgets/speak_button.dart';
 import '../widgets/try_save.dart';
+import '../widgets/word_levels.dart';
 import 'exercises.dart';
 import 'lesson_text.dart';
 import 'new_text.dart';
@@ -63,6 +66,9 @@ class LessonScreen extends StatefulWidget {
 class _LessonScreenState extends State<LessonScreen> {
   Lesson? _lesson;
   List<Item> _items = const [];
+
+  /// By the id of a word. Read together with the words, so the numbers match the list.
+  Map<int, WordLevel> _levels = const {};
   List<LessonText> _texts = const [];
   bool _showsTexts = false;
   bool _offersTexts = false;
@@ -99,6 +105,7 @@ class _LessonScreenState extends State<LessonScreen> {
     final isFirst = _lesson == null;
     _lesson = found;
     _items = store.items(widget.id);
+    _levels = store.wordLevels(widget.id);
     final texts = store.texts(widget.id);
     // A new text has been saved over this screen.
     if (!isFirst && texts.length > _texts.length) _showsTexts = true;
@@ -282,10 +289,11 @@ class _LessonScreenState extends State<LessonScreen> {
         Padding(
           key: ValueKey(item.id),
           padding: const EdgeInsets.only(bottom: Space.s8),
-          child: AppCard(
+          child: _WordCard(
+            item,
+            _levels[item.id]!,
+            hasVoice: hasVoice,
             onTap: () => _editWord(item),
-            trailing: hasVoice ? SpeakButton(item.term, itemId: item.id) : null,
-            child: WordSummary(item, style: AppText.wordM),
           ),
         ),
     ];
@@ -396,6 +404,11 @@ class _LessonScreenState extends State<LessonScreen> {
           ),
           children: [
             if (_items.isNotEmpty) ...[
+              LessonLevels({
+                for (final level in WordLevel.values)
+                  level: _levels.values.where((one) => one == level).length,
+              }),
+              const SizedBox(height: Space.s12),
               ButtonPair(
                 labels: [review, l10n.exercises],
                 canStack: true,
@@ -476,6 +489,84 @@ class _LessonScreenState extends State<LessonScreen> {
           ],
         );
       },
+    );
+  }
+}
+
+class _WordCard extends StatelessWidget {
+  const _WordCard(
+    this.item,
+    this.level, {
+    required this.hasVoice,
+    required this.onTap,
+  });
+
+  final Item item;
+  final WordLevel level;
+  final bool hasVoice;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    // Many words may change at once after a review.
+    final mark = Transform.translate(
+      offset: const Offset(-4, 0),
+      child: LevelMark(level, isCalm: true),
+    );
+    final speaker = hasVoice ? SpeakButton(item.term, itemId: item.id) : null;
+    final word = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        WordSummary(item, style: AppText.wordM),
+        // Read after the word, which keeps the voices of its languages.
+        Semantics(
+          label: l10n.levelIs(levelName(l10n, level)),
+          child: const SizedBox.shrink(),
+        ),
+      ],
+    );
+    if (pageEms(context) > 13) {
+      return AppCard(
+        onTap: onTap,
+        trailing: speaker,
+        child: Row(
+          spacing: Space.s8,
+          children: [
+            mark,
+            Expanded(child: word),
+          ],
+        ),
+      );
+    }
+    // In very large text the word gets the whole width, under the mark and the speaker.
+    return Stack(
+      children: [
+        AppCard(
+          onTap: onTap,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            spacing: Space.s4,
+            children: [
+              ConstrainedBox(
+                constraints: const BoxConstraints(minHeight: Sizes.touch),
+                child: Align(
+                  alignment: AlignmentDirectional.centerStart,
+                  heightFactor: 1,
+                  child: mark,
+                ),
+              ),
+              word,
+            ],
+          ),
+        ),
+        if (speaker != null)
+          PositionedDirectional(
+            top: Space.s12 + 2,
+            end: Space.s4,
+            child: speaker,
+          ),
+      ],
     );
   }
 }

@@ -14,6 +14,7 @@ import '../widgets/note.dart';
 import '../widgets/row_group.dart';
 import '../widgets/speak_button.dart';
 import '../widgets/try_save.dart';
+import '../widgets/word_levels.dart';
 
 /// Panel to edit [word], or to enter a new one. It saves nothing itself: [onSave] and
 /// [onDelete] are called just before it closes. If they throw, the user is told and the panel
@@ -107,6 +108,12 @@ class _WordEditorState extends State<_WordEditor> {
       ),
   };
   late final _note = TextEditingController(text: widget.word?.note);
+
+  /// Null for a word that is not saved. It cannot change while the panel is open.
+  late final _cards = switch (widget.word) {
+    Item(:final id) => _scope.store.cardsOf(id),
+    _ => null,
+  };
 
   /// A new word is not blamed for a missing translation before the user gets to it.
   late bool _mainVisited = widget.word != null;
@@ -211,6 +218,11 @@ class _WordEditorState extends State<_WordEditor> {
             ),
             children: [
               ...widget.notes,
+              if (_cards case final cards?)
+                WordLevels(
+                  cards,
+                  hasMain: word!.translations.containsKey(main),
+                ),
               Row(
                 crossAxisAlignment: CrossAxisAlignment.end,
                 children: [

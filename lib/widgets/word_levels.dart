@@ -1,0 +1,381 @@
+import 'dart:math';
+
+import 'package:flutter/widgets.dart';
+
+import '../data/models.dart';
+import '../ink/ink_body.dart';
+import '../ink/ink_level.dart';
+import '../ink/ink_stage.dart';
+import '../ink/ink_trail.dart';
+import '../l10n/app_localizations.dart';
+import '../study/word_level.dart';
+import '../theme/theme.dart';
+import 'measure_text.dart';
+
+String levelName(AppLocalizations l10n, WordLevel level) => switch (level) {
+  WordLevel.fresh => l10n.levelFresh,
+  WordLevel.started => l10n.levelStarted,
+  WordLevel.growing => l10n.levelGrowing,
+  WordLevel.learned => l10n.levelLearned,
+};
+
+/// How many letters of the usual text go into the width of the page: large text changes the layout
+/// like a narrow phone does.
+double pageEms(BuildContext context) =>
+    MediaQuery.widthOf(context) /
+    MediaQuery.textScalerOf(context).scale(AppText.body.fontSize!);
+
+/// The words of a lesson by their level. Not for a lesson without words.
+class LessonLevels extends StatelessWidget {
+  const LessonLevels(this.counts, {super.key});
+
+  final Map<WordLevel, int> counts;
+
+  /// The same order as in the tube.
+  static const _order = [
+    WordLevel.learned,
+    WordLevel.growing,
+    WordLevel.started,
+    WordLevel.fresh,
+  ];
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final c = AppTheme.of(context);
+    final total = counts.values.reduce((a, b) => a + b);
+    final isLearned = counts[WordLevel.learned] == total;
+    final isNarrow = pageEms(context) <= 13;
+    const blot = Padding(
+      padding: EdgeInsets.all(6),
+      child: Blot(Ink.blot, pose: InkPose.good, width: Sizes.learnedBlot),
+    );
+    return Semantics(
+      container: true,
+      explicitChildNodes: !isLearned,
+      label: l10n.wordLevels,
+      child: Container(
+        padding: const EdgeInsets.all(Space.s16),
+        decoration: BoxDecoration(
+          color: c.surf,
+          borderRadius: Radii.blobby,
+          border: Border.all(color: c.edge, width: 2),
+        ),
+        child: Row(
+          children: [
+            if (isLearned && !isNarrow) ...[
+              blot,
+              const SizedBox(width: Space.s16),
+            ],
+            Expanded(
+              // The tube keeps its ink when the last word is learned.
+              key: const ValueKey('levels'),
+              child: LayoutBuilder(
+                builder: (context, constraints) => Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    if (isLearned && isNarrow) const Center(child: blot),
+                    LessonTrail(
+                      counts,
+                      key: const ValueKey('trail'),
+                      height: Sizes.trailLarge,
+                    ),
+                    if (isLearned) ...[
+                      const SizedBox(height: Space.s8),
+                      DisplayTextScale(
+                        child: Text(l10n.allWordsLearned, style: AppText.card),
+                      ),
+                      const SizedBox(height: 2),
+                      FittingText(
+                        l10n.learnedComeBack,
+                        style: AppText.sub.copyWith(color: c.ink2),
+                        width: constraints.maxWidth,
+                      ),
+                    ] else ...[
+                      const SizedBox(height: Space.s12),
+                      if (counts[WordLevel.fresh] == total)
+                        Padding(
+                          padding: const EdgeInsets.only(bottom: Space.s12),
+                          child: FittingText(
+                            l10n.notStartedYet,
+                            style: AppText.headline,
+                            width: constraints.maxWidth,
+                          ),
+                        ),
+                      _numbers(context, constraints.maxWidth),
+                    ],
+                  ],
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  /// In a row, two by two or one under another.
+  Widget _numbers(BuildContext context, double width) {
+    final ems = pageEms(context);
+    final isRow = ems > 19;
+    final column = ems > 8 ? (width - Space.s8) / 2 : width;
+    return Wrap(
+      alignment: isRow ? WrapAlignment.spaceBetween : WrapAlignment.start,
+      spacing: Space.s8,
+      runSpacing: Space.s8,
+      children: [
+        for (final level in _order)
+          SizedBox(
+            width: isRow ? null : column,
+            child: _number(context, level, column, isLine: !isRow && ems > 17),
+          ),
+      ],
+    );
+  }
+
+  /// The name is under the number, or beside it in a [isLine] if there is room.
+  Widget _number(
+    BuildContext context,
+    WordLevel level,
+    double width, {
+    required bool isLine,
+  }) {
+    final l10n = AppLocalizations.of(context);
+    final ink2 = AppTheme.of(context).ink2;
+    final count = counts[level]!;
+    // The number may be longer than its half of a narrow card.
+    final number = FittedBox(
+      fit: BoxFit.scaleDown,
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        spacing: Space.s4,
+        children: [
+          LevelMark(level),
+          DisplayTextScale(
+            child: Text(
+              '$count',
+              style: AppText.card.copyWith(
+                color: count == 0 ? ink2 : null,
+                fontFeatures: const [FontFeature.tabularFigures()],
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+    final name = FittingText(
+      levelName(l10n, level),
+      style: AppText.foot.copyWith(color: ink2),
+      width: width,
+    );
+    return Semantics(
+      container: true,
+      label: '$count ${levelName(l10n, level)}',
+      excludeSemantics: true,
+      child: isLine
+          ? Wrap(
+              spacing: Space.s4,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [number, name],
+            )
+          : Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [number, name],
+            ),
+    );
+  }
+}
+
+/// The level of a saved word, over the fields of its panel, and what the level comes from.
+class WordLevels extends StatelessWidget {
+  const WordLevels(this.cards, {super.key, required this.hasMain});
+
+  final Map<Direction, Progress> cards;
+
+  /// Whether the word has a translation into the main language: Recall needs it.
+  final bool hasMain;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final c = AppTheme.of(context);
+    final sub = AppText.sub.copyWith(color: c.ink);
+    final level = wordLevel(cards.values);
+    final levels = {
+      for (final direction in Direction.values)
+        direction: cardLevel(cards[direction]!),
+    };
+    final weakest = [
+      for (final MapEntry(:key, :value) in levels.entries)
+        if (value == level) _directionName(l10n, key),
+    ];
+    final isUneven = levels.values.any((one) => one.index > level.index);
+    final em = MediaQuery.textScalerOf(context).scale(AppText.body.fontSize!);
+    Widget mark(WordLevel level, double size) =>
+        LevelMark(level, size: size, line: c.ink2);
+
+    return Semantics(
+      container: true,
+      explicitChildNodes: true,
+      label: l10n.wordLevel,
+      child: Container(
+        padding: const EdgeInsets.fromLTRB(
+          Space.s16,
+          Space.s12,
+          Space.s16,
+          Space.s16,
+        ),
+        decoration: BoxDecoration(
+          color: c.linkSoft,
+          borderRadius: BorderRadius.circular(Radii.work),
+        ),
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            final width = constraints.maxWidth;
+            final isColumn = width + 2 * Space.s16 <= 20 * em;
+            final grow = min(em / AppText.body.fontSize!, Sizes.levelGrow);
+            final headWidth = Sizes.levelLarge * max(1, grow) + Space.s12;
+            // In very large text the words need the whole width.
+            final isStacked = width - headWidth < 5.5 * em;
+            final textWidth = isStacked ? width : width - headWidth;
+            final name = MergeSemantics(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  DisplayTextScale(
+                    child: FittingText(
+                      levelName(l10n, level),
+                      style: AppText.title,
+                      width: textWidth,
+                    ),
+                  ),
+                  FittingText(
+                    l10n.levelMeaning(level.name),
+                    style: sub,
+                    width: textWidth,
+                  ),
+                ],
+              ),
+            );
+            final directions = [
+              for (final MapEntry(:key, :value) in levels.entries)
+                _DirectionLevel(
+                  _directionName(l10n, key),
+                  levelName(l10n, value),
+                  mark: mark(value, Sizes.levelSmall),
+                  isRow: isColumn,
+                ),
+            ];
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                if (isStacked) ...[
+                  Align(
+                    alignment: AlignmentDirectional.centerStart,
+                    child: mark(level, Sizes.levelLarge),
+                  ),
+                  name,
+                ] else
+                  Row(
+                    spacing: Space.s12,
+                    children: [
+                      mark(level, Sizes.levelLarge),
+                      Expanded(child: name),
+                    ],
+                  ),
+                const SizedBox(height: Space.s12),
+                if (isColumn)
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    spacing: Space.s4,
+                    children: directions,
+                  )
+                else
+                  Wrap(
+                    alignment: WrapAlignment.spaceBetween,
+                    spacing: Space.s8,
+                    runSpacing: Space.s8,
+                    children: directions,
+                  ),
+                for (final text in [
+                  if (isUneven)
+                    weakest.length == 1
+                        ? l10n.weakestSide(weakest.single)
+                        : l10n.weakestSides(weakest.first, weakest.last),
+                  if (levels[Direction.recall] == WordLevel.fresh && !hasMain)
+                    l10n.recallNeedsMain,
+                ])
+                  Padding(
+                    padding: const EdgeInsets.only(top: Space.s12),
+                    child: FittingText(text, style: sub, width: width),
+                  ),
+              ],
+            );
+          },
+        ),
+      ),
+    );
+  }
+}
+
+class _DirectionLevel extends StatelessWidget {
+  const _DirectionLevel(
+    this.name,
+    this.level, {
+    required this.mark,
+    required this.isRow,
+  });
+
+  final String name;
+  final String level;
+  final Widget mark;
+  final bool isRow;
+
+  @override
+  Widget build(BuildContext context) {
+    List<Widget> texts(double width) => [
+      FittingText(name, style: AppText.foot, width: width),
+      FittingText(
+        level,
+        style: AppText.foot.copyWith(fontWeight: FontWeight.w700),
+        width: width,
+      ),
+    ];
+    return Semantics(
+      container: true,
+      label: '$name: $level',
+      excludeSemantics: true,
+      child: isRow
+          ? Row(
+              spacing: Space.s8,
+              children: [
+                mark,
+                Expanded(
+                  child: LayoutBuilder(
+                    builder: (context, constraints) => Wrap(
+                      spacing: Space.s8,
+                      children: texts(constraints.maxWidth),
+                    ),
+                  ),
+                ),
+              ],
+            )
+          : Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                // The ink does not go to the edge of its box.
+                Transform.translate(offset: const Offset(-3, 0), child: mark),
+                const SizedBox(height: 2),
+                ...texts(double.infinity),
+              ],
+            ),
+    );
+  }
+}
+
+String _directionName(AppLocalizations l10n, Direction direction) =>
+    switch (direction) {
+      Direction.recognize => l10n.recognize,
+      Direction.recall => l10n.recall,
+      Direction.listen => l10n.listen,
+    };
