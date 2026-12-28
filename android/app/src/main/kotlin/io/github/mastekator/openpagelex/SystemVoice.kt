@@ -63,6 +63,9 @@ class SystemVoice(private val context: Context, messenger: BinaryMessenger) {
     private var engine: TextToSpeech? = null
     private var voices = emptyMap<String, Voice>()
     private var current: Int? = null
+
+    /** How many lines of the current phrase the engine reads. */
+    private var lineCount = 0
     private var player: MediaPlayer? = null
     private val sound = AudioAttributes.Builder()
         .setUsage(AudioAttributes.USAGE_MEDIA)
@@ -163,13 +166,27 @@ class SystemVoice(private val context: Context, messenger: BinaryMessenger) {
         if (!begin(id)) return
         val engine = engine
         val found = voices[voice]
+        // Engines treat a line break in their own ways, and lines of different people would sound
+        // as one.
+        val lines = text.lines().filter(String::isNotBlank)
+        lineCount = lines.size
         // The voice is set before every word: after a lost connection the engine forgets it, and
         // its default one may send the word to a server.
         if (engine == null ||
             found == null ||
             engine.setVoice(found) != TextToSpeech.SUCCESS ||
-            engine.speak(text, TextToSpeech.QUEUE_FLUSH, null, "$id") != TextToSpeech.SUCCESS
+            lines.isEmpty() ||
+            !lines.withIndex().all { (i, line) -> queue(engine, "$id/$i", line, isFirst = i == 0) }
         ) end("failed")
+    }
+
+    /** After a pause, unless it [isFirst]. */
+    private fun queue(engine: TextToSpeech, id: String, line: String, isFirst: Boolean): Boolean {
+        if (isFirst) {
+            return engine.speak(line, TextToSpeech.QUEUE_FLUSH, null, id) == TextToSpeech.SUCCESS
+        }
+        return engine.playSilentUtterance(500, TextToSpeech.QUEUE_ADD, null) == TextToSpeech.SUCCESS &&
+            engine.speak(line, TextToSpeech.QUEUE_ADD, null, id) == TextToSpeech.SUCCESS
     }
 
     /** Plays a file, or [data] when there was no space for one. */
@@ -291,13 +308,17 @@ class SystemVoice(private val context: Context, messenger: BinaryMessenger) {
 
     /** The engine calls it from its own threads. */
     private inner class Progress : UtteranceProgressListener() {
-        private fun ifCurrent(id: String?, action: () -> Unit) {
-            main.post { if (id == current?.toString()) action() }
+        /** Gives the number of the line. A pause has no id. */
+        private fun ifCurrent(id: String?, action: (line: Int) -> Unit) {
+            val (phrase, line) = id?.split('/') ?: return
+            main.post { if (phrase == current?.toString()) action(line.toInt()) }
         }
 
-        override fun onStart(id: String?) = ifCurrent(id) { channel.invokeMethod("started", listOf(current)) }
+        override fun onStart(id: String?) = ifCurrent(id) { line ->
+            if (line == 0) channel.invokeMethod("started", listOf(current))
+        }
 
-        override fun onDone(id: String?) = ifCurrent(id) { end("spoken") }
+        override fun onDone(id: String?) = ifCurrent(id) { line -> if (line == lineCount - 1) end("spoken") }
 
         override fun onStop(id: String?, interrupted: Boolean) = ifCurrent(id) { end("interrupted") }
 

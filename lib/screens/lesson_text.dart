@@ -28,6 +28,7 @@ import '../widgets/nav_bar.dart';
 import '../widgets/number_drop.dart';
 import '../widgets/part_summary.dart';
 import '../widgets/speak_button.dart';
+import '../widgets/talk_drop.dart';
 import '../widgets/try_save.dart';
 import 'new_text.dart';
 import 'text_voice_card.dart';
@@ -50,6 +51,13 @@ typedef _Card = ({CloudFailure? failure, int? reading});
 /// Where a card is: over the bottom buttons, or under the title if they would take too much of the
 /// screen together.
 typedef _PlacedCard = ({_Card card, bool isUnderTitle, double height});
+
+/// What is read, and how much its translation adds to the height of the page. A hidden translation
+/// has its height too.
+typedef _Translated = ({RenderBox text, double translation});
+
+RenderBox _boxOf(GlobalKey key) =>
+    key.currentContext!.findRenderObject()! as RenderBox;
 
 /// A text of the AI to read, saved or not saved yet, or a series that is not saved. What is not
 /// saved lives only here.
@@ -113,9 +121,12 @@ class _LessonTextScreenState extends State<LessonTextScreen> {
   double _room = 0;
 
   late final _bodies = [for (final _ in _texts) GlobalKey<_BodyState>()];
+
+  /// Only of stories: a dialogue has its translation inside.
   late final _translations = [for (final _ in _texts) GlobalKey()];
 
   bool get _isSeries => _texts.length > 1;
+  bool get _isDialogue => _texts.first.dialogue != null;
 
   /// Only for a single text.
   LessonText get _text => _texts.single;
@@ -148,29 +159,37 @@ class _LessonTextScreenState extends State<LessonTextScreen> {
     }
   }
 
-  /// Shows or hides the translations under all parts. The part in the middle of the screen stays
-  /// where it is.
+  /// Shows or hides the translations of all parts, in a dialogue of all lines. What is read stays
+  /// where it is: the part in the middle of the screen, or the first line that is seen.
   void _toggleTranslations() {
     // In very large text the titles above may leave no room for the parts.
     if (_bodies.first.currentContext == null) {
       return setState(() => _isTranslated = !_isTranslated);
     }
-    RenderBox boxOf(GlobalKey key) =>
-        key.currentContext!.findRenderObject()! as RenderBox;
-    double topOf(GlobalKey key) => boxOf(key).localToGlobal(Offset.zero).dy;
+    double topOf(RenderBox box) => box.localToGlobal(Offset.zero).dy;
     final barBottom = MediaQuery.paddingOf(_listContext).top;
     final middle = (barBottom + _footerTop) / 2;
-    var read = max(0, _bodies.lastIndexWhere((body) => topOf(body) < middle));
+    final blocks = [
+      for (final (i, body) in _bodies.indexed)
+        if (_texts[i].dialogue != null)
+          ...body.currentState!.replies
+        else
+          (
+            text: _boxOf(body),
+            translation: Space.s8 + _boxOf(_translations[i]).size.height,
+          ),
+    ];
+    var read = _isDialogue
+        ? 0
+        : max(0, blocks.lastIndexWhere((block) => topOf(block.text) < middle));
     // Only its translation may be seen, and it is about to leave.
-    if (read < _bodies.length - 1 &&
-        topOf(_bodies[read]) + boxOf(_bodies[read]).size.height <= barBottom) {
+    while (read < blocks.length - 1 &&
+        topOf(blocks[read].text) + blocks[read].text.size.height <= barBottom) {
       read++;
     }
-    // A hidden translation has its height too.
-    final above = [
-      for (final translation in _translations.take(read))
-        Space.s8 + boxOf(translation).size.height,
-    ].fold(0.0, (sum, height) => sum + height);
+    final above = blocks
+        .take(read)
+        .fold(0.0, (sum, block) => sum + block.translation);
     setState(() => _isTranslated = !_isTranslated);
     if (above == 0) return;
     final position = PrimaryScrollController.of(context).position;
@@ -315,6 +334,7 @@ class _LessonTextScreenState extends State<LessonTextScreen> {
   Widget _cardView(_Card card, {Key? key}) => TextVoiceCard(
     key: key ?? ValueKey(card),
     failure: card.failure,
+    isDialogue: _isDialogue,
     onPhone: _readByPhone,
     onCancel: _stop,
     onHide: _hideFailure,
@@ -551,7 +571,7 @@ class _LessonTextScreenState extends State<LessonTextScreen> {
     touch(path);
     if (path.isEmpty || path.any((hit) => hit.target is TextSpan)) return;
     // The space between two lines belongs to no word. Fonts leave no more than this on each side.
-    const style = AppText.reading;
+    final style = _isDialogue ? AppText.reply : AppText.reading;
     final reach =
         MediaQuery.textScalerOf(context).scale(style.fontSize!) *
         (style.height! - 1) /
@@ -763,7 +783,9 @@ class _LessonTextScreenState extends State<LessonTextScreen> {
           translate,
           kind: AppButtonKind.secondary,
           work: true,
-          onTap: _isSeries ? _toggleTranslations : _toggleTranslation,
+          onTap: _isSeries || _isDialogue
+              ? _toggleTranslations
+              : _toggleTranslation,
         ),
         AppButton(
           last,
@@ -893,34 +915,36 @@ class _LessonTextScreenState extends State<LessonTextScreen> {
                     key: _bodies[i],
                     text,
                     learning,
+                    isTranslated: _isTranslated,
                     places: places[i],
                     open: open?.part == i ? open!.found : null,
                     onTap: (found) =>
                         _openWords((part: i, found: found), items),
                   ),
                   // Laid out while it is hidden too, see _toggleTranslations.
-                  Offstage(
-                    offstage: !_isTranslated,
-                    child: Padding(
-                      padding: EdgeInsets.only(
-                        top: _isSeries ? Space.s8 : Space.s24,
-                      ),
-                      // See _BodyState.build.
-                      child: Semantics(
-                        container: true,
-                        child: LanguageText(
-                          key: _translations[i],
-                          _withNames(text),
-                          languages[text.translationLanguage],
-                          style: _isSeries
-                              ? AppText.body.copyWith(
-                                  color: AppTheme.of(context).ink2,
-                                )
-                              : AppText.body,
+                  if (text.dialogue == null)
+                    Offstage(
+                      offstage: !_isTranslated,
+                      child: Padding(
+                        padding: EdgeInsets.only(
+                          top: _isSeries ? Space.s8 : Space.s24,
+                        ),
+                        // See _BodyState._paragraph.
+                        child: Semantics(
+                          container: true,
+                          child: LanguageText(
+                            key: _translations[i],
+                            text.translation,
+                            languages[text.translationLanguage],
+                            style: _isSeries
+                                ? AppText.body.copyWith(
+                                    color: AppTheme.of(context).ink2,
+                                  )
+                                : AppText.body,
+                          ),
                         ),
                       ),
                     ),
-                  ),
                 ],
                 if (next != null)
                   Padding(
@@ -968,14 +992,6 @@ class _SaveHint extends StatelessWidget {
     );
   }
 }
-
-/// The translation, in a dialogue with the name before every line.
-String _withNames(LessonText text) => text.dialogue == null
-    ? text.translation
-    : [
-        for (final (i, line) in text.translation.split('\n').indexed)
-          '${text.speakerOf(i)}: $line',
-      ].join('\n');
 
 /// The number and the title of a part of a series.
 class _PartTitle extends StatelessWidget {
@@ -1035,13 +1051,14 @@ class _PartTitle extends StatelessWidget {
   }
 }
 
-/// The text with a colored mark under every word of the lesson. In a dialogue every line has the name
-/// before it.
+/// The text with a colored mark under every word of the lesson. In a dialogue every line is a bubble
+/// with the name over it and the translation under it.
 class _Body extends StatefulWidget {
   const _Body(
     this.text,
     this.language, {
     super.key,
+    required this.isTranslated,
     required this.places,
     required this.open,
     required this.onTap,
@@ -1049,6 +1066,9 @@ class _Body extends StatefulWidget {
 
   final LessonText text;
   final Language language;
+
+  /// Only for a dialogue.
+  final bool isTranslated;
   final List<FoundWords> places;
   final FoundWords? open;
   final ValueChanged<FoundWords> onTap;
@@ -1058,13 +1078,17 @@ class _Body extends StatefulWidget {
 }
 
 class _BodyState extends State<_Body> {
-  final _paragraph = GlobalKey();
+  /// One for each line of a dialogue, only the first one for a story.
+  late final _paragraphs = [
+    for (final _ in widget.text.dialogue?.speakers ?? const [null]) GlobalKey(),
+  ];
+  late final _translations = [for (final _ in _paragraphs) GlobalKey()];
 
   /// One for each place, by its number.
   final _taps = <TapGestureRecognizer>[];
 
-  /// Where each place is in the paragraph, which has the names too.
-  final _ranges = <TextRange>[];
+  /// Where each place is: the number of its paragraph and the range there.
+  final _ranges = <(int, TextRange)>[];
 
   @override
   void dispose() {
@@ -1076,13 +1100,23 @@ class _BodyState extends State<_Body> {
 
   /// Where the mark of [place] ends on the screen.
   double bottomOf(FoundWords place) {
-    final text =
-        _paragraph.currentContext!.findRenderObject()! as RenderParagraph;
-    final range =
+    final (line, range) =
         _ranges[widget.places.indexWhere((other) => other.spot == place.spot)];
+    final text =
+        _paragraphs[line].currentContext!.findRenderObject()!
+            as RenderParagraph;
     return text.localToGlobal(textLines(text, range).last.bottomLeft).dy +
         MarkPainter.edge;
   }
+
+  /// The lines of a dialogue.
+  List<_Translated> get replies => [
+    for (final (i, translation) in _translations.indexed)
+      (
+        text: _boxOf(_paragraphs[i]),
+        translation: Space.s4 + _boxOf(translation).size.height,
+      ),
+  ];
 
   TapGestureRecognizer _tap(int index) {
     while (_taps.length <= index) {
@@ -1094,26 +1128,18 @@ class _BodyState extends State<_Body> {
     return _taps[index];
   }
 
-  @override
-  Widget build(BuildContext context) {
+  /// The [line] of the text, which has the characters [chars] and starts at [start] in the text.
+  Widget _paragraph(
+    int line,
+    List<String> chars, {
+    required int start,
+    required Color mark,
+    required TextStyle style,
+  }) {
     final c = AppTheme.of(context);
-    final chars = widget.text.body.characters.toList();
     final spans = <TextSpan>[];
     final marks = <TextMark>[];
-    _ranges.clear();
-    var next = 0, offset = 0, line = 0;
-    void addName() {
-      final name = widget.text.speakerOf(line++);
-      if (name == null) return;
-      spans.add(
-        TextSpan(
-          text: '$name: ',
-          style: const TextStyle(fontWeight: FontWeight.w600),
-        ),
-      );
-      offset += name.length + 2;
-    }
-
+    var next = 0, offset = 0;
     void add(int end, {Color? color, Color? mark, TapGestureRecognizer? tap}) {
       final text = chars.sublist(next, end).join();
       spans.add(
@@ -1126,50 +1152,190 @@ class _BodyState extends State<_Body> {
       if (mark != null) {
         final range = TextRange(start: offset, end: offset + text.length);
         marks.add((range: range, color: mark));
-        _ranges.add(range);
+        _ranges.add((line, range));
       }
       next = end;
       offset += text.length;
     }
 
-    /// Up to the next place: no place goes on in the next line of a dialogue, see `findWords`.
-    void addPlain(int end) {
-      while (widget.text.dialogue != null) {
-        final lineEnd = chars.indexOf('\n', next);
-        if (lineEnd < 0 || lineEnd >= end) break;
-        add(lineEnd + 1);
-        addName();
-      }
-      add(end);
-    }
-
-    addName();
+    // No place goes on in the next line of a dialogue, see `findWords`.
     for (final (i, place) in widget.places.indexed) {
-      final (:start, :length) = place.spot;
+      final from = place.spot.start - start;
+      if (from < 0 || from >= chars.length) continue;
       final isOpen = place.spot == widget.open?.spot;
-      addPlain(start);
+      add(from);
       add(
-        start + length,
+        from + place.spot.length,
         color: isOpen ? c.onLink : c.onMark,
-        mark: isOpen ? c.link : c.mark,
+        mark: isOpen ? c.link : mark,
         tap: _tap(i),
       );
     }
-    addPlain(chars.length);
+    add(chars.length);
     // Without a node of its own a screen reader joins the plain texts of all parts and reads them
     // first. Text with words has nodes already, and one more breaks Flutter when a word is chosen.
     return Semantics(
-      container: widget.places.isEmpty,
+      container: marks.isEmpty,
       child: CustomPaint(
-        painter: MarkPainter(_paragraph, marks),
+        painter: MarkPainter(_paragraphs[line], marks),
         child: Text.rich(
-          key: _paragraph,
+          key: _paragraphs[line],
           TextSpan(locale: widget.language.locale, children: spans),
           locale: widget.language.locale,
           textDirection: widget.language.direction,
-          style: AppText.reading,
+          style: style,
         ),
       ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = AppTheme.of(context);
+    final text = widget.text;
+    final chars = text.body.characters.toList();
+    _ranges.clear();
+    final dialogue = text.dialogue;
+    if (dialogue == null) {
+      return _paragraph(
+        0,
+        chars,
+        start: 0,
+        mark: c.mark,
+        style: AppText.reading,
+      );
+    }
+    final translations = text.translation.split('\n');
+    final language = AppScope.of(context).languages[text.translationLanguage];
+    final replies = <_Reply>[];
+    var start = 0;
+    for (final (i, speaker) in dialogue.speakers.indexed) {
+      final end = chars.indexOf('\n', start);
+      final line = chars.sublist(start, end < 0 ? null : end);
+      replies.add(
+        _Reply(
+          speaker: speaker == dialogue.speakers.first ? 0 : 1,
+          name: LanguageText(
+            text.speakerOf(i)!,
+            widget.language,
+            style: AppText.speaker,
+          ),
+          text: _paragraph(
+            i,
+            line,
+            start: start,
+            mark: c.talkMark,
+            style: AppText.reply,
+          ),
+          translation: LanguageText(
+            key: _translations[i],
+            translations[i],
+            language,
+            style: AppText.replyTranslation.copyWith(color: c.ink2),
+          ),
+          isTranslated: widget.isTranslated,
+        ),
+      );
+      start += line.length + 1;
+    }
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: Space.s12,
+      children: replies,
+    );
+  }
+}
+
+/// A line of a dialogue. Who talks first is at the start of the line in the language of the
+/// interface, the other one is at its end.
+class _Reply extends StatelessWidget {
+  const _Reply({
+    required this.speaker,
+    required this.name,
+    required this.text,
+    required this.translation,
+    required this.isTranslated,
+  });
+
+  /// 0 or 1.
+  final int speaker;
+  final Widget name, text, translation;
+  final bool isTranslated;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = AppTheme.of(context);
+    final scaler = MediaQuery.textScalerOf(context);
+    final isNarrow =
+        MediaQuery.widthOf(context) <=
+        Sizes.talkNarrow * scaler.scale(AppText.body.fontSize!);
+    final side = isNarrow ? Space.s12 : Space.s16;
+    return LayoutBuilder(
+      builder: (context, page) {
+        final width = page.maxWidth;
+        final most = isNarrow ? width : width - Space.s24;
+        return Align(
+          alignment: speaker == 0
+              ? AlignmentDirectional.centerStart
+              : AlignmentDirectional.centerEnd,
+          heightFactor: 1,
+          child: Container(
+            constraints: BoxConstraints(
+              minWidth: isNarrow ? width : width * Sizes.talkShare,
+              maxWidth: most,
+            ),
+            decoration: BoxDecoration(
+              color: speaker == 0 ? c.talk1 : c.talk2,
+              borderRadius: speaker == 0 ? Radii.talk1 : Radii.talk2,
+            ),
+            foregroundDecoration: BoxDecoration(
+              border: Border.all(color: c.edge, width: Sizes.talkEdge),
+              borderRadius: speaker == 0 ? Radii.talk1 : Radii.talk2,
+            ),
+            padding: EdgeInsets.fromLTRB(side, Space.s8, side, Space.s12),
+            // As wide as its longest line, and each text starts at its own side.
+            child: IntrinsicWidth(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    spacing: Space.s8,
+                    children: [
+                      Padding(
+                        padding: EdgeInsets.only(
+                          top:
+                              scaler.scale(AppText.speaker.fontSize!) *
+                              Sizes.talkDropTop,
+                        ),
+                        child: TalkDrop(speaker),
+                      ),
+                      Flexible(child: Semantics(container: true, child: name)),
+                    ],
+                  ),
+                  text,
+                  if (isTranslated)
+                    Padding(
+                      padding: const EdgeInsets.only(top: Space.s4),
+                      child: Semantics(container: true, child: translation),
+                    )
+                  else
+                    // Laid out as if it were shown, see _toggleTranslations: the bubble may be
+                    // too narrow for it now.
+                    Offstage(
+                      child: OverflowBox(
+                        minWidth: 0,
+                        maxWidth: most - 2 * side,
+                        fit: OverflowBoxFit.deferToChild,
+                        child: translation,
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          ),
+        );
+      },
     );
   }
 }

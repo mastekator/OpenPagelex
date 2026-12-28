@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:math';
 
 import 'package:flutter/gestures.dart';
 import 'package:flutter/rendering.dart';
@@ -20,7 +21,9 @@ import 'package:openpagelex/widgets/app_button.dart';
 import 'package:openpagelex/widgets/app_card.dart';
 import 'package:openpagelex/widgets/choice_card.dart';
 import 'package:openpagelex/widgets/dialogs.dart';
+import 'package:openpagelex/widgets/mark_painter.dart';
 import 'package:openpagelex/widgets/number_drop.dart';
+import 'package:openpagelex/widgets/talk_drop.dart';
 import 'package:sqlite3/sqlite3.dart';
 
 import '../helpers.dart';
@@ -214,7 +217,7 @@ void main() {
         of: find.byType(LessonTextScreen),
         matching: find.byWidgetPredicate((widget) {
           var hasWord = false;
-          if (widget is RichText) {
+          if (widget is RichText && widget.text.toPlainText().contains(word)) {
             widget.text.visitChildren((span) {
               hasWord |= span is TextSpan && span.recognizer != null;
               return !hasWord;
@@ -2101,7 +2104,6 @@ void main() {
     Finder paragraph(String text) => find.byWidgetPredicate(
       (widget) => widget is RichText && widget.text.toPlainText() == text,
     );
-    const shown = 'Nor: Aba, ebe obo!\nAba: Nor ibi aba.\nNor: Ibi, Aba?';
 
     testWidgets('is chosen by a tile, a story is chosen beforehand', (t) async {
       await open(t);
@@ -2153,15 +2155,20 @@ void main() {
       Future<void> expectText() async {
         // The names are not words, neither before a line nor in it.
         expect(find.text('3 of 3 words used'), findsOne);
-        expect(paragraph(shown), findsOne);
+        for (final line in talk.text.split('\n')) {
+          expect(paragraph(line), findsOne);
+        }
+        expect(
+          [find.text('Nor'), find.text('Aba')],
+          [findsNWidgets(2), findsOne],
+        );
         expect(
           [for (final (word, _) in marks(t)) word],
           ['ebe obo', 'ibi', 'aba', 'Ibi'],
         );
+        expect(find.text('It rains.'), findsNothing);
         await tapOn(t, find.text('Translation'));
-        const translation = 'Nor: It rains.\nAba: It rains.\nNor: It rains.';
-        await scrollTo(t, find.text(translation));
-        expect(find.text(translation), findsOne);
+        expect(find.text('It rains.'), findsNWidgets(3));
       }
 
       await expectText();
@@ -2180,6 +2187,7 @@ void main() {
       await openDialogue(t);
       await send(t);
       await t.pumpAndSettle();
+      await scrollTo(t, paragraph('Ibi, Aba?'));
       await t.tapAt(spotOf(t, 'Ibi'));
       await t.pumpAndSettle();
       expect(chosen(t), ['Ibi']);
@@ -2264,7 +2272,7 @@ void main() {
       await t.pumpAndSettle();
       await tapOn(t, find.text('Write a story instead'));
       await tapOn(t, find.text('Cancel'));
-      expect(paragraph(shown), findsOne);
+      expect(paragraph('Nor ibi aba.'), findsOne);
     });
 
     testWidgets('a story has no other way out of a failure', (t) async {
@@ -2296,8 +2304,435 @@ void main() {
       await scrollTo(t, find.text('Dialogue, part 2 of 2\n0 of 33 words'));
       await tapOn(t, find.text('Three'));
       expect(find.text('Dialogue, part 2 of 2\n0 of 33 words used'), findsOne);
-      expect(paragraph('Nor: Nor.\nAba: Aba.'), findsOne);
+      expect(paragraph('Nor.'), findsOne);
+      expect(paragraph('Aba.'), findsOne);
       expect(marks(t), isEmpty);
+    });
+
+    group('on the screen:', () {
+      /// A dialogue of [lines], where he and she talk in turn.
+      LessonText dialogueOf(
+        List<String> lines, {
+        Speaker first = Speaker.man,
+        String translation = 'It rains.',
+        String woman = 'Umu',
+        String man = 'Oro',
+        String title = 'Two',
+      }) {
+        final speakers = [
+          for (final i in Iterable<int>.generate(lines.length))
+            Speaker.values[(first.index + i) % 2],
+        ];
+        return LessonText(
+          title: title,
+          body: lines.join('\n'),
+          translation: List.filled(lines.length, translation).join('\n'),
+          translationLanguage: 'yy',
+          length: TextLength.short,
+          used: 1,
+          total: 3,
+          dialogue: (woman: woman, man: man, speakers: speakers),
+        );
+      }
+
+      Future<void> show(
+        WidgetTester t,
+        List<LessonText> texts, {
+        List<ItemInput> items = words,
+        String learning = 'xx',
+        TextDirection interface = TextDirection.ltr,
+        double width = 375,
+        double height = 700,
+        double textScale = 1,
+        Brightness brightness = Brightness.light,
+      }) async {
+        store = newStore()..setUpLanguages(learning: learning, hints: ['yy']);
+        reduceMotion(t, true);
+        await pumpApp(
+          t,
+          store: store,
+          width: width,
+          height: height,
+          textScale: textScale,
+          brightness: brightness,
+          home: Directionality(
+            textDirection: interface,
+            child: LessonTextScreen(
+              store.createLesson('Lesson 1', items),
+              texts,
+            ),
+          ),
+        );
+      }
+
+      /// What is painted around [text].
+      Finder bubble(String text) => find
+          .ancestor(of: paragraph(text), matching: find.byType(Container))
+          .first;
+      BoxDecoration look(WidgetTester t, String text) =>
+          t.widget<Container>(bubble(text)).decoration! as BoxDecoration;
+      int dropOf(WidgetTester t, String text) => t
+          .widget<TalkDrop>(
+            find.descendant(of: bubble(text), matching: find.byType(TalkDrop)),
+          )
+          .speaker;
+
+      for (final first in Speaker.values) {
+        testWidgets('the ${first.name} talks first, at the start', (t) async {
+          await show(t, [
+            dialogueOf(['Nor.', 'Nor nor.', 'Nor!'], first: first),
+          ]);
+          final c = AppTheme.of(t.element(find.byType(LessonTextScreen)));
+          final names = first == Speaker.man ? ['Oro', 'Umu'] : ['Umu', 'Oro'];
+          for (final (i, text) in ['Nor.', 'Nor nor.', 'Nor!'].indexed) {
+            final box = t.getRect(bubble(text));
+            final isFirst = i.isEven;
+            expect(
+              find.descendant(
+                of: bubble(text),
+                matching: find.text(names[i % 2]),
+              ),
+              findsOne,
+            );
+            expect(dropOf(t, text), i % 2);
+            expect(look(t, text).color, isFirst ? c.talk1 : c.talk2);
+            expect(
+              look(t, text).borderRadius,
+              isFirst ? Radii.talk1 : Radii.talk2,
+            );
+            // The page is 343 wide.
+            expect(box.width, closeTo(343 * .6, .01));
+            expect(isFirst ? box.left : 375 - box.right, Space.s16);
+          }
+          final next = t.getRect(bubble('Nor nor.'));
+          expect(next.top - t.getRect(bubble('Nor.')).bottom, Space.s12);
+        });
+      }
+
+      testWidgets('a long line leaves 24 points of the page', (t) async {
+        await show(t, [
+          dialogueOf(['nor ' * 40, 'Nor.']),
+        ]);
+        final box = t.getRect(bubble('nor ' * 40));
+        expect((box.left, box.right), (16, 375 - 16 - 24));
+      });
+
+      for (final interface in TextDirection.values) {
+        for (final learning in ['xx', 'zz-Aaaa']) {
+          testWidgets('interface ${interface.name}, text in $learning', (
+            t,
+          ) async {
+            await show(
+              t,
+              [
+                dialogueOf(['Nor.', 'Nor nor.']),
+              ],
+              learning: learning,
+              interface: interface,
+            );
+            final isLtr = interface == TextDirection.ltr;
+            final first = t.getRect(bubble('Nor.'));
+            final second = t.getRect(bubble('Nor nor.'));
+            expect((isLtr ? first : second).left, 16);
+            expect((isLtr ? second : first).right, 375 - 16);
+            // The letters go by the language of the text, whatever the side.
+            for (final (text, box) in [('Nor.', first), ('Nor nor.', second)]) {
+              final line = t.renderObject<RenderParagraph>(paragraph(text));
+              final letters = line
+                  .getBoxesForSelection(
+                    TextSelection(baseOffset: 0, extentOffset: text.length),
+                  )
+                  .map((box) => box.toRect().shift(line.localToGlobal(.zero)))
+                  .reduce((a, b) => a.expandToInclude(b));
+              learning == 'xx'
+                  ? expect(letters.left, box.left + Space.s16)
+                  : expect(letters.right, box.right - Space.s16);
+            }
+          });
+        }
+      }
+
+      for (final (width, scale, isWide) in [
+        (320.0, 1.0, false),
+        (320.0, 1.2, true),
+        (393.0, 1.3, false),
+        (393.0, 1.4, true),
+      ]) {
+        testWidgets('$width, x$scale: the whole width: $isWide', (t) async {
+          await show(
+            t,
+            [
+              dialogueOf(['Nor.', 'Nor nor.']),
+            ],
+            width: width,
+            textScale: scale,
+          );
+          for (final text in ['Nor.', 'Nor nor.']) {
+            expect(t.getSize(bubble(text)).width == width - 32, isWide);
+          }
+        });
+      }
+
+      for (final parts in [1, 3]) {
+        testWidgets('translations do not move the line that is read, '
+            'parts: $parts', (t) async {
+          final lines = [
+            for (var i = 0; i < 18 ~/ parts; i++) 'Nor$i ${'nor ' * 30}',
+          ];
+          await show(t, [
+            for (var i = 0; i < parts; i++)
+              dialogueOf(lines, translation: 'it rains ' * (i + 3) * 4),
+          ]);
+          final all = find.textContaining(
+            RegExp(r'^Nor\d'),
+            findRichText: true,
+            skipOffstage: false,
+          );
+          expect(all, findsNWidgets(18));
+          final position = Scrollable.of(t.element(all.first)).position;
+          double top(int line) => t.getTopLeft(all.at(line)).dy;
+          double bottom(int line) => t.getBottomLeft(all.at(line)).dy;
+          final bar = MediaQuery.paddingOf(t.element(all.first)).top;
+
+          /// Which line stays when its text ends [seen] points under the top bar.
+          Future<void> expectStays(int line, double seen) async {
+            position.jumpTo(
+              line == 0 && seen > 300
+                  ? 0
+                  : position.pixels + bottom(line) - bar - seen,
+            );
+            await t.pumpAndSettle();
+            final before = top(line);
+            for (final name in ['Translation', 'Hide translation']) {
+              await t.tap(find.text(name));
+              // In the very first frame.
+              await t.pump();
+              expect(top(line), closeTo(before, .01), reason: '$line, $name');
+              await t.pumpAndSettle();
+              expect(top(line), closeTo(before, .01), reason: '$line, $name');
+            }
+          }
+
+          await expectStays(0, 999);
+          await expectStays(0, 1);
+          await expectStays(7, 1);
+          await expectStays(8, 40);
+          await expectStays(15, 20);
+
+          // Only the translation of a line is seen: the next line stays.
+          await tapOn(t, find.text('Translation'));
+          position.jumpTo(position.pixels + bottom(4) - bar + 2);
+          await t.pumpAndSettle();
+          final next = top(5);
+          await t.tap(find.text('Hide translation'));
+          await t.pump();
+          expect(top(5), closeTo(next, .01));
+          await t.pumpAndSettle();
+          expect(position.outOfRange, isFalse);
+        });
+      }
+
+      testWidgets('a short line gets wider for its translation', (t) async {
+        await show(t, [
+          dialogueOf(['Nor.', 'Nor nor.'], translation: 'it rains ' * 4),
+        ]);
+        final before = t.getRect(bubble('Nor.'));
+        await tapOn(t, find.text('Translation'));
+        final after = t.getRect(bubble('Nor.'));
+        expect((after.left, after.top), (before.left, before.top));
+        expect(after.width, greaterThan(before.width));
+        final translation = t.getRect(find.text('it rains ' * 4).first);
+        expect(after.contains(translation.topLeft), isTrue);
+        expect(translation.bottom, after.bottom - Space.s12);
+        expect(translation.top - t.getRect(paragraph('Nor.')).bottom, Space.s4);
+      });
+
+      for (final brightness in Brightness.values) {
+        testWidgets('words of two lines, ${brightness.name}', (t) async {
+          final semantics = t.ensureSemantics();
+          await show(
+            t,
+            [
+              dialogueOf(['Nor aba, ibi.', 'Ibi nor.', 'Nor.']),
+            ],
+            height: 1000,
+            brightness: brightness,
+          );
+          final c = AppTheme.of(t.element(find.byType(LessonTextScreen)));
+          List<Color> colors(String text) => [
+            for (final mark
+                in (t
+                            .widget<CustomPaint>(
+                              find
+                                  .ancestor(
+                                    of: paragraph(text),
+                                    matching: find.byWidgetPredicate(
+                                      (w) =>
+                                          w is CustomPaint &&
+                                          w.painter is MarkPainter,
+                                    ),
+                                  )
+                                  .first,
+                            )
+                            .painter!
+                        as MarkPainter)
+                    .marks)
+              mark.color,
+          ];
+          expect(colors('Nor aba, ibi.'), [c.talkMark, c.talkMark]);
+          await tapOn(t, find.text('Translation'));
+          await t.tapAt(spotOf(t, 'ibi'));
+          await t.pumpAndSettle();
+          expect(find.byType(AppSheet), findsOne);
+          expect(chosen(t), ['ibi']);
+          expect(colors('Nor aba, ibi.'), [c.talkMark, c.link]);
+          // One tap for the word of the other person.
+          await t.tapAt(spotOf(t, 'Ibi'));
+          await t.pumpAndSettle();
+          expect(chosen(t), ['Ibi']);
+          expect(colors('Nor aba, ibi.'), [c.talkMark, c.talkMark]);
+          expect(colors('Ibi nor.'), [c.link]);
+          expect(find.text('It rains.'), findsNWidgets(3));
+          // A tap on a name only closes the panel.
+          await t.tapAt(t.getCenter(find.text('Oro').first));
+          await t.pumpAndSettle();
+          expect(find.byType(AppSheet), findsNothing);
+          expect(t.takeException(), isNull);
+          semantics.dispose();
+        });
+      }
+
+      testWidgets('a word of a low line stands above its panel', (t) async {
+        await show(t, [
+          dialogueOf([for (var i = 0; i < 9; i++) 'Nor nor.', 'Nor ibi.']),
+        ]);
+        await scrollTo(t, paragraph('Nor ibi.'));
+        await t.tapAt(spotOf(t, 'ibi'));
+        await t.pumpAndSettle();
+        expect(
+          spotOf(t, 'ibi').dy,
+          lessThan(t.getTopLeft(find.byType(AppSheet)).dy),
+        );
+      });
+
+      testWidgets('a screen reader gets the name, the line, the translation', (
+        t,
+      ) async {
+        final semantics = t.ensureSemantics();
+        await show(t, [
+          dialogueOf(['Nor aba.', 'Nor.', 'Ibi nor.']),
+        ], height: 1200);
+        List<SemanticsNode> nodes() =>
+            t.semantics.simulatedAccessibilityTraversal().toList();
+        List<String> labels() => [
+          for (final node in nodes())
+            if (node.label.isNotEmpty) node.label,
+        ];
+        const lines = [
+          ['Oro', 'Nor ', 'aba', '.'],
+          ['Umu', 'Nor.'],
+          ['Oro', 'Ibi', ' nor.'],
+        ];
+        final plain = labels();
+        final start = plain.indexOf('Oro');
+        final expected = [for (final line in lines) ...line];
+        expect(plain.sublist(start, start + expected.length), expected);
+
+        await tapOn(t, find.text('Translation'));
+        final translated = labels();
+        final all = [
+          for (final line in lines) ...[...line, 'It rains.'],
+        ];
+        expect(translated.sublist(start, start + all.length), all);
+        // The voice of the language that is learned, then of the translation.
+        Locale? voice(String label) => nodes()
+            .firstWhere((node) => node.label == label)
+            .attributedLabel
+            .attributes
+            .whereType<LocaleStringAttribute>()
+            .firstOrNull
+            ?.locale;
+        for (final (label, language) in [
+          ('Umu', 'xx'),
+          ('Nor.', 'xx'),
+          ('It rains.', 'yy'),
+        ]) {
+          expect(voice(label)?.languageCode, language, reason: label);
+        }
+        semantics.dispose();
+      });
+
+      for (final brightness in Brightness.values) {
+        for (final long in [longPhrase, longWord]) {
+          for (final scale in [1.0, 1.5, 3.12]) {
+            testWidgets('19 lines, no overflow: ${long.length} characters, '
+                'x$scale, ${brightness.name}', (t) async {
+              await show(
+                t,
+                [
+                  dialogueOf(
+                    [for (var i = 0; i < 19; i++) 'Nor $long$i, $long!'],
+                    translation: '$long. $longPhrase',
+                    title: long,
+                    woman: longWord.toUpperCase(),
+                    man: 'Oro $longPhrase',
+                  ),
+                ],
+                items: [
+                  ItemInput(long, translations: {'yy': long}),
+                ],
+                learning: 'word',
+                width: 320,
+                height: 568,
+                textScale: scale,
+                brightness: brightness,
+              );
+              final position = t
+                  .state<ScrollableState>(
+                    find
+                        .descendant(
+                          of: findPage,
+                          matching: find.byType(Scrollable),
+                        )
+                        .first,
+                  )
+                  .position;
+              Future<void> look() async {
+                for (var i = 0; i < 400 && position.extentAfter > 0; i++) {
+                  position.jumpTo(
+                    min(
+                      position.pixels + position.viewportDimension,
+                      position.maxScrollExtent,
+                    ),
+                  );
+                  await t.pump();
+                }
+                expect(position.extentAfter, 0);
+                for (final box in t.widgetList<Container>(
+                  find.ancestor(
+                    of: find.byType(TalkDrop),
+                    matching: find.byType(Container),
+                  ),
+                )) {
+                  final rect = t.getRect(find.byWidget(box));
+                  expect(rect.left, greaterThanOrEqualTo(16));
+                  expect(rect.right, lessThanOrEqualTo(320 - 16));
+                }
+                expect(t.takeException(), isNull);
+              }
+
+              await look();
+              await tapOn(t, find.text('Translation'));
+              await look();
+              expect(find.text('$long. $longPhrase'), findsNWidgets(19));
+              await tapWord(t, long);
+              expect(find.byType(AppSheet), findsOne);
+              await back(t);
+              expect(t.takeException(), isNull);
+            });
+          }
+        }
+      }
     });
 
     for (final (width, isRow) in [(320.0, false), (393.0, true)]) {
@@ -2341,7 +2776,7 @@ void main() {
           await t.pumpAndSettle();
           await tapOn(t, find.text('Translation'));
           // The name in capital letters is not the word.
-          await scrollTo(t, find.textContaining('$name: $name'));
+          await scrollTo(t, find.textContaining('$name, '));
           expect(marks(t), hasLength(6));
           for (final mark in [marks(t).first, marks(t).last]) {
             mark.$2.onTap!();
