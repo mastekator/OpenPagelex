@@ -1,4 +1,37 @@
-# OPL-129: a sentence stays in sight after the answer
+# OPL-165: study without a textbook
+
+A continuation of the OPL-129 prototype. The page opens on an empty "Today"; press "Make a lesson with AI" and walk to the end. The panel beside the phone jumps to a state. "New ones" in the bar at the top shows all 82 new screens in seven parts.
+
+The idea: a correspondence with the pink blot. It asks, as it does in review; what the person says is a blue bubble at the right, and any bubble can be pressed and changed.
+
+## Files
+
+- `nobook.js`: everything new. Questions (`ASK`, `TEST`), the chat, the sheet that changes one answer, sending, checking the words, the next lesson, edge data, the panel.
+- `levels.js`: the mark "Made by AI", the offer on "All done for today". `screens.js`: the lesson shows both.
+- `app.css`: the block "OPL-165" at the end. No new tokens.
+
+## Sizes
+
+| Element | Value |
+|---|---|
+| Ready answer | min height 50, min width 44%, max 94%, right aligned, border 2 (bottom 5), corners 26 / 22 / 9 / 28 and the mirrored set for every second one, gap 8 |
+| Given answer | min height 44, max width 88%, `link` / `on-link`, pencil 1.1em |
+| Field | 50 high, grows to four lines, then scrolls. 200 characters, the counter appears at 40 left |
+| "I know it" | 34 high inside a 44 touch area, outline `line`; pressed: `link` fill and a check mark |
+| Dark theme | ready answers are filled with `bg`, the question bubble with `link-soft` |
+
+## Rules
+
+- The chat opens at its question: earlier answers go up under the bar when there is no room for everything (`chatAt`).
+- Text over 1.2: the field stands after the answers instead of over them; the offer of a harder lesson stands after the list.
+- Half or more words are known: `known * 2 >= all words that came`.
+- The pressed answer flies to its place above, 460 ms, the common curve; the next question appears as in review. Reduce Motion: at once.
+
+All questions, words and topics are written for the prototype, not taken from a textbook.
+
+---
+
+# Earlier: OPL-129, a sentence stays in sight after the answer
 
 A continuation of the OPL-140 prototype. The page opens with a "Recognize" question asked in a sentence. The panel beside the phone switches the state, the direction, the options, the length of the sentence and the place of the right answer.
 

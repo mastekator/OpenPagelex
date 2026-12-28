@@ -41,7 +41,8 @@ const trail = (c, k = '') => `<span class="trail ${k}" data-trail="${c}"></span>
 /* ---------- part 1: levels and the progress of a lesson ---------- */
 const P1 = T('Part 1. Levels and the progress of a lesson','Часть 1. Уровни и прогресс параграфа'), P2 = T('Part 2. Exercises in batches','Часть 2. Упражнения порциями'), P3 = T('Part 3. Words to fix','Часть 3. Доработка'), PARTS140 = [P1, P2, P3];
 const L5140 = T('Lesson 5. Visiting friends','Урок 5. В гостях');
-const lcard = (name, c, rest, to) => `<button class="les lc"${go(to)}><span class="g"><span class="hl" dir="auto">${name}</span>${trail(c)}<span class="sub">${progress(c)}${rest ? ' · ' + rest : ''}</span></span>${c[0] === sum(c) ? Lv.mark(3, 'mid') : ''}${I('r')}</button>`;
+const aiMark = c => `<p class="tagline ai165 ${c||''}">${I('talk')}${T('Made by AI','Собрал ИИ')}</p>`; // OPL-165: a lesson the AI made
+const lcard = (name, c, rest, to, ai) => `<button class="les lc"${go(to)}><span class="g"><span class="hl" dir="auto">${name}</span>${ai ? aiMark().replace(/p(?=[ >])/g, 'span') : ''}${trail(c)}<span class="sub">${progress(c)}${rest ? ' · ' + rest : ''}</span></span>${c[0] === sum(c) ? Lv.mark(3, 'mid') : ''}${I('r')}</button>`;
 const tx = n => T(`${n}\u00a0${n === 1 ? 'text' : 'texts'}`, `${n}\u00a0${plural(n,'текст','текста','текстов')}`);
 const lessonCards = () => lcard(L5140, [0,0,0,34], wn(34), 'l4-zero') + lcard(L4, MID, '', 'l4') + lcard(L3, SMALL, tx(2), 'lesson') + lcard(L2, [9,8,6,0], '', 'l4-most') + lcard(L1, [15,0,0,0], `${wn(15)}, ${tx(1)}`, 'l4-done');
 const ORDER = [3,2,1,0]; // the same order as in the tube
@@ -106,7 +107,7 @@ const typedSet = (g, key, o, w, name) => { TY[key] = {...o, w}; const run = (r, 
 typedSet(P1, 'lt', {n:24, m:24, exit:'today-few', next:'today-done', back:TY.type.back, grow:{good:[2,3], bad:[3,2], idk:[3,2]}}, ['jembatan',{RU:'мост',EN:'bridge'}], T('Typing in review','Ввод в повторении'));
 // all done for today
 const grewLine = n => `<p class="grew late1"><span class="three" aria-hidden="true">${[1,2,3].slice(-Math.min(3, n)).map(l => Lv.mark(l, 'mid')).join('')}</span><span>${T(`${wn(n)} grew today`,`Сегодня подросло ${wn(n)}`)}</span></p>`;
-const moreCards = () => `<div class="morec">${B('s',T('20 more new cards','Ещё 20\u00a0новых карточек'),'today')}<p class="sub ctr gap2">${T('You’ll review them in the coming days.','В\u00a0следующие дни они вернутся на повторение.')}</p></div>`;
+const moreCards = () => DONE165 === 'none' ? `<div class="morec">${B('s',T('Make the next lesson','Собрать следующий урок'),'nx','talk')}<p class="sub ctr gap2">${T('Your AI lessons have no new cards left.','В уроках от ИИ не осталось новых карточек.')}</p></div>` : `<div class="morec">${B('s',T('20 more new cards','Ещё 20\u00a0новых карточек'),'today')}<p class="sub ctr gap2">${T('You’ll review them in the coming days.','В\u00a0следующие дни они вернутся на повторение.')}</p></div>` + (DONE165 ? nextRow : '');
 add(P1,'done-1',T('All done for today: one word grew','На сегодня всё: подросло одно слово'), () => today('today-done', 3, 0, '', 1));
 add(P1,'done-0',T('All done for today: no word grew','На сегодня всё: ни одно слово не подросло'), () => today('today-done', 3, 0, '', 0));
 
@@ -212,7 +213,7 @@ const inside140 = () => { const ans = /^l[qrlf]-/.test(one.id), k = ans ? one.id
 
 // OPL-129: a question with a sentence after the answer
 PARTS140.push(SC);
-const inside = () => { if (one.g !== SC) return inside140(); const k = one.id.split('-')[0];
+const inside = () => { if (one.g !== SC) return PARTS140.includes(one.g) ? inside140() : inside165(); const k = one.id.split('-')[0];
   return `<h2>${T('A sentence stays in sight','Предложение остаётся на экране')}</h2><p>${T('Press an answer on the phone, or jump to a state here. The panel shows only what has left the screen.','Нажмите ответ на телефоне или выберите состояние здесь. Панель показывает только то, что ушло с экрана.')}</p>`
     + choiceOf(T('State','Состояние'),'screen',[[k+'-q',T('Question','Вопрос')],[k+'-ok',T('Correct','Верно')],[k+'-bad',T('Mistake','Ошибка')],[k+'-idk',T('I don’t know','Не знаю')]])
     + choiceOf(T('Direction','Направление'),'screen',[[one.id.replace(/^s./,'sq'),T('Recognize','Узнавание')],[one.id.replace(/^s./,'sg'),T('Recall','Вспоминание')]])

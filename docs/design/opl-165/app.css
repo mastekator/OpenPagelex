@@ -436,3 +436,51 @@ canvas.flow{position:absolute;pointer-events:none}
 .ask.sen>:not(.bub){transition:opacity .2s}.ask.sen>.gone1{opacity:0}
 .sen~.opts.col{margin-top:var(--s4)}.sen~.opts.col .op{padding-bottom:10px}.sen~.opts.col .op.dim{padding-bottom:14px}
 .sen~.opts.two .op,.tight .sen~.opts.two .op{min-height:100px}
+
+/* ---------- OPL-165: study without a textbook. No new tokens ---------- */
+/* the correspondence: the pink blot asks, an answer is a blue bubble at the right */
+.chat{display:flex;flex-direction:column;padding-bottom:var(--s2)}
+.past{list-style:none;padding:0;display:grid;gap:var(--s3);margin-bottom:var(--s4)}.past li{display:flex;flex-direction:column;align-items:flex-end;gap:var(--s1)}
+.pq{align-self:flex-start;font:var(--sub);color:var(--ink2);overflow-wrap:anywhere}
+.mine{display:inline-flex;align-items:center;gap:var(--s2);min-height:44px;max-width:88%;padding:var(--s2) var(--s4);background:var(--link);color:var(--on-link);font:var(--headline);border-radius:24px 22px 8px 26px/22px 26px 8px 24px}
+.mine span{min-width:0;overflow-wrap:anywhere}.mine svg{width:1.1em;height:1.1em;opacity:.85}
+.mine.no{background:none;color:var(--ink2);box-shadow:inset 0 0 0 1.5px var(--line);font-weight:400}
+.chat .ask{padding-top:0}.chat .bub{min-height:92px;padding-right:var(--s4)}.qt{font:var(--title);text-wrap:balance;overflow-wrap:anywhere}.qt.wq{font:var(--word-m);font-size:1.3rem}.bub .sub+.qt{margin-top:2px}.qt+.sub{margin-top:2px}
+.by{margin-top:var(--s3)}
+.rps{display:flex;flex-direction:column;align-items:flex-end;gap:var(--s2);margin-top:var(--s4)}.by+.rps{margin-top:var(--s3)}
+.rp{display:flex;flex-wrap:wrap;align-items:center;column-gap:var(--s2);min-height:50px;min-width:44%;max-width:94%;padding:var(--s2) var(--s5);background:var(--surf);border:2px solid var(--line);border-bottom-width:5px;font:var(--answer);border-radius:26px 22px 9px 28px/24px 28px 9px 26px;transition:transform .12s var(--ease)}
+.rp:nth-child(2n){border-radius:22px 28px 9px 24px/28px 24px 9px 26px}.rp:active{transform:translateY(2px)}
+.rp span{min-width:0;flex:1 1 auto;overflow-wrap:anywhere}.rp small{flex:1 0 100%;font:var(--sub);color:var(--ink2);overflow-wrap:anywhere}.rp svg{color:var(--link)}
+.rp.idk{border-width:2px;background:none;font-weight:500;min-height:48px}
+.rps.in{align-items:stretch}.rps.in .rp{max-width:none}.rp.on{border-color:var(--link);background:var(--link-soft);border-width:3px 3px 5px}
+.skip165{display:flex;justify-content:flex-end;margin-top:var(--s1)}
+.say165 .box{display:flex;align-items:flex-end;background:var(--field);border:1.5px solid var(--line);border-radius:26px;padding-inline-start:var(--s4)}
+.say165 textarea{flex:1;min-width:0;border:0;padding:12px 0;background:none;color:inherit;font:var(--body);line-height:1.38;resize:none;outline:none;scrollbar-width:none;caret-color:var(--link);height:50px}.say165 textarea::placeholder{color:var(--ink2);opacity:1}
+.say165 .box:focus-within{border-color:var(--link);box-shadow:0 0 0 1.5px var(--link)}
+.say165 .foot{margin-top:var(--s1)}.say165 .cntr{align-self:flex-end;margin-bottom:15px;padding-left:var(--s2);font:var(--foot);color:var(--ink2);font-variant-numeric:tabular-nums;white-space:nowrap}
+.say165 .go{margin:2px 2px 3px var(--s1);width:44px;border-radius:50%;background:var(--link);color:var(--on-link)}.say165 .go:disabled{background:none;color:var(--line);cursor:default}
+.chat .say165{margin-top:var(--s4)}.sheet .say165{margin-top:var(--s3)}
+.or165{margin:var(--s4) 0 0}
+/* what will be sent */
+.li.ed{align-items:center}.li.ed .g>span{display:block}.li.ed>svg{color:var(--link)}.val{overflow-wrap:anywhere}.li.ed .tagline{display:flex}
+.wl165{font:var(--sub);color:var(--ink2);margin-top:var(--s2)}.words165{overflow-wrap:anywhere}.words165.cut .far{display:none}.all165{margin-left:calc(-1*var(--s2))}
+/* checking the words */
+.krs{list-style:none}.kr{padding:var(--s2) 0 var(--s3);border-bottom:1px solid var(--hair)}.kr:last-child{border:0}
+.k1{display:flex;align-items:center;gap:var(--s2)}.k1 .g{flex:1;min-width:0;min-height:44px}.k1 .w{font:var(--word-work);overflow-wrap:anywhere}.k1 .g .sub{display:block}
+.k2{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:flex-end;gap:0 var(--s3)}.k2 .tr{flex:1 1 9rem;padding-bottom:var(--s1)}.kr .tagline{margin:0 0 var(--s1)}
+.know{min-height:44px;display:flex;align-items:flex-end}.know span{display:flex;align-items:center;gap:var(--s1);min-height:34px;padding:2px var(--s3);border:1.5px solid var(--line);border-radius:18px;font:var(--foot);font-weight:600;color:var(--link)}.know svg{display:none;width:1.2em;height:1.2em}
+.know[aria-pressed=true] span{background:var(--link);border-color:var(--link);color:var(--on-link)}.know[aria-pressed=true] svg{display:block}
+.kr.known .k1 .w,.kr.known .tr{color:var(--ink2)}.kr.known .w{font-weight:400}.kr.off0 .w,.kr.off0 .tr{color:var(--ink2)}
+.know165{color:var(--ink)}
+/* the mark of a lesson the AI made, the next lesson */
+.ai165{color:var(--ink2);font-weight:500}.ai165 svg{width:1.3em;height:1.3em;color:var(--link)}.lc .ai165{margin:2px 0 var(--s1)}.ai165.big{font:var(--sub);font-weight:500;margin:calc(-1*var(--s3)) 0 var(--s4)}
+.nx165{margin-top:var(--s3)}.nx165 .g>span{display:block}.morec+.nx165,.nx165+.morec{margin-top:var(--s3)}.pool+.nx165{margin-top:0}
+.own165{margin-top:var(--s2)}.own165 .box{border-radius:var(--r-work)}.own165.sel .box{border:3px solid var(--link);background:var(--link-soft)}.own165 .box>.ti{align-self:center;margin:0 var(--s4) 0 var(--s2)}
+.top165{margin-top:var(--s2)}.seg button:disabled{color:var(--ink2);opacity:.6;cursor:default}
+@container (max-width:17rem){.mine,.rp{max-width:100%}.rps{align-items:stretch}.chat .bub{min-height:0;padding:var(--s3) var(--s4)}}
+.one165{width:130px;margin:0 auto var(--s5)}
+.skip165 .nb,.all165{white-space:normal;text-align:end;overflow-wrap:anywhere}.all165{text-align:start}
+@container (max-width:17rem){footer:has(.or165) .btn svg,.gap:has(>.or165) .btn svg{display:none}}
+.krh .nb{white-space:normal;overflow-wrap:anywhere;min-width:0}.rp span,.mine span,.opt .g{hyphens:auto}
+[data-theme=dark] :is(.chat,.sheet) .rp:not(.on){background:var(--bg)}[data-theme=dark] .chat .bub{--surf:var(--link-soft)}
+.wt165 .one165{width:min(130px,34cqi)}
