@@ -319,6 +319,24 @@ void main() {
         t.getRect(page(number, of: of)).top;
     const underBar = 40 + 44 + 12;
 
+    /// The width of the ring around the page [number]. Null without a ring.
+    double? ring(WidgetTester t, int number) {
+      final boxes = t.widgetList<DecoratedBox>(
+        find.descendant(
+          of: page(number, of: 500),
+          matching: find.byType(DecoratedBox),
+        ),
+      );
+      for (final box in boxes) {
+        final border = (box.decoration as BoxDecoration).border;
+        if (border is Border &&
+            border.top.strokeAlign == BorderSide.strokeAlignOutside) {
+          return border.top.width;
+        }
+      }
+      return null;
+    }
+
     testWidgets('a page comes under the bar, the marks stay', (t) async {
       addTearDown(() => t.view.viewInsets = FakeViewPadding.zero);
       await openMany(t);
@@ -332,8 +350,11 @@ void main() {
       // From the middle of the file too.
       await goTo(t, '0');
       expect(top(t, 1), underBar);
+      expect(ring(t, 1), Sizes.pageFrame);
       await goTo(t, '300');
       expect(top(t, 300), underBar);
+      await goTo(t, '900');
+      expect(ring(t, 500), Sizes.pageFrame);
     });
 
     testWidgets('a number over the last one opens the last page and draws '
@@ -442,24 +463,6 @@ void main() {
       semantics.dispose();
     });
 
-    /// The width of the ring around the page [number]. Null without a ring.
-    double? ring(WidgetTester t, int number) {
-      final boxes = t.widgetList<DecoratedBox>(
-        find.descendant(
-          of: page(number, of: 500),
-          matching: find.byType(DecoratedBox),
-        ),
-      );
-      for (final box in boxes) {
-        final border = (box.decoration as BoxDecoration).border;
-        if (border is Border &&
-            border.top.strokeAlign == BorderSide.strokeAlignOutside) {
-          return border.top.width;
-        }
-      }
-      return null;
-    }
-
     testWidgets('the ring stays with reduced motion until the page is marked '
         'or another one is found', (t) async {
       await openMany(t);
@@ -476,6 +479,22 @@ void main() {
       await t.tap(page(48, of: 500));
       await settle(t);
       expect(ring(t, 48), isNull);
+    });
+
+    testWidgets('the jump is instant with motion too', (t) async {
+      await openMany(t);
+      await t.tap(find.text('By number'));
+      await t.pumpAndSettle();
+      await t.enterText(field, '500');
+      reduceMotion(t, false);
+      await t.pump();
+      await t.tap(go);
+      for (var i = 0; i < 4; i++) {
+        await t.pump();
+      }
+      expect(find.text('500').hitTestable(), findsOneWidget);
+      reduceMotion(t, true);
+      await settle(t);
     });
 
     testWidgets('the ring fades in 1.5 seconds', (t) async {
