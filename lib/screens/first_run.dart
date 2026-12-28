@@ -1,6 +1,7 @@
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/foundation.dart';
 
+import '../ai/providers.dart';
 import '../app_scope.dart';
 import '../l10n/app_localizations.dart';
 import '../theme/theme.dart';
@@ -173,7 +174,9 @@ class _StartKey extends StatelessWidget {
           children: [
             Text(
               !hasSaved
-                  ? l10n.startKeyIntro
+                  ? chosenAi(store).provider == AiProvider.google
+                        ? l10n.startKeyIntro
+                        : l10n.startKeyIntroPaid
                   : defaultTargetPlatform == TargetPlatform.iOS
                   ? l10n.startKeySavedIphone
                   : l10n.startKeySavedAndroid,
