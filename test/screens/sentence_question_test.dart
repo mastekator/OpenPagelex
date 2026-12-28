@@ -754,7 +754,7 @@ void main() {
     await tapOn(t, find.text('Lessons').last);
     await tapOn(t, find.text('Lesson 1'));
     await tapOn(t, find.widgetWithText(AppButton, 'Exercises'));
-    await tapOn(t, find.text('Spelling'));
+    await tapOn(t, startOf('Spelling'));
     expect(session, findsOneWidget);
     expect(card, findsNothing);
     expect(inSession(find.textContaining('Type it in')), findsOneWidget);

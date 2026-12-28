@@ -61,6 +61,24 @@ void main() {
     double length(WidgetTester t) => drawn(t, FillBar)[1].$1.right;
     bool isSwollen(WidgetTester t) => drawn(t, FillBar)[0].$1.top < -1;
 
+    testWidgets('without the first drop it is empty at zero', (t) async {
+      for (final (done, paths) in [(0, 1), (1, 2)]) {
+        await pumpApp(
+          t,
+          home: Builder(
+            builder: (context) => FillBar(
+              done: done,
+              of: 120,
+              startsWithDrop: false,
+              track: AppTheme.of(context).track,
+            ),
+          ),
+        );
+        expect(drawn(t, FillBar), hasLength(paths));
+        await t.pumpWidget(const SizedBox());
+      }
+    });
+
     testWidgets('one more part: a portion, then rest without frames', (
       t,
     ) async {

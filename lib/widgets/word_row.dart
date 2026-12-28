@@ -4,9 +4,10 @@ import '../data/models.dart';
 import '../theme/theme.dart';
 import 'app_icon.dart';
 import 'language_text.dart';
+import 'measure_text.dart';
 import 'pressable.dart';
 
-/// A word that is not saved yet, in a `RowGroup`.
+/// A word in a `RowGroup`.
 class WordRow extends StatelessWidget {
   const WordRow(
     this.word, {
@@ -66,6 +67,9 @@ class WordMark extends StatelessWidget {
   /// The word is already in a lesson.
   const WordMark.known(this.text, {super.key}) : _icon = 'book';
 
+  /// The word was answered right today.
+  const WordMark.checked(this.text, {super.key}) : _icon = 'ok';
+
   final String text;
   final String _icon;
 
@@ -85,11 +89,14 @@ class WordMark extends StatelessWidget {
               // A single line may be lower than the icon and stands in the middle of it.
               constraints: BoxConstraints(minHeight: AppIcon.sizeOf(context)),
               alignment: AlignmentDirectional.centerStart,
-              child: Text(
-                text,
-                style: AppText.foot.copyWith(
-                  color: color,
-                  fontWeight: FontWeight.w600,
+              child: LayoutBuilder(
+                builder: (context, box) => FittingText(
+                  text,
+                  style: AppText.foot.copyWith(
+                    color: color,
+                    fontWeight: FontWeight.w600,
+                  ),
+                  width: box.maxWidth,
                 ),
               ),
             ),

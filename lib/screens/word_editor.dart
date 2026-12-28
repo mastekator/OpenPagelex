@@ -16,6 +16,17 @@ import '../widgets/speak_button.dart';
 import '../widgets/try_save.dart';
 import '../widgets/word_levels.dart';
 
+/// Panel to edit a saved word, with a button that deletes it.
+void editWord(BuildContext context, Item item) {
+  final store = AppScope.of(context).store;
+  showWordEditor(
+    context,
+    word: item,
+    onSave: (word) => store.updateItem(item.id, word),
+    onDelete: () => store.deleteItem(item.id),
+  );
+}
+
 /// Panel to edit [word], or to enter a new one. It saves nothing itself: [onSave] and
 /// [onDelete] are called just before it closes. If they throw, the user is told and the panel
 /// stays open. [notes] stand above the fields.

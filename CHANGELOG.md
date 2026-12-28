@@ -21,7 +21,8 @@ The first version, for iPhone and Android. You build and install it yourself.
 - An answer shows the new level of the word, and a finished day shows how many words have grown.
 - Small typos are accepted and shown.
 - Questions can use a sentence from a saved text of the lesson.
-- Spelling and Dictation exercises that do not change review dates.
+- Spelling and Dictation exercises that do not change review dates. They go in batches of about 10
+  words and show which words are correct, not asked yet or left to fix.
 
 ### Texts
 

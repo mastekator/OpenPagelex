@@ -486,7 +486,7 @@ void main() {
     await tapOn(t, find.widgetWithText(AppButton, 'Exercises'));
     reduceMotion(t, false);
     await t.pump();
-    await t.tap(find.text('Dictation'));
+    await t.tap(startOf('Dictation'));
     await play(t, 900);
     expect(t.testTextInput.isVisible, isTrue);
     t.testTextInput.log.clear();
