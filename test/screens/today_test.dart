@@ -475,7 +475,9 @@ void main() {
       answer(store, 4);
       await pumpApp(t, store: store, now: () => now, width: 393, height: 852);
       now = now.add(const Duration(days: 1));
+      final scene = blot(t).scene;
       await tapOn(t, more(4));
+      expect(blot(t).scene, same(scene), reason: 'no drops');
       expect(find.text('OK'), findsNothing);
       expect(find.bySemanticsLabel('8 cards'), findsOneWidget);
     });
@@ -518,13 +520,15 @@ void main() {
           ..createLesson(longWord, words(40, 'x'));
         answer(store, 99);
         await pumpApp(t, store: store, textScale: scale);
-        final pink = t.getRect(
-          find.byWidgetPredicate((w) => w is Blot && w.who == Ink.pink),
-        );
-        expect(
-          pink.bottom,
+        void expectPinkClear() => expect(
+          t
+              .getRect(
+                find.byWidgetPredicate((w) => w is Blot && w.who == Ink.pink),
+              )
+              .bottom,
           closeTo(t.getRect(find.byWidget(blot(t))).bottom, .1),
         );
+        expectPinkClear();
         final button = find.textContaining(RegExp('99\u00a0(more|новых)'));
         await scrollTo(t, button);
         final paragraph = t.renderObject<RenderParagraph>(button);
@@ -536,6 +540,8 @@ void main() {
           find.bySemanticsLabel(RegExp('^99 (cards|карточек)\$')),
           findsOneWidget,
         );
+        // The number is under the blot.
+        if (scale > 1.2) expectPinkClear();
       });
     }
   });
