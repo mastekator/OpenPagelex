@@ -229,6 +229,45 @@ void main() {
     return rect;
   }
 
+  for (final (language, provider, intro, free, paid) in [
+    (
+      'en',
+      'Provider',
+      'AI reads words from textbook photos and writes short texts. ',
+      'It needs your own key, and a free one is enough.',
+      'It needs your own key.',
+    ),
+    (
+      'ru',
+      'Провайдер',
+      'ИИ находит слова на фото учебника и пишет короткие тексты. ',
+      'Для этого нужен свой ключ, хватит бесплатного.',
+      'Для этого нужен свой ключ.',
+    ),
+  ]) {
+    testWidgets('promises a free key only for Google, $language', (t) async {
+      final store = await start(t, system: 'yy', height: 1400);
+      await tapOn(t, findLanguage('xx'));
+      await tapOn(t, find.text('Next'));
+      await tapOn(t, find.text('Next'));
+      store.setSetting(Setting.interfaceLanguage, language);
+      await t.pumpAndSettle();
+      expect(find.text('$intro$free'), findsOneWidget);
+
+      // The step stays open under the list of providers.
+      for (final (title, text) in [
+        ('Anthropic', paid),
+        ('OpenAI', paid),
+        ('Google Gemini', free),
+      ]) {
+        await tapOn(t, find.text(provider));
+        await tapOn(t, find.text(title));
+        expect(find.text('$intro$text'), findsOneWidget);
+        expect(find.text('$intro${text == paid ? free : paid}'), findsNothing);
+      }
+    });
+  }
+
   // An iPhone keeps the key when the app is deleted.
   group('a key saved before', () {
     const key = 'made-up-key-4f7Q', other = 'another-key-9kTe';
@@ -357,7 +396,13 @@ void main() {
       store.setSetting(Setting.provider, 'openai');
       await t.pumpAndSettle();
       expect(alreadySaved, findsNothing);
-      expect(intro, findsOneWidget);
+      expect(
+        find.text(
+          'AI reads words from textbook photos and writes short texts. '
+          'It needs your own key.',
+        ),
+        findsOneWidget,
+      );
       expect(button('Delete key'), findsNothing);
       expect(button('Skip for now'), findsOneWidget);
 
