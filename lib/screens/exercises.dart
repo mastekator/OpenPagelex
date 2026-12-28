@@ -286,7 +286,7 @@ class _ExerciseCard extends StatelessWidget {
                   done: progress.correct.length,
                   of: total,
                   startsWithDrop: false,
-                  track: c.track,
+                  track: c.trackCard,
                 ),
                 Wrap(
                   alignment: WrapAlignment.spaceBetween,
@@ -305,10 +305,13 @@ class _ExerciseCard extends StatelessWidget {
                         children: [
                           AppIcon('redo', color: c.ink),
                           Flexible(
-                            child: Text(
-                              l10n.toFixCount(needWork),
-                              style: AppText.sub.copyWith(
-                                fontWeight: FontWeight.w600,
+                            child: LayoutBuilder(
+                              builder: (context, box) => FittingText(
+                                l10n.toFixCount(needWork),
+                                style: AppText.sub.copyWith(
+                                  fontWeight: FontWeight.w600,
+                                ),
+                                width: box.maxWidth,
                               ),
                             ),
                           ),
@@ -319,7 +322,11 @@ class _ExerciseCard extends StatelessWidget {
               ],
             ),
           ),
-          if (note.isNotEmpty) Text(note, style: sub),
+          if (note.isNotEmpty)
+            LayoutBuilder(
+              builder: (context, box) =>
+                  FittingText(note, style: sub, width: box.maxWidth),
+            ),
           if (reason == null)
             if (hasRest)
               ButtonPair(

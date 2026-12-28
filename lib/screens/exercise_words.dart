@@ -8,6 +8,7 @@ import '../theme/theme.dart';
 import '../widgets/app_button.dart';
 import '../widgets/app_page.dart';
 import '../widgets/ink_bars.dart';
+import '../widgets/measure_text.dart';
 import '../widgets/nav_bar.dart';
 import '../widgets/row_group.dart';
 import '../widgets/speak_button.dart';
@@ -138,7 +139,10 @@ class ExerciseWordsScreen extends StatelessWidget {
         if (note != null && isNoteAbove)
           Padding(
             padding: const EdgeInsets.only(top: Space.s8),
-            child: Text(note, style: sub),
+            child: LayoutBuilder(
+              builder: (context, box) =>
+                  FittingText(note, style: sub, width: box.maxWidth),
+            ),
           ),
         ...group('redo', l10n.toFix, [...toFix, ...waiting]),
         ...group('drop', l10n.notYet, notAsked),

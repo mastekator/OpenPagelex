@@ -4,6 +4,7 @@ import '../data/models.dart';
 import '../theme/theme.dart';
 import 'app_icon.dart';
 import 'language_text.dart';
+import 'measure_text.dart';
 import 'pressable.dart';
 
 /// A word in a `RowGroup`.
@@ -88,11 +89,14 @@ class WordMark extends StatelessWidget {
               // A single line may be lower than the icon and stands in the middle of it.
               constraints: BoxConstraints(minHeight: AppIcon.sizeOf(context)),
               alignment: AlignmentDirectional.centerStart,
-              child: Text(
-                text,
-                style: AppText.foot.copyWith(
-                  color: color,
-                  fontWeight: FontWeight.w600,
+              child: LayoutBuilder(
+                builder: (context, box) => FittingText(
+                  text,
+                  style: AppText.foot.copyWith(
+                    color: color,
+                    fontWeight: FontWeight.w600,
+                  ),
+                  width: box.maxWidth,
                 ),
               ),
             ),

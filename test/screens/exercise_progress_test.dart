@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/cupertino.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:openpagelex/data/models.dart';
 import 'package:openpagelex/data/store.dart';
@@ -614,6 +615,37 @@ void main() {
     expect(choice.hitTestable(), findsOneWidget);
     expect(find.text('To fix: 10'), findsOneWidget);
   });
+
+  for (final width in [320.0, 375.0, 402.0]) {
+    testWidgets('no usual word is split, $width pt, x3.12', (t) async {
+      t.platformDispatcher.localesTestValue = [const Locale('ru')];
+      create(20);
+      answered(Exercise.spelling, 1, 3, correct: false);
+      answered(Exercise.spelling, 1, 20);
+      await open(t, textScale: 3.12, size: Size(width, 12000));
+      void expectWhole(String text) {
+        final texts = find.descendant(
+          of: find.textContaining(text),
+          matching: find.byType(RichText),
+        );
+        expect(texts, findsWidgets);
+        for (final paragraph in t.renderObjectList<RenderParagraph>(texts)) {
+          expect(
+            paragraph.getMinIntrinsicWidth(double.infinity),
+            lessThanOrEqualTo(paragraph.constraints.maxWidth),
+            reason: text,
+          );
+        }
+      }
+
+      expectWhole('На доработке: 3');
+      expectWhole('На сегодня всё');
+      await tapOn(t, find.text('Написание'));
+      expect(list, findsOneWidget);
+      expectWhole('На сегодня всё');
+      expectWhole('Верно, проверим');
+    });
+  }
 
   group('no overflow with', () {
     for (final (name, term) in [
