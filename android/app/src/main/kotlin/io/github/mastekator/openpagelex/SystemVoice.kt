@@ -6,6 +6,7 @@ import android.content.Intent
 import android.icu.util.ULocale
 import android.media.AudioAttributes
 import android.media.AudioManager
+import android.media.MediaDataSource
 import android.media.MediaPlayer
 import android.media.SoundPool
 import android.os.Handler
@@ -27,6 +28,27 @@ import java.util.Locale
  */
 internal fun voiceTag(locale: Locale): String =
     ULocale.forLocale(locale).toLanguageTag().substringBefore("-x-")
+
+/** A recording that is not on the phone. The player reads it on other threads, also after [close]. */
+private class Memory(data: ByteArray) : MediaDataSource() {
+    @Volatile
+    private var data: ByteArray? = data
+
+    override fun getSize(): Long = data?.size?.toLong() ?: -1
+
+    override fun readAt(position: Long, buffer: ByteArray, offset: Int, size: Int): Int {
+        val data = data ?: return -1
+        if (position >= data.size) return -1
+        val count = minOf(size, data.size - position.toInt())
+        data.copyInto(buffer, offset, position.toInt(), position.toInt() + count)
+        return count
+    }
+
+    /** The player may be kept for a while after its end, the megabytes may not. */
+    override fun close() {
+        data = null
+    }
+}
 
 /**
  * Reads words aloud with the voices of the phone and plays recorded ones, also without a speech
@@ -80,7 +102,7 @@ class SystemVoice(private val context: Context, messenger: BinaryMessenger) {
             }
             "play" -> {
                 result.success(null)
-                play(call.argument("id")!!, call.argument("path")!!)
+                play(call.argument("id")!!, call.argument("path"), call.argument("data"))
             }
             "prepareSounds" -> prepareSounds(call.arguments(), result)
             "playSound" -> {
@@ -150,7 +172,8 @@ class SystemVoice(private val context: Context, messenger: BinaryMessenger) {
         ) end("failed")
     }
 
-    private fun play(id: Int, path: String) {
+    /** Plays a file, or [data] when there was no space for one. */
+    private fun play(id: Int, path: String?, data: ByteArray?) {
         if (!begin(id)) return
         val new = MediaPlayer()
         player = new
@@ -162,7 +185,7 @@ class SystemVoice(private val context: Context, messenger: BinaryMessenger) {
             true
         }
         try {
-            new.setDataSource(path)
+            if (path != null) new.setDataSource(path) else new.setDataSource(Memory(data!!))
             new.prepare()
             new.start()
             channel.invokeMethod("started", listOf(id))

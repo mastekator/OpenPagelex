@@ -668,6 +668,25 @@ void main() {
       await phone.finished('spoken');
     });
 
+    testWidgets('no space: the phone reads the word', (t) async {
+      final (phone, speech) = await on(t);
+      fillDisk();
+      final result = sayWord(speech, 'aba');
+      await t.pump();
+      IOOverrides.global = null;
+      expect(
+        [phone.words, phone.played, phone.playedFromMemory],
+        [
+          ['aba'],
+          isEmpty,
+          isEmpty,
+        ],
+      );
+      await phone.finished('spoken');
+      await t.pump();
+      expect(result, [SpeechResult.spoken]);
+    });
+
     testWidgets('a damaged recording is read by the phone and made again', (
       t,
     ) async {
