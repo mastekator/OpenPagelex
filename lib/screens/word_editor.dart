@@ -4,6 +4,7 @@ import '../app_scope.dart';
 import '../data/models.dart';
 import '../l10n/app_localizations.dart';
 import '../speech/speech.dart';
+import '../study/schedule.dart';
 import '../theme/theme.dart';
 import '../widgets/app_button.dart';
 import '../widgets/app_field.dart';
@@ -121,8 +122,12 @@ class _WordEditorState extends State<_WordEditor> {
   late final _note = TextEditingController(text: widget.word?.note);
 
   /// Null for a word that is not saved. It cannot change while the panel is open.
-  late final _cards = switch (widget.word) {
-    Item(:final id) => _scope.store.cardsOf(id),
+  late final _progress = switch (widget.word) {
+    Item(:final id) => (
+      cards: _scope.store.cardsOf(id),
+      mistakes: _scope.store.mistakesOf(id),
+      today: dayNumber(_scope.now()),
+    ),
     _ => null,
   };
 
@@ -229,10 +234,12 @@ class _WordEditorState extends State<_WordEditor> {
             ),
             children: [
               ...widget.notes,
-              if (_cards case final cards?)
+              if (_progress case (:final cards, :final mistakes, :final today))
                 WordLevels(
                   cards,
                   hasMain: word!.translations.containsKey(main),
+                  mistakes: mistakes,
+                  today: today,
                 ),
               Row(
                 crossAxisAlignment: CrossAxisAlignment.end,

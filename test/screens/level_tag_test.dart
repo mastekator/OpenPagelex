@@ -8,6 +8,7 @@ import 'package:openpagelex/ink/ink_body.dart';
 import 'package:openpagelex/ink/ink_hop.dart';
 import 'package:openpagelex/ink/ink_level.dart';
 import 'package:openpagelex/ink/ink_stage.dart';
+import 'package:openpagelex/l10n/app_localizations.dart';
 import 'package:openpagelex/screens/review.dart';
 import 'package:openpagelex/study/schedule.dart';
 import 'package:openpagelex/study/word_level.dart';
@@ -21,7 +22,7 @@ import '../helpers.dart';
 /// The steps of the asked card and of the two other cards of its word.
 typedef Steps = ({int asked, int? others});
 
-/// The new level of a word right after an answer. All words are made up.
+/// The new level of a word right after an answer, and the word that is fixed. All words are made up.
 void main() {
   // The test font is much wider than a real one.
   setUpAll(() async {
@@ -52,6 +53,13 @@ void main() {
         },
       ),
   ];
+  final shortPhrases = [
+    for (final word in ['mirelo', 'lomire', 'remilo', 'moleri'])
+      ItemInput(
+        '$word sato lumeta sirope',
+        translations: {'yy': 'to $word for a long time', 'zz-Aaaa': 'a $word'},
+      ),
+  ];
   final longWords = [
     for (final start in ['a', 'b', 'c', 'd'])
       ItemInput(
@@ -69,7 +77,14 @@ void main() {
 
   final session = find.byType(ReviewScreen);
   final tag = find.byType(LevelTag);
-  final next = find.widgetWithText(AppButton, 'Next');
+  final en = lookupAppLocalizations(const Locale('en'));
+  final ru = lookupAppLocalizations(const Locale('ru'));
+  late AppLocalizations l10n;
+  setUp(() => l10n = en);
+  Finder button(String label) => find.widgetWithText(AppButton, label);
+  final next = find.byWidgetPredicate(
+    (w) => w is AppButton && w.label == l10n.next,
+  );
   Finder inSession(Finder finder) =>
       find.descendant(of: session, matching: finder);
   Finder text(String text) => inSession(find.text(text));
@@ -99,6 +114,7 @@ void main() {
     Direction direction = Direction.recognize,
     bool isTyped = false,
     bool hasSentence = false,
+    ({int daysAgo, bool alsoInDictation})? mistake,
   }) {
     final db = sqlite3.openInMemory();
     final store = newStore(db: db)
@@ -154,6 +170,31 @@ void main() {
         direction.name,
       ],
     );
+    if (mistake case (:final daysAgo, :final alsoInDictation)?) {
+      final day = today - daysAgo;
+      db
+        ..execute('DELETE FROM answer WHERE item_id = ?', [asked.id])
+        ..execute(
+          'UPDATE card SET wrong_on = ? WHERE item_id = ? AND direction = ?',
+          [day, asked.id, direction.name],
+        );
+      // The first answer only introduces the word.
+      for (final (at, correct) in [(1, 1), (2, 0)]) {
+        db.execute(
+          'INSERT INTO answer (item_id, direction, day, at, correct) '
+          'VALUES (?, ?, ?, ?, ?)',
+          [asked.id, direction.name, day, at, correct],
+        );
+      }
+      if (alsoInDictation) {
+        db.execute(
+          'INSERT INTO exercise_answer (item_id, exercise, day, at, correct) '
+          "VALUES (?, 'dictation', ?, 3, 0)",
+          [asked.id, day],
+        );
+      }
+      expect(store.toFix(lesson), hasLength(1));
+    }
     return store;
   }
 
@@ -171,6 +212,7 @@ void main() {
   }) async {
     await t.pumpWidget(const SizedBox());
     voice = FakePhoneVoice();
+    t.platformDispatcher.localesTestValue = [Locale(l10n.localeName)];
     await pumpApp(
       t,
       store: store,
@@ -185,12 +227,12 @@ void main() {
     t.view
       ..padding = insets
       ..viewPadding = insets;
-    await tapOn(t, find.widgetWithText(AppButton, 'Review'));
+    await tapOn(t, button(l10n.startReview));
     // The order is random.
     while (place != null &&
         inOrder(t, options).indexOf(options.first) != place) {
-      await tapOn(t, find.bySemanticsLabel('End session'));
-      await tapOn(t, find.widgetWithText(AppButton, 'Review'));
+      await tapOn(t, find.bySemanticsLabel(l10n.endSession));
+      await tapOn(t, button(l10n.startReview));
     }
     if (store.today(canSpeak: true).cards.first.direction == Direction.listen) {
       await voice.finished('spoken');
@@ -362,6 +404,110 @@ void main() {
     expect(find.text('Level: Growing'), findsOneWidget);
   });
 
+  // «Доработано» is the longer one.
+  final fixed = find.text('Доработано');
+  const lastMistake = (daysAgo: 9, alsoInDictation: false);
+
+  for (final (width, height, scale) in [
+    (393.0, 852.0, 1.0),
+    (375.0, 667.0, 1.0),
+    (320.0, 568.0, 1.0),
+    (320.0, 640.0, 1.5),
+    (320.0, 640.0, 3.0),
+  ]) {
+    for (final (name, words, hasSentence) in [
+      ('words', grid, false),
+      ('words in a sentence', grid, true),
+      ('short phrases', shortPhrases, false),
+      ('80 characters', phrases, false),
+      ('40 letters', longWords, false),
+    ]) {
+      for (final direction in [
+        Direction.recognize,
+        Direction.recall,
+        if (!hasSentence) Direction.listen,
+      ]) {
+        testWidgets('$width x $height, x$scale, $name, ${direction.name}: '
+            '"Fixed" is seen and the question stays', (t) async {
+          l10n = ru;
+          final options = optionsOf(words, direction);
+          final title = text(l10n.correct);
+          double rightOption() => t.getTopLeft(text(options.first).first).dy;
+          for (final steps in [noRise, rise]) {
+            Future<void> show(
+              ({int daysAgo, bool alsoInDictation})? mistake,
+            ) async {
+              await open(
+                t,
+                storeOf(
+                  words,
+                  steps,
+                  direction: direction,
+                  hasSentence: hasSentence,
+                  mistake: mistake,
+                ),
+                width: width,
+                height: height,
+                scale: scale,
+                options: options,
+                place: 1,
+              );
+              await answer(t, options, right: true);
+            }
+
+            await show(null);
+            expect(fixed, findsNothing);
+            final stood = page(t).pixels;
+            final before = rightOption();
+            final top = t.getRect(next).top;
+            final wasTitleSeen =
+                title.evaluate().isNotEmpty &&
+                t.getRect(title.first).bottom <= top;
+
+            await show(lastMistake);
+            // A very long option leaves no room for the panel: it is not built yet.
+            if (fixed.evaluate().isEmpty) {
+              expect(wasTitleSeen, isFalse);
+              continue;
+            }
+            final rect = t.getRect(fixed);
+            expect(rect.right, lessThanOrEqualTo(width - Space.s16));
+            if (wasTitleSeen) {
+              expect(t.getRect(title.first).bottom, lessThanOrEqualTo(top));
+              // Over the button the level may take its line in large text.
+              if (tag.evaluate().isEmpty || placeOf(t) != 'footer') {
+                expect(rect.bottom, lessThanOrEqualTo(top));
+              }
+            }
+            // The words of a long option may break into other lines.
+            if (words != longWords) {
+              expect(
+                rightOption() + page(t).pixels,
+                moreOrLessEquals(before + stood, epsilon: .01),
+              );
+            }
+            if (scale > 1 || width == 320) continue;
+            // On a small phone the longest words and a sentence may take the line under the title.
+            final isExtreme =
+                width == 375 && (words == longWords || hasSentence);
+            expect(
+              page(t).pixels - stood,
+              inInclusiveRange(0, isExtreme ? 9 : 0),
+            );
+            if (tag.evaluate().isEmpty) continue;
+            final level = t.getRect(tag);
+            for (final (text, other) in seen(t)) {
+              if (placeOf(t) != 'footer') {
+                expect(level.overlaps(other), isFalse, reason: text);
+              }
+            }
+            expect(level.overlaps(rect), isFalse);
+          }
+        });
+      }
+    }
+  }
+
   group('typed', () {
     for (final (width, scale) in [(393.0, 1.0), (320.0, 1.5), (320.0, 3.0)]) {
       for (final (name, word, typo) in [
@@ -461,6 +607,54 @@ void main() {
       );
       final read = readingOrder(t);
       expect(read.skip(read.indexOf(label) + 1), contains(contains('one')));
+    }
+    semantics.dispose();
+  });
+
+  testWidgets('"Fixed" is only for the last mistake made up for, and is read '
+      'between the title and the level', (t) async {
+    final semantics = t.ensureSemantics();
+    final options = optionsOf(grid, Direction.recognize);
+    const grown = 'Level of the word: Growing';
+    for (final (steps, mistake, right, label) in [
+      (noRise, lastMistake, true, 'Correct! Fixed'),
+      (rise, lastMistake, true, 'Correct! Fixed. $grown'),
+      // Another mistake is left, or the answer is too early.
+      (rise, (daysAgo: 9, alsoInDictation: true), true, 'Correct! $grown'),
+      (noRise, (daysAgo: 0, alsoInDictation: false), true, 'Correct!'),
+      (noFall, lastMistake, false, 'Incorrect'),
+    ]) {
+      await open(t, storeOf(grid, steps, mistake: mistake));
+      await answer(t, options, right: right);
+      expect(find.semantics.byLabel(label), findsOne);
+      expect(find.semantics.byLabel(RegExp('^Fixed')), findsNothing);
+      expect(
+        find.text('Fixed'),
+        label.contains('Fixed') ? findsOneWidget : findsNothing,
+      );
+      expect(find.text(en.comesBack), right ? findsNothing : findsOneWidget);
+    }
+
+    for (final (typed, label) in [
+      ('mirelo', 'Correct! Fixed. $grown'),
+      ('mirela', 'Correct, with a typo. Fixed. $grown'),
+    ]) {
+      await open(
+        t,
+        storeOf(
+          [grid.first],
+          rise,
+          direction: Direction.recall,
+          isTyped: true,
+          mistake: lastMistake,
+        ),
+      );
+      await t.enterText(find.byType(EditableText), typed);
+      await t.pumpAndSettle();
+      await tapOn(t, button('Check'));
+      await hearAnswer(t, voice);
+      expect(find.semantics.byLabel(label), findsOne);
+      expect(find.text('Fixed'), findsOneWidget);
     }
     semantics.dispose();
   });
@@ -567,8 +761,8 @@ void main() {
       }
 
       while (right().evaluate().isEmpty) {
-        await tapOn(t, find.bySemanticsLabel('End session'));
-        await tapOn(t, find.widgetWithText(AppButton, 'Review'));
+        await tapOn(t, find.bySemanticsLabel(l10n.endSession));
+        await tapOn(t, button(l10n.startReview));
       }
       reduceMotion(t, false);
       await t.pump();

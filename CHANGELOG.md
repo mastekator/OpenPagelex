@@ -25,7 +25,7 @@ The first version, for iPhone and Android. You build and install it yourself.
   words and show which words are correct, not asked yet or left to fix.
 - Words to fix: the mistakes of the review and exercises of a lesson in one list, with questions
   about them in batches of about 10 words. A word leaves the list after a right answer on another
-  day.
+  day. The answer says so, and the screen of the word tells where the mistakes were.
 
 ### Texts
 

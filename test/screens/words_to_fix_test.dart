@@ -185,6 +185,9 @@ void main() {
 
   bool isRu() => store.setting(Setting.interfaceLanguage) == 'ru';
 
+  /// The questions whose answers were called "Fixed".
+  final fixed = <(String, Exercise)>[];
+
   /// Answers [count] questions, or all of them. [wrong] and [silent] have a word with its exercise.
   /// Returns the questions in the order they were asked.
   Future<List<(String, Exercise)>> answer(
@@ -194,6 +197,7 @@ void main() {
     int count = 100,
   }) async {
     final asked = <(String, Exercise)>[];
+    fixed.clear();
     while (asked.length < count && series.evaluate().isNotEmpty) {
       final byTranslation = [
         for (final item in store.items(lesson))
@@ -218,6 +222,9 @@ void main() {
         await t.enterText(find.byType(CupertinoTextField), question.$1);
         await t.pump();
         await tapOn(t, button(isRu() ? 'Проверить' : 'Check'));
+      }
+      if (find.text(isRu() ? 'Доработано' : 'Fixed').evaluate().isNotEmpty) {
+        fixed.add(question);
       }
       await tapOn(t, find.text(isRu() ? 'Дальше' : 'Next'));
     }
@@ -460,6 +467,12 @@ void main() {
         (word(4), dictation),
       });
       expect(asked, hasLength(5));
+      // The first word still has a mistake in Dictation.
+      expect(fixed.toSet(), {
+        (word(2), spelling),
+        (word(3), spelling),
+        (word(4), dictation),
+      });
       final places = [
         for (final (i, (term, _)) in asked.indexed)
           if (term == word(1)) i,
@@ -483,10 +496,50 @@ void main() {
       // Only the question with the mistake.
       await tapOn(t, button('Fix 1\u00a0word'));
       expect(await answer(t), [(word(1), dictation)]);
+      // Too early.
+      expect(fixed, isEmpty);
       expect(find.text('The word is correct'), findsOneWidget);
       expect(find.textContaining('We’ll check this word on'), findsOneWidget);
       expect(buttons(t), [('Finish', primary)]);
     });
+
+    testWidgets('a word with both is fixed by the second answer', (t) async {
+      create(1);
+      answered(1, spelling);
+      answered(1, dictation);
+      await open(t);
+      await tapOn(t, button('Fix 1'));
+      expect(fixed, isEmpty);
+      final asked = await answer(t);
+      expect(asked, hasLength(2));
+      expect(fixed, [asked.last]);
+    });
+
+    for (final exercise in Exercise.values) {
+      testWidgets('${exercise.name} fixes words too', (t) async {
+        create(4);
+        answered(1, exercise);
+        // Another exercise has its own mistakes.
+        for (final one in Exercise.values) {
+          answered(2, one);
+        }
+        answered(3, exercise, daysAgo: 0);
+        await open(
+          t,
+          home: ReviewScreen.exercise(
+            exercise,
+            lessonId: lesson,
+            cards: exerciseCards(
+              exercise,
+              store.items(lesson),
+              mainLanguage: 'yy',
+            ),
+          ),
+        );
+        expect(await answer(t), hasLength(4));
+        expect(fixed, [(word(1), exercise)]);
+      });
+    }
 
     testWidgets('leaving halfway keeps the answers', (t) async {
       create(3);

@@ -8,9 +8,11 @@ import '../ink/ink_level.dart';
 import '../ink/ink_stage.dart';
 import '../ink/ink_trail.dart';
 import '../l10n/app_localizations.dart';
+import '../study/exercise.dart';
 import '../study/word_level.dart';
 import '../theme/theme.dart';
 import 'measure_text.dart';
+import 'note.dart';
 
 String levelName(AppLocalizations l10n, WordLevel level) => switch (level) {
   WordLevel.fresh => l10n.levelFresh,
@@ -186,14 +188,59 @@ class LessonLevels extends StatelessWidget {
   }
 }
 
-/// The level of a saved word, over the fields of its panel, and what the level comes from.
+/// The level of a saved word, over the fields of its panel, what the level comes from and whether
+/// the word needs work.
 class WordLevels extends StatelessWidget {
-  const WordLevels(this.cards, {super.key, required this.hasMain});
+  const WordLevels(
+    this.cards, {
+    super.key,
+    required this.hasMain,
+    required this.mistakes,
+    required this.today,
+  });
 
   final Map<Direction, Progress> cards;
 
   /// Whether the word has a translation into the main language: Recall needs it.
   final bool hasMain;
+
+  /// Those that are not made up for on the day [today].
+  final Map<AnswerPlace, OpenMistake> mistakes;
+  final int today;
+
+  /// Where the mistakes were and when the word leaves the list.
+  String _toFix(AppLocalizations l10n) {
+    final when = mistakes.values.every((it) => it.rightOn == today)
+        ? l10n.leavesLater
+        : _leavesAfter(l10n);
+    return '${mistakesIn(l10n, mistakes.keys)}. $when';
+  }
+
+  String _leavesAfter(AppLocalizations l10n) {
+    // An answer in an exercise makes up for the review too.
+    final left = [
+      for (final place in AnswerPlace.values)
+        if (mistakes.containsKey(place) &&
+            !mistakes.keys.any((it) => it != place && it.counts(place)))
+          place,
+    ];
+    final where = {
+      for (final place in left)
+        switch (place) {
+          AnswerPlace.recognize ||
+          AnswerPlace.recall => l10n.inReviewOrSpelling,
+          AnswerPlace.listen => l10n.inListenOrDictation,
+          AnswerPlace.spelling => l10n.inSpelling,
+          AnswerPlace.dictation => l10n.inDictation,
+        },
+    };
+    return l10n.leavesAfter(
+      left.length,
+      where.length == 1
+          ? where.single
+          : l10n.bothPlaces(where.first, where.last),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -309,6 +356,11 @@ class WordLevels extends StatelessWidget {
                     padding: const EdgeInsets.only(top: Space.s12),
                     child: FittingText(text, style: sub, width: width),
                   ),
+                if (mistakes.isNotEmpty)
+                  Padding(
+                    padding: const EdgeInsets.only(top: Space.s12),
+                    child: Note.toFix('${l10n.toFix}.', _toFix(l10n)),
+                  ),
               ],
             );
           },
@@ -379,3 +431,20 @@ String directionName(AppLocalizations l10n, Direction direction) =>
       Direction.recall => l10n.recall,
       Direction.listen => l10n.listen,
     };
+
+/// Where the mistakes were.
+String mistakesIn(AppLocalizations l10n, Iterable<AnswerPlace> places) =>
+    l10n.mistakesIn(
+      places.length,
+      [
+        for (final place in AnswerPlace.values)
+          if (places.contains(place))
+            l10n.inQuotes(switch (place) {
+              AnswerPlace.recognize => directionName(l10n, Direction.recognize),
+              AnswerPlace.recall => directionName(l10n, Direction.recall),
+              AnswerPlace.listen => directionName(l10n, Direction.listen),
+              AnswerPlace.spelling => l10n.spelling,
+              AnswerPlace.dictation => l10n.dictation,
+            }),
+      ].join(', '),
+    );

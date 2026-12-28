@@ -5,8 +5,6 @@ There are no dates here, and the order can change. What is already done is in th
 
 ## Still to come in 0.1
 
-- **Exercises in small portions**, and extra practice for the words you got wrong.
-- **More cards for today**, when you are done and want to go on.
 - **A series of texts as one item** in the list, with a way to go to the next part.
 - Fixes for large text, and checks on real phones.
 

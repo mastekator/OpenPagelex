@@ -137,6 +137,7 @@ class _ReviewScreenState extends State<ReviewScreen>
 
   /// The new level of the word. Null when the answer has not changed it, and in an exercise.
   NewLevel? _level;
+  bool _isFixed = false;
 
   /// Null until it is known where the page will stand.
   _LevelPlace? _levelPlace;
@@ -305,6 +306,7 @@ class _ReviewScreenState extends State<ReviewScreen>
     _isStanding = false;
     _spare = 0;
     _level = null;
+    _isFixed = false;
     _levelPlace = null;
     _slide = null;
     if (_card.direction == Direction.listen) _play();
@@ -431,11 +433,16 @@ class _ReviewScreenState extends State<ReviewScreen>
     final isCorrect = result == _Result.correct || result == _Result.typo;
     StudyCard? again;
     NewLevel? level;
+    var isFixed = false;
     final store = AppScope.of(context).store;
     final isSaved = trySave(context, () {
       if (!widget._isReview) {
         final exercise = exerciseOf(_card);
-        store.answerExercise(_card.item.id, exercise, correct: isCorrect);
+        isFixed = store.answerExercise(
+          _card.item.id,
+          exercise,
+          correct: isCorrect,
+        );
         return;
       }
       final saved = store.answer(
@@ -445,7 +452,8 @@ class _ReviewScreenState extends State<ReviewScreen>
         typed: _typed,
       );
       again = saved.again;
-      final (again: _, :before, :after) = saved;
+      isFixed = saved.isFixed;
+      final (again: _, :before, :after, isFixed: _) = saved;
       if (after != before) {
         level = (
           from: before,
@@ -468,6 +476,7 @@ class _ReviewScreenState extends State<ReviewScreen>
     setState(() {
       _again = again;
       _level = level;
+      _isFixed = isFixed;
       _result = result;
       _move(
         blue: switch (result) {
@@ -611,11 +620,12 @@ class _ReviewScreenState extends State<ReviewScreen>
     final title = boxOf(_title);
     final titleTop = topOf(title) - _riseOf(_clock).dy;
     final line = _titleLine.currentContext?.size;
-    // What comes after the title may already be under it.
+    // What comes after the title may already be under it. The level stands after "Fixed".
     final isOneLine =
         line != null && line.height < title.size.height + Space.s4;
     final taken = isOneLine ? line.width : title.size.width;
     final isInTitle =
+        (isOneLine || !_isFixed) &&
         taken + Space.s8 + tag.width + 1 <= title.constraints.maxWidth &&
         tag.height <= title.size.height &&
         titleTop > padding.top &&
@@ -651,6 +661,8 @@ class _ReviewScreenState extends State<ReviewScreen>
         gap -
         (position.viewportDimension - padding.vertical);
     final word = topOf(_word.currentContext!);
+    // "Fixed" may be under the title.
+    final title = (_isFixed ? _titleLine : _title).currentContext!;
     final hasSentence = _sentence != null;
     final isColumn = (_panel.currentWidget! as _ShortPanel).isColumn;
     var offset = position.maxScrollExtent;
@@ -663,22 +675,22 @@ class _ReviewScreenState extends State<ReviewScreen>
         // Without the way that the panel still has to rise.
         (hasSentence && !_isFull
                 ? show(
-                    _title.currentContext!,
+                    title,
                     _levelPlace == _LevelPlace.footer ? Space.s32 : Space.s16,
                   )
-                : show(
-                    _line.currentContext ?? _title.currentContext!,
-                    Space.s32,
-                  )) -
+                : show(_line.currentContext ?? title, Space.s32)) -
             _riseOf(_clock).dy,
       ].reduce(max);
       // The tag of the right answer stays in sight.
       var limit = topOf(right) + (isColumn ? _Tag.topOf(right) : 0) - Space.s8;
-      if (_levelPlace == _LevelPlace.footer) {
-        // A little further, if that is enough to keep the title clear of the new level.
+      final hasFooter = _levelPlace == _LevelPlace.footer;
+      if (hasFooter || _isFixed) {
+        // A little further, if that is enough to keep the title clear of the new level, and "Fixed"
+        // clear of the button.
         final clear =
-            show(_title.currentContext!, Sizes.levelLine) - _riseOf(_clock).dy;
-        if (clear <= limit + Space.s12) limit = max(limit, clear);
+            show(title, hasFooter ? Sizes.levelLine : 0) - _riseOf(_clock).dy;
+        final most = limit + (hasFooter ? Space.s12 : Space.s16);
+        if (clear <= most) limit = max(limit, clear);
       }
       offset = [offset, wanted, max(0.0, limit)].reduce(min);
     }
@@ -730,8 +742,7 @@ class _ReviewScreenState extends State<ReviewScreen>
       _slidePage();
     }
     if (isLast && !isChanged && !_placeLevel(position, offset)) {
-      final title = show(_title.currentContext!, 0) - _riseOf(_clock).dy;
-      final room = offset - title;
+      final room = offset - show(title, 0) + _riseOf(_clock).dy;
       // A title that is itself under the button fades with the text: a low fade would cut it.
       _fade = room < 0 ? Sizes.fade : room.clamp(Sizes.fadeLow, Sizes.fade);
       if (_slide == null) setState(() => _isStanding = true);
@@ -876,6 +887,7 @@ class _ReviewScreenState extends State<ReviewScreen>
               blotKey: _blot,
               titleKey: _title,
               titleLineKey: _titleLine,
+              isFixed: _isFixed,
               level: level,
               levelTag: levelAt(_LevelPlace.title),
               under: under,
@@ -900,6 +912,8 @@ class _ReviewScreenState extends State<ReviewScreen>
               scene: _blueScene,
               blotKey: _blot,
               titleKey: _title,
+              titleLineKey: _titleLine,
+              isFixed: _isFixed,
               level: level,
               levelTag: levelAt(_LevelPlace.title),
               under: under,
@@ -1615,13 +1629,56 @@ Widget _withLevel(GlobalKey cardKey, Widget card, Widget? tag) => Stack(
   ],
 );
 
-/// The title of an answer for a screen reader, with the new level of the word. Null when the level is
-/// the same: then the title is read as it is.
-String? _titleLabel(AppLocalizations l10n, String title, NewLevel? level) =>
-    level == null
-    ? null
-    : '$title${title.endsWith('!') ? '' : '.'} '
-          '${l10n.wordLevelIs(levelName(l10n, level.to))}';
+/// The title of an answer for a screen reader, with what has changed for the word. Null when nothing
+/// has: then the title is read as it is.
+String? _titleLabel(
+  AppLocalizations l10n,
+  String title,
+  NewLevel? level, {
+  required bool isFixed,
+}) {
+  final news = [
+    if (isFixed) l10n.fixed,
+    if (level != null) l10n.wordLevelIs(levelName(l10n, level.to)),
+  ];
+  return news.isEmpty
+      ? null
+      : '$title${title.endsWith('!') ? '' : '.'} ${news.join('. ')}';
+}
+
+/// The word has left the list of words to fix. Is not read aloud: the title of the answer tells it.
+class _Fixed extends StatelessWidget {
+  const _Fixed({required this.color, required this.width});
+
+  final Color color;
+
+  /// What the line with the title has.
+  final double width;
+
+  @override
+  Widget build(BuildContext context) {
+    // Small enough to stand beside "Correct!" on a phone 375 wide.
+    final icon = MediaQuery.textScalerOf(context)
+        .clamp(maxScaleFactor: 1.6)
+        .scale(AppText.foot.fontSize! * 1.2);
+    return ExcludeSemantics(
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        spacing: Space.s4,
+        children: [
+          AppIcon('ok', color: color, size: icon),
+          Flexible(
+            child: FittingText(
+              AppLocalizations.of(context).fixed,
+              style: AppText.foot.copyWith(fontWeight: FontWeight.w600),
+              width: width - icon - Space.s4,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
 
 /// What the question asks. It is not cut by the top bar: it fades when the page takes it there.
 class _Cue extends StatefulWidget {
@@ -2302,6 +2359,8 @@ class _AnswerPanel extends StatelessWidget {
     required this.scene,
     required this.blotKey,
     required this.titleKey,
+    required this.titleLineKey,
+    required this.isFixed,
     required this.level,
     required this.levelTag,
     required this.under,
@@ -2320,6 +2379,12 @@ class _AnswerPanel extends StatelessWidget {
   final Animation<double> clock;
   final InkScene? scene;
   final GlobalKey blotKey, titleKey;
+
+  /// The title with what stands beside it.
+  final GlobalKey titleLineKey;
+
+  /// This answer made up for the last mistake of the word.
+  final bool isFixed;
 
   /// Read aloud with the title. The tag stands beside it when there is no room on the question.
   final NewLevel? level;
@@ -2357,7 +2422,9 @@ class _AnswerPanel extends StatelessWidget {
       _Result.postponed when postponedCount == 1 => l10n.postponed,
       _Result.postponed => l10n.postponedMany(postponedCount),
     };
-    final label = _titleLabel(l10n, title, level);
+    final label = _titleLabel(l10n, title, level, isFixed: isFixed);
+    final titleWidth =
+        MediaQuery.widthOf(context) - 2 * Space.s16 - blotWidth - Space.s12;
     return _Panel(
       clock: clock,
       scene: scene,
@@ -2376,30 +2443,26 @@ class _AnswerPanel extends StatelessWidget {
           Padding(
             padding: EdgeInsets.only(right: blotWidth + Space.s12),
             child: BlotObstacle(
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
+              child: Wrap(
+                key: titleLineKey,
                 spacing: Space.s8,
+                crossAxisAlignment: WrapCrossAlignment.center,
                 children: [
-                  Flexible(
-                    child: Semantics(
-                      key: titleKey,
-                      container: true,
-                      header: true,
-                      label: label,
-                      excludeSemantics: label != null,
-                      child: DisplayTextScale(
-                        child: FittingText(
-                          title,
-                          style: AppText.largeTitle,
-                          width:
-                              MediaQuery.widthOf(context) -
-                              2 * Space.s16 -
-                              blotWidth -
-                              Space.s12,
-                        ),
+                  Semantics(
+                    key: titleKey,
+                    container: true,
+                    header: true,
+                    label: label,
+                    excludeSemantics: label != null,
+                    child: DisplayTextScale(
+                      child: FittingText(
+                        title,
+                        style: AppText.largeTitle,
+                        width: titleWidth,
                       ),
                     ),
                   ),
+                  if (isFixed) _Fixed(color: colors.text, width: titleWidth),
                   ?levelTag,
                 ],
               ),
@@ -2501,6 +2564,7 @@ class _ShortPanel extends StatelessWidget {
     required this.blotKey,
     required this.titleKey,
     required this.titleLineKey,
+    required this.isFixed,
     required this.level,
     required this.levelTag,
     required this.under,
@@ -2525,6 +2589,9 @@ class _ShortPanel extends StatelessWidget {
 
   /// The title with what stands beside it, except its button.
   final GlobalKey titleLineKey;
+
+  /// This answer made up for the last mistake of the word.
+  final bool isFixed;
 
   /// Read aloud with the title. The tag stands beside it when there is no room on the question.
   final NewLevel? level;
@@ -2618,7 +2685,12 @@ class _ShortPanel extends StatelessWidget {
       _Result.wrong => l10n.incorrect,
       _ => l10n.hereItIs,
     };
-    final label = _titleLabel(l10n, titleText, level);
+    final label = _titleLabel(l10n, titleText, level, isFixed: isFixed);
+    final titleWidth =
+        MediaQuery.widthOf(context) -
+        2 * Space.s16 -
+        blotRoom -
+        (isSayInTitle ? Sizes.touch + Space.s8 : 0);
     final title = inOrder(
       0,
       Semantics(
@@ -2631,11 +2703,7 @@ class _ShortPanel extends StatelessWidget {
           child: FittingText(
             titleText,
             style: AppText.largeTitle,
-            width:
-                MediaQuery.widthOf(context) -
-                2 * Space.s16 -
-                blotRoom -
-                (isSayInTitle ? Sizes.touch + Space.s8 : 0),
+            width: titleWidth,
           ),
         ),
       ),
@@ -2658,26 +2726,25 @@ class _ShortPanel extends StatelessWidget {
         mainAxisAlignment: MainAxisAlignment.center,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          if (isSayInTitle)
-            Row(
-              spacing: Space.s8,
-              children: [
-                Flexible(child: title),
-                ?levelTag,
-                say,
-              ],
-            )
-          else
-            Wrap(
-              key: titleLineKey,
-              spacing: Space.s8,
-              crossAxisAlignment: WrapCrossAlignment.center,
-              children: [
-                title,
-                ?levelTag,
-                if (!isBackLast && !isBackUnder) ?comesBack,
-              ],
-            ),
+          Row(
+            spacing: Space.s8,
+            children: [
+              Flexible(
+                child: Wrap(
+                  key: titleLineKey,
+                  spacing: Space.s8,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    title,
+                    if (isFixed) _Fixed(color: colors.text, width: titleWidth),
+                    ?levelTag,
+                    if (!isBackLast && !isBackUnder) ?comesBack,
+                  ],
+                ),
+              ),
+              if (isSayInTitle) say,
+            ],
+          ),
           if (isBackUnder) ?comesBack,
         ],
       ),

@@ -791,6 +791,10 @@
       }
     }
   },
+  "fixed": "Fixed",
+  "@fixed": {
+    "description": "Beside the title of a right answer: the word has left the list of words to fix"
+  },
   "comesBack": "This word will come back in this session.",
   "more": "More",
   "@more": {
@@ -1418,6 +1422,34 @@
       }
     }
   },
+  "leavesLater": "Correct today. We’ll check on another\u00a0day, and it leaves the list.",
+  "leavesAfter": "{count, plural, =1{It leaves the list after a correct answer on another\u00a0day {places}.} other{It leaves the list after correct answers on another\u00a0day: {places}.}}",
+  "@leavesAfter": {
+    "description": "places is inReviewOrSpelling, inListenOrDictation, inSpelling or inDictation, or bothPlaces",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "places": {
+        "type": "String"
+      }
+    }
+  },
+  "bothPlaces": "{first} and {second}",
+  "@bothPlaces": {
+    "placeholders": {
+      "first": {
+        "type": "String"
+      },
+      "second": {
+        "type": "String"
+      }
+    }
+  },
+  "inReviewOrSpelling": "in review or in Spelling",
+  "inListenOrDictation": "in a Listen card or in Dictation",
+  "inSpelling": "in Spelling",
+  "inDictation": "in Dictation",
   "waitsForVoice": "Waits for a voice",
   "needsTranslation": "No {language} translation: add it",
   "@needsTranslation": {

@@ -435,7 +435,7 @@ void main() {
   group('the last failure', () {
     String note(WidgetTester t) {
       final note = t.widget<Note>(find.byType(Note));
-      return '${note.failure} ${note.text}';
+      return '${note.lead} ${note.text}';
     }
 
     for (final (MockClientHandler handler, text, next) in [
@@ -617,7 +617,7 @@ void main() {
         await makeTall(t);
         await tapOn(t, row('Model'));
         final note = t.widget<Note>(find.byType(Note));
-        expect('${note.failure} ${note.text}', text);
+        expect('${note.lead} ${note.text}', text);
         expect(names(t), [first, 'made-up-tts']);
         expect(isChosen(t, row('made-up-tts')), isTrue);
         // The list says nothing about the words.
@@ -931,10 +931,7 @@ void main() {
           respond = (_) async => Response('', status);
           await hear(t);
           final note = t.widget<Note>(find.byType(Note));
-          expect(
-            '${note.failure} ${note.text}'.replaceAll('\u202F', ' '),
-            text,
-          );
+          expect('${note.lead} ${note.text}'.replaceAll('\u202F', ' '), text);
         }
 
         await open(
