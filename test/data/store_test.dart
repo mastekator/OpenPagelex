@@ -2,6 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:openpagelex/data/models.dart';
 import 'package:openpagelex/data/schema.dart';
 import 'package:openpagelex/data/store.dart';
+import 'package:openpagelex/study/exercise.dart';
 import 'package:sqlite3/sqlite3.dart';
 
 import '../helpers.dart';
@@ -296,11 +297,13 @@ void main() {
       db.execute("INSERT INTO answer VALUES (1, ?, 'recall', 5, 0, 1, NULL)", [
         id,
       ]);
+      store.answerExercise(id, Exercise.spelling, correct: false);
       store.deleteItem(id);
       expect(terms(store, lesson), ['arfa']);
       expect(count('translation'), 1);
       expect(count('card'), 3);
       expect(count('answer'), 0);
+      expect(count('exercise_answer'), 0);
     });
 
     test('a list is added with one notification', () {

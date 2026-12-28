@@ -200,6 +200,28 @@ void main() {
     ]);
   });
 
+  testWidgets('an answer in an exercise can be given again', (t) async {
+    store.createLesson('Lesson 1', words.take(1).toList());
+    final phone = FakePhoneVoice();
+    await pumpApp(t, store: store, voice: phone, now: () => now);
+    await tapOn(t, find.text('Lessons').last);
+    await tapOn(t, find.text('Lesson 1'));
+    await tapOn(t, find.widgetWithText(AppButton, 'Exercises'));
+    await tapOn(t, find.text('Spelling'));
+    await t.enterText(find.byType(CupertinoTextField), 'qqq');
+    await t.pumpAndSettle();
+    await failAndRepeat(t, () async {
+      expect(find.text('qqq'), findsOneWidget);
+      expect(phone.sounds, isEmpty, reason: 'nothing was saved');
+      await tapOn(t, find.widgetWithText(AppButton, 'Check'));
+    });
+    expect(db.select('SELECT correct FROM exercise_answer').single.values, [0]);
+    await tapOn(t, find.text('Next'));
+    // The answer that was not saved is not in the score or in the mistakes.
+    expect(find.text('0 of 1 correct'), findsOneWidget);
+    expect(find.text('aba').hitTestable(), findsOneWidget);
+  });
+
   testWidgets('a word stays in its panel', (t) async {
     final lesson = store.createLesson('Lesson 1', words);
     await open(t, 'Lessons');

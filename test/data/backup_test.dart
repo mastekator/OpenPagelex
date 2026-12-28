@@ -11,6 +11,7 @@ import 'package:openpagelex/data/backup.dart';
 import 'package:openpagelex/data/models.dart';
 import 'package:openpagelex/data/schema.dart';
 import 'package:openpagelex/data/store.dart';
+import 'package:openpagelex/study/exercise.dart';
 import 'package:openpagelex/study/word_level.dart';
 import 'package:sqlite3/sqlite3.dart';
 
@@ -128,6 +129,10 @@ void main() {
         in store.today(canSpeak: true).cards.take(3).toList().indexed) {
       store.answer(card, correct: i != 1, canSpeak: true, typed: 'arbbo');
     }
+    final [first, second] = store.items(lesson);
+    store
+      ..answerExercise(first.id, Exercise.spelling, correct: false)
+      ..answerExercise(second.id, Exercise.dictation, correct: true);
     store.addText(
       lesson,
       LessonText(
@@ -211,6 +216,7 @@ void main() {
     // The new database works, with foreign keys.
     store.deleteLesson(store.lessons().single.id);
     expect(_dump(path)['card'], isEmpty);
+    expect(_dump(path)['exercise_answer'], isEmpty);
   });
 
   test('every backup has its own name, and the newer one goes last', () async {
@@ -542,6 +548,24 @@ void main() {
         reason: 'v$version',
       );
       final lesson = store.lessons().single.id;
+      // Answers in exercises came with version 7.
+      expect(
+        [
+          for (final exercise in Exercise.values)
+            [
+              for (final answers
+                  in store.exerciseAnswers(lesson, exercise).values)
+                exerciseMark(answers),
+            ],
+        ],
+        version < 7
+            ? [isEmpty, isEmpty]
+            : [
+                [ExerciseMark.needsWork],
+                [ExerciseMark.correct],
+              ],
+        reason: 'v$version',
+      );
       final levels = store.wordLevels(lesson);
       expect(
         [for (final item in store.items(lesson)) levels[item.id]],

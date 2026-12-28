@@ -57,7 +57,7 @@ enum _Result { correct, typo, wrong, unknown, postponed }
 
 /// One session. An answer is saved as soon as it is given, so closing loses nothing.
 ///
-/// An exercise looks the same, but saves nothing and ends with a result.
+/// An exercise looks the same, but its answers do not touch the review and it ends with a result.
 class ReviewScreen extends StatefulWidget {
   const ReviewScreen({super.key, this.lessonId})
     : exercise = null,
@@ -402,31 +402,32 @@ class _ReviewScreenState extends State<ReviewScreen>
     if (_result != null) return;
     final isCorrect = result == _Result.correct || result == _Result.typo;
     StudyCard? again;
-    if (widget.exercise == null) {
-      final isSaved = trySave(
-        context,
-        () => again = AppScope.of(context).store
+    final store = AppScope.of(context).store;
+    final isSaved = trySave(context, () {
+      if (widget.exercise case final exercise?) {
+        store.answerExercise(_card.item.id, exercise, correct: isCorrect);
+      } else {
+        again = store
             .answer(
               _card,
               correct: isCorrect,
               canSpeak: _canSpeak,
               typed: _typed,
             )
-            .again,
-      );
-      if (!isSaved) {
-        // The same question again, with the typed text in the field.
-        setState(() {
-          _picked = null;
-          _typed = null;
-          _typo = null;
-        });
-        return;
+            .again;
       }
-    } else if (isCorrect) {
-      _correct++;
-    } else {
-      _mistakes.add(_card.item);
+    });
+    if (!isSaved) {
+      // The same question again, with the typed text in the field.
+      setState(() {
+        _picked = null;
+        _typed = null;
+        _typo = null;
+      });
+      return;
+    }
+    if (widget.exercise != null) {
+      isCorrect ? _correct++ : _mistakes.add(_card.item);
     }
     setState(() {
       _again = again;
