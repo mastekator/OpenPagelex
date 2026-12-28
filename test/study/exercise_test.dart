@@ -526,4 +526,28 @@ void main() {
       expect(result.cards, ['1 recall']);
     });
   });
+
+  test('every word is in one group, those right today are apart', () {
+    final cards = exerciseCards(Exercise.dictation, [
+      for (var i = 1; i <= 6; i++) item(i, {}),
+    ], mainLanguage: 'yy');
+    ExerciseAnswer answer(int day, {required bool correct}) =>
+        (day: day, at: day * 100 + (correct ? 1 : 0), correct: correct);
+    final wrong = answer(4, correct: false);
+    final progress = ExerciseProgress(cards, {
+      2: [wrong],
+      3: [wrong, answer(4, correct: true)],
+      4: [answer(5, correct: false), answer(5, correct: true)],
+      5: [wrong, answer(5, correct: true)],
+      6: [answer(5, correct: true), answer(5, correct: false)],
+    }, today: 5);
+    List<int> ids(List<Item> items) => [for (final item in items) item.id];
+    expect(ids(progress.notAsked), [1]);
+    // Right on an earlier day only after a mistake of the same day: still to ask today.
+    expect(ids(progress.toFix), [2, 3, 6]);
+    expect(ids(progress.waiting), [4]);
+    expect(ids(progress.correct), [5]);
+    expect(progress.portion.isRepeat, isFalse);
+    expect(progress.portion.cards, hasLength(4));
+  });
 }

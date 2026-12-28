@@ -22,9 +22,11 @@ import 'package:openpagelex/data/store.dart';
 import 'package:openpagelex/ink/ink_body.dart';
 import 'package:openpagelex/ink/ink_painter.dart';
 import 'package:openpagelex/ink/ink_stage.dart';
+import 'package:openpagelex/screens/exercises.dart';
 import 'package:openpagelex/speech/sounds.dart';
 import 'package:openpagelex/speech/speech.dart';
 import 'package:openpagelex/theme/theme.dart';
+import 'package:openpagelex/widgets/app_button.dart';
 import 'package:openpagelex/widgets/wait_ring.dart';
 import 'package:sqlite3/sqlite3.dart';
 
@@ -592,6 +594,24 @@ Future<void> swipeBack(
 List<String> readingOrder(WidgetTester t) => [
   for (final node in t.semantics.simulatedAccessibilityTraversal()) node.label,
 ];
+
+/// The button that starts the main set of words of 'Spelling' or 'Dictation' on the screen with both.
+Finder startOf(String exercise) {
+  final buttons = find.descendant(
+    of: find.byType(ExercisesScreen),
+    matching: find.byWidgetPredicate(
+      (widget) =>
+          widget is AppButton &&
+          (widget.label.startsWith('Practice') ||
+              widget.label.startsWith('Пройти')),
+    ),
+  );
+  return switch (exercise) {
+    'Spelling' || 'Написание' => buttons.first,
+    'Dictation' || 'Диктант' => buttons.last,
+    _ => throw ArgumentError.value(exercise),
+  };
+}
 
 /// Taps [finder] after scrolling the open page to it.
 Future<void> tapOn(WidgetTester t, Finder finder) async {

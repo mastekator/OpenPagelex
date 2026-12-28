@@ -232,3 +232,35 @@ enum FixWait {
     waits: waits,
   );
 }
+
+/// Where a lesson is in one exercise. The card of the exercise and the list of its words take the
+/// numbers from here, so they always match.
+class ExerciseProgress {
+  /// See [exercisePortion].
+  ExerciseProgress(
+    this.cards,
+    Map<int, List<ExerciseAnswer>> answers, {
+    required int today,
+  }) : portion = exercisePortion(cards, answers, today: today) {
+    for (final card in cards) {
+      final given = answers[card.item.id] ?? const [];
+      final group = switch (exerciseMark(given)) {
+        ExerciseMark.notAsked => notAsked,
+        ExerciseMark.correct => correct,
+        ExerciseMark.needsWork =>
+          _openMistake(given)!.rightOn == today ? waiting : toFix,
+      };
+      group.add(card.item);
+    }
+  }
+
+  /// All the words that suit the exercise, in the order of the lesson.
+  final List<StudyCard> cards;
+  final ({List<StudyCard> cards, bool isRepeat}) portion;
+
+  // Every word is in one of these.
+  final toFix = <Item>[], notAsked = <Item>[], correct = <Item>[];
+
+  /// Had a mistake and a right answer after it today: they are checked on another day.
+  final waiting = <Item>[];
+}

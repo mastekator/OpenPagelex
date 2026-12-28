@@ -42,7 +42,6 @@ import '../widgets/voice_reason.dart';
 import '../widgets/wait_ring.dart';
 import '../widgets/word_levels.dart';
 import 'exercise_result.dart';
-import 'exercises.dart';
 
 /// Reviews the cards of today, all or of one lesson, over the tabs. Ends when the screen has gone
 /// from sight.
@@ -68,13 +67,14 @@ enum _LevelPlace { card, title, footer }
 class ReviewScreen extends StatefulWidget {
   const ReviewScreen({super.key, this.lessonId})
     : exercise = null,
-      exercises = null;
+      cards = null;
 
   const ReviewScreen.exercise(
     Exercise this.exercise, {
     super.key,
-    required ExercisesScreen this.exercises,
-  }) : lessonId = null;
+    required int this.lessonId,
+    required List<StudyCard> this.cards,
+  });
 
   /// Null means all lessons.
   final int? lessonId;
@@ -82,8 +82,8 @@ class ReviewScreen extends StatefulWidget {
   /// Null in a review.
   final Exercise? exercise;
 
-  /// Where the exercise was chosen.
-  final ExercisesScreen? exercises;
+  /// The words of the exercise. A review finds its own.
+  final List<StudyCard>? cards;
 
   @override
   State<ReviewScreen> createState() => _ReviewScreenState();
@@ -225,12 +225,11 @@ class _ReviewScreenState extends State<ReviewScreen>
     super.didChangeDependencies();
     if (AppScope.of(context).reduceMotion) _clock.value = 1;
     if (_queue != null) return;
-    final cards = switch (widget.exercise) {
-      final exercise? => widget.exercises!.cards(context, exercise),
-      null => AppScope.of(
-        context,
-      ).store.today(canSpeak: _canSpeak, lessonId: widget.lessonId).cards,
-    };
+    final cards =
+        widget.cards ??
+        AppScope.of(context).store
+            .today(canSpeak: _canSpeak, lessonId: widget.lessonId)
+            .cards;
     _queue = ReviewQueue(cards, _random);
     _total = cards.length;
     _show();
@@ -336,7 +335,7 @@ class _ReviewScreenState extends State<ReviewScreen>
       return;
     }
     if (widget.exercise != null) {
-      // Nothing may replace the lesson under an exercise that is closing.
+      // Nothing may replace the screen under an exercise that is closing.
       if (!ModalRoute.of(context)!.isCurrent) return;
       if (_isHeard) {
         return setState(
@@ -526,7 +525,8 @@ class _ReviewScreenState extends State<ReviewScreen>
     final AppScopeData(:sounds, :reduceMotion) = AppScope.of(context);
     final result = ExerciseResultScreen(
       exercise,
-      exercises: widget.exercises!,
+      lessonId: widget.lessonId!,
+      cards: widget.cards!,
       correct: _correct,
       mistakes: _mistakes,
       skipped: _skipped,

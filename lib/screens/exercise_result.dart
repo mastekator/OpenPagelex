@@ -12,7 +12,6 @@ import '../theme/theme.dart';
 import '../widgets/app_button.dart';
 import '../widgets/app_card.dart';
 import '../widgets/app_page.dart';
-import '../widgets/app_page_route.dart';
 import '../widgets/empty_state.dart';
 import '../widgets/language_text.dart';
 import '../widgets/nav_bar.dart';
@@ -23,14 +22,15 @@ import 'exercises.dart';
 /// A word of a dictation that could not be played.
 typedef SkippedWord = ({Item item, SpeechResult reason});
 
-/// What came out of an exercise. Nothing of it is saved.
+/// What came out of an exercise. The answers are already saved.
 ///
 /// Not to be created while building: the blots would move once more.
 class ExerciseResultScreen extends StatelessWidget {
   ExerciseResultScreen(
     this.exercise, {
     super.key,
-    required this.exercises,
+    required this.lessonId,
+    required this.cards,
     required this.correct,
     required this.mistakes,
     required this.skipped,
@@ -38,8 +38,10 @@ class ExerciseResultScreen extends StatelessWidget {
 
   final Exercise exercise;
 
-  /// Where the exercise was chosen.
-  final ExercisesScreen exercises;
+  final int lessonId;
+
+  /// The words that were asked.
+  final List<StudyCard> cards;
   final int correct;
   final List<Item> mistakes;
 
@@ -74,6 +76,15 @@ class ExerciseResultScreen extends StatelessWidget {
     return groups;
   }
 
+  void _start(BuildContext context, Exercise exercise, List<StudyCard> cards) =>
+      startExercise(
+        context,
+        exercise,
+        cards,
+        lessonId: lessonId,
+        replaces: true,
+      );
+
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
@@ -104,7 +115,7 @@ class ExerciseResultScreen extends StatelessWidget {
           AppButton(
             l10n.startOver,
             kind: AppButtonKind.quiet,
-            onTap: () => exercises.start(context, exercise),
+            onTap: () => _start(context, exercise, cards),
           ),
         ],
       ),
@@ -134,24 +145,17 @@ class ExerciseResultScreen extends StatelessWidget {
     );
   }
 
-  Widget _nothingPlayed(
-    BuildContext context,
-    AppLocalizations l10n,
-  ) => PopScope(
-    // The cross and the system "back" both lead to the choice of an exercise.
-    canPop: false,
-    onPopInvokedWithResult: (didPop, _) {
-      if (didPop) return;
-      Navigator.pushReplacement<void, void>(
-        context,
-        AppPageRoute(builder: (_) => exercises),
-      );
-    },
-    child: AppPage(
+  Widget _nothingPlayed(BuildContext context, AppLocalizations l10n) {
+    final spelling = exerciseProgress(
+      context,
+      Exercise.spelling,
+      lessonId: lessonId,
+    ).portion.cards;
+    return AppPage(
       bar: NavBar(
         leading: NavButton.icon(
           'close',
-          l10n.exercises,
+          l10n.close,
           onTap: () => Navigator.maybePop(context),
         ),
         title: exerciseName(l10n, exercise),
@@ -162,13 +166,13 @@ class ExerciseResultScreen extends StatelessWidget {
         children: [
           AppButton(
             l10n.tryAgain,
-            onTap: () => exercises.start(context, exercise),
+            onTap: () => _start(context, exercise, cards),
           ),
-          if (exercises.cards(context, Exercise.spelling).isNotEmpty)
+          if (spelling.isNotEmpty)
             AppButton(
               l10n.toSpelling,
               kind: AppButtonKind.quiet,
-              onTap: () => exercises.start(context, Exercise.spelling),
+              onTap: () => _start(context, Exercise.spelling, spelling),
             ),
         ],
       ),
@@ -182,8 +186,8 @@ class ExerciseResultScreen extends StatelessWidget {
         }),
       ),
       children: const [],
-    ),
-  );
+    );
+  }
 }
 
 /// In the middle of a page, between its bar and its buttons.

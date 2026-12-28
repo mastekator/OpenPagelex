@@ -1173,23 +1173,60 @@
   "lesson": "Lesson",
   "exercises": "Exercises",
   "practiceBeforeClass": "Practice before class",
-  "exercisesText": "{count, plural, =1{1 word.} other{All {count} words in random order.}} Review dates do not change.",
-  "@exercisesText": {
+  "exercisesText": "Exercises do not change word levels or review dates.",
+  "toFixCount": "To fix: {count}",
+  "@toFixCount": {
     "placeholders": {
       "count": {
         "type": "int"
       }
     }
   },
-  "spelling": "Spelling",
-  "spellingText": "See the translation, type the word",
-  "spellingPart": "{count} of {total}: the others have no {language} translation",
-  "@spellingPart": {
+  "practiceWords": "Practice {count, plural, =1{1 word} other{{count} words}}",
+  "@practiceWords": {
     "placeholders": {
       "count": {
         "type": "int"
-      },
-      "total": {
+      }
+    }
+  },
+  "practiceAgain": "Practice again",
+  "allWords": "All {count}",
+  "@allWords": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "allAtOnce": "{count, plural, =1{1 word at once} other{All {count} words at once}}",
+  "@allAtOnce": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "allForToday": "That’s all for today. {count, plural, =1{We’ll check 1 word on another\u00a0day.} other{We’ll check {count} words on another\u00a0day.}}",
+  "@allForToday": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "oldestFirst": "Next batch: {count, plural, =1{1 word} other{{count} words}}, the oldest answers first.",
+  "@oldestFirst": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "wordsWithoutTranslation": "{count, plural, =1{1 more word has no {language} translation, so Spelling skips it.} other{{count} more words have no {language} translation, so Spelling skips them.}}",
+  "@wordsWithoutTranslation": {
+    "placeholders": {
+      "count": {
         "type": "int"
       },
       "language": {
@@ -1197,6 +1234,12 @@
       }
     }
   },
+  "toFix": "To fix",
+  "notYet": "Not yet",
+  "correctWords": "Correct",
+  "checkLater": "Correct, we’ll check on another\u00a0day",
+  "spelling": "Spelling",
+  "spellingText": "See the translation, type the word",
   "noSpelling": "No word here has a {language} translation yet. Add at least one.",
   "@noSpelling": {
     "placeholders": {

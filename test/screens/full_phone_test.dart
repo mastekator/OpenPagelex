@@ -207,7 +207,7 @@ void main() {
     await tapOn(t, find.text('Lessons').last);
     await tapOn(t, find.text('Lesson 1'));
     await tapOn(t, find.widgetWithText(AppButton, 'Exercises'));
-    await tapOn(t, find.text('Spelling'));
+    await tapOn(t, startOf('Spelling'));
     await t.enterText(find.byType(CupertinoTextField), 'qqq');
     await t.pumpAndSettle();
     await failAndRepeat(t, () async {

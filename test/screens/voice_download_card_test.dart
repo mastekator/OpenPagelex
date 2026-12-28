@@ -609,7 +609,7 @@ void main() {
     await phone.finished('spoken');
 
     await tap(t, find.text('Exercises'));
-    await tap(t, find.text('Dictation'));
+    await tap(t, startOf('Dictation'));
     expect(phone.played, hasLength(2));
     await phone.finished('spoken');
     await t.binding.handlePopRoute();

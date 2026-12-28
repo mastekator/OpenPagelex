@@ -79,7 +79,7 @@ void main() {
     await tapOn(t, find.text('Lessons').last);
     await tapOn(t, find.text('Lesson 1'));
     await tapOn(t, find.widgetWithText(AppButton, 'Exercises'));
-    await tapOn(t, find.text(name));
+    await tapOn(t, startOf(name));
     return phone;
   }
 

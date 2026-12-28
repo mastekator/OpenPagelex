@@ -179,16 +179,6 @@ class _LessonScreenState extends State<LessonScreen> {
     );
   }
 
-  void _editWord(Item item) {
-    final store = AppScope.of(context).store;
-    showWordEditor(
-      context,
-      word: item,
-      onSave: (word) => store.updateItem(item.id, word),
-      onDelete: () => store.deleteItem(item.id),
-    );
-  }
-
   /// Over the tabs, like everything that is not a list of the lesson.
   void _push(Widget screen) => Navigator.of(
     context,
@@ -293,7 +283,7 @@ class _LessonScreenState extends State<LessonScreen> {
             item,
             _levels[item.id]!,
             hasVoice: hasVoice,
-            onTap: () => _editWord(item),
+            onTap: () => editWord(context, item),
           ),
         ),
     ];

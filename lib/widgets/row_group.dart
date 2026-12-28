@@ -100,6 +100,7 @@ class GroupTitle extends StatelessWidget {
     super.key,
     this.style = AppText.headline,
     this.top = Space.s24,
+    this.icon,
   });
 
   final String text;
@@ -108,14 +109,26 @@ class GroupTitle extends StatelessWidget {
   /// Space above, zero right under the title of the page.
   final double top;
 
+  /// Before the [text].
+  final String? icon;
+
   @override
   Widget build(BuildContext context) => Padding(
     padding: EdgeInsets.only(top: top, bottom: Space.s8),
     child: Semantics(
       header: true,
-      child: LayoutBuilder(
-        builder: (context, box) =>
-            FittingText(text, style: style, width: box.maxWidth),
+      child: Row(
+        spacing: Space.s8,
+        children: [
+          if (icon case final icon?)
+            AppIcon(icon, color: AppTheme.of(context).ink2),
+          Expanded(
+            child: LayoutBuilder(
+              builder: (context, box) =>
+                  FittingText(text, style: style, width: box.maxWidth),
+            ),
+          ),
+        ],
       ),
     ),
   );
