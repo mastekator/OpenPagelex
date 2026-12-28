@@ -1271,7 +1271,7 @@
     }
   },
   "mistakes": "Mistakes",
-  "allCorrect": "{count, plural, =1{The word is correct} other{All {count} words correct}}",
+  "allCorrect": "{count, plural, =1{The word is correct} =2{Both words correct} other{All {count} words correct}}",
   "@allCorrect": {
     "placeholders": {
       "count": {
@@ -1281,7 +1281,51 @@
   },
   "readyForClass": "You are ready for class.",
   "finish": "Finish",
-  "startOver": "Start over",
+  "scoreSoFar": "{correct} of {total} correct so far",
+  "@scoreSoFar": {
+    "description": "In the whole lesson, not only in this batch",
+    "placeholders": {
+      "correct": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "fixWords": "Fix {count, plural, =1{1 word} other{{count} words}}",
+  "@fixWords": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "moreWords": "{count, plural, =1{1 more word} other{{count} more words}}",
+  "@moreWords": {
+    "description": "A button that starts the next batch",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "allFixed": "{count, plural, =1{We’ll check this word on another\u00a0day. Until then it stays in “To fix”.} other{We’ll check these words on another\u00a0day. Until then they stay in “To fix”.}}",
+  "@allFixed": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "partFixed": "{count, plural, =1{We’ll check the correct word on another\u00a0day.} other{We’ll check the correct words on another\u00a0day.}}",
+  "@partFixed": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "skippedWords": "{count, plural, =1{1 word skipped} other{{count} words skipped}}",
   "@skippedWords": {
     "placeholders": {
@@ -1299,7 +1343,7 @@
       }
     }
   },
-  "skippedText": "{count, plural, =1{It couldn’t be played: {why}. It is not in the score.} other{They couldn’t be played: {why}. They are not in the score.}}",
+  "skippedText": "{count, plural, =1{It couldn’t be played: {why}. Nothing changed for it.} other{They couldn’t be played: {why}. Nothing changed for them.}}",
   "@skippedText": {
     "placeholders": {
       "count": {

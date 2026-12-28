@@ -31,18 +31,24 @@ void showExercises(
   ),
 );
 
-/// Asks [cards] over the current screen, or in its place if it [replaces] it.
+/// Asks [cards] over the current screen, or in its place if it [replaces] it. [isFix] when they are
+/// the mistakes of the round before.
 void startExercise(
   BuildContext context,
   Exercise exercise,
   List<StudyCard> cards, {
   required int lessonId,
   bool replaces = false,
+  bool isFix = false,
 }) {
   final route = AppPageRoute<void>(
     fullscreenDialog: true,
-    builder: (_) =>
-        ReviewScreen.exercise(exercise, lessonId: lessonId, cards: cards),
+    builder: (_) => ReviewScreen.exercise(
+      exercise,
+      lessonId: lessonId,
+      cards: cards,
+      isFix: isFix,
+    ),
   );
   final navigator = Navigator.of(context);
   replaces
@@ -78,6 +84,67 @@ String exerciseScore(AppLocalizations l10n, ExerciseProgress progress) {
   final correct = progress.correct.length;
   final total = progress.cards.length;
   return correct == total ? l10n.allCorrect(total) : l10n.score(correct, total);
+}
+
+/// How much of an exercise is done: a bar, the [score] and how many words need work.
+class ExerciseBar extends StatelessWidget {
+  const ExerciseBar(
+    this.progress, {
+    super.key,
+    required this.score,
+    required this.width,
+  });
+
+  final ExerciseProgress progress;
+  final String score;
+
+  /// Has to be given, see [FittingText].
+  final double width;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = AppTheme.of(context);
+    final needWork = progress.toFix.length + progress.waiting.length;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: Space.s8,
+      children: [
+        FillBar(
+          done: progress.correct.length,
+          of: progress.cards.length,
+          startsWithDrop: false,
+          track: c.trackCard,
+        ),
+        Wrap(
+          alignment: WrapAlignment.spaceBetween,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          spacing: Space.s12,
+          runSpacing: 2,
+          children: [
+            Text(
+              score,
+              style: AppText.sub.copyWith(fontWeight: FontWeight.w700),
+            ),
+            if (needWork > 0)
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                spacing: Space.s4,
+                children: [
+                  AppIcon('redo', color: c.ink),
+                  Flexible(
+                    child: FittingText(
+                      AppLocalizations.of(context).toFixCount(needWork),
+                      style: AppText.sub.copyWith(fontWeight: FontWeight.w600),
+                      width: width - AppIcon.sizeOf(context) - Space.s4,
+                    ),
+                  ),
+                ],
+              ),
+          ],
+        ),
+      ],
+    );
+  }
 }
 
 /// Why the exercise has no words to ask at all. Null when it has.
@@ -282,42 +349,12 @@ class _ExerciseCard extends StatelessWidget {
                     AppIcon('chevron_right', color: c.ink2),
                   ],
                 ),
-                FillBar(
-                  done: progress.correct.length,
-                  of: total,
-                  startsWithDrop: false,
-                  track: c.trackCard,
-                ),
-                Wrap(
-                  alignment: WrapAlignment.spaceBetween,
-                  crossAxisAlignment: WrapCrossAlignment.center,
-                  spacing: Space.s12,
-                  runSpacing: 2,
-                  children: [
-                    Text(
-                      exerciseScore(l10n, progress),
-                      style: AppText.sub.copyWith(fontWeight: FontWeight.w700),
-                    ),
-                    if (needWork > 0)
-                      Row(
-                        mainAxisSize: MainAxisSize.min,
-                        spacing: Space.s4,
-                        children: [
-                          AppIcon('redo', color: c.ink),
-                          Flexible(
-                            child: LayoutBuilder(
-                              builder: (context, box) => FittingText(
-                                l10n.toFixCount(needWork),
-                                style: AppText.sub.copyWith(
-                                  fontWeight: FontWeight.w600,
-                                ),
-                                width: box.maxWidth,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                  ],
+                LayoutBuilder(
+                  builder: (context, box) => ExerciseBar(
+                    progress,
+                    score: exerciseScore(l10n, progress),
+                    width: box.maxWidth,
+                  ),
                 ),
               ],
             ),
