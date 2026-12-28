@@ -1649,10 +1649,7 @@ class _Options extends StatelessWidget {
     StudyCard card, {
     required bool isNarrow,
   }) {
-    final room =
-        (MediaQuery.widthOf(context) - 2 * Space.s16 - Space.s12) / 2 -
-        _Option._padding.horizontal -
-        2 * answerSide;
+    final room = _Option._gridRoomOf(context);
     return items
         .map((item) => _textOf(item, card))
         .any(
@@ -1764,6 +1761,27 @@ class _Option extends StatelessWidget {
     vertical: Space.s12,
   );
 
+  /// Width of the text in the grid.
+  static double _gridRoomOf(BuildContext context) =>
+      (MediaQuery.widthOf(context) - 2 * Space.s16 - Space.s12) / 2 -
+      _padding.horizontal -
+      2 * answerSide;
+
+  /// What the mark in the grid leaves free over the text and under itself. The tallest mark has its
+  /// room before the answer too, so the option keeps its height.
+  double _freeOf(BuildContext context, String? mark, {required bool isShort}) {
+    final l10n = AppLocalizations.of(context);
+    double heightOf(String mark) => measureText(
+      context,
+      mark,
+      AppText.foot,
+      maxWidth: _gridRoomOf(context),
+    ).height;
+    final words = max(heightOf(l10n.correctAnswer), heightOf(l10n.yourAnswer));
+    if (mark == null) return (words + AppIcon.sizeOf(context)) / 2;
+    return (words - (isShort ? 0 : heightOf(mark))) / 2;
+  }
+
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
@@ -1788,16 +1806,23 @@ class _Option extends StatelessWidget {
       radius: radius,
       isRaised: look != _OptionLook.dim,
     );
+    final (top, bottom) = switch (tagClock) {
+      null => switch (_freeOf(context, mark, isShort: isShort)) {
+        final free => (_padding.top + free, _padding.bottom + free),
+      },
+      _ => (
+        max(_padding.top, _Tag.heightOf(context) / 2 + Space.s4),
+        Sizes.optionUnder,
+      ),
+    };
     final content = Container(
       constraints: BoxConstraints(minHeight: minHeight),
       padding: plate.padding.add(
-        tagClock == null
-            ? _padding
-            : _padding.copyWith(
-                top: max(_padding.top, _Tag.heightOf(context) / 2 + Space.s4),
-                // The pale border below is thinner by as much.
-                bottom: Sizes.optionUnder + (look == _OptionLook.dim ? 4 : 0),
-              ),
+        _padding.copyWith(
+          top: top,
+          // The pale border below is thinner by as much.
+          bottom: bottom + (look == _OptionLook.dim ? 4 : 0),
+        ),
       ),
       child: DefaultTextStyle.merge(
         textAlign: TextAlign.center,

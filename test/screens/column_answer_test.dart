@@ -712,6 +712,11 @@ void main() {
         width: 375,
         height: 667,
       );
+      // A real phone of this size: four options of two lines fit.
+      const insets = FakeViewPadding(top: 20);
+      t.view
+        ..padding = insets
+        ..viewPadding = insets;
       await tapOn(t, find.widgetWithText(AppButton, 'Review'));
       // From no room to enough of it. The word comes back after "I don't know".
       var was = 0.0;
