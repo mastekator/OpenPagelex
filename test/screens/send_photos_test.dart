@@ -662,7 +662,7 @@ void main() {
 
   group('no words:', () {
     for (final cut in [false, true]) {
-      testWidgets('nothing is saved, new photos can be taken, cut: $cut', (
+      testWidgets('nothing is saved, the photos are a tap away, cut: $cut', (
         t,
       ) async {
         respond = () async => answer([], cut: cut);
@@ -671,10 +671,42 @@ void main() {
         await send(t);
         await t.pumpAndSettle();
         expect(find.text('No words found'), findsOneWidget);
-        expectPhotosKept();
-        await tapOn(t, find.text('Retake'));
+        expect(
+          find.text(
+            'Check that these are the right pages and the text is large '
+            'enough. You can crop out the rest. Your photos are saved in the '
+            'draft.',
+          ),
+          findsOneWidget,
+        );
+        await tapOn(t, find.text('Back to photos'));
         expect(find.byType(PhotosScreen), findsOneWidget);
         expect(find.byType(SendPhotosScreen), findsNothing);
+        expectPhotosKept();
+      });
+    }
+
+    for (final locale in const [Locale('en'), Locale('ru')]) {
+      testWidgets('no overflow at x3.12, $locale', (t) async {
+        final l10n = lookupAppLocalizations(locale);
+        respond = () async => answer([]);
+        await open(t, count: 4, textScale: 3.12);
+        await openSend(t);
+        await scrollTo(t, find.text('Send'));
+        t.platformDispatcher.localesTestValue = [locale];
+        await t.pumpAndSettle();
+        await scrollTo(t, find.text(l10n.wordsTask));
+        await scrollTo(t, find.text(l10n.send));
+        await tapOn(t, find.text(l10n.send));
+        expect(find.text(l10n.noWords), findsOneWidget);
+        await t.ensureVisible(find.textContaining(l10n.noWordsText));
+        await t.ensureVisible(find.text(l10n.byHand));
+        await t.pumpAndSettle();
+        expect(find.text(l10n.byHand).hitTestable(), findsOneWidget);
+        await t.ensureVisible(find.text(l10n.toPhotos));
+        await tapOn(t, find.text(l10n.toPhotos));
+        expect(find.byType(PhotosScreen), findsOneWidget);
+        expect(t.takeException(), isNull);
       });
     }
 
