@@ -1,4 +1,32 @@
-# OPL-142: more new cards on "All done for today"
+# OPL-169: vibration of the blot and the words, the sound of the big blot
+
+A continuation of the OPL-142 prototype. The page opens with the app start. The panel beside the phone (below it on a phone) plays every scene. A browser on an iPhone cannot vibrate, so the picture of the phone shakes at the moment of every touch; an Android browser gives the signal of a weak motor.
+
+## Files
+
+- `feel.js`: everything new. `FEEL` is the whole table of the vibration, `FEEL_STILL` the same with Reduce Motion, `FEEL_WEAK` for a motor that can only be switched on and off. To change a strength or a moment, change a number there.
+- `sound.js`: `PLAN`, when each file starts. New: `launch`, `more`.
+- `sounds/make.py`: `gather` in both sets. The other files are the same as in the app, byte for byte.
+- `screens.js`: "Settings", the card "Vibration".
+
+## The sound `gather`
+
+Drops join the blot from 340 to 620 ms at the app start (seven of them) and from 320 to 620 ms after "more new cards" (five), so one file fits both. It starts at 335; its last tone, 285 ms later, falls on the last drop. Length: 565 ms (`drops`), 595 ms (`notes`), so it ends together with the scene. Loudness -27 on the scale of `make.py`: a correct answer is -23.
+
+- `drops`: four small lumps of ink, each bigger, lower and louder than the one before, then a round one that closes the shape. `drops.wav` at the end of a session does the opposite: separate drops go away and climb.
+- `notes`: four soft tones from above and below close in on the home tone.
+
+With large text the button is farther from the blot, so the last drop comes later: at 690 with 1.5, at 735 with 3.1 on 320. Count from the first drop that joins, not from the press: the way from the first to the last is 0.28 to 0.3 s everywhere.
+
+Origin: computed by `make.py` from sine waves and noise. No recordings, no third-party sounds. AGPL-3.0, like the repository.
+
+## Checked
+
+Every scene: the touches come within 5 ms of the table. "Settings": Russian and English, light and dark, 393 and 320, text 1, 1.5 and 3.1. Strength cannot be judged here, only on a phone.
+
+---
+
+# Earlier: OPL-142: more new cards on "All done for today"
 
 A continuation of the OPL-140 prototype, so the line about words that grew is on the same screen. The page opens with the finished day: press "20 more new cards", answer two cards, and the day is done again. The panel beside the phone jumps to a state. "New ones" in the bar at the top shows all of them.
 
@@ -61,7 +89,7 @@ No space on the phone: the alert the app already has, over the same screen.
 4. Every drop that joins adds a fifth of the missing area: `size = sqrt(lerp(from², 1, got / 5))`, spring `size`. The first one makes the face calm.
 5. With the last one, about 0.7 s after pressing, the number appears: 260 ms, opacity and scale from 0.8. A small hop of 90.
 6. The lessons slide to their new place in 420 ms, "of them are new" fades in after 250 ms.
-7. No sound: a sound means an answer or the end of a session.
+7. No sound (changed in OPL-169: `gather`).
 
 Later the blot shrinks by the share of this set: 10 of 20 left is half of the way, the same as in OPL-135. The growth fits every case where a finished day gets cards again; without a pressed button the drops come from 100 below the centre.
 

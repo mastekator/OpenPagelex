@@ -6,7 +6,7 @@ root.lang = ru ? 'ru' : 'en';
 root.style.setProperty('--grow', +q.get('scale') || 1); root.style.fontSize = 17 * (+q.get('scale') || 1) + 'px';
 if (q.get('w')) root.dataset.w = q.get('w');
 const fresh = q.get('view') === 'new', all = fresh || q.get('view') === 'all', lab = q.get('view') === 'motion';
-const find = () => S.find(s => s.id === q.get('screen')) || S.find(s => s.id === 'today-done');
+const find = () => S.find(s => s.id === q.get('screen')) || S.find(s => s.id === 'today');
 let one = find();
 const url = o => { const n = new URLSearchParams(q); n.delete('typed'); if (!('pick' in o) && 'screen' in o) n.delete('pick'); for (const k in o) o[k] ? n.set(k, o[k]) : n.delete(k); return '?' + n; };
 const pick = (label, key, opts) => `<div role="group" aria-label="${label}">${opts.map(([v, t]) => `<a href="${url({[key]:v})}" data-key="${key}" data-v="${v}"${(q.get(key) || '') === v ? ' aria-current="true"' : ''}>${t}</a>`).join('')}</div>`;
@@ -20,7 +20,7 @@ const flick = () => { const b = document.querySelector('.phone [data-calm]'); b.
 const choose = b => { const was = b.parentElement.querySelector('.sel'); if (was === b) return; was.classList.remove('sel'); was.setAttribute('aria-checked', false); const tick = was.querySelector('.ti'); tick.classList.add('ti'); b.append(tick); b.classList.add('sel'); b.setAttribute('aria-checked', true); b.classList.toggle('ink0', Flow.on); Flow.spill(b); };
 const pickOpt = i => () => { const b = document.querySelectorAll('.phone [data-opt]')[i], r = b.getBoundingClientRect(); Flow.touch(r.left + r.width * .3, r.top + r.height / 2); choose(b); };
 const statesPanel = () => `<aside class="lab states s121">${inside()}</aside>`;
-const NEW = S.filter(s => s.g === P142).map(s => s.id);
+const NEW = NEW169;
 const LIST = fresh ? S.filter(s => NEW.includes(s.id)) : S;
 const steps = [['today',T('All ahead','Всё впереди')],['today-half',T('Half','Половина')],['today-few',T('Almost done','Почти всё')],['today-done',T('Done','Готово')]];
 const group = (label, list) => `<div role="group" aria-label="${label}">${list.map(([id, t]) => `<a href="${url({view:lab ? 'motion' : '', screen:id})}" data-step="${id}"${!all && one.id === id ? ' aria-current="true"' : ''}>${t}</a>`).join('')}</div>`;
@@ -86,15 +86,16 @@ const cues = {
   idk:c => c.blot.hop(110)
 };
 // which scene is heard. A postponed card nods too, but it is not an answer, so it stays silent
-const heard = (phone, from, to) => {
+const heard = (phone, from, to, launch, back) => {
   const cue = phone.querySelector('.char[data-cue]:not([data-cue=""])');
-  return from > 1 ? (to ? 'session' : 'day') : /^er-(clean|last|all)$/.test(one.id) ? 'perfect' : /^er-?(fix|again|skip)?$/.test(one.id) ? 'result' : one.id.startsWith('listen-skip') ? '' : cue ? cue.dataset.cue : '';
+  return launch ? 'launch' : back ? 'more' : from > 1 ? (to ? 'session' : 'day') : /^er-(clean|last|all)$/.test(one.id) ? 'perfect' : /^er-?(fix|again|skip)?$/.test(one.id) ? 'result' : one.id.startsWith('listen-skip') ? '' : cue ? cue.dataset.cue : '';
 };
 const open_ = (phone, launch) => {
   const pool = phone.querySelector('.pool'), main = pool && pool.querySelector('.main .char'), to = main && +main.dataset.left, num = pool && pool.querySelectorAll('.num,.late1');
   const from = main && shown > to ? blotScale(shown) / blotScale(to) : 1, was = shown;
   if (main) { shown = to; if (from > 1) main.dataset.from = from; if (launch || !was && to) main.dataset.side = 720; }
-  Sound.scene(launch ? '' : heard(phone, from, to));
+  const name = heard(phone, from, to, launch, main && !was && to), tag = phone.querySelector('.lvt'); Sound.scene(name);
+  Feel.scene(FEEL[name] ? name === 'good' && tag && +tag.dataset.to > +tag.dataset.from ? 'good+' : name : '');
   const ear = phone.querySelector('.say[data-say]'); if (ear) Sound.speak(ear.dataset.say); // a Listen card reads its word at once
   growTag(phone);
   Ink.enter(phone, c => {
@@ -148,7 +149,7 @@ const show = (o = {}) => {
 };
 // before: the panel only slides up, as in the app today
 const marks = () => panel121();
-const panel121 = () => { const p = document.querySelector('.s121'); if (!p) return; const f = p.contains(document.activeElement) && document.activeElement, key = f && (f.dataset.set || 'before' in f.dataset && 'before') , v = f && (f.dataset.v ?? f.dataset.before); p.innerHTML = inside(); if (key) { const n = [...p.querySelectorAll('button')].find(b => key === 'before' ? b.dataset.before === v : b.dataset.set === key && b.getAttribute('aria-pressed') === 'true'); n && n.focus({preventScroll:true}); } };
+const panel121 = () => { const p = document.querySelector('.s121'); if (!p) return; const f = p.contains(document.activeElement) && document.activeElement, id = b => JSON.stringify(b.dataset); p.innerHTML = inside(); const n = f && [...p.querySelectorAll('button')].find(b => id(b) === id(f)); if (n) n.focus({preventScroll:true}); };
 const nav = (o, how = {}) => { history[how.script ? 'replaceState' : 'pushState'](null, '', url({view:lab ? 'motion' : '', ...o})); q = new URLSearchParams(location.search); show(how); };
 
 /* ---------- motion lab ---------- */
@@ -211,7 +212,7 @@ Ink.still = less.matches || own(); less.onchange = () => calm(less.matches || ow
 const setBefore = v => { BEFORE = v; sessionStorage.setItem('before', v ? 1 : ''); document.querySelectorAll('[data-before]').forEach(b => b.setAttribute('aria-pressed', !!b.dataset.before === v)); };
 function calm(on) { anims.forEach(a => a.finish()); document.querySelectorAll('.num,.late1').forEach(n => n.style.opacity = ''); Ink.still = on; root.toggleAttribute('data-still', on); Flow.wake(); const b = document.querySelector('button[data-still]'); if (b) b.setAttribute('aria-pressed', on); tiltButton(); }
 root.toggleAttribute('data-still', Ink.still);
-document.body.innerHTML = `<nav class="viewer" aria-label="${T('Prototype viewer','Просмотр прототипа')}">${viewer()}</nav>` + (all ? `<div class="gal">${LIST.map((s,i)=>`${i&&LIST[i-1].g===s.g?'':`<h2>${s.g}</h2>`}<figure id="${s.id}"><figcaption><a href="${url({view:'',screen:s.id})}">${s.name}</a> <span>${s.id}</span></figcaption>${s.f()}</figure>`).join('')}</div>` : lab ? `<div class="bench">${render()}${labPanel()}</div>` : `<div class="bench">${render()}${statesPanel()}</div>`);
+document.body.innerHTML = `<nav class="viewer" aria-label="${T('Prototype viewer','Просмотр прототипа')}">${viewer()}</nav>` + (all ? `<div class="gal">${LIST.map((s,i)=>`${i&&LIST[i-1].g===s.g?'':`<h2>${s.g}</h2>`}<figure id="${s.id}"><figcaption><a href="${url({view:'',screen:s.id})}">${s.name}</a> <span>${s.id}</span></figcaption>${s.f()}</figure>`).join('')}</div>` : lab ? `<div class="bench">${render()}${labPanel()}</div>` : `<div class="bench"><p class="first169">${T('Press the scenes under the phone and listen. The picture shakes where your phone will vibrate.','Нажимайте сцены под телефоном и слушайте. Картинка вздрагивает там, где телефон будет вибрировать.')}</p>${render()}${statesPanel()}</div>`);
 soundState();
 bars(document);
 if (all) { Ink.gallery(document); document.fonts.ready.then(() => document.querySelectorAll('.gal .phone').forEach(p => near.observe(p))); if (q.get('screen')) document.getElementById(one.id).scrollIntoView(); }
@@ -237,7 +238,7 @@ document.addEventListener('input', e => {
 document.addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === ' ') && e.target.matches('mark')) { e.preventDefault(); return e.target.click(); } if (e.key === 'Enter' && e.target.matches('[data-typed]')) e.target.closest('.phone').querySelector('[data-check]').click(); });
 document.addEventListener('pointerdown', e => {
   if (all) return; Flow.touch(e.clientX, e.clientY); const b = e.target.closest(Flow.on ? '.phone :is(.btn.p,.btn.s,button.op,.say)' : '.phone:not(.work) .btn.p'), c = e.target.closest('.main,.char');
-  if (b) Ink.press(b, e.clientX, e.clientY); else if (c) Ink.poke(c.matches('.char') ? c : c.querySelector('.char'), e.clientX, e.clientY);
+  if (b) Ink.press(b, e.clientX, e.clientY); else if (c) { Ink.poke(c.matches('.char') ? c : c.querySelector('.char'), e.clientX, e.clientY); if (!Ink.still) Feel.scene('touch'); }
 });
 for (const n of ['pointerup','pointercancel']) document.addEventListener(n, () => Ink.release());
 document.addEventListener('click', e => {

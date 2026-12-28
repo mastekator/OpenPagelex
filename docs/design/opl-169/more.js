@@ -35,11 +35,4 @@ for (const [r, en, ru_] of [['','question','вопрос'],['good','answer','о�
 typedSet(P142, 'mt', {n:20, m:20, exit:'more-half', next:'done-2', back:TY.type.back, grow:{good:[0,1], bad:[0,1], idk:[0,1]}}, ['jembatan',{RU:'мост',EN:'bridge'}], T('Review of the set','Повторение набора'));
 console.assert(ru ? [1,3,12,21].map(moreLabel).join() === 'Ещё 1\u00a0новая карточка,Ещё 3\u00a0новые карточки,Ещё 12\u00a0новых карточек,Ещё 21\u00a0новая карточка' : [1,20].map(moreLabel).join() === '1\u00a0more new card,20\u00a0more new cards', 'moreLabel');
 
-/* the panel beside the phone */
 const listB = (t, l) => `<h3>${t}</h3><div class="seg121" role="group" aria-label="${t}">${l.map(([v, n]) => `<button data-set="screen" data-v="${v}" aria-pressed="${one.id === v}">${n}</button>`).join('')}</div>`;
-const inside = () => `<h2>${T('More cards for today','Ещё карточки на сегодня')}</h2><p>${T('Press “20 more new cards” on the phone. Or jump to a state here.','Нажмите на телефоне «Ещё 20 новых карточек». Или выберите состояние здесь.')}</p>
-  ${listB(T('1. The main path','1. Главный путь'), [['today-done',T('All done','На сегодня всё')],['more',T('After pressing','После нажатия')],['more-half',T('Half of the set','Половина набора')],['done-2',T('Done again','Снова всё')]])}
-  ${listB(T('2. Few cards left','2. Новых осталось мало'), [['done-last',T('7 left','Осталось 7')],['done-one',T('1 left','Осталась 1')],['more-last',T('After pressing','После нажатия')]])}
-  ${listB(T('3. No button','3. Без кнопки'), [['done-none',T('No new cards','Новых нет')],['done-off',T('The limit is 0','Лимит 0')]])}
-  ${listB(T('4. Other','4. Остальное'), [['done-full',T('No space','Нет места')],['done-0',T('No word grew','Слова не подросли')],['done-max',T('Largest numbers','Большие числа')]])}
-  <div class="opts2 gapv"><button data-slow aria-pressed="${Ink.rate !== 1}">${T('4× slower','В 4 раза медленнее')}</button><button data-still aria-pressed="${Ink.still}">${T('Reduce Motion','Уменьшить движение')}</button></div>`;
