@@ -223,6 +223,28 @@ void main() {
     }
   });
 
+  testWidgets('added pages are not counted twice while the screen closes', (
+    t,
+  ) async {
+    prepare();
+    await openDraftWith(t, 1);
+    await choosePdfForDraft(t);
+    for (var i = 1; i <= 3; i++) {
+      await tap(t, page(i));
+    }
+    reduceMotion(t, false);
+    await t.pump();
+    await t.tap(add('Add 3\u00a0pages'));
+    await t.pump();
+    await t.pump(const Duration(milliseconds: 100));
+    // The screen is still seen.
+    expect(find.byType(PagesScreen), findsOneWidget);
+    expect(find.text('3 of 3 marked'), findsOneWidget);
+    reduceMotion(t, true);
+    await settle(t);
+    expect(find.byType(PagesScreen), findsNothing);
+  });
+
   testWidgets('a place shows its page and keeps the mark', (t) async {
     prepare();
     pdf.count = 500;

@@ -154,10 +154,15 @@ class _PagesScreenState extends State<PagesScreen>
     });
   }
 
-  int get _inDraft => switch (widget.draftId) {
-    null => 0,
-    final id => AppScope.of(context).photos.of(id).length,
-  };
+  /// [_inDraft] when the pages were added: they are not counted twice while the screen closes.
+  int? _before;
+
+  int get _inDraft =>
+      _before ??
+      switch (widget.draftId) {
+        null => 0,
+        final id => AppScope.of(context).photos.of(id).length,
+      };
 
   void _tap(int page) {
     final AppScopeData(:haptics, :reduceMotion) = AppScope.of(context);
@@ -198,6 +203,7 @@ class _PagesScreenState extends State<PagesScreen>
   void _add() {
     // A second tap, or a tap while the screen is closing.
     if (_isAdded || !ModalRoute.of(context)!.isCurrent) return;
+    _before = _inDraft;
     _isAdded = true;
     late int id;
     final isAdded = trySave(
