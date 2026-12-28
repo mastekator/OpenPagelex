@@ -977,9 +977,10 @@ class Speech extends ChangeNotifier {
     if (code == null) return;
     final language = _languages[code];
     final request = ++_lastRequest;
-    // Without an answer there is no voice, but a voice found earlier stays.
-    void giveUp() {
-      if (request == _lastRequest && _hasSystemVoice == null) _setVoice(null);
+    // Without an answer a voice found earlier stays, but not without the speech engine.
+    void giveUp({bool hasEngine = true}) {
+      if (request != _lastRequest) return;
+      if (!hasEngine || _hasSystemVoice == null) _setVoice(null);
     }
 
     try {
@@ -1012,6 +1013,8 @@ class Speech extends ChangeNotifier {
           preferred: found['preferred'] as String?,
         ),
       );
+    } on PlatformException catch (error) {
+      giveUp(hasEngine: error.code != 'no_engine');
     } on Exception {
       giveUp();
     }

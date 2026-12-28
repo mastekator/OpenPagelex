@@ -635,6 +635,26 @@ void main() {
     semantics.dispose();
   });
 
+  for (final (locale, back) in [('en', 'Back'), ('ru', 'Назад')]) {
+    testWidgets('the back button says "$back" once', (t) async {
+      t.platformDispatcher.localesTestValue = [Locale(locale)];
+      final semantics = t.ensureSemantics();
+      await pumpApp(
+        t,
+        home: AppPage(
+          title: 'Page',
+          leading: NavButton.back(back),
+          children: const [],
+        ),
+      );
+      expect(
+        t.getSemantics(find.text(back)),
+        isSemantics(label: back, hint: '', isButton: true),
+      );
+      semantics.dispose();
+    });
+  }
+
   testWidgets('a page is read from its bar to its bottom buttons', (t) async {
     final semantics = t.ensureSemantics();
     Future<void> open({
