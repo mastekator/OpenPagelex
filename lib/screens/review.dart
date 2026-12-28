@@ -2437,6 +2437,10 @@ class _AnswerPanel extends StatelessWidget {
     final label = _titleLabel(l10n, title, level, isFixed: isFixed);
     final titleWidth =
         MediaQuery.widthOf(context) - 2 * Space.s16 - blotWidth - Space.s12;
+    final spot = switch (typo) {
+      final typo? when !typo.highlightTyped => typo.inRight,
+      _ => null,
+    };
     return _Panel(
       clock: clock,
       scene: scene,
@@ -2498,29 +2502,25 @@ class _AnswerPanel extends StatelessWidget {
                   else if (again != null && !card.isTyped)
                     Text(l10n.comesBack),
                   if (card.direction != Direction.recognize)
-                    Row(
-                      children: [
-                        Flexible(
-                          child: HighlightedText(
-                            item.term,
-                            language,
-                            spot: switch (typo) {
-                              final typo? when !typo.highlightTyped =>
-                                typo.inRight,
-                              _ => null,
-                            },
-                            colors: colors,
-                            style: AppText.word(item.term),
-                          ),
-                        ),
-                        if (hasVoice ?? false)
-                          SpeakButton(
-                            item.term,
-                            key: sayKey,
-                            itemId: item.id,
-                            color: colors.text,
-                          ),
-                      ],
+                    _AnswerWord(
+                      item.term,
+                      language,
+                      spot: spot,
+                      word: HighlightedText(
+                        item.term,
+                        language,
+                        spot: spot,
+                        colors: colors,
+                        style: AppText.word(item.term),
+                      ),
+                      say: (hasVoice ?? false)
+                          ? SpeakButton(
+                              item.term,
+                              key: sayKey,
+                              itemId: item.id,
+                              color: colors.text,
+                            )
+                          : null,
                     ),
                   Translations(item, color: colors.text),
                   if (!SentenceCard.hasTranslation(context))
@@ -2540,6 +2540,69 @@ class _AnswerPanel extends StatelessWidget {
           ),
         ],
       ),
+    );
+  }
+}
+
+/// The [word] that shows [term], with [say] next to it. Where its longest part would be split,
+/// [say] goes under it, and then the word gets smaller, but not below its translations.
+class _AnswerWord extends StatelessWidget {
+  const _AnswerWord(
+    this.term,
+    this.language, {
+    this.spot,
+    required this.word,
+    this.say,
+  });
+
+  final String term;
+  final Language language;
+
+  /// Of a typo: see [HighlightedText].
+  final TextSpot? spot;
+  final Widget word;
+  final Widget? say;
+
+  @override
+  Widget build(BuildContext context) {
+    final style = AppText.word(term);
+    final size = style.fontSize!;
+    final shown = [
+      for (final (i, char) in term.characters.indexed)
+        if (spot case final spot?
+            when i >= spot.start &&
+                i < spot.start + spot.length &&
+                char.trim().isEmpty)
+          // The line does not break here, unlike at a space.
+          '⎵'
+        else
+          char,
+    ].join();
+    final longest = measureText(context, shown, style).word;
+    final width = MediaQuery.widthOf(context) - 2 * Space.s16;
+    final scaler = MediaQuery.textScalerOf(context);
+    final scale = scaler.scale(size) / size;
+    final least = scaler.scale(AppText.sub.fontSize!) / size;
+    final fitting = MediaQuery.withClampedTextScaling(
+      maxScaleFactor: max(
+        scale * min(1, (width - 1) / longest),
+        min(scale, least),
+      ),
+      child: word,
+    );
+    final say = this.say;
+    if (say != null && longest > width - Sizes.touch) {
+      return Column(
+        textDirection: language.direction,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [fitting, say],
+      );
+    }
+    return Row(
+      children: [
+        Flexible(child: fitting),
+        ?say,
+      ],
     );
   }
 }
@@ -2649,6 +2712,7 @@ class _ShortPanel extends StatelessWidget {
     final l10n = AppLocalizations.of(context);
     final AppScopeData(:store, :languages, :hasVoice) = AppScope.of(context);
     final item = card.item;
+    final language = languages[store.learningLanguage!];
     final isRecall = card.direction == Direction.recall;
     final blotWidth = isLow
         ? min(Sizes.columnBlot, Sizes.columnBlotLow + spare)
@@ -2656,11 +2720,7 @@ class _ShortPanel extends StatelessWidget {
     final blotRoom = isLow ? _More.room : Sizes.answerBlot + Space.s12;
     final word = inOrder(
       2,
-      LanguageText(
-        item.term,
-        languages[store.learningLanguage!],
-        style: AppText.word(item.term),
-      ),
+      LanguageText(item.term, language, style: AppText.word(item.term)),
     );
     final say = (hasVoice ?? false) && (isRecall || isCueGone || isFull)
         ? inOrder(
@@ -2810,11 +2870,11 @@ class _ShortPanel extends StatelessWidget {
             if (isFull) ...[
               BlotObstacle(
                 key: lineKey,
-                child: Row(
-                  children: [
-                    Flexible(child: word),
-                    if (!isSayInTitle) ?say,
-                  ],
+                child: _AnswerWord(
+                  item.term,
+                  language,
+                  word: word,
+                  say: isSayInTitle ? null : say,
                 ),
               ),
             ],
