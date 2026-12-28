@@ -1,6 +1,9 @@
+import 'dart:math';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:openpagelex/data/models.dart';
 import 'package:openpagelex/study/exercise.dart';
+import 'package:openpagelex/study/review_queue.dart';
 
 void main() {
   Item item(int id, Map<String, String> translations) =>
@@ -204,6 +207,323 @@ void main() {
             .having((portion) => portion.cards, 'cards', isEmpty)
             .having((portion) => portion.isRepeat, 'isRepeat', isFalse),
       );
+    });
+  });
+
+  group('a mistake', () {
+    /// Answers after the first one in the review, which never counts.
+    Map<AnswerPlace, OpenMistake> after(
+      List<(AnswerPlace, int, bool)> answers, {
+      bool isMet = true,
+    }) => openMistakes([
+      if (isMet) (AnswerPlace.recognize, (day: 0, at: -1, correct: true)),
+      for (final (at, (place, day, correct)) in answers.indexed)
+        (place, (day: day, at: at, correct: correct)),
+    ]);
+
+    const closedBy = {
+      AnswerPlace.recognize: {AnswerPlace.recognize, AnswerPlace.spelling},
+      AnswerPlace.recall: {AnswerPlace.recall, AnswerPlace.spelling},
+      AnswerPlace.listen: {AnswerPlace.listen, AnswerPlace.dictation},
+      AnswerPlace.spelling: {AnswerPlace.spelling},
+      AnswerPlace.dictation: {AnswerPlace.dictation},
+    };
+    for (final wrong in AnswerPlace.values) {
+      for (final right in AnswerPlace.values) {
+        final counts = closedBy[wrong]!.contains(right);
+        test('in ${wrong.name} is ${counts ? '' : 'not '}made up for by '
+            '${right.name}', () {
+          expect(after([(wrong, 1, false), (right, 2, true)]), {
+            if (!counts) wrong: (count: 1, day: 1, at: 0, rightOn: null),
+          });
+          // Too early on the same day.
+          expect(after([(wrong, 1, false), (right, 1, true)]), {
+            wrong: (count: 1, day: 1, at: 0, rightOn: counts ? 1 : null),
+          });
+        });
+      }
+    }
+
+    test('starts the count of days again', () {
+      const place = AnswerPlace.recall;
+      expect(
+        after([
+          (place, 1, false),
+          (place, 1, true),
+          (place, 2, false),
+          (place, 2, true),
+        ]),
+        {place: (count: 2, day: 2, at: 2, rightOn: 2)},
+      );
+      // The right answer was before the mistake.
+      expect(after([(place, 1, true), (place, 1, false)]), {
+        place: (count: 1, day: 1, at: 1, rightOn: null),
+      });
+    });
+
+    test('is counted from zero once the older ones are made up for', () {
+      const place = AnswerPlace.dictation;
+      expect(
+        after([
+          (place, 1, false),
+          (place, 1, false),
+          (place, 2, true),
+          (place, 2, false),
+        ]),
+        {place: (count: 1, day: 2, at: 3, rightOn: null)},
+      );
+    });
+
+    test('in one place does not hide another', () {
+      expect(
+        after([
+          (AnswerPlace.recall, 1, false),
+          (AnswerPlace.listen, 1, false),
+          (AnswerPlace.spelling, 2, true),
+        ]).keys,
+        [AnswerPlace.listen],
+      );
+    });
+
+    group('in the first answer of the review', () {
+      test('does not count, the second one does', () {
+        const first = (AnswerPlace.recognize, 1, false);
+        expect(after([first], isMet: false), isEmpty);
+        expect(after([first, first], isMet: false), {
+          AnswerPlace.recognize: (count: 1, day: 1, at: 1, rightOn: null),
+        });
+      });
+
+      test('is about the word, not about a direction', () {
+        expect(
+          after([
+            (AnswerPlace.recognize, 1, true),
+            (AnswerPlace.listen, 1, false),
+          ], isMet: false).keys,
+          [AnswerPlace.listen],
+        );
+      });
+
+      test('does not depend on exercises before it', () {
+        expect(
+          after([
+            (AnswerPlace.spelling, 1, false),
+            (AnswerPlace.recall, 1, false),
+          ], isMet: false).keys,
+          [AnswerPlace.spelling],
+        );
+      });
+    });
+  });
+
+  group('words to fix', () {
+    const today = 10;
+
+    PlacedAnswer wrong(AnswerPlace place, int at, {int day = 9}) =>
+        (place, (day: day, at: at, correct: false));
+    PlacedAnswer right(AnswerPlace place, int at) =>
+        (place, (day: today, at: at, correct: true));
+
+    ({List<String> cards, int wordCount, Map<int, FixWait> waits}) portion(
+      Map<int, List<PlacedAnswer>> answers, {
+      List<Item>? of,
+      bool canSpeak = true,
+    }) {
+      final portion = fixPortion(
+        wordsToFix(
+          of ??
+              [
+                for (final id in answers.keys) item(id, {'yy': 'one'}),
+              ],
+          answers,
+        ),
+        mainLanguage: 'yy',
+        canSpeak: canSpeak,
+        today: today,
+      );
+      return (
+        cards: [
+          for (final card in portion.cards)
+            '${card.item.id} ${card.direction.name}',
+        ],
+        wordCount: portion.wordCount,
+        waits: portion.waits,
+      );
+    }
+
+    test('go from more mistakes to fewer, then from the latest one', () {
+      const spelling = AnswerPlace.spelling, dictation = AnswerPlace.dictation;
+      final words = wordsToFix(
+        [for (var id = 1; id <= 5; id++) item(id, {})],
+        {
+          1: [wrong(spelling, 1)],
+          2: [wrong(spelling, 2)],
+          // Two places count together.
+          3: [wrong(spelling, 0), wrong(dictation, 1)],
+          4: [
+            // Made up for: these do not count any more.
+            wrong(spelling, 3, day: 7),
+            wrong(spelling, 4, day: 7),
+            (spelling, (day: 8, at: 5, correct: true)),
+            wrong(dictation, 6),
+          ],
+        },
+      );
+      expect([for (final word in words) word.item.id], [3, 4, 2, 1]);
+    });
+
+    for (final (place, asked) in [
+      (AnswerPlace.recognize, 'recall'),
+      (AnswerPlace.recall, 'recall'),
+      (AnswerPlace.spelling, 'recall'),
+      (AnswerPlace.listen, 'listen'),
+      (AnswerPlace.dictation, 'listen'),
+    ]) {
+      test('a mistake in ${place.name} is asked by $asked', () {
+        final answers = {
+          1: [right(AnswerPlace.recognize, 0), wrong(place, 1)],
+        };
+        expect(portion(answers).cards, ['1 $asked']);
+      });
+    }
+
+    for (final (count, size) in [
+      (0, 0),
+      (10, 10),
+      (14, 14),
+      (15, 10),
+      (26, 10),
+    ]) {
+      test('a portion of $count words has $size, asked longest ago', () {
+        final (:cards, :wordCount, :waits) = portion({
+          for (var id = 0; id < count; id++)
+            id: [
+              wrong(AnswerPlace.spelling, 100 - id),
+              wrong(AnswerPlace.dictation, 200 - id),
+            ],
+        });
+        expect(wordCount, size);
+        expect(cards, [
+          for (var id = count - 1; id >= count - size; id--) ...[
+            '$id recall',
+            '$id listen',
+          ],
+        ]);
+        expect(waits, isEmpty);
+      });
+    }
+
+    test('two questions about a word are not in a row', () {
+      final portion = fixPortion(
+        wordsToFix(
+          [
+            for (var id = 0; id < 5; id++) item(id, {'yy': 'one'}),
+          ],
+          {
+            for (var id = 0; id < 5; id++)
+              id: [
+                wrong(AnswerPlace.spelling, id),
+                wrong(AnswerPlace.dictation, id),
+              ],
+          },
+        ),
+        mainLanguage: 'yy',
+        canSpeak: true,
+        today: today,
+      );
+      for (var seed = 0; seed < 50; seed++) {
+        final queue = ReviewQueue(portion.cards, Random(seed)).cards;
+        expect(queue, hasLength(10));
+        for (var i = 1; i < queue.length; i++) {
+          expect(queue[i].item.id, isNot(queue[i - 1].item.id));
+        }
+      }
+    });
+
+    final both = {
+      1: [wrong(AnswerPlace.spelling, 1), wrong(AnswerPlace.dictation, 2)],
+    };
+
+    test('without a voice are asked by the translation or wait', () {
+      final result = portion({
+        ...both,
+        2: [wrong(AnswerPlace.dictation, 3)],
+      }, canSpeak: false);
+      expect(result.cards, ['1 recall']);
+      expect(result.waits, {2: FixWait.voice});
+    });
+
+    test('without a translation are asked by ear or wait', () {
+      final result = portion(
+        {
+          ...both,
+          2: [wrong(AnswerPlace.spelling, 3)],
+        },
+        of: [
+          item(1, {'zz': 'uno'}),
+          item(2, {}),
+        ],
+      );
+      expect(result.cards, ['1 listen']);
+      expect(result.waits, {2: FixWait.translation});
+    });
+
+    test('with neither wait for the voice', () {
+      final result = portion(both, of: [item(1, {})], canSpeak: false);
+      expect([result.cards, result.wordCount], [isEmpty, 0]);
+      expect(result.waits, {1: FixWait.voice});
+    });
+
+    test('are not asked again after a right answer today', () {
+      final result = portion({
+        1: [
+          wrong(AnswerPlace.spelling, 1, day: today),
+          right(AnswerPlace.spelling, 2),
+        ],
+      });
+      expect([result.cards, result.wordCount], [isEmpty, 0]);
+      expect(result.waits, {1: FixWait.anotherDay});
+    });
+
+    test('are asked again when they were right on an earlier day only', () {
+      final result = portion({
+        1: [
+          wrong(AnswerPlace.spelling, 1),
+          (AnswerPlace.spelling, (day: 9, at: 2, correct: true)),
+        ],
+      });
+      expect(result.cards, ['1 recall']);
+    });
+
+    test('are asked only where they were not right today', () {
+      final half = {
+        1: [
+          wrong(AnswerPlace.spelling, 1, day: today),
+          wrong(AnswerPlace.dictation, 2, day: today),
+          right(AnswerPlace.spelling, 3),
+        ],
+      };
+      expect(portion(half).cards, ['1 listen']);
+      final silent = portion(half, canSpeak: false);
+      expect(
+        [silent.cards, silent.waits],
+        [
+          isEmpty,
+          {1: FixWait.voice},
+        ],
+      );
+    });
+
+    test('are asked while one of the places of a question was not right', () {
+      final result = portion({
+        1: [
+          right(AnswerPlace.recognize, 0),
+          wrong(AnswerPlace.recall, 1, day: today),
+          wrong(AnswerPlace.spelling, 2, day: today),
+          right(AnswerPlace.recall, 3),
+        ],
+      });
+      expect(result.cards, ['1 recall']);
     });
   });
 }

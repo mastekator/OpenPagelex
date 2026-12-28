@@ -3,6 +3,7 @@ import 'dart:math';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:openpagelex/data/models.dart';
+import 'package:openpagelex/data/schema.dart';
 import 'package:openpagelex/data/store.dart';
 import 'package:openpagelex/study/exercise.dart';
 import 'package:openpagelex/study/schedule.dart';
@@ -1130,6 +1131,173 @@ void main() {
         store.answerExercise(id, Exercise.spelling, correct: correct);
         expect(mark(), expected, reason: '$time');
       }
+    });
+  });
+
+  group('words to fix', () {
+    /// All answers of all words, read without the choice that [Store.toFix] makes.
+    Map<int, List<PlacedAnswer>> history() {
+      final answers = <int, List<PlacedAnswer>>{};
+      for (final row in db.select(
+        'SELECT item_id, direction AS place, day, at, correct FROM answer '
+        'UNION ALL SELECT item_id, exercise, day, at, correct '
+        'FROM exercise_answer ORDER BY at',
+      )) {
+        (answers[row['item_id'] as int] ??= []).add((
+          AnswerPlace.values.byName(row['place'] as String),
+          (
+            day: row['day'] as int,
+            at: row['at'] as int,
+            correct: row['correct'] == 1,
+          ),
+        ));
+      }
+      return answers;
+    }
+
+    List<Object> plain(List<WordToFix> words) => [
+      for (final word in words)
+        (word.item.term, '${word.mistakes}', word.askedAt),
+    ];
+
+    List<String> terms(int lesson) => [
+      for (final word in store.toFix(lesson)) word.item.term,
+    ];
+
+    test('are those that the whole history gives', () {
+      final random = Random(158);
+      final lessons = [
+        store.createLesson('One', words(12)),
+        store.createLesson('Two', words(12, prefix: 'x')),
+      ];
+      setLimit(9);
+      var found = 0, left = 0;
+      for (var day = 0; day < 25; day++) {
+        nextDay(1 + random.nextInt(2));
+        void tick() => now = now.add(const Duration(seconds: 1));
+        for (final card in today()) {
+          // Some cards wait for another day.
+          if (random.nextInt(5) == 0) continue;
+          tick();
+          final again = answer(card, correct: random.nextInt(4) > 0);
+          if (again == null) continue;
+          tick();
+          answer(again, correct: random.nextBool());
+        }
+        for (final lesson in lessons) {
+          for (final item in store.items(lesson)) {
+            if (random.nextInt(4) > 0) continue;
+            tick();
+            store.answerExercise(
+              item.id,
+              Exercise.values[random.nextInt(2)],
+              correct: random.nextInt(4) > 0,
+            );
+          }
+          final words = store.toFix(lesson);
+          expect(
+            plain(words),
+            plain(wordsToFix(store.items(lesson), history())),
+            reason: 'day $day',
+          );
+          found += words.length;
+          left += store.items(lesson).length - words.length;
+        }
+      }
+      // Neither list was trivial.
+      expect((found > 100, left > 100), (true, true));
+    });
+
+    test('leave the list on another day, right after midnight', () {
+      final lesson = store.createLesson('One', words(4));
+      final first = card('w0', Direction.recognize);
+      now = DateTime(2027, 1, 10, 23, 57);
+      final again = answer(first, correct: false)!;
+      expect(terms(lesson), isEmpty);
+      for (final (time, correct, expected) in [
+        (DateTime(2027, 1, 10, 23, 58), false, ['w0']),
+        (DateTime(2027, 1, 10, 23, 59), true, ['w0']),
+        (DateTime(2027, 1, 11), true, <String>[]),
+      ]) {
+        now = time;
+        answer(again, correct: correct);
+        expect(terms(lesson), expected, reason: '$time');
+      }
+    });
+
+    test('are only of this lesson and go away with the word', () {
+      final one = store.createLesson('One', words(2));
+      final two = store.createLesson('Two', words(1, prefix: 'x'));
+      for (final item in [...store.items(one), ...store.items(two)]) {
+        now = now.add(const Duration(seconds: 1));
+        store.answerExercise(item.id, Exercise.spelling, correct: false);
+      }
+      expect(
+        [terms(one), terms(two)],
+        [
+          ['w1', 'w0'],
+          ['x0'],
+        ],
+      );
+      store.deleteItem(store.items(one).last.id);
+      expect(
+        [terms(one), terms(two)],
+        [
+          ['w0'],
+          ['x0'],
+        ],
+      );
+    });
+
+    test('have the mistakes that were made before the update', () {
+      final old = sqlite3.openInMemory();
+      migrate(old, migrations: schemaMigrations.sublist(0, 5));
+      old.execute(
+        "INSERT INTO lesson VALUES (1, 'One', 0, 0);"
+        "INSERT INTO item VALUES (2, 1, 'blumo', '', 0), "
+        "(3, 1, 'arbo', '', 1), (4, 1, 'norvo', '', 2);"
+        'INSERT INTO card VALUES '
+        "(2, 'recognize', 1, 1, 0, 101, 100, 100),"
+        "(2, 'recall', 0, 0, 1, 100, 100, 100),"
+        "(3, 'recall', 1, 1, 0, 102, 100, 101),"
+        "(4, 'listen', 0, 0, 1, 100, 100, 100);"
+        'INSERT INTO answer VALUES '
+        "(1, 2, 'recognize', 100, 1, 1, NULL),"
+        "(2, 2, 'recall', 100, 2, 0, NULL),"
+        "(3, 3, 'recall', 100, 3, 0, NULL),"
+        "(4, 3, 'recall', 100, 4, 0, NULL),"
+        "(5, 3, 'recall', 101, 6, 1, NULL),"
+        // Only the first answer was wrong.
+        "(6, 4, 'listen', 100, 5, 0, NULL);",
+      );
+      final word = open(old).toFix(1).single;
+      expect(word.item.term, 'blumo');
+      expect(word.mistakes, {
+        AnswerPlace.recall: (count: 1, day: 100, at: 2, rightOn: null),
+      });
+    });
+
+    test('change nothing in the review or in the marks of exercises', () {
+      final lesson = store.createLesson('One', words(2));
+      final id = store.items(lesson).first.id;
+      store.answerExercise(id, Exercise.spelling, correct: false);
+      List<Object?> saved() => [
+        for (final table in ['card', 'answer', 'day', 'exercise_answer'])
+          db.select('SELECT * FROM $table').rows,
+      ];
+      final before = saved();
+      notifications = 0;
+      expect(terms(lesson), ['w0']);
+      expect(saved(), before);
+      expect(notifications, 0);
+      // Right in the review on a later day does not count in the exercise.
+      nextDay();
+      answerAll();
+      expect(terms(lesson), ['w0']);
+      expect(
+        exerciseMark(store.exerciseAnswers(lesson, Exercise.spelling)[id]!),
+        ExerciseMark.needsWork,
+      );
     });
   });
 

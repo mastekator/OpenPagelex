@@ -913,6 +913,36 @@ class Store extends ChangeNotifier {
     return answers;
   }
 
+  /// The words of the lesson that need work, in the order of their list, see [wordsToFix].
+  List<WordToFix> toFix(int lessonId) {
+    final answers = <int, List<PlacedAnswer>>{};
+    // Only the words that may have an open mistake: the whole history is long.
+    for (final row in _db.select(
+      'WITH word AS (SELECT id FROM item WHERE lesson_id = ?), '
+      'suspect AS ('
+      'SELECT item_id FROM card '
+      'WHERE item_id IN (SELECT id FROM word) AND last_on <= wrong_on '
+      'UNION SELECT item_id FROM exercise_answer '
+      'WHERE item_id IN (SELECT id FROM word) AND correct = 0) '
+      'SELECT item_id, direction AS place, day, at, correct FROM answer '
+      'WHERE item_id IN (SELECT item_id FROM suspect) '
+      'UNION ALL SELECT item_id, exercise, day, at, correct '
+      'FROM exercise_answer WHERE item_id IN (SELECT item_id FROM suspect) '
+      'ORDER BY at',
+      [lessonId],
+    )) {
+      (answers[row['item_id'] as int] ??= []).add((
+        AnswerPlace.values.byName(row['place'] as String),
+        (
+          day: row['day'] as int,
+          at: row['at'] as int,
+          correct: row['correct'] == 1,
+        ),
+      ));
+    }
+    return wordsToFix(items(lessonId), answers);
+  }
+
   // Levels of words
 
   /// The cards of a saved word.
