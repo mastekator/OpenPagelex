@@ -9,6 +9,7 @@ import 'package:image_picker/image_picker.dart';
 
 import 'disk_full.dart';
 import 'models.dart';
+import 'pdf.dart';
 import 'prepare_photo.dart';
 import 'store.dart';
 
@@ -67,6 +68,9 @@ class DraftPhotos extends ChangeNotifier {
   final _busy = <DraftPhoto>{};
   Future<void> _queue = Future.value();
 
+  /// Pages of a PDF whose originals are not saved yet. Their numbers are already taken.
+  final _coming = <DraftPhoto>{};
+
   /// A number is not used twice: a deleted photo may still be in the queue or in the image cache.
   int _lastNumber = 0;
 
@@ -83,21 +87,27 @@ class DraftPhotos extends ChangeNotifier {
 
   /// In the order they were added.
   List<DraftPhoto> of(int draftId) => [
-    for (final n in _numbers(draftId))
-      DraftPhoto._(File('${_folder(draftId).path}/$n')),
+    for (final n in _numbers(draftId)) _photo(draftId, n),
   ];
+
+  DraftPhoto _photo(int draftId, int number) =>
+      DraftPhoto._(File('${_folder(draftId).path}/$number'));
 
   List<int> _numbers(int draftId) {
     final folder = _folder(draftId);
-    if (!folder.existsSync()) return const [];
     return [
-      for (final file in folder.listSync())
-        ?int.tryParse(file.uri.pathSegments.last),
+      if (folder.existsSync())
+        for (final file in folder.listSync())
+          ?int.tryParse(file.uri.pathSegments.last),
+      for (final page in _coming)
+        if (page._original.parent.path == folder.path)
+          int.parse(page._original.uri.pathSegments.last),
     ]..sort();
   }
 
   /// Whether the photo is being prepared now or waits for it.
-  bool isBusy(DraftPhoto photo) => _busy.contains(photo);
+  bool isBusy(DraftPhoto photo) =>
+      _busy.contains(photo) || _coming.contains(photo);
 
   /// Lets the user take or choose photos for [draftId], or for a new draft, which may belong to a
   /// lesson. Returns the draft, or null if the user chose nothing for a new one.
@@ -149,6 +159,88 @@ class DraftPhotos extends ChangeNotifier {
       }
     }
     notifyListeners();
+  }
+
+  /// Adds [pages] of an open [file] to [draftId], or to a new draft, which may belong to a lesson.
+  /// They take their places at once, in the order of the file, and are saved one by one. [file] is
+  /// closed after the last one, or if the draft was not made.
+  ///
+  /// `failed` has the pages that were not saved, when all is done.
+  ({int draftId, Future<Map<int, PhotoProblem>> failed}) addPages(
+    PdfFile file,
+    Set<int> pages, {
+    int? draftId,
+    int? lessonId,
+  }) {
+    final int id;
+    final List<int> numbers;
+    try {
+      id = draftId ?? _store.createDraft(lessonId: lessonId);
+      numbers = _numbers(id);
+    } catch (_) {
+      unawaited(file.close());
+      rethrow;
+    }
+    _lastNumber = max(_lastNumber, numbers.lastOrNull ?? 0);
+    final photos = {
+      for (final page in (pages.toList()..sort()).take(
+        maxPhotos - numbers.length,
+      ))
+        page: _photo(id, ++_lastNumber),
+    };
+    _coming.addAll(photos.values);
+    notifyListeners();
+    // In the same queue, so [prepare] gets to these photos after the last page.
+    final failed = _queue.then((_) => _savePages(file, photos));
+    _queue = failed;
+    return (draftId: id, failed: failed);
+  }
+
+  Future<Map<int, PhotoProblem>> _savePages(
+    PdfFile file,
+    Map<int, DraftPhoto> photos,
+  ) async {
+    final failed = <int, PhotoProblem>{};
+    try {
+      for (final MapEntry(key: page, value: photo) in photos.entries) {
+        if (await _savePage(file, page, photo) case final problem?) {
+          failed[page] = problem;
+        }
+      }
+    } finally {
+      await file.close();
+    }
+    return failed;
+  }
+
+  Future<PhotoProblem?> _savePage(
+    PdfFile file,
+    int page,
+    DraftPhoto photo,
+  ) async {
+    // Deleted meanwhile, here and below.
+    if (!_coming.contains(photo)) return null;
+    final temporary = File('${photo._original.path}.tmp');
+    try {
+      temporary.parent.createSync(recursive: true);
+      await file.save(page, temporary);
+      if (_coming.contains(photo)) temporary.renameSync(photo._original.path);
+      return null;
+    } catch (error, stack) {
+      if (!_coming.contains(photo)) return null;
+      if (error case PdfException(:final problem)) {
+        return problem == PdfProblem.noSpace
+            ? PhotoProblem.noSpace
+            : PhotoProblem.cannotOpen;
+      }
+      return isDiskFullFor('a page', error, stack)
+          ? PhotoProblem.noSpace
+          : PhotoProblem.cannotOpen;
+    } finally {
+      _coming.remove(photo);
+      if (temporary.existsSync()) temporary.deleteSync();
+      notifyListeners();
+    }
   }
 
   /// Makes the prepared files that are missing. Returns what went wrong, each problem once. A photo
@@ -210,6 +302,7 @@ class DraftPhotos extends ChangeNotifier {
   }
 
   void delete(DraftPhoto photo) {
+    _coming.remove(photo);
     for (final file in [photo._original, photo.file]) {
       if (file.existsSync()) file.deleteSync();
     }
@@ -261,8 +354,12 @@ class DraftPhotos extends ChangeNotifier {
   }
 
   void _deleteOrphans() {
-    if (!_root.existsSync()) return;
+    if (_coming.isEmpty && !_root.existsSync()) return;
     final ids = {for (final draft in _store.drafts()) '${draft.id}'};
+    _coming.removeWhere(
+      (page) => !ids.contains(page._original.parent.path.split('/').last),
+    );
+    if (!_root.existsSync()) return;
     for (final folder in _root.listSync().whereType<Directory>()) {
       final name = folder.path.split('/').last;
       if (!ids.contains(name)) folder.deleteSync(recursive: true);

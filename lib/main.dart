@@ -13,6 +13,7 @@ import 'app_scope.dart';
 import 'data/backup.dart';
 import 'data/draft_photos.dart';
 import 'data/languages.dart';
+import 'data/pdf.dart';
 import 'data/schema.dart';
 import 'data/store.dart';
 import 'screens/data_error.dart';
@@ -30,6 +31,7 @@ Future<void> main() async {
       Languages.parse(languages),
       _openDatabase,
       getApplicationSupportDirectory,
+      getTemporaryDirectory,
     ),
   );
 }
@@ -44,6 +46,7 @@ Future<Widget> startApp(
   Languages languages,
   Future<Database> Function() openDatabase,
   Future<Directory> Function() openFolder,
+  Future<Directory> Function() openCache,
 ) async {
   const keys = AiKeys();
   final client = http.Client();
@@ -72,6 +75,11 @@ Future<Widget> startApp(
     backup.clear();
   } catch (error, stack) {
     _report(error, stack, 'while deleting unfinished backups');
+  }
+  try {
+    PdfFile.clearCopies(await openCache());
+  } catch (error, stack) {
+    _report(error, stack, 'while deleting copies of PDFs');
   }
   return AppScope(
     store: store,
