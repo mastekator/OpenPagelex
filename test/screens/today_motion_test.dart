@@ -600,41 +600,45 @@ void main() {
     });
   });
 
-  group('the sound after a review:', () {
+  group('the sound and the vibration after a review:', () {
     /// Goes on for longer than any sound waits.
     Future<List<String>> heard(WidgetTester t, FakePhoneVoice phone) async {
       await play(t, 1000);
       return phone.sounds;
     }
 
-    for (final (count, isStill, sounds) in [
-      (0, false, <String>[]),
-      (6, false, ['drops/drops']),
-      (6, true, ['drops/drops']),
-      (12, false, ['drops/drops', 'drops/finish']),
-      (12, true, ['drops/finish']),
+    for (final (count, isStill, sounds, touches) in [
+      (0, false, <String>[], <double>[]),
+      (6, false, ['drops/drops'], [.5, .4, .32, .25]),
+      (6, true, ['drops/drops'], [.5]),
+      (12, false, ['drops/drops', 'drops/finish'], [.6, .75, 1]),
+      (12, true, ['drops/finish'], [1]),
     ]) {
       testWidgets('$count of 12 cards${isStill ? ', reduced motion' : ''}', (
         t,
       ) async {
         final phone = FakePhoneVoice();
+        final motor = FakeMotor();
         await start(t, voice: phone);
         reduceMotion(t, isStill);
         await play(t, 2600);
         await reviewSome(t, count);
         while (session.evaluate().isNotEmpty) {
           expect(phone.sounds, isEmpty, reason: 'not before the scene');
+          expect(motor.touches, isEmpty, reason: 'not before the scene');
           await t.pump(frame);
         }
         expect(await heard(t, phone), sounds);
         // A new build of the page is not a new scene.
         store.setSetting(Setting.newPerDay, '30');
         expect(await heard(t, phone), sounds);
+        expect(motor.strengths, touches);
       });
     }
 
     testWidgets('none when the review was begun in a lesson', (t) async {
       final phone = FakePhoneVoice();
+      final motor = FakeMotor();
       await start(t, voice: phone);
       await play(t, 2600);
       await t.tap(find.text('Lessons').last);
@@ -649,12 +653,14 @@ void main() {
       await untilClosed(t);
       await t.tap(find.text('Today').last);
       expect(await heard(t, phone), isEmpty);
+      expect(motor.touches, isEmpty);
     });
 
     for (final isClosed in [false, true]) {
       testWidgets('none when the user left for a tab '
           '${isClosed ? 'before the sound' : 'before the scene'}', (t) async {
         final phone = FakePhoneVoice();
+        final motor = FakeMotor();
         await start(t, voice: phone);
         await play(t, 2600);
         await reviewSome(t, 6);
@@ -665,11 +671,13 @@ void main() {
         await t.pump();
         await untilClosed(t);
         expect(await heard(t, phone), isEmpty);
+        expect(motor.touches, isEmpty);
       });
     }
 
     testWidgets('none when exercises have opened over the tabs', (t) async {
       final phone = FakePhoneVoice();
+      final motor = FakeMotor();
       await start(t, voice: phone);
       await play(t, 2600);
       await reviewSome(t, 12);
@@ -679,6 +687,7 @@ void main() {
       await t.pump();
       await untilClosed(t);
       expect(await heard(t, phone), isEmpty);
+      expect(motor.touches, isEmpty);
       expect(find.byType(ExercisesScreen), findsOneWidget);
     });
   });

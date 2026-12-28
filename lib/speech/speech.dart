@@ -15,6 +15,7 @@ import '../keep_screen_on.dart';
 import 'choose_voice.dart';
 import 'cut_recording.dart';
 import 'recordings.dart';
+import 'haptics.dart';
 import 'sounds.dart';
 import 'voice_download.dart';
 import 'voice_request.dart';
@@ -1105,16 +1106,18 @@ class _Phrase {
 }
 
 /// Stops the voice when its screen is closed or covered by another one, and cancels the sounds
-/// that have not started. Every navigator needs its own.
+/// and touches that have not started. Every navigator needs its own.
 class SpeechObserver extends NavigatorObserver {
-  SpeechObserver(this._speech, this._sounds);
+  SpeechObserver(this._speech, this._sounds, this._haptics);
 
   final Speech _speech;
   final Sounds _sounds;
+  final Haptics _haptics;
 
   void _stop({Object? owner}) {
     _speech.stop(owner: owner);
     _sounds.cancel();
+    _haptics.cancel();
   }
 
   // The new screen has had no time to speak yet.

@@ -14,6 +14,7 @@ class MainActivity : FlutterActivity() {
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
         voice = SystemVoice(applicationContext, flutterEngine.dartExecutor.binaryMessenger)
+        Haptics(applicationContext, flutterEngine.dartExecutor.binaryMessenger)
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "openpagelex/open_url")
             .setMethodCallHandler { call, result ->
                 if (call.method != "open") return@setMethodCallHandler result.notImplemented()

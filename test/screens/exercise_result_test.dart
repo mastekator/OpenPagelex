@@ -147,6 +147,7 @@ void main() {
   final anotherDay = find.textContaining('another\u00a0day');
 
   testWidgets('mistakes are asked until there are none', (t) async {
+    final motor = FakeMotor();
     create(60);
     answered(1, 34);
     await open(t);
@@ -193,6 +194,7 @@ void main() {
     expect(anotherDay, findsNothing);
 
     await tapOn(t, button('Fix 1\u00a0word'));
+    motor.touches.clear();
     expect(await finishRound(t), [word(40)]);
     expect(find.text('The word is correct'), findsOneWidget);
     expect(
@@ -203,6 +205,7 @@ void main() {
       findsOneWidget,
     );
     expect(phone.sounds.last, 'drops/drops', reason: 'not the festive one');
+    expect(motor.strengths, [.6], reason: 'only for the answer');
     expect(buttons(t), [('10\u00a0more words', primary), ('Finish', quiet)]);
     await tapOn(t, button('10\u00a0more words'));
     expect((await finishRound(t)).toSet(), {

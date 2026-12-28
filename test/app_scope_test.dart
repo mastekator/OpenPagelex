@@ -21,6 +21,7 @@ void main() {
     ai: testAi(),
     speech: testSpeech(s),
     sounds: testSounds(s),
+    haptics: testHaptics(s),
     now: () => DateTime(2030),
     child: Builder(
       builder: (context) {

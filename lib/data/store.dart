@@ -129,6 +129,8 @@ class Store extends ChangeNotifier {
 
   bool get hasSounds => setting(Setting.sounds) != '0';
 
+  bool get hasVibration => setting(Setting.vibration) != '0';
+
   /// Stays the same while the sounds are off.
   SoundSet get soundSet =>
       SoundSet.values.asNameMap()[setting(Setting.soundSet)] ?? SoundSet.drops;

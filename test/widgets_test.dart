@@ -796,6 +796,7 @@ void main() {
             ai: testAi(),
             speech: testSpeech(store),
             sounds: testSounds(store),
+            haptics: testHaptics(store),
             hasVoice: true,
             postponedBecause: null,
             hasSystemVoice: true,

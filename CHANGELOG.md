@@ -55,3 +55,5 @@ The first version, for iPhone and Android. You build and install it yourself.
 - Ink blots that react to answers, touch and tilt, and a switch to reduce motion.
 - Light and dark themes. The interface is in English and Russian.
 - Sounds after answers and at the end of a session.
+- Vibration after answers, when the blot of the day gets smaller and after an exercise without
+  mistakes, with a switch of its own.

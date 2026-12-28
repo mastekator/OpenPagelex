@@ -152,6 +152,7 @@ void main() {
   testWidgets('spelling: every word once, a typo is right, the review stays', (
     t,
   ) async {
+    final motor = FakeMotor();
     final phone = await open(t);
     final before = saved();
     expect(before, isNotEmpty);
@@ -196,6 +197,7 @@ void main() {
       'drops/skip',
       'drops/drops',
     ]);
+    expect(motor.strengths, [.3, .8]);
     expect(series, findsNothing);
     expect(shown('1\u00a0of\u00a03 correct'), findsOneWidget);
     expect(shown('Mistakes'), findsOneWidget);
@@ -233,6 +235,7 @@ void main() {
   });
 
   testWidgets('all right, then once more from zero', (t) async {
+    final motor = FakeMotor();
     final phone = await open(t);
     await start(t, 'Spelling');
     for (var i = 0; i < 3; i++) {
@@ -245,6 +248,7 @@ void main() {
       for (var i = 1; i <= 3; i++) 'drops/correct-$i',
       'drops/finish',
     ]);
+    expect(motor.strengths, [.6, .6, .6, 1]);
     expect(pose(t), InkPose.good);
     // In the middle between the bar and the buttons.
     final picture = find.descendant(

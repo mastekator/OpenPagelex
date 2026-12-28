@@ -22,6 +22,7 @@ import 'package:openpagelex/data/store.dart';
 import 'package:openpagelex/ink/ink_body.dart';
 import 'package:openpagelex/ink/ink_scene.dart';
 import 'package:openpagelex/ink/ink_stage.dart';
+import 'package:openpagelex/speech/haptics.dart';
 import 'package:openpagelex/speech/sounds.dart';
 import 'package:openpagelex/speech/speech.dart';
 import 'package:openpagelex/theme/theme.dart';
@@ -80,6 +81,7 @@ void main() {
         folder: Directory('${folder.path}/voice'),
       ),
       sounds: Sounds(store),
+      haptics: Haptics(store),
       child: const OpenPagelexApp(home: _auto ? _Live() : _Gallery()),
     ),
   );
@@ -116,6 +118,7 @@ class _Gallery extends StatelessWidget {
           ai: scope.ai,
           speech: scope.speech,
           sounds: scope.sounds,
+          haptics: scope.haptics,
           hasVoice: scope.hasVoice,
           postponedBecause: scope.postponedBecause,
           hasSystemVoice: scope.hasSystemVoice,
