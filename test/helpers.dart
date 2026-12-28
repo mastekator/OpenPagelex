@@ -17,6 +17,7 @@ import 'package:openpagelex/app_scope.dart';
 import 'package:openpagelex/data/backup.dart';
 import 'package:openpagelex/data/draft_photos.dart';
 import 'package:openpagelex/data/languages.dart';
+import 'package:openpagelex/data/models.dart';
 import 'package:openpagelex/data/store.dart';
 import 'package:openpagelex/ink/ink_body.dart';
 import 'package:openpagelex/ink/ink_painter.dart';
@@ -281,6 +282,17 @@ AiClient testAi([MockClientHandler? respond]) =>
 Uint8List testWav([int length = 60]) => Uint8List(length)
   ..setAll(0, ascii.encode('RIFF'))
   ..setAll(8, ascii.encode('WAVE'));
+
+/// A made-up story. Its paragraphs are divided as in an answer of the AI.
+const testStory = LessonText(
+  title: 'Ebe',
+  body: 'Aba ebe.\n\nEbe aba!',
+  translation: 'One two.\n\nTwo one!',
+  translationLanguage: 'yy',
+  length: TextLength.short,
+  used: 2,
+  total: 2,
+);
 
 /// An answer of the cloud voice with [sound].
 http.Response voiceAnswer([List<int>? sound]) => http.Response(

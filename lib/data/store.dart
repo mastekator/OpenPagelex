@@ -523,6 +523,12 @@ class Store extends ChangeNotifier {
       ),
   ];
 
+  /// The ids of the texts of all lessons.
+  Set<int> textIds() => {
+    for (final row in _db.select('SELECT id FROM lesson_text'))
+      row['id'] as int,
+  };
+
   /// Returns the id of the saved text. A word that has changed since it was sent is not marked.
   int addText(int lessonId, LessonText text) =>
       _write(() => _insertText(lessonId, text));

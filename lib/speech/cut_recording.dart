@@ -87,6 +87,17 @@ int _power(Int16List samples) =>
 bool hasSound(Uint8List wav) =>
     _read(wav)?.samples.any((sample) => sample != 0) ?? false;
 
+/// Whether [wav] can be all of [text] read aloud: a whole file with something to hear in it, at
+/// least 0.04 s for each letter. A calm voice takes 0.08 s and more, so this only notices that
+/// about a half of the text is missing.
+bool isWholeReading(Uint8List wav, String text) {
+  final sound = _read(wav);
+  return sound != null &&
+      sound.rate > 0 &&
+      sound.samples.any((sample) => sample != 0) &&
+      sound.samples.length * 25 >= sound.rate * _letter.allMatches(text).length;
+}
+
 /// The sound of a 16-bit mono WAV file, or null if it is something else or is cut short.
 ({Int16List samples, int rate})? _read(Uint8List wav) {
   final data = ByteData.sublistView(wav);
