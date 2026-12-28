@@ -20,6 +20,7 @@ import 'package:openpagelex/theme/theme.dart';
 import 'package:openpagelex/widgets/app_button.dart';
 import 'package:openpagelex/widgets/ink_bars.dart';
 import 'package:openpagelex/widgets/empty_state.dart';
+import 'package:openpagelex/widgets/level_tag.dart';
 import 'package:openpagelex/widgets/note.dart';
 import 'package:openpagelex/widgets/speak_button.dart';
 import 'package:sqlite3/sqlite3.dart';
@@ -181,6 +182,7 @@ void main() {
       }
       expect(answerCount(), i + 1, reason: 'saved before "Next"');
       expect(find.byType(SpeakButton).hitTestable(), findsOneWidget);
+      expect(find.byType(LevelTag), findsNothing);
       await next(t);
     }
     expect(answers(), {

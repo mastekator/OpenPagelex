@@ -705,6 +705,14 @@
     }
   },
   "allDone": "All done for today",
+  "grewToday": "{count, plural, =1{1\u00a0word grew today} other{{count}\u00a0words grew today}}",
+  "@grewToday": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "reviewedToday": "{count, plural, =1{1 card reviewed.} other{{count} cards reviewed.}}",
   "@reviewedToday": {
     "placeholders": {
@@ -775,6 +783,14 @@
   "correct": "Correct!",
   "incorrect": "Incorrect",
   "hereItIs": "Here it is",
+  "wordLevelIs": "Level of the word: {level}",
+  "@wordLevelIs": {
+    "placeholders": {
+      "level": {
+        "type": "String"
+      }
+    }
+  },
   "comesBack": "This word will come back in this session.",
   "more": "More",
   "@more": {

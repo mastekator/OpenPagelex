@@ -7,10 +7,12 @@ import 'package:image_picker/image_picker.dart';
 import '../app_scope.dart';
 import '../data/models.dart';
 import '../ink/ink_body.dart';
+import '../ink/ink_level.dart';
 import '../ink/ink_scene.dart';
 import '../ink/ink_stage.dart';
 import '../l10n/app_localizations.dart';
 import '../speech/sounds.dart';
+import '../study/word_level.dart';
 import '../theme/theme.dart';
 import '../widgets/app_button.dart';
 import '../widgets/app_card.dart';
@@ -267,6 +269,10 @@ class _TodayScreenState extends State<TodayScreen>
             style: sub,
           ),
         ),
+        if (store.grownToday() case final grown when grown > 0) ...[
+          const SizedBox(height: Space.s12),
+          BlotText(child: _Grown(grown)),
+        ],
         const SizedBox(height: Space.s20),
         if (count > 0) ...[
           BlotObstacle(
@@ -433,6 +439,40 @@ class _RenderInList extends RenderProxyBox {
     }
     super.paint(context, offset);
   }
+}
+
+/// How many words have a higher level than in the morning, with a mark for each of up to three.
+class _Grown extends StatelessWidget {
+  const _Grown(this.count);
+
+  final int count;
+
+  @override
+  Widget build(BuildContext context) => Wrap(
+    alignment: WrapAlignment.center,
+    crossAxisAlignment: WrapCrossAlignment.center,
+    spacing: Space.s8,
+    children: [
+      Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          for (final level in WordLevel.values.sublist(4 - min(3, count)))
+            Align(
+              widthFactor: level == WordLevel.learned
+                  ? 1
+                  : 1 - Sizes.levelOver / Sizes.levelSmall,
+              alignment: Alignment.centerLeft,
+              child: LevelMark(level, size: Sizes.levelSmall),
+            ),
+        ],
+      ),
+      Text(
+        AppLocalizations.of(context).grewToday(count),
+        textAlign: TextAlign.center,
+        style: AppText.headline,
+      ),
+    ],
+  );
 }
 
 class _LessonCard extends StatelessWidget {

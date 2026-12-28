@@ -8,6 +8,7 @@ import '../app_scope.dart';
 import '../data/languages.dart';
 import '../data/models.dart';
 import '../ink/ink_body.dart';
+import '../ink/ink_hop.dart';
 import '../ink/ink_scene.dart';
 import '../ink/ink_stage.dart';
 import '../l10n/app_localizations.dart';
@@ -26,6 +27,7 @@ import '../widgets/app_page_route.dart';
 import '../widgets/drawn_mark.dart';
 import '../widgets/ink_bars.dart';
 import '../widgets/language_text.dart';
+import '../widgets/level_tag.dart';
 import '../widgets/measure_text.dart';
 import '../widgets/nav_bar.dart';
 import '../widgets/pressable.dart';
@@ -38,6 +40,7 @@ import '../widgets/try_save.dart';
 import '../widgets/typed_answer.dart';
 import '../widgets/voice_reason.dart';
 import '../widgets/wait_ring.dart';
+import '../widgets/word_levels.dart';
 import 'exercise_result.dart';
 import 'exercises.dart';
 
@@ -54,6 +57,10 @@ Future<void> startReview(BuildContext context, {int? lessonId}) {
 }
 
 enum _Result { correct, typo, wrong, unknown, postponed }
+
+/// Where the new level of the word stands: on the lower edge of the card of the question, in the
+/// title of the panel, over "Next".
+enum _LevelPlace { card, title, footer }
 
 /// One session. An answer is saved as soon as it is given, so closing loses nothing.
 ///
@@ -120,6 +127,20 @@ class _ReviewScreenState extends State<ReviewScreen>
 
   /// How much more room there is over that panel than it needs.
   double _spare = 0;
+
+  /// The new level of the word. Null when the answer has not changed it, and in an exercise.
+  NewLevel? _level;
+
+  /// Null until it is known where the page will stand.
+  _LevelPlace? _levelPlace;
+
+  /// The card of the question, the line of the title of the panel, the mark of the first option.
+  final _bubble = GlobalKey(),
+      _titleLine = GlobalKey(),
+      _firstMark = GlobalKey();
+
+  /// The way of the drop to the new level: where it is drawn, the blot, the mark.
+  final _air = GlobalKey(), _blot = GlobalKey(), _levelMark = GlobalKey();
 
   /// The way of the page to the answer, and how far the panel was when it began.
   ({double from, double to, double start})? _slide;
@@ -278,6 +299,8 @@ class _ReviewScreenState extends State<ReviewScreen>
     _fade = null;
     _isStanding = false;
     _spare = 0;
+    _level = null;
+    _levelPlace = null;
     _slide = null;
     if (_card.direction == Direction.listen) _play();
   }
@@ -402,19 +425,28 @@ class _ReviewScreenState extends State<ReviewScreen>
     if (_result != null) return;
     final isCorrect = result == _Result.correct || result == _Result.typo;
     StudyCard? again;
+    NewLevel? level;
     final store = AppScope.of(context).store;
     final isSaved = trySave(context, () {
       if (widget.exercise case final exercise?) {
         store.answerExercise(_card.item.id, exercise, correct: isCorrect);
-      } else {
-        again = store
-            .answer(
-              _card,
-              correct: isCorrect,
-              canSpeak: _canSpeak,
-              typed: _typed,
-            )
-            .again;
+        return;
+      }
+      final saved = store.answer(
+        _card,
+        correct: isCorrect,
+        canSpeak: _canSpeak,
+        typed: _typed,
+      );
+      again = saved.again;
+      final (again: _, :before, :after) = saved;
+      if (after != before) {
+        level = (
+          from: before,
+          to: after,
+          // A mistake in the first answer also starts the word.
+          hasGrown: isCorrect && after.index > before.index,
+        );
       }
     });
     if (!isSaved) {
@@ -431,6 +463,7 @@ class _ReviewScreenState extends State<ReviewScreen>
     }
     setState(() {
       _again = again;
+      _level = level;
       _result = result;
       _move(
         blue: switch (result) {
@@ -522,6 +555,11 @@ class _ReviewScreenState extends State<ReviewScreen>
         top.offset - MediaQuery.paddingOf(panel).top - Sizes.answerBlot / 2,
       );
       position.jumpTo(max(0, offset));
+      if (_placeLevel(position, max(0, offset))) {
+        WidgetsBinding.instance
+          ..addPostFrameCallback(scroll)
+          ..scheduleFrame();
+      }
     }
 
     final binding = WidgetsBinding.instance;
@@ -533,6 +571,57 @@ class _ReviewScreenState extends State<ReviewScreen>
         ..addPostFrameCallback(scroll)
         ..scheduleFrame();
     });
+  }
+
+  /// Finds the place of the new level on a page that will stand at [offset]. Whether the page has to
+  /// be laid out once more: over "Next" the panel gets a line for it.
+  bool _placeLevel(ScrollPosition position, double offset) {
+    final level = _level;
+    if (level == null || _levelPlace != null) return false;
+    RenderBox boxOf(GlobalKey key) =>
+        key.currentContext!.findRenderObject()! as RenderBox;
+    double topOf(RenderBox box) =>
+        RenderAbstractViewport.of(box).getOffsetToReveal(box, 0).offset -
+        offset;
+    double rightOf(RenderBox box) =>
+        box.localToGlobal(box.size.topRight(Offset.zero)).dx;
+    final padding = MediaQuery.paddingOf(_bubble.currentContext!);
+    final foot = position.viewportDimension - padding.bottom;
+    final tag = LevelTag.sizeOf(context, level);
+
+    final card = boxOf(_bubble);
+    final edge = topOf(card) + card.size.height;
+    final room =
+        rightOf(card) -
+        Sizes.levelSide -
+        (_firstMark.currentContext == null
+            ? rightOf(card) - card.size.width
+            : rightOf(boxOf(_firstMark)) + Space.s8);
+    final isOnCard =
+        edge - Sizes.level > padding.top &&
+        edge + Sizes.level / 2 < foot &&
+        tag.width <= room;
+
+    final title = boxOf(_title);
+    final titleTop = topOf(title) - _riseOf(_clock).dy;
+    final line = _titleLine.currentContext?.size;
+    // What comes after the title may already be under it.
+    final isOneLine =
+        line != null && line.height < title.size.height + Space.s4;
+    final taken = isOneLine ? line.width : title.size.width;
+    final isInTitle =
+        taken + Space.s8 + tag.width + 1 <= title.constraints.maxWidth &&
+        tag.height <= title.size.height &&
+        titleTop > padding.top &&
+        titleTop + title.size.height < foot;
+
+    final place = isOnCard
+        ? _LevelPlace.card
+        : isInTitle
+        ? _LevelPlace.title
+        : _LevelPlace.footer;
+    setState(() => _levelPlace = place);
+    return place == _LevelPlace.footer;
   }
 
   /// With the options in one column or with a sentence the page moves only as far as the end of the
@@ -567,7 +656,10 @@ class _ReviewScreenState extends State<ReviewScreen>
           if (key.currentContext case final row?) show(row, Space.s8),
         // Without the way that the panel still has to rise.
         (hasSentence && !_isFull
-                ? show(_title.currentContext!, Space.s16)
+                ? show(
+                    _title.currentContext!,
+                    _levelPlace == _LevelPlace.footer ? Space.s32 : Space.s16,
+                  )
                 : show(
                     _line.currentContext ?? _title.currentContext!,
                     Space.s32,
@@ -575,8 +667,13 @@ class _ReviewScreenState extends State<ReviewScreen>
             _riseOf(_clock).dy,
       ].reduce(max);
       // The tag of the right answer stays in sight.
-      final limit =
-          topOf(right) + (isColumn ? _Tag.topOf(right) : 0) - Space.s8;
+      var limit = topOf(right) + (isColumn ? _Tag.topOf(right) : 0) - Space.s8;
+      if (_levelPlace == _LevelPlace.footer) {
+        // A little further, if that is enough to keep the title clear of the new level.
+        final clear =
+            show(_title.currentContext!, Sizes.levelLine) - _riseOf(_clock).dy;
+        if (clear <= limit + Space.s12) limit = max(limit, clear);
+      }
       offset = [offset, wanted, max(0.0, limit)].reduce(min);
     }
     final panel = _panel.currentContext!.findRenderObject()!;
@@ -626,7 +723,7 @@ class _ReviewScreenState extends State<ReviewScreen>
       );
       _slidePage();
     }
-    if (isLast && !isChanged) {
+    if (isLast && !isChanged && !_placeLevel(position, offset)) {
       final title = show(_title.currentContext!, 0) - _riseOf(_clock).dy;
       final room = offset - title;
       // A title that is itself under the button fades with the text: a low fade would cut it.
@@ -712,6 +809,16 @@ class _ReviewScreenState extends State<ReviewScreen>
     final isShort = isColumn || sentence != null && !_card.isTyped;
     final isPeekHidden = isShort && (isNarrow || _isPeekHidden);
     void dontKnow() => _answer(_Result.unknown);
+    final level = _level;
+    Widget? levelAt(_LevelPlace place) => level == null || place != _levelPlace
+        ? null
+        : LevelTag(
+            level,
+            clock: _clock,
+            markKey: _levelMark,
+            isInTitle: place == _LevelPlace.title,
+          );
+    final under = _levelPlace == _LevelPlace.footer ? Sizes.levelLine : 0.0;
     final media = MediaQuery.of(context);
     final page = AppPage(
       bar: _Bar(number: _number, done: _done, total: _total),
@@ -723,10 +830,26 @@ class _ReviewScreenState extends State<ReviewScreen>
               kind: AppButtonKind.secondary,
               onTap: dontKnow,
             )
-          : AppButton(
-              l10n.next,
-              colors: (face: colors.text, text: colors.face),
-              onTap: _next,
+          : Stack(
+              clipBehavior: Clip.none,
+              fit: StackFit.passthrough,
+              children: [
+                AppButton(
+                  l10n.next,
+                  colors: (face: colors.text, text: colors.face),
+                  onTap: _next,
+                ),
+                if (levelAt(_LevelPlace.footer) case final tag?)
+                  Positioned(
+                    left: 0,
+                    // The footer has 8 over its button.
+                    top:
+                        -Space.s8 -
+                        Sizes.levelLine -
+                        (Sizes.level - Sizes.levelTag) / 2,
+                    child: tag,
+                  ),
+              ],
             ),
       footerColor: result == null ? null : colors.face,
       more: _isStanding
@@ -742,7 +865,12 @@ class _ReviewScreenState extends State<ReviewScreen>
               key: _panel,
               clock: _clock,
               scene: _blueScene,
+              blotKey: _blot,
               titleKey: _title,
+              titleLineKey: _titleLine,
+              level: level,
+              levelTag: levelAt(_LevelPlace.title),
+              under: under,
               lineKey: _line,
               sayKey: _say,
               card: _card,
@@ -762,7 +890,11 @@ class _ReviewScreenState extends State<ReviewScreen>
               key: _panel,
               clock: _clock,
               scene: _blueScene,
+              blotKey: _blot,
               titleKey: _title,
+              level: level,
+              levelTag: levelAt(_LevelPlace.title),
+              under: under,
               sayKey: _say,
               card: _card,
               result: result,
@@ -789,6 +921,8 @@ class _ReviewScreenState extends State<ReviewScreen>
                 textKey: _question,
                 sentenceKey: _word,
                 cueKey: _cue,
+                cardKey: _bubble,
+                levelTag: levelAt(_LevelPlace.card),
                 coming: coming,
                 clock: _clock,
                 scene: _pinkScene,
@@ -800,6 +934,8 @@ class _ReviewScreenState extends State<ReviewScreen>
               _Question(
                 textKey: _question,
                 wordKey: _word,
+                cardKey: _bubble,
+                levelTag: levelAt(_LevelPlace.card),
                 coming: coming,
                 scene: _pinkScene,
                 card: _card,
@@ -856,6 +992,7 @@ class _ReviewScreenState extends State<ReviewScreen>
                   clock: _clock,
                   rightKey: isShort ? _right : null,
                   wrongKey: isShort ? _wrong : null,
+                  firstMarkKey: _firstMark,
                   onTap: _pick,
                 ),
               )
@@ -876,7 +1013,25 @@ class _ReviewScreenState extends State<ReviewScreen>
             ),
       child: NotificationListener<ScrollMetricsNotification>(
         onNotification: _onMetrics,
-        child: page,
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            page,
+            if (level != null && level.hasGrown)
+              IgnorePointer(
+                child: CustomPaint(
+                  key: _air,
+                  painter: HopPainter(
+                    _clock,
+                    air: _air,
+                    from: _blot,
+                    to: _levelMark,
+                    color: AppTheme.of(context).spark,
+                  ),
+                ),
+              ),
+          ],
+        ),
       ),
     );
   }
@@ -1036,6 +1191,8 @@ class _Question extends StatelessWidget {
   const _Question({
     required this.textKey,
     required this.wordKey,
+    required this.cardKey,
+    required this.levelTag,
     required this.coming,
     required this.scene,
     required this.card,
@@ -1048,7 +1205,10 @@ class _Question extends StatelessWidget {
     required this.onPlay,
   });
 
-  final GlobalKey textKey, wordKey;
+  final GlobalKey textKey, wordKey, cardKey;
+
+  /// Stands on the edge of the card.
+  final Widget? levelTag;
   final Animation<double> coming;
   final InkScene? scene;
   final StudyCard card;
@@ -1226,7 +1386,7 @@ class _Question extends StatelessWidget {
       coming,
       from: Motion.cardFrom,
       duration: Motion.card,
-      child: BlotObstacle(child: child),
+      child: BlotObstacle(child: _withLevel(cardKey, child, levelTag)),
     );
     return isBelow
         ? Column(
@@ -1260,6 +1420,8 @@ class _SentenceQuestion extends StatelessWidget {
     required this.textKey,
     required this.sentenceKey,
     required this.cueKey,
+    required this.cardKey,
+    required this.levelTag,
     required this.coming,
     required this.clock,
     required this.scene,
@@ -1269,7 +1431,10 @@ class _SentenceQuestion extends StatelessWidget {
   });
 
   final AskedSentence sentence;
-  final GlobalKey textKey, sentenceKey, cueKey;
+  final GlobalKey textKey, sentenceKey, cueKey, cardKey;
+
+  /// Stands on the edge of the card.
+  final Widget? levelTag;
   final Animation<double> coming, clock;
   final InkScene? scene;
   final StudyCard card;
@@ -1401,12 +1566,16 @@ class _SentenceQuestion extends StatelessWidget {
               fit: StackFit.passthrough,
               children: [
                 BlotObstacle(
-                  child: SentenceCard(
-                    sentence,
-                    paragraph: sentenceKey,
-                    isAnswered: result != null,
-                    inkLeaving: card.isTyped ? null : during(Motion.dry),
-                    wordComing: isRecall ? during(Motion.found) : null,
+                  child: _withLevel(
+                    cardKey,
+                    SentenceCard(
+                      sentence,
+                      paragraph: sentenceKey,
+                      isAnswered: result != null,
+                      inkLeaving: card.isTyped ? null : during(Motion.dry),
+                      wordComing: isRecall ? during(Motion.found) : null,
+                    ),
+                    levelTag,
                   ),
                 ),
                 // It points at the blot, so it fades together with it.
@@ -1425,6 +1594,26 @@ class _SentenceQuestion extends StatelessWidget {
     );
   }
 }
+
+/// The [tag] of a new level is half on the card and half in the empty room under it, so nothing moves.
+Widget _withLevel(GlobalKey cardKey, Widget card, Widget? tag) => Stack(
+  key: cardKey,
+  clipBehavior: Clip.none,
+  fit: StackFit.passthrough,
+  children: [
+    card,
+    if (tag != null)
+      Positioned(right: Sizes.levelSide, bottom: -Sizes.level / 2, child: tag),
+  ],
+);
+
+/// The title of an answer for a screen reader, with the new level of the word. Null when the level is
+/// the same: then the title is read as it is.
+String? _titleLabel(AppLocalizations l10n, String title, NewLevel? level) =>
+    level == null
+    ? null
+    : '$title${title.endsWith('!') ? '' : '.'} '
+          '${l10n.wordLevelIs(levelName(l10n, level.to))}';
 
 /// What the question asks. It is not cut by the top bar: it fades when the page takes it there.
 class _Cue extends StatefulWidget {
@@ -1621,6 +1810,7 @@ class _Options extends StatelessWidget {
     required this.clock,
     required this.rightKey,
     required this.wrongKey,
+    required this.firstMarkKey,
     required this.onTap,
   });
 
@@ -1636,6 +1826,9 @@ class _Options extends StatelessWidget {
 
   /// Of the options that are marked by an answer.
   final GlobalKey? rightKey, wrongKey;
+
+  /// Of the [_Tag] of the first one in a column, if it is marked.
+  final GlobalKey firstMarkKey;
   final ValueChanged<Item> onTap;
 
   static String _textOf(Item item, StudyCard card) =>
@@ -1687,6 +1880,7 @@ class _Options extends StatelessWidget {
           },
           look: lookOf(item),
           tagClock: isColumn ? clock : null,
+          tagKey: i == 0 ? firstMarkKey : null,
           isExplained: result != _Result.correct,
           radius: Radii.options[i % 2],
           minHeight: isLong
@@ -1735,6 +1929,7 @@ class _Option extends StatelessWidget {
     required this.measureKey,
     required this.look,
     required this.tagClock,
+    required this.tagKey,
     required this.isExplained,
     required this.radius,
     required this.minHeight,
@@ -1750,6 +1945,7 @@ class _Option extends StatelessWidget {
   /// Draws the mark of a row, which is a [_Tag] on its border: the row keeps its height. Null in
   /// the grid, where the mark is under the text.
   final Animation<double>? tagClock;
+  final GlobalKey? tagKey;
 
   /// Whether the right one is called so in words.
   final bool isExplained;
@@ -1867,6 +2063,7 @@ class _Option extends StatelessWidget {
                           top: _Tag.topOf(context),
                           child: _Tag(
                             mark,
+                            key: tagKey,
                             isShort: isShort,
                             isRight: look == _OptionLook.right,
                             colors: (face: color, text: back!),
@@ -1892,6 +2089,7 @@ class _Option extends StatelessWidget {
 class _Tag extends StatelessWidget {
   const _Tag(
     this.text, {
+    super.key,
     required this.isShort,
     required this.isRight,
     required this.colors,
@@ -2094,7 +2292,11 @@ class _AnswerPanel extends StatelessWidget {
     super.key,
     required this.clock,
     required this.scene,
+    required this.blotKey,
     required this.titleKey,
+    required this.level,
+    required this.levelTag,
+    required this.under,
     required this.sayKey,
     required this.card,
     required this.result,
@@ -2109,7 +2311,14 @@ class _AnswerPanel extends StatelessWidget {
 
   final Animation<double> clock;
   final InkScene? scene;
-  final GlobalKey titleKey;
+  final GlobalKey blotKey, titleKey;
+
+  /// Read aloud with the title. The tag stands beside it when there is no room on the question.
+  final NewLevel? level;
+  final Widget? levelTag;
+
+  /// See [_Panel.under].
+  final double under;
   final GlobalKey<SpeakButtonState> sayKey;
   final StudyCard card;
   final _Result result;
@@ -2140,12 +2349,15 @@ class _AnswerPanel extends StatelessWidget {
       _Result.postponed when postponedCount == 1 => l10n.postponed,
       _Result.postponed => l10n.postponedMany(postponedCount),
     };
+    final label = _titleLabel(l10n, title, level);
     return _Panel(
       clock: clock,
       scene: scene,
+      blotKey: blotKey,
       result: result,
       colors: colors,
       top: _panelTop,
+      under: under,
       waveHeight: Sizes.wave,
       blot: _gridBlot(blotWidth, isNarrow: isNarrow),
       padding: Space.s16,
@@ -2156,21 +2368,32 @@ class _AnswerPanel extends StatelessWidget {
           Padding(
             padding: EdgeInsets.only(right: blotWidth + Space.s12),
             child: BlotObstacle(
-              child: Semantics(
-                key: titleKey,
-                container: true,
-                header: true,
-                child: DisplayTextScale(
-                  child: FittingText(
-                    title,
-                    style: AppText.largeTitle,
-                    width:
-                        MediaQuery.widthOf(context) -
-                        2 * Space.s16 -
-                        blotWidth -
-                        Space.s12,
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                spacing: Space.s8,
+                children: [
+                  Flexible(
+                    child: Semantics(
+                      key: titleKey,
+                      container: true,
+                      header: true,
+                      label: label,
+                      excludeSemantics: label != null,
+                      child: DisplayTextScale(
+                        child: FittingText(
+                          title,
+                          style: AppText.largeTitle,
+                          width:
+                              MediaQuery.widthOf(context) -
+                              2 * Space.s16 -
+                              blotWidth -
+                              Space.s12,
+                        ),
+                      ),
+                    ),
                   ),
-                ),
+                  ?levelTag,
+                ],
               ),
             ),
           ),
@@ -2267,7 +2490,12 @@ class _ShortPanel extends StatelessWidget {
     super.key,
     required this.clock,
     required this.scene,
+    required this.blotKey,
     required this.titleKey,
+    required this.titleLineKey,
+    required this.level,
+    required this.levelTag,
+    required this.under,
     required this.lineKey,
     required this.sayKey,
     required this.card,
@@ -2285,7 +2513,17 @@ class _ShortPanel extends StatelessWidget {
 
   final Animation<double> clock;
   final InkScene? scene;
-  final GlobalKey titleKey, lineKey;
+  final GlobalKey blotKey, titleKey, lineKey;
+
+  /// The title with what stands beside it, except its button.
+  final GlobalKey titleLineKey;
+
+  /// Read aloud with the title. The tag stands beside it when there is no room on the question.
+  final NewLevel? level;
+  final Widget? levelTag;
+
+  /// See [_Panel.under].
+  final double under;
   final GlobalKey<SpeakButtonState> sayKey;
   final StudyCard card;
   final _Result result;
@@ -2367,19 +2605,23 @@ class _ShortPanel extends StatelessWidget {
       if (isInCard) ?sentenceTranslation,
     ];
     final isSayInTitle = say != null && (!isFull || isSayUp);
+    final titleText = switch (result) {
+      _Result.correct => l10n.correct,
+      _Result.wrong => l10n.incorrect,
+      _ => l10n.hereItIs,
+    };
+    final label = _titleLabel(l10n, titleText, level);
     final title = inOrder(
       0,
       Semantics(
         key: titleKey,
         container: true,
         header: true,
+        label: label,
+        excludeSemantics: label != null,
         child: DisplayTextScale(
           child: FittingText(
-            switch (result) {
-              _Result.correct => l10n.correct,
-              _Result.wrong => l10n.incorrect,
-              _ => l10n.hereItIs,
-            },
+            titleText,
             style: AppText.largeTitle,
             width:
                 MediaQuery.widthOf(context) -
@@ -2413,14 +2655,20 @@ class _ShortPanel extends StatelessWidget {
               spacing: Space.s8,
               children: [
                 Flexible(child: title),
+                ?levelTag,
                 say,
               ],
             )
           else
             Wrap(
+              key: titleLineKey,
               spacing: Space.s8,
               crossAxisAlignment: WrapCrossAlignment.center,
-              children: [title, if (!isBackLast && !isBackUnder) ?comesBack],
+              children: [
+                title,
+                ?levelTag,
+                if (!isBackLast && !isBackUnder) ?comesBack,
+              ],
             ),
           if (isBackUnder) ?comesBack,
         ],
@@ -2429,9 +2677,11 @@ class _ShortPanel extends StatelessWidget {
     return _Panel(
       clock: clock,
       scene: scene,
+      blotKey: blotKey,
       result: result,
       colors: colors,
       top: top,
+      under: under,
       waveHeight: waveHeight,
       blot: isLow
           ? Rect.fromLTWH(
@@ -2538,9 +2788,11 @@ class _Panel extends StatelessWidget {
   const _Panel({
     required this.clock,
     required this.scene,
+    required this.blotKey,
     required this.result,
     required this.colors,
     required this.top,
+    required this.under,
     required this.waveHeight,
     required this.blot,
     required this.padding,
@@ -2549,11 +2801,15 @@ class _Panel extends StatelessWidget {
 
   final Animation<double> clock;
   final InkScene? scene;
+  final GlobalKey blotKey;
   final _Result result;
   final ({Color face, Color text}) colors;
 
   /// Room above the panel.
   final double top;
+
+  /// A free line at the end: a new level is over it, together with "Next".
+  final double under;
   final double waveHeight;
 
   /// From the upper right corner.
@@ -2573,6 +2829,7 @@ class _Panel extends StatelessWidget {
           top: blot.top,
           right: blot.left,
           child: Blot(
+            key: blotKey,
             Ink.blot,
             pose: switch (result) {
               _Result.correct => InkPose.good,
@@ -2595,7 +2852,7 @@ class _Panel extends StatelessWidget {
               Space.s16,
               top + padding,
               Space.s16,
-              MediaQuery.paddingOf(context).bottom + Space.s8,
+              MediaQuery.paddingOf(context).bottom + Space.s8 + under,
             ),
             child: DefaultTextStyle.merge(
               style: AppText.body.copyWith(color: colors.text),
