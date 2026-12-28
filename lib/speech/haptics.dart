@@ -106,8 +106,16 @@ const _weak = <Moment, ({int ms, int length})>{
   Moment.waited: (ms: 0, length: 40),
 };
 
-/// A finger on a blot: the lightest touch, and its length on a weak phone.
-const _poke = (kind: _Kind.soft, strength: .3, length: 20);
+/// A touch outside of the tables, and its length on a weak phone.
+typedef _Extra = ({_Kind kind, double strength, int length});
+
+/// The word has a higher level: felt after the answer, when the drop reaches the mark. With reduced
+/// motion nothing flies.
+const _Extra _growth = (kind: _Kind.crisp, strength: .4, length: 20);
+const _growthMs = 640;
+
+/// A finger on a blot: the lightest touch.
+const _Extra _poke = (kind: _Kind.soft, strength: .3, length: 20);
 
 /// Short touches in the hand together with the movements of the blots. They depend neither on
 /// [Sounds] nor on the voice, and the phone itself is silent when vibration is off in its settings.
@@ -144,8 +152,13 @@ class Haptics {
         HapticAbility.values.asNameMap()[name] ?? HapticAbility.none;
   }
 
-  /// To be called as [Sounds.play]: the time is counted from the next frame.
-  void play(Moment moment, {required bool reduceMotion}) {
+  /// To be called as [Sounds.play]: the time is counted from the next frame. With [hasGrown] the
+  /// answer has also made the level of its word higher.
+  void play(
+    Moment moment, {
+    required bool reduceMotion,
+    bool hasGrown = false,
+  }) {
     cancel();
     final binding = WidgetsBinding.instance;
     // In the background the next frame comes only after the return, too late for a touch.
@@ -157,7 +170,11 @@ class Haptics {
       ..addPostFrameCallback((_) {
         if (request != _request) return;
         _isWaiting = false;
-        for (final (ms, touch) in _plan(moment, reduceMotion)) {
+        for (final (ms, touch) in [
+          ..._plan(moment, reduceMotion),
+          if (hasGrown && !reduceMotion)
+            if (_extra(_growth) case final touch?) (_growthMs, touch),
+        ]) {
           _timers.add(Timer(Duration(milliseconds: ms), () => _start(touch)));
         }
       });
@@ -166,15 +183,14 @@ class Haptics {
   /// A finger has touched a blot. Cancels nothing, and is silent while a scene has touches left.
   void poke() {
     if (_isWaiting || _timers.any((timer) => timer.isActive)) return;
-    switch (_ability.value) {
-      case HapticAbility.none:
-        break;
-      case HapticAbility.onOff:
-        _start({'length': _poke.length});
-      case HapticAbility.strength:
-        _start(_strong(_poke.kind, _poke.strength));
-    }
+    if (_extra(_poke) case final touch?) _start(touch);
   }
+
+  Map<String, Object>? _extra(_Extra touch) => switch (_ability.value) {
+    HapticAbility.none => null,
+    HapticAbility.onOff => {'length': touch.length},
+    HapticAbility.strength => _strong(touch.kind, touch.strength),
+  };
 
   List<(int, Map<String, Object>)> _plan(Moment moment, bool reduceMotion) =>
       switch (_ability.value) {

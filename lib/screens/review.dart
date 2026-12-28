@@ -500,7 +500,11 @@ class _ReviewScreenState extends State<ReviewScreen>
       reduceMotion: reduceMotion,
       then: _card.direction == Direction.recall ? _sayAnswer : null,
     );
-    haptics.play(moment, reduceMotion: reduceMotion);
+    haptics.play(
+      moment,
+      reduceMotion: reduceMotion,
+      hasGrown: _level?.hasGrown ?? false,
+    );
     _onAnswerShown();
   }
 
