@@ -761,6 +761,7 @@ class Speech extends ChangeNotifier {
         AiFailure.unfitModel => SpeechResult.unfitModel,
         AiFailure.noAnswer ||
         AiFailure.brokenText ||
+        AiFailure.mixedSpeakers ||
         AiFailure.timedOut ||
         AiFailure.noKey ||
         AiFailure.cancelled => SpeechResult.noAnswer,

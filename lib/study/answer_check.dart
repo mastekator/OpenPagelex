@@ -101,14 +101,13 @@ bool _isGap(String char) => char == ' ' || char == '-';
 
 /// Every visible character of [text] without the differences that do not matter, one for one, so
 /// a place in the list is a place in the text.
-List<String> normalizeCharacters(String text) => [
+List<String> normalizeCharacters(String text, {bool keepsCase = false}) => [
   for (final char in text.characters)
-    char
+    (keepsCase ? char : char.toLowerCase())
         .replaceAll(_space, ' ')
         .replaceAll(_apostrophe, "'")
         .replaceAll(_quote, '"')
-        .replaceAll(_hyphen, '-')
-        .toLowerCase(),
+        .replaceAll(_hyphen, '-'),
 ];
 
 _Normalized _normalize(String text) {

@@ -439,6 +439,9 @@ abstract final class Sizes {
 
   /// The picture of a text in the block that offers to create texts.
   static const offerPicture = Size(92, 49);
+
+  /// The picture of a kind of a text.
+  static const kindPicture = Size(96, 56);
   static const double numberDrop = 32;
   static const double askBlot = 92, askBlotSmall = 64, answerBlot = 112;
 

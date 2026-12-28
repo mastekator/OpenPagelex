@@ -78,6 +78,31 @@ class _FailingFile extends Fake implements File {
   }
 }
 
+const _dialogue = LessonText(
+  title: 'two talk',
+  body: 'Blumo.\nArbo.',
+  translation: 'Flower.\nTree.',
+  translationLanguage: 'yy',
+  length: TextLength.short,
+  used: 2,
+  total: 2,
+  dialogue: (woman: 'Ebe', man: 'Nor', speakers: [Speaker.man, Speaker.woman]),
+  sentences: [
+    Sentence(
+      line: 0,
+      speaker: Speaker.man,
+      body: 'Blumo.',
+      translation: 'Flower.',
+    ),
+    Sentence(
+      line: 1,
+      speaker: Speaker.woman,
+      body: 'Arbo.',
+      translation: 'Tree.',
+    ),
+  ],
+);
+
 void main() {
   late Directory folder;
   late String path;
@@ -122,6 +147,7 @@ void main() {
         ],
       ),
     );
+    store.addSeries(lesson, const [_dialogue]);
     return store;
   }
 
@@ -174,6 +200,9 @@ void main() {
     expect(chosen.createdAt.toLocal(), testNow());
     backup.restore(chosen);
     expect(_dump(path), before);
+    final dialogue = store.texts(store.lessons().single.id).last;
+    expect(dialogue.names, _dialogue.names);
+    expect(dialogue.dialogue!.speakers, _dialogue.dialogue!.speakers);
     expect(store.setting(Setting.exportedAt), exportedAt);
     expect((notifications, store.replacements), (1, 1));
     expectNoTraces();
@@ -503,6 +532,7 @@ void main() {
       ]);
       final text = store.texts(store.lessons().single.id).single;
       expect((text.body, text.translationLanguage), ('a story', 'yy'));
+      expect(text.kind, TextKind.story);
       final dump = _dump(path);
       // Texts by sentences came with version 3.
       expect(

@@ -14,16 +14,12 @@ import '../widgets/app_page_route.dart';
 import '../widgets/choice_card.dart';
 import '../widgets/language_text.dart';
 import '../widgets/nav_bar.dart';
+import '../widgets/part_summary.dart';
 import '../widgets/row_group.dart';
 import 'ai_request.dart';
 import 'lesson_text.dart';
 
-String lengthName(AppLocalizations l10n, TextLength length) => switch (length) {
-  TextLength.short => l10n.shortText,
-  TextLength.medium => l10n.mediumText,
-};
-
-/// The user chooses how long the new text will be.
+/// The user chooses the kind of the new text and how long it will be.
 class NewTextScreen extends StatefulWidget {
   const NewTextScreen(this.lessonId, {super.key});
 
@@ -34,6 +30,7 @@ class NewTextScreen extends StatefulWidget {
 }
 
 class _NewTextScreenState extends State<NewTextScreen> {
+  var _kind = TextKind.story;
   var _length = TextLength.short;
 
   /// Chosen beforehand if a review cannot take sentences from the texts of the lesson yet.
@@ -61,14 +58,29 @@ class _NewTextScreenState extends State<NewTextScreen> {
                 ? SendWordsScreen(
                     widget.lessonId,
                     TextLength.short,
+                    kind: _kind,
                     parts: _parts,
                   )
-                : SendWordsScreen(widget.lessonId, _length),
+                : SendWordsScreen(widget.lessonId, _length, kind: _kind),
           ),
         ),
       ),
       children: [
         Text(l10n.newTextIntro, style: AppText.body),
+        GroupTitle(l10n.textKind),
+        ChoiceTiles([
+          for (final kind in TextKind.values)
+            (
+              title: kindName(l10n, kind),
+              subtitle: switch (kind) {
+                TextKind.story => l10n.oneNarrator,
+                TextKind.dialogue => l10n.womanAndMan,
+              },
+              picture: KindPicture(AppTheme.of(context), kind),
+              isSelected: kind == _kind,
+              onTap: () => setState(() => _kind = kind),
+            ),
+        ]),
         GroupTitle(l10n.textLength),
         Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -104,12 +116,14 @@ class SendWordsScreen extends StatelessWidget {
     this.lessonId,
     this.length, {
     super.key,
+    this.kind = TextKind.story,
     this.parts = 1,
     this.isRewrite = false,
   });
 
   final int lessonId;
   final TextLength length;
+  final TextKind kind;
 
   /// More than one is a series, where each part has this [length].
   final int parts;
@@ -150,9 +164,9 @@ class SendWordsScreen extends StatelessWidget {
           ),
           _Words(other, hint: hint.code),
         ],
-        GroupTitle(l10n.languagesAndLength),
+        GroupTitle(l10n.kindAndLength),
         Text(
-          '${learning.label} → ${hint.label}, '
+          '${kindName(l10n, kind)}, '
           '${isSeries ? l10n.ofParts(parts) : lengthName(l10n, length).toLowerCase()}',
           style: AppText.body,
         ),
@@ -161,31 +175,47 @@ class SendWordsScreen extends StatelessWidget {
             l10n.oneRequest,
             style: AppText.sub.copyWith(color: AppTheme.of(context).ink2),
           ),
+        GroupTitle(l10n.languages),
+        Text('${learning.label} → ${hint.label}', style: AppText.body),
         GroupTitle(l10n.instructions),
         Instruction(
           isSeries
               ? other.isEmpty
-                    ? l10n.seriesTask(parts)
-                    : l10n.seriesTaskTwoLists(parts)
+                    ? l10n.seriesTask(kind.name, parts)
+                    : l10n.seriesTaskTwoLists(kind.name, parts)
               : other.isEmpty
-              ? l10n.textTask
-              : l10n.textTaskTwoLists,
+              ? l10n.textTask(kind.name)
+              : l10n.textTaskTwoLists(kind.name),
           full: textInstruction(
             learning.englishName,
             hint.englishName,
             length,
+            kind: kind,
             twoLists: other.isNotEmpty,
             parts: parts,
           ),
         ),
       ],
-      waiting: isSeries ? l10n.writingSeries : l10n.writingText,
+      waiting: isSeries ? l10n.writingSeries : l10n.writingText(kind.name),
       waitingText: isSeries
           ? l10n.writingSeriesWait(parts)
           : l10n.writingTextWait,
       noKeyText: l10n.noKeyForText,
       unfitModelText: l10n.unfitModelForText,
       closesAll: !isRewrite,
+      writeStory: kind == TextKind.story
+          ? null
+          : () => Navigator.pushReplacement(
+              context,
+              AppPageRoute<void>(
+                builder: (_) => SendWordsScreen(
+                  lessonId,
+                  length,
+                  parts: parts,
+                  isRewrite: isRewrite,
+                ),
+              ),
+            ),
       request: (provider, model, cancel) => ai.writeText(
         provider: provider,
         model: model,
@@ -193,6 +223,7 @@ class SendWordsScreen extends StatelessWidget {
         other: other,
         learning: learning.englishName,
         hint: (code: hint.code, name: hint.englishName),
+        kind: kind,
         length: length,
         parts: parts,
         cancel: cancel,
@@ -205,8 +236,15 @@ class SendWordsScreen extends StatelessWidget {
             translation: answer.translation,
             translationLanguage: hint.code,
             length: length,
-            used: usedWords([findWords(answer.text, terms)]),
+            used: usedWords([
+              findWords(
+                answer.text,
+                terms,
+                names: [?answer.dialogue?.woman, ?answer.dialogue?.man],
+              ),
+            ]),
             total: items.length,
+            dialogue: answer.dialogue,
             sentences: answer.sentences,
           ),
       ]),
@@ -285,4 +323,83 @@ class _WordsState extends State<_Words> {
       ],
     );
   }
+}
+
+/// A sheet of ink with lines of a story, or two drops with what each of the two says.
+class KindPicture extends CustomPainter {
+  const KindPicture(this.c, this.kind);
+
+  final AppColors c;
+  final TextKind kind;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    canvas.scale(size.width / Sizes.kindPicture.width);
+    final lines = Path();
+    switch (kind) {
+      case TextKind.story:
+        // From the edge, like the texts under it.
+        canvas
+          ..translate(-15, 0)
+          ..drawPath(
+            Path()
+              ..moveTo(20, 5)
+              ..cubicTo(34, 1, 66, 2, 78, 5)
+              ..relativeCubicTo(5, 9, 4, 36, 1, 45)
+              ..relativeCubicTo(-14, 4, -46, 4, -60, 0)
+              ..relativeCubicTo(-4, -10, -4, -36, 1, -45)
+              ..close(),
+            Paint()..color = c.blot,
+          );
+        lines
+          ..moveTo(31, 17)
+          ..relativeLineTo(35, 0)
+          ..moveTo(31, 28)
+          ..relativeLineTo(35, 0)
+          ..moveTo(31, 39)
+          ..relativeLineTo(20, 0);
+      case TextKind.dialogue:
+        canvas
+          ..drawPath(
+            Path()
+              ..moveTo(10, 5)
+              ..relativeCubicTo(12, -4, 38, -4, 47, 0)
+              ..relativeCubicTo(5, 7, 5, 20, 0, 26)
+              ..relativeCubicTo(-9, 3, -23, 3, -32, 2)
+              ..relativeCubicTo(-4, 5, -9, 7, -15, 7)
+              ..relativeCubicTo(3, -3, 4, -6, 3, -9)
+              ..relativeCubicTo(-7, -4, -8, -20, -3, -26)
+              ..close(),
+            Paint()..color = c.blot,
+          )
+          ..drawPath(
+            Path()
+              ..moveTo(42, 24)
+              ..relativeCubicTo(12, -4, 34, -3, 43, 0)
+              ..relativeCubicTo(5, 7, 4, 18, 0, 23)
+              ..relativeCubicTo(0, 3, 1, 5, 3, 7)
+              ..relativeCubicTo(-6, 0, -10, -2, -13, -5)
+              ..relativeCubicTo(-10, 2, -24, 2, -32, -1)
+              ..relativeCubicTo(-5, -6, -5, -18, -1, -24)
+              ..close(),
+            Paint()..color = c.pink,
+          );
+        lines
+          ..moveTo(20, 14)
+          ..relativeLineTo(26, 0)
+          ..moveTo(54, 34)
+          ..relativeLineTo(20, 0);
+    }
+    canvas.drawPath(
+      lines,
+      Paint()
+        ..color = c.onBlot
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 4
+        ..strokeCap = StrokeCap.round,
+    );
+  }
+
+  @override
+  bool shouldRepaint(KindPicture old) => c != old.c || kind != old.kind;
 }

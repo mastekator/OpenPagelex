@@ -3,7 +3,11 @@ import 'package:openpagelex/data/models.dart';
 import 'package:openpagelex/study/words_for_text.dart';
 
 /// The two lists for a lesson with [words] and saved texts with [bodies].
-(String, String, bool) split(List<String> words, List<String> bodies) {
+(String, String, bool) split(
+  List<String> words,
+  List<String> bodies, {
+  Dialogue? dialogue,
+}) {
   final (:main, :other, :isRepeat) = wordsForText(
     [
       for (final (i, word) in words.indexed)
@@ -19,6 +23,7 @@ import 'package:openpagelex/study/words_for_text.dart';
           length: TextLength.short,
           used: 0,
           total: 0,
+          dialogue: dialogue,
         ),
     ],
   );
@@ -74,6 +79,17 @@ void main() {
       '',
       true,
     ));
+  });
+
+  test('a name in a dialogue is not a word', () {
+    expect(
+      split(
+        words,
+        ['Aba, ebe.'],
+        dialogue: (woman: 'Aba', man: 'Nor', speakers: const []),
+      ),
+      ('aba ibi obo', 'ebe', false),
+    );
   });
 
   test('a word counts once per text', () {

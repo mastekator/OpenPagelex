@@ -40,10 +40,13 @@ http.Response answer(
 );
 
 /// The same for a series. Only the first sentence of every part has [words].
+///
+/// With the [names] of a woman and a man it is a dialogue, where they talk in turn, he first.
 http.Response seriesAnswer(
   List<({String title, String text, String translation})> parts, {
   List<int> words = const [],
   bool cut = false,
+  (String, String)? names,
 }) => http.Response.bytes(
   utf8.encode(
     jsonEncode({
@@ -52,6 +55,8 @@ http.Response seriesAnswer(
           'finish_reason': cut ? 'length' : 'stop',
           'message': {
             'content': jsonEncode({
+              if (names case (final woman, final man))
+                'names': {'woman': woman, 'man': man},
               'parts': [
                 for (final (:title, :text, :translation) in parts)
                   {
@@ -59,6 +64,8 @@ http.Response seriesAnswer(
                     'lines': [
                       for (final (i, line) in text.trim().split('\n').indexed)
                         {
+                          if (names != null)
+                            'speaker': i.isEven ? 'man' : 'woman',
                           'sentences': [
                             {
                               'text': line,
@@ -269,7 +276,7 @@ void main() {
     expect(leaveQuestion, findsNothing);
     expect(find.byType(NewTextScreen), findsNothing);
     expect(find.text('Texts · 1'), findsOneWidget);
-    expect(find.text('Short, 2 of 3 words'), findsOneWidget);
+    expect(find.text('Story, short, 2 of 3 words'), findsOneWidget);
     final text = texts().single;
     expect((text.title, text.body), ('Ebe', 'Aba, ebe obo! Nor aba.'));
     expect((text.translation, text.translationLanguage), ('It rains.', 'yy'));
@@ -294,13 +301,12 @@ void main() {
     for (final text in ['secret', 'three', 'hidden note']) {
       expect(find.textContaining(text), findsNothing);
     }
-    await scrollTo(t, find.textContaining('medium'));
-    expect(
-      find.text(
-        '${testLanguages['xx'].label} → ${testLanguages['yy'].label}, medium',
-      ),
-      findsOneWidget,
-    );
+    await scrollTo(t, find.text('Story, medium'));
+    expect(find.text('Story, medium'), findsOneWidget);
+    final languages =
+        '${testLanguages['xx'].label} → ${testLanguages['yy'].label}';
+    await scrollTo(t, find.text(languages));
+    expect(find.text(languages), findsOneWidget);
     final instruction = textInstruction('Xaxish', 'Yoyish', TextLength.medium);
     await tapOn(t, find.text('Show in full'));
     expect(find.text(instruction), findsOneWidget);
@@ -1228,7 +1234,7 @@ void main() {
     await open(t);
     await openSend(t);
     await send(t);
-    expect(find.text('Writing a text'), findsOneWidget);
+    expect(find.text('Writing a story'), findsOneWidget);
     expect(find.textContaining('photo'), findsNothing);
     await t.tap(find.text('Cancel'));
     await t.pump();
@@ -1419,11 +1425,14 @@ void main() {
         )
         .rows;
 
-    bool isChosen(WidgetTester t) => t
-        .widget<ChoiceCard>(
-          find.ancestor(of: row, matching: find.byType(ChoiceCard)),
-        )
-        .isSelected;
+    Future<bool> isChosen(WidgetTester t) async {
+      await scrollTo(t, row);
+      return t
+          .widget<ChoiceCard>(
+            find.ancestor(of: row, matching: find.byType(ChoiceCard)),
+          )
+          .isSelected;
+    }
 
     for (final (count, parts) in [
       (30, null),
@@ -1436,12 +1445,13 @@ void main() {
       testWidgets('of $count words has parts: $parts', (t) async {
         await open(t, items: many(count));
         await tapOn(t, find.text('New text'));
+        await scrollTo(t, row);
         if (parts == null) {
           expect(row, findsNothing);
           return;
         }
         expect(find.text('$parts short parts that share a plot'), findsOne);
-        expect(isChosen(t), isTrue);
+        expect(await isChosen(t), isTrue);
         await tapOn(t, find.text('Next'));
         await scrollTo(t, find.textContaining('a series of $parts parts'));
         expect(find.textContaining('a series of $parts parts'), findsOne);
@@ -1451,11 +1461,11 @@ void main() {
     testWidgets('is chosen beforehand until there are sentences', (t) async {
       await open(t, items: many(31), text: saved);
       await tapOn(t, find.text('New text'));
-      expect(isChosen(t), isTrue);
+      expect(await isChosen(t), isTrue);
       await tapOn(t, find.text('Short'));
-      expect(isChosen(t), isFalse);
+      expect(await isChosen(t), isFalse);
       await tapOn(t, row);
-      expect(isChosen(t), isTrue);
+      expect(await isChosen(t), isTrue);
       await tapOn(t, find.text('Medium'));
       await tapOn(t, find.text('Next'));
       await scrollTo(t, find.textContaining('medium'));
@@ -1467,7 +1477,7 @@ void main() {
       await back(t);
 
       await tapOn(t, find.text('New text'));
-      expect(isChosen(t), isFalse);
+      expect(await isChosen(t), isFalse);
       await tapOn(t, find.text('Next'));
       await scrollTo(t, find.textContaining('short'));
       expect(find.textContaining('short'), findsOne);
@@ -1824,7 +1834,7 @@ void main() {
         await add(t, ['One', 'Two', 'Three']);
         await add(t, ['Four', 'Five']);
         expect(find.text('Texts · 6'), findsOneWidget);
-        expect(find.text('Medium, 2 of 3 words'), findsOneWidget);
+        expect(find.text('Story, medium, 2 of 3 words'), findsOneWidget);
         expect(find.byType(NumberDrop), findsNWidgets(5));
         expect(find.text('Story, part 2 of 3\n2 of 3 words'), findsOneWidget);
         final cards = [
@@ -2061,6 +2071,285 @@ void main() {
           await t.pumpAndSettle();
           await tapOn(t, find.text('Save'));
           expect(texts(), hasLength(4));
+          expect(t.takeException(), isNull);
+        });
+      }
+    }
+  });
+
+  group('a dialogue', () {
+    // "Aba" is a word of the lesson too.
+    const names = ('Aba', 'Nor');
+    const talk = (
+      title: 'Two',
+      text: 'Aba, ebe obo!\nNor ibi aba.\nIbi, Aba?',
+      translation: 'It rains.',
+    );
+
+    setUp(() => respond = () async => seriesAnswer([talk], names: names));
+
+    Future<void> openDialogue(WidgetTester t, {bool isMedium = false}) async {
+      await tapOn(t, find.text('New text'));
+      await tapOn(t, find.text('Dialogue'));
+      if (isMedium) await tapOn(t, find.text('Medium'));
+      await tapOn(t, find.text('Next'));
+    }
+
+    Finder paragraph(String text) => find.byWidgetPredicate(
+      (widget) => widget is RichText && widget.text.toPlainText() == text,
+    );
+    const shown = 'Nor: Aba, ebe obo!\nAba: Nor ibi aba.\nNor: Ibi, Aba?';
+
+    testWidgets('is chosen by a tile, a story is chosen beforehand', (t) async {
+      await open(t);
+      await tapOn(t, find.text('New text'));
+      final semantics = t.ensureSemantics();
+      void expectChosen(String name, {required bool isChosen}) => expect(
+        t.getSemantics(find.text(name)),
+        isSemantics(isSelected: isChosen, isButton: true),
+        reason: name,
+      );
+      expectChosen('Story', isChosen: true);
+      expectChosen('Dialogue', isChosen: false);
+      await tapOn(t, find.text('Dialogue'));
+      expectChosen('Story', isChosen: false);
+      expectChosen('Dialogue', isChosen: true);
+      semantics.dispose();
+    });
+
+    testWidgets('goes as shown, is saved and read again', (t) async {
+      await open(t);
+      await openDialogue(t, isMedium: true);
+      await scrollTo(t, find.text('Dialogue, medium'));
+      expect(find.text('Dialogue, medium'), findsOne);
+      expect(
+        find.textContaining('a dialogue between a woman and a man'),
+        findsOne,
+      );
+      final instruction = textInstruction(
+        'Xaxish',
+        'Yoyish',
+        TextLength.medium,
+        kind: TextKind.dialogue,
+      );
+      await tapOn(t, find.text('Show in full'));
+      expect(find.text(instruction), findsOne);
+      expect(sent, isEmpty);
+      final wait = Completer<http.Response>();
+      respond = () => wait.future;
+      await send(t);
+      expect(find.text('Writing a dialogue'), findsOne);
+      wait.complete(seriesAnswer([talk], names: names));
+      await t.pumpAndSettle();
+      final body = jsonDecode(sent.single.body) as Map<String, Object?>;
+      expect((body['messages']! as List).first, {
+        'role': 'system',
+        'content': instruction,
+      });
+
+      Future<void> expectText() async {
+        // The names are not words, neither before a line nor in it.
+        expect(find.text('3 of 3 words used'), findsOne);
+        expect(paragraph(shown), findsOne);
+        expect(
+          [for (final (word, _) in marks(t)) word],
+          ['ebe obo', 'ibi', 'aba', 'Ibi'],
+        );
+        await tapOn(t, find.text('Translation'));
+        const translation = 'Nor: It rains.\nAba: It rains.\nNor: It rains.';
+        await scrollTo(t, find.text(translation));
+        expect(find.text(translation), findsOne);
+      }
+
+      await expectText();
+      await tapOn(t, find.text('Save to lesson'));
+      await back(t);
+      expect(find.text('Dialogue, medium, 3 of 3 words'), findsOne);
+      final text = texts().single;
+      expect(text.body, talk.text);
+      expect(text.names, ['Aba', 'Nor']);
+      await tapOn(t, find.text('Two'));
+      await expectText();
+    });
+
+    testWidgets('a word is chosen in its own place', (t) async {
+      await open(t);
+      await openDialogue(t);
+      await send(t);
+      await t.pumpAndSettle();
+      await t.tapAt(spotOf(t, 'Ibi'));
+      await t.pumpAndSettle();
+      expect(chosen(t), ['Ibi']);
+      expect(find.byType(AppSheet), findsOne);
+      expect(t.takeException(), isNull);
+    });
+
+    testWidgets('"Rewrite" keeps the kind and the length', (t) async {
+      await open(t);
+      await openDialogue(t, isMedium: true);
+      await send(t);
+      await t.pumpAndSettle();
+      await tapOn(t, find.text('Rewrite'));
+      await scrollTo(t, find.text('Dialogue, medium'));
+      expect(find.text('Dialogue, medium'), findsOne);
+      await send(t);
+      await t.pumpAndSettle();
+      expect(sent.last.body, sent.first.body);
+    });
+
+    testWidgets('the voice does not read the names', (t) async {
+      await open(t);
+      await openDialogue(t);
+      await send(t);
+      await t.pumpAndSettle();
+      await tapOn(t, find.bySemanticsLabel('Play the text'));
+      expect(phone.words, [talk.text]);
+      await tapOn(t, find.text('Stop'));
+    });
+
+    for (final scale in [1.0, 3.12]) {
+      for (final (name, fail, reason) in [
+        (
+          'mixed up people',
+          () => seriesAnswer([talk], names: ('Nor', 'Nor')),
+          'The answer doesn’t make clear who is speaking. Ask the AI to write it '
+              'again.',
+        ),
+        (
+          'a cut answer',
+          () => seriesAnswer([talk], names: names, cut: true),
+          'The AI’s answer is incomplete. Ask it to write the dialogue again.',
+        ),
+      ]) {
+        testWidgets('$name: again or a story instead, x$scale', (t) async {
+          respond = () async => fail();
+          await open(t, textScale: scale);
+          await openDialogue(t, isMedium: true);
+          await send(t);
+          await t.pumpAndSettle();
+          expect(find.text('The dialogue didn’t work out'), findsOne);
+          expect(find.text(reason), findsOne);
+          await tapOn(t, find.text('Try again'));
+          await scrollTo(t, find.text('Dialogue, medium'));
+          expect(find.text('Dialogue, medium'), findsOne);
+          await send(t);
+          await t.pumpAndSettle();
+
+          await tapOn(t, find.text('Write a story instead'));
+          await scrollTo(t, find.text('Story, medium'));
+          expect(find.text('Story, medium'), findsOne);
+          expect(find.byType(SendWordsScreen), findsOne);
+          expect(sent, hasLength(2), reason: 'nothing is sent by itself');
+          expect(texts(), isEmpty);
+          // The failure is not under it.
+          await back(t);
+          expect(find.byType(NewTextScreen), findsOne);
+          expect(t.takeException(), isNull);
+        });
+      }
+    }
+
+    testWidgets('that is not saved stays when a story instead of it is '
+        'cancelled', (t) async {
+      await open(t);
+      await openDialogue(t);
+      await send(t);
+      await t.pumpAndSettle();
+      respond = () async => seriesAnswer([talk], names: ('Nor', 'Nor'));
+      await tapOn(t, find.text('Rewrite'));
+      await send(t);
+      await t.pumpAndSettle();
+      await tapOn(t, find.text('Write a story instead'));
+      await tapOn(t, find.text('Cancel'));
+      expect(paragraph(shown), findsOne);
+    });
+
+    testWidgets('a story has no other way out of a failure', (t) async {
+      respond = () async => answer('Aba.', cut: true);
+      await open(t);
+      await openSend(t);
+      await send(t);
+      await t.pumpAndSettle();
+      expect(find.text('The text didn’t work out'), findsOne);
+      expect(find.text('Write a story instead'), findsNothing);
+    });
+
+    testWidgets('can be a series', (t) async {
+      respond = () async => seriesAnswer([
+        talk,
+        (title: 'Three', text: 'Nor.\nAba.', translation: 'T.'),
+      ], names: names);
+      await open(
+        t,
+        items: [...words, for (var i = 0; i < 30; i++) ItemInput('ubu$i')],
+      );
+      await openDialogue(t);
+      await scrollTo(t, find.text('Dialogue, a series of 2 parts'));
+      expect(find.text('Dialogue, a series of 2 parts'), findsOne);
+      await send(t);
+      await t.pumpAndSettle();
+      expect(find.text('3 of 33 words used'), findsOne);
+      await tapOn(t, find.text('Save all parts'));
+      await scrollTo(t, find.text('Dialogue, part 2 of 2\n0 of 33 words'));
+      await tapOn(t, find.text('Three'));
+      expect(find.text('Dialogue, part 2 of 2\n0 of 33 words used'), findsOne);
+      expect(paragraph('Nor: Nor.\nAba: Aba.'), findsOne);
+      expect(marks(t), isEmpty);
+    });
+
+    for (final (width, isRow) in [(320.0, false), (393.0, true)]) {
+      testWidgets('the tiles at $width stand in a row: $isRow', (t) async {
+        store = readyStore(hints: ['yy']);
+        final id = store.createLesson('Lesson 1', words);
+        await pumpApp(t, store: store, width: width, home: NewTextScreen(id));
+        final story = t.getTopLeft(find.text('Story'));
+        final dialogue = t.getTopLeft(find.text('Dialogue'));
+        expect(dialogue.dy == story.dy, isRow);
+        expect(dialogue.dx == story.dx, !isRow);
+      });
+    }
+
+    for (final brightness in Brightness.values) {
+      for (final long in [longPhrase, longWord]) {
+        testWidgets('no overflow: ${long.length} characters, '
+            '${brightness.name}', (t) async {
+          final name = longWord.toUpperCase();
+          respond = () async => seriesAnswer(
+            [
+              (
+                title: long,
+                text: List.filled(6, '$name, $long.').join('\n'),
+                translation: '$long.',
+              ),
+            ],
+            names: (name, '$name II'),
+          );
+          await open(
+            t,
+            textScale: 3.12,
+            brightness: brightness,
+            items: [
+              ItemInput(long, translations: {'yy': long}),
+            ],
+          );
+          await openDialogue(t);
+          await tapOn(t, find.text('Show in full'));
+          await send(t);
+          await t.pumpAndSettle();
+          await tapOn(t, find.text('Translation'));
+          // The name in capital letters is not the word.
+          await scrollTo(t, find.textContaining('$name: $name'));
+          expect(marks(t), hasLength(6));
+          for (final mark in [marks(t).first, marks(t).last]) {
+            mark.$2.onTap!();
+            await t.pumpAndSettle();
+            expect(t.takeException(), isNull);
+          }
+          await back(t);
+          await tapOn(t, find.text('Save to lesson'));
+          await back(t);
+          await scrollTo(t, find.text('Dialogue, short, 1 of 1 word'));
+          expect(find.text('Dialogue, short, 1 of 1 word'), findsOne);
           expect(t.takeException(), isNull);
         });
       }

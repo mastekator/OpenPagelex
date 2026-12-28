@@ -420,6 +420,7 @@ class _LessonTextScreenState extends State<LessonTextScreen> {
       builder: (_) => SendWordsScreen(
         widget.lessonId,
         _texts.first.length,
+        kind: _texts.first.kind,
         parts: widget.askedParts,
         isRewrite: true,
       ),
@@ -445,7 +446,9 @@ class _LessonTextScreenState extends State<LessonTextScreen> {
           ).where((text) => text.part!.number > part.number).firstOrNull;
     final terms = [for (final item in items) item.term];
     final open = _open?.place.value;
-    final places = [for (final text in _texts) findWords(text.body, terms)];
+    final places = [
+      for (final text in _texts) findWords(text.body, terms, names: text.names),
+    ];
     final title = _isSeries ? l10n.seriesTitle(_texts.length) : _text.name;
     final translate = _isTranslated ? l10n.hideTranslation : l10n.translation;
     final last = isSaved ? l10n.delete : l10n.rewrite;
@@ -502,7 +505,12 @@ class _LessonTextScreenState extends State<LessonTextScreen> {
         children: [
           Text(
             [
-              if (part != null) l10n.storyPart(part.number, part.count),
+              if (part != null)
+                l10n.kindPart(
+                  kindName(l10n, _texts.first.kind),
+                  part.number,
+                  part.count,
+                ),
               l10n.wordsUsed(
                 _isSeries ? usedWords(places) : _text.used,
                 _texts.first.total,
@@ -525,7 +533,7 @@ class _LessonTextScreenState extends State<LessonTextScreen> {
                   ),
                 _Body(
                   key: _bodies[i],
-                  text.body,
+                  text,
                   learning,
                   places: places[i],
                   open: open?.part == i ? open!.found : null,
@@ -543,7 +551,7 @@ class _LessonTextScreenState extends State<LessonTextScreen> {
                       container: true,
                       child: LanguageText(
                         key: _translations[i],
-                        text.translation,
+                        _withNames(text),
                         languages[text.translationLanguage],
                         style: _isSeries
                             ? AppText.body.copyWith(
@@ -575,6 +583,14 @@ class _LessonTextScreenState extends State<LessonTextScreen> {
     );
   }
 }
+
+/// The translation, in a dialogue with the name before every line.
+String _withNames(LessonText text) => text.dialogue == null
+    ? text.translation
+    : [
+        for (final (i, line) in text.translation.split('\n').indexed)
+          '${text.speakerOf(i)}: $line',
+      ].join('\n');
 
 /// The number and the title of a part of a series.
 class _PartTitle extends StatelessWidget {
@@ -634,7 +650,8 @@ class _PartTitle extends StatelessWidget {
   }
 }
 
-/// The text with a colored mark under every word of the lesson.
+/// The text with a colored mark under every word of the lesson. In a dialogue every line has the name
+/// before it.
 class _Body extends StatefulWidget {
   const _Body(
     this.text,
@@ -645,7 +662,7 @@ class _Body extends StatefulWidget {
     required this.onTap,
   });
 
-  final String text;
+  final LessonText text;
   final Language language;
   final List<FoundWords> places;
   final FoundWords? open;
@@ -661,6 +678,9 @@ class _BodyState extends State<_Body> {
   /// One for each place, by its number.
   final _taps = <TapGestureRecognizer>[];
 
+  /// Where each place is in the paragraph, which has the names too.
+  final _ranges = <TextRange>[];
+
   @override
   void dispose() {
     for (final tap in _taps) {
@@ -671,15 +691,10 @@ class _BodyState extends State<_Body> {
 
   /// Where the mark of [place] ends on the screen.
   double bottomOf(FoundWords place) {
-    final (:start, :length) = place.spot;
-    final chars = widget.text.characters;
-    final from = chars.take(start).string.length;
     final text =
         _paragraph.currentContext!.findRenderObject()! as RenderParagraph;
-    final range = TextRange(
-      start: from,
-      end: from + chars.getRange(start, start + length).string.length,
-    );
+    final range =
+        _ranges[widget.places.indexWhere((other) => other.spot == place.spot)];
     return text.localToGlobal(textLines(text, range).last.bottomLeft).dy +
         MarkPainter.edge;
   }
@@ -697,10 +712,23 @@ class _BodyState extends State<_Body> {
   @override
   Widget build(BuildContext context) {
     final c = AppTheme.of(context);
-    final chars = widget.text.characters.toList();
+    final chars = widget.text.body.characters.toList();
     final spans = <TextSpan>[];
     final marks = <TextMark>[];
-    var next = 0, offset = 0;
+    _ranges.clear();
+    var next = 0, offset = 0, line = 0;
+    void addName() {
+      final name = widget.text.speakerOf(line++);
+      if (name == null) return;
+      spans.add(
+        TextSpan(
+          text: '$name: ',
+          style: const TextStyle(fontWeight: FontWeight.w600),
+        ),
+      );
+      offset += name.length + 2;
+    }
+
     void add(int end, {Color? color, Color? mark, TapGestureRecognizer? tap}) {
       final text = chars.sublist(next, end).join();
       spans.add(
@@ -713,15 +741,28 @@ class _BodyState extends State<_Body> {
       if (mark != null) {
         final range = TextRange(start: offset, end: offset + text.length);
         marks.add((range: range, color: mark));
+        _ranges.add(range);
       }
       next = end;
       offset += text.length;
     }
 
+    /// Up to the next place: no place goes on in the next line of a dialogue, see `findWords`.
+    void addPlain(int end) {
+      while (widget.text.dialogue != null) {
+        final lineEnd = chars.indexOf('\n', next);
+        if (lineEnd < 0 || lineEnd >= end) break;
+        add(lineEnd + 1);
+        addName();
+      }
+      add(end);
+    }
+
+    addName();
     for (final (i, place) in widget.places.indexed) {
       final (:start, :length) = place.spot;
       final isOpen = place.spot == widget.open?.spot;
-      add(start);
+      addPlain(start);
       add(
         start + length,
         color: isOpen ? c.onLink : c.onMark,
@@ -729,7 +770,7 @@ class _BodyState extends State<_Body> {
         tap: _tap(i),
       );
     }
-    add(chars.length);
+    addPlain(chars.length);
     // Without a node of its own a screen reader joins the plain texts of all parts and reads them
     // first. Text with words has nodes already, and one more breaks Flutter when a word is chosen.
     return Semantics(

@@ -327,7 +327,8 @@ class _LessonScreenState extends State<LessonScreen> {
                       ),
                       Text(
                         l10n.textSummary(
-                          lengthName(l10n, texts.single.length),
+                          kindName(l10n, texts.single.kind),
+                          lengthName(l10n, texts.single.length).toLowerCase(),
                           texts.single.used,
                           texts.single.total,
                         ),

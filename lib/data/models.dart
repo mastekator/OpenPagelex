@@ -147,13 +147,17 @@ enum TextLength {
 class Sentence {
   const Sentence({
     required this.line,
+    this.speaker,
     required this.body,
     required this.translation,
     this.words = const [],
   });
 
-  /// Which paragraph of the text it is in, from 0.
+  /// Which line of the text it is in, from 0: a paragraph of a story or a reply of a dialogue.
   final int line;
+
+  /// Null in a story.
+  final Speaker? speaker;
   final String body;
   final String translation;
 
@@ -166,6 +170,12 @@ enum Speaker { woman, man }
 
 /// A paragraph of a story, which has no [speaker], or what one of the two says in a dialogue.
 typedef TextLine = ({Speaker? speaker, String text});
+
+/// The names of the two people of a dialogue, and who says each line of its text. The names are not
+/// in the lines.
+typedef Dialogue = ({String woman, String man, List<Speaker> speakers});
+
+enum TextKind { story, dialogue }
 
 /// Where a text stands in its series: the number of the series in the lesson, the number of the
 /// part from 1, and how many parts there were when the series was saved.
@@ -182,6 +192,7 @@ class LessonText {
     required this.length,
     required this.used,
     required this.total,
+    this.dialogue,
     this.part,
     this.sentences = const [],
   });
@@ -201,12 +212,32 @@ class LessonText {
   /// How many words of the lesson were in the text when it was written, and how many were sent.
   final int used, total;
 
+  /// Null for a story.
+  final Dialogue? dialogue;
+
   /// Only for a saved part of a series. The numbers stay when other parts are deleted.
   final SeriesPart? part;
 
   /// Only for saving a new text: `Store.texts` does not read them, so an empty list does not mean
   /// that the text has none.
   final List<Sentence> sentences;
+
+  TextKind get kind => dialogue == null ? TextKind.story : TextKind.dialogue;
+
+  /// See `findWords`. Empty for a story.
+  List<String> get names => switch (dialogue) {
+    null => const [],
+    (:final woman, :final man, speakers: _) => [woman, man],
+  };
+
+  /// Who says the [line] of the text, null in a story.
+  String? speakerOf(int line) => switch (dialogue) {
+    null => null,
+    (:final woman, :final man, :final speakers) => switch (speakers[line]) {
+      Speaker.woman => woman,
+      Speaker.man => man,
+    },
+  };
 
   /// The title, or the beginning of the text instead of it.
   String get name {
@@ -224,6 +255,7 @@ class LessonText {
     length: length,
     used: used,
     total: total,
+    dialogue: dialogue,
     part: part,
     sentences: sentences,
   );
