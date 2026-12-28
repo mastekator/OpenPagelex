@@ -126,6 +126,7 @@ class AppRow extends StatelessWidget {
     this.title, {
     super.key,
     this.subtitle,
+    this.subtitleIcon,
     this.value,
     this.icon,
     this.actions = const [],
@@ -139,6 +140,9 @@ class AppRow extends StatelessWidget {
 
   final String title;
   final String? subtitle;
+
+  /// See [FittingText.icon].
+  final InlineIcon? subtitleIcon;
 
   /// Current value on the right, at most half of the row; with very large text or when
   /// a word would be split there it moves under the title.
@@ -261,7 +265,12 @@ class AppRow extends StatelessWidget {
               ],
               FittingText(title, style: titleStyle, width: width),
               if (subtitle != null)
-                FittingText(subtitle, style: sub, width: width),
+                FittingText(
+                  subtitle,
+                  icon: subtitleIcon,
+                  style: sub,
+                  width: width,
+                ),
               if (value != null && below)
                 FittingText(value, style: sub, width: width),
               if (toggle != null && below) ...[

@@ -16,6 +16,7 @@ import '../widgets/app_page_route.dart';
 import '../widgets/contents_list.dart';
 import '../widgets/date_text.dart';
 import '../widgets/key_editor.dart';
+import '../widgets/measure_text.dart';
 import '../widgets/nav_bar.dart';
 import '../widgets/note.dart';
 import '../widgets/row_group.dart';
@@ -23,6 +24,7 @@ import '../widgets/try_save.dart';
 import 'ai_settings.dart';
 import 'model.dart';
 import 'no_voice.dart';
+import 'texts_consent.dart';
 
 /// Turns the cloud voice on: at once if its key is saved, which means there is a consent too,
 /// otherwise after two steps. Completes when the user is back on this screen, whose title is
@@ -87,6 +89,7 @@ class VoiceScreen extends StatelessWidget {
       builder: (context, _) {
         final isCloudOn = speech.hasCloudVoice ?? false;
         final failure = speech.cloudFailure;
+        final readsTexts = speech.readsTexts ?? false;
         return KeyEditor(
           provider: voiceCompany,
           storage: (
@@ -167,20 +170,42 @@ class VoiceScreen extends StatelessWidget {
                           ),
                         ),
                       ),
+                      AppRow(
+                        l10n.readTexts,
+                        subtitle: readsTexts
+                            ? l10n.textGoesToGoogle(FittingText.iconMark)
+                            : hasSystemVoice ?? true
+                            ? l10n.textsBySystemVoice
+                            : l10n.textsByNobody,
+                        subtitleIcon: readsTexts ? readTextIcon(l10n) : null,
+                        toggled: readsTexts,
+                        onTap: () async {
+                          if (readsTexts || speech.mayReadTexts) {
+                            trySave(
+                              context,
+                              () => speech.setReadsTexts(!readsTexts),
+                            );
+                            return;
+                          }
+                          await askAboutTexts(context, back: l10n.voice);
+                          // The phone may have lost the key.
+                          await editor.load();
+                        },
+                      ),
                     ],
                   ),
                   const SizedBox(height: Space.s8),
-                  Text(l10n.geminiSends, style: foot),
-                  const SizedBox(height: Space.s8),
                 ],
                 Text(
-                  [
-                    hasSystemVoice ?? true
-                        ? l10n.systemVoiceReadsTexts
-                        : l10n.nobodyReadsTexts,
-                    if (hasKey && !isCloudOn && speech.hasRecordings)
-                      l10n.recordingsKept,
-                  ].join(' '),
+                  isCloudOn
+                      ? l10n.geminiSends
+                      : [
+                          hasSystemVoice ?? true
+                              ? l10n.onlySystemVoice
+                              : l10n.noVoiceAtAll,
+                          if (hasKey && speech.hasRecordings)
+                            l10n.recordingsKept,
+                        ].join(' '),
                   style: foot,
                 ),
                 if (hasKey) ...[
@@ -189,9 +214,15 @@ class VoiceScreen extends StatelessWidget {
                   const SizedBox(height: Space.s16),
                   ...editor.savedButtons(
                     deleteTitle: l10n.deleteVoiceKeyQuestion,
-                    deleteText: hasSystemVoice ?? true
-                        ? l10n.deleteVoiceKeyText
-                        : l10n.deleteOnlyVoiceKeyText,
+                    deleteText: switch ((
+                      hasSystemVoice ?? true,
+                      speech.mayReadTexts,
+                    )) {
+                      (true, false) => l10n.deleteVoiceKeyText,
+                      (true, true) => l10n.deleteVoiceKeyAndTexts,
+                      (false, false) => l10n.deleteOnlyVoiceKeyText,
+                      (false, true) => l10n.deleteOnlyVoiceKeyAndTexts,
+                    },
                   ),
                   const SizedBox(height: Space.s16),
                   Text(l10n.googleLimitPerProject, style: foot),
@@ -207,7 +238,7 @@ class VoiceScreen extends StatelessWidget {
   }
 }
 
-/// What has happened, when, who reads the words now and when Gemini is asked again.
+/// What has happened, when, who reads now and when Gemini is asked again.
 class _FailureNote extends StatelessWidget {
   const _FailureNote(this.failure);
 
@@ -216,7 +247,8 @@ class _FailureNote extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    final AppScopeData(:day, :hasSystemVoice) = AppScope.of(context);
+    final AppScopeData(:day, :speech, :hasSystemVoice) = AppScope.of(context);
+    final readsTexts = speech.readsTexts ?? false;
     String when(DateTime at) => [
       if (dayNumber(at) != day) dateText(context, at),
       timeText(context, at),
@@ -232,10 +264,16 @@ class _FailureNote extends StatelessWidget {
         _ => l10n.voiceNoAnswer(time),
       },
       [
-        hasSystemVoice ?? true ? l10n.systemVoiceReads : l10n.nobodyReads,
+        if (reason == SpeechResult.limit && readsTexts) l10n.sharedLimit,
+        switch ((hasSystemVoice ?? true, readsTexts)) {
+          (true, false) => l10n.systemVoiceReads,
+          (true, true) => l10n.systemVoiceReadsAll,
+          (false, false) => l10n.nobodyReads,
+          (false, true) => l10n.nobodyReadsAll,
+        },
         if (reason == SpeechResult.limit) ...[
           l10n.nextTry(when(at.add(Speech.limitPause))),
-          l10n.otherModelLimit,
+          if (!readsTexts) l10n.otherModelLimit,
         ],
         if (reason == SpeechResult.unfitModel) l10n.chooseOtherModel,
       ].join(' '),
