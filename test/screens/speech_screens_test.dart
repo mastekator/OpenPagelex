@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -38,6 +39,19 @@ void main() {
     );
     await tapOn(t, find.text('Lessons').last);
     await tapOn(t, find.text('Lesson 1'));
+  }
+
+  /// To the app from the settings of the phone.
+  Future<void> comeBack(WidgetTester t) async {
+    for (final state in [
+      AppLifecycleState.inactive,
+      AppLifecycleState.hidden,
+      AppLifecycleState.inactive,
+      AppLifecycleState.resumed,
+    ]) {
+      t.binding.handleAppLifecycleStateChanged(state);
+    }
+    await t.pumpAndSettle();
   }
 
   Finder play(String word) => find.bySemanticsLabel('Play: $word');
@@ -187,6 +201,23 @@ void main() {
     expect(find.byType(SpeakButton), findsOneWidget);
   });
 
+  testWidgets('the speech engine is turned off and on again', (t) async {
+    final phone = FakePhoneVoice();
+    await openLesson(t, phone);
+    await scrollTo(t, find.text('aba'));
+    expect(find.byType(SpeakButton), findsOneWidget);
+    phone.answer = Future.error(PlatformException(code: 'no_engine'))..ignore();
+    await comeBack(t);
+    // The tip about audio is above the word now.
+    await scrollTo(t, find.text('aba'));
+    expect(find.text('aba').hitTestable(), findsOneWidget);
+    expect(find.byType(SpeakButton), findsNothing);
+    phone.answer = null;
+    await comeBack(t);
+    await scrollTo(t, find.text('aba'));
+    expect(find.byType(SpeakButton), findsOneWidget);
+  });
+
   group('the tip about audio', () {
     final tip = find.text('How to turn it on');
     Finder hide() => find.bySemanticsLabel('Hide this tip');
@@ -256,15 +287,7 @@ void main() {
       expect(tip, findsOneWidget);
 
       phone.voices = [FakePhoneVoice.xaxa];
-      for (final state in [
-        AppLifecycleState.inactive,
-        AppLifecycleState.hidden,
-        AppLifecycleState.inactive,
-        AppLifecycleState.resumed,
-      ]) {
-        t.binding.handleAppLifecycleStateChanged(state);
-      }
-      await t.pumpAndSettle();
+      await comeBack(t);
       expect(tip, findsNothing);
       expect(store.setting(Setting.noVoiceTipSeen), isNull);
     });
@@ -407,15 +430,7 @@ void main() {
         }
 
         phone.voices = [FakePhoneVoice.xaxa];
-        for (final state in [
-          AppLifecycleState.inactive,
-          AppLifecycleState.hidden,
-          AppLifecycleState.inactive,
-          AppLifecycleState.resumed,
-        ]) {
-          t.binding.handleAppLifecycleStateChanged(state);
-        }
-        await t.pumpAndSettle();
+        await comeBack(t);
         expect(find.text('Audio is on'), findsOne);
         expect(find.textContaining('then Xaxish'), findsNothing);
       },

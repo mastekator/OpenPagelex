@@ -151,23 +151,62 @@ void main() {
     expect(speech.hasVoice, isTrue, reason: 'a late answer still counts');
   });
 
-  testWidgets('an error means no voice, but does not take away a found one', (
-    t,
-  ) async {
-    final phone = FakePhoneVoice()
-      ..answer = Future.error(PlatformException(code: 'no_engine'))
-      ..answer!.ignore();
-    final speech = testSpeech(readyStore());
-    await t.pump();
-    expect(speech.hasVoice, isFalse);
-    phone.answer = null;
-    await background(t);
-    await foreground(t);
-    expect(speech.hasVoice, isTrue);
-    phone.answer = Future.error(PlatformException(code: 'no_engine'))..ignore();
-    await background(t);
-    await foreground(t);
-    expect(speech.hasVoice, isTrue);
+  group('coming back to the app', () {
+    Future<void> comeBack(
+      WidgetTester t,
+      FakePhoneVoice phone,
+      Future<void>? answer,
+    ) async {
+      phone.answer = answer?..ignore();
+      await background(t);
+      await foreground(t);
+    }
+
+    Future<void> error(String code) =>
+        Future.error(PlatformException(code: code));
+
+    testWidgets('the voice leaves and returns with the speech engine', (
+      t,
+    ) async {
+      final phone = FakePhoneVoice()..answer = (error('no_engine')..ignore());
+      final speech = testSpeech(readyStore());
+      await t.pump();
+      expect(speech.hasVoice, isFalse);
+      await comeBack(t, phone, null);
+      expect(speech.hasVoice, isTrue);
+      await comeBack(t, phone, error('no_engine'));
+      expect(speech.hasVoice, isFalse);
+      expect(await speech.speak('aba'), SpeechResult.noVoice);
+      await comeBack(t, phone, null);
+      expect(speech.hasVoice, isTrue);
+    });
+
+    testWidgets('another error does not take away the voice', (t) async {
+      final (phone, speech) = await ready(t);
+      await comeBack(t, phone, error('other'));
+      expect(speech.hasVoice, isTrue);
+    });
+
+    testWidgets('nor does silence, but a late answer still counts', (t) async {
+      final (phone, speech) = await ready(t);
+      final gate = Completer<void>();
+      await comeBack(t, phone, gate.future);
+      await t.pump(const Duration(seconds: 11));
+      expect(speech.hasVoice, isTrue);
+      gate.completeError(PlatformException(code: 'no_engine'));
+      await t.pump();
+      expect(speech.hasVoice, isFalse);
+    });
+
+    testWidgets('an answer to an earlier question changes nothing', (t) async {
+      final (phone, speech) = await ready(t);
+      final gate = Completer<void>();
+      await comeBack(t, phone, gate.future);
+      await comeBack(t, phone, null);
+      gate.completeError(PlatformException(code: 'no_engine'));
+      await t.pump();
+      expect(speech.hasVoice, isTrue);
+    });
   });
 
   testWidgets('a voice without a promise to work offline is not used', (

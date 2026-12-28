@@ -174,10 +174,12 @@ class NavButton extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = AppTheme.of(context);
     final color = this.color ?? (onTap == null && !_back ? c.line : c.link);
+    final back = AppLocalizations.of(context).back;
     return Pressable(
       onTap: _back ? () => Navigator.maybePop(context) : onTap,
       label: _iconOnly ? label : null,
-      hint: _back ? AppLocalizations.of(context).back : null,
+      // A screen reader would say the same word twice.
+      hint: _back && label != back ? back : null,
       child: Container(
         constraints: const BoxConstraints(
           minWidth: Sizes.touch,
