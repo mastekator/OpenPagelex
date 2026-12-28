@@ -8,6 +8,7 @@ The first version, for iPhone and Android. You build and install it yourself.
 
 - Add a lesson from up to 4 photos of a textbook page: AI finds the words, you check and correct
   them. Or enter the words by hand.
+- Or choose the pages in a PDF. The phone reads the file itself, only the chosen pages go to the AI.
 - One language to learn, and one or more languages to translate into.
 - An unfinished lesson stays in a draft.
 - Every word has a level, from New to Learned, and every lesson shows how many of its words are on

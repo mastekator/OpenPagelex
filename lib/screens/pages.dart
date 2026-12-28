@@ -19,6 +19,7 @@ import '../widgets/dashed_border.dart';
 import '../widgets/drawn_mark.dart';
 import '../widgets/file_face.dart';
 import '../widgets/ink_bars.dart';
+import '../widgets/measure_text.dart';
 import '../widgets/nav_bar.dart';
 import '../widgets/pressable.dart';
 import '../widgets/status_page.dart';
@@ -68,7 +69,10 @@ class _PagesScreenState extends State<PagesScreen>
 
   /// The number of pages. Null until the file is open.
   int? _count;
-  bool _isFailed = false;
+  PdfProblem? _problem;
+
+  /// Also when the phone could not tell before, but the file did not load.
+  late bool _isInCloud = _file?.isInCloud ?? false;
 
   /// Whether the file has been opening for so long that it has to be explained.
   bool _isSlow = false;
@@ -76,6 +80,9 @@ class _PagesScreenState extends State<PagesScreen>
 
   /// Counted from 0.
   final _marked = <int>{};
+
+  /// The page that did not open and was tapped last: the footer tells about it.
+  int? _explained;
 
   /// The file belongs to the draft now.
   bool _isAdded = false;
@@ -114,26 +121,47 @@ class _PagesScreenState extends State<PagesScreen>
     if (!_isAdded) unawaited(_file?.close());
   }
 
-  Future<void> _open() async {
+  /// [isRetry] shows at once that the file is opening: without the internet it fails again soon,
+  /// and an empty page would only blink.
+  Future<void> _open({bool isRetry = false}) async {
     final file = _file;
     _slow?.cancel();
-    _isFailed = file == null;
-    _isSlow = false;
+    _count = _explained = null;
+    _marked.clear();
+    _problem = file == null ? .cannotOpen : null;
+    _isSlow = isRetry;
     if (file == null) return;
-    _slow = Timer(Motion.openFile, () => setState(() => _isSlow = true));
+    if (!isRetry) {
+      _slow = Timer(Motion.openFile, () => setState(() => _isSlow = true));
+    }
     int? count;
+    PdfProblem? problem;
     try {
       count = await file.open();
       // Closed meanwhile, together with the screen.
       if (count == null) return;
-    } on PdfException catch (_) {
-      unawaited(file.close());
+      file.badPages.addListener(_onBadPages);
+    } on PdfException catch (error) {
+      problem = error.problem;
     }
     if (!mounted) return;
-    _slow!.cancel();
+    _slow?.cancel();
     setState(() {
       _count = count;
-      _isFailed = count == null;
+      _problem = problem;
+      if (problem == .cannotLoad) _isInCloud = true;
+    });
+  }
+
+  void _onBadPages() {
+    // The pages are on their way to the draft, which tells about them by itself.
+    if (!mounted || _isAdded) return;
+    final bad = _file!.badPages.value;
+    setState(() {
+      // Marked while it could be seen, and now it could not even be unmarked.
+      _marked.removeAll(bad);
+      if (!bad.contains(_explained)) _explained = null;
+      if (bad.length == _count) _problem = .cannotOpen;
     });
   }
 
@@ -148,8 +176,11 @@ class _PagesScreenState extends State<PagesScreen>
       unawaited(choice.file?.close());
       return;
     }
+    // The next one would wait for it.
+    _close();
     setState(() {
       _file = choice.file;
+      _isInCloud = choice.file?.isInCloud ?? false;
       unawaited(_open());
     });
   }
@@ -167,12 +198,14 @@ class _PagesScreenState extends State<PagesScreen>
   void _tap(int page) {
     final AppScopeData(:haptics, :reduceMotion) = AppScope.of(context);
     if (!_marked.contains(page) && _marked.length >= maxPhotos - _inDraft) {
+      setState(() => _explained = null);
       haptics.play(Moment.mistake, reduceMotion: reduceMotion);
       if (!reduceMotion) unawaited(_shake.forward(from: 0));
       return;
     }
     haptics.play(Moment.mark, reduceMotion: reduceMotion);
     setState(() {
+      _explained = null;
       if (!_marked.remove(page)) _marked.add(page);
     });
   }
@@ -240,8 +273,8 @@ class _PagesScreenState extends State<PagesScreen>
     },
     child: ListenableBuilder(
       listenable: AppScope.of(context).photos,
-      builder: (context, _) => _isFailed
-          ? _failure(context)
+      builder: (context, _) => _problem != null
+          ? _failure(context, _problem!)
           : _count == null && _isSlow
           ? _waiting(context)
           : _pages(context),
@@ -251,43 +284,65 @@ class _PagesScreenState extends State<PagesScreen>
   Widget _waiting(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     return StatusPage(
-      preview: const FileFace(),
+      preview: const FileFace(.opening),
       barTitle: l10n.pages,
       title: l10n.openingFile,
       name: _FileName(_file!.name, isCentered: true),
-      text: l10n.openingFileText,
+      text: _isInCloud ? l10n.openingCloudFileText : l10n.openingFileText,
       leading: _cancel(context),
       child: const WaitBar(),
     );
   }
 
-  Widget _failure(BuildContext context) {
+  Widget _failure(BuildContext context, PdfProblem problem) {
     final l10n = AppLocalizations.of(context);
+    final (mood, title, text) = switch (problem) {
+      .password => (FileMood.locked, l10n.fileLocked, l10n.fileLockedText),
+      .cannotOpen => (FileMood.bad, l10n.fileNotOpened, l10n.fileNotOpenedText),
+      .cannotLoad => (
+        FileMood.lost,
+        l10n.fileNotLoaded,
+        l10n.fileNotLoadedText,
+      ),
+      .noSpace => (FileMood.calm, l10n.noSpace, l10n.noSpaceText),
+    };
+    final canRetry = problem == .cannotLoad || problem == .noSpace;
     return StatusPage(
-      preview: const FileFace(isBad: true),
-      title: l10n.fileNotOpened,
+      preview: FileFace(mood),
+      title: title,
       name: switch (_file) {
         null => null,
         final file => _FileName(file.name, isCentered: true),
       },
-      text: [
-        l10n.fileNotOpenedText,
-        if (_inDraft > 0) l10n.photosAreSafe,
-      ].join(' '),
+      text: [text, if (_inDraft > 0) l10n.photosAreSafe].join(' '),
       leading: NavButton(l10n.close, onTap: () => Navigator.maybePop(context)),
       footer: Column(
         children: [
-          AppButton(l10n.chooseAnotherFile, work: true, onTap: _chooseAnother),
-          AppButton(
-            l10n.takePhoto,
-            icon: 'cam',
-            kind: AppButtonKind.quiet,
-            onTap: () {
-              if (ModalRoute.of(context)!.isCurrent) {
-                Navigator.pop(context, true);
-              }
-            },
-          ),
+          if (canRetry)
+            AppButton(
+              l10n.tryAgain,
+              work: true,
+              onTap: () => setState(() => unawaited(_open(isRetry: true))),
+            ),
+          if (problem != .cannotLoad)
+            AppButton(
+              l10n.chooseAnotherFile,
+              work: true,
+              kind: canRetry ? AppButtonKind.quiet : AppButtonKind.primary,
+              onTap: _chooseAnother,
+            ),
+          // A photo would not fit either.
+          if (problem != .noSpace)
+            AppButton(
+              l10n.takePhoto,
+              icon: 'cam',
+              kind: AppButtonKind.quiet,
+              onTap: () {
+                if (ModalRoute.of(context)!.isCurrent) {
+                  Navigator.pop(context, true);
+                }
+              },
+            ),
         ],
       ),
     );
@@ -326,6 +381,7 @@ class _PagesScreenState extends State<PagesScreen>
                   child: _Choice(
                     _marked.toList()..sort(),
                     inDraft: inDraft,
+                    broken: _explained,
                     onShow: _show,
                   ),
                 ),
@@ -367,6 +423,7 @@ class _PagesScreenState extends State<PagesScreen>
                       isMarked: _marked.contains(page),
                       isFull: isFull,
                       onTap: () => _tap(page),
+                      onBrokenTap: () => setState(() => _explained = page),
                     ),
                   ),
                 );
@@ -377,7 +434,7 @@ class _PagesScreenState extends State<PagesScreen>
           _FileName(_file!.name),
           if (count > 1) ...[
             const SizedBox(height: Space.s4),
-            Text(
+            FittingParagraph(
               l10n.pagesInFile(count),
               style: AppText.foot.copyWith(color: AppTheme.of(context).ink2),
             ),
@@ -422,6 +479,7 @@ class _PageTile extends StatelessWidget {
     required this.isMarked,
     required this.isFull,
     required this.onTap,
+    required this.onBrokenTap,
   });
 
   final PdfFile file;
@@ -432,6 +490,9 @@ class _PageTile extends StatelessWidget {
   /// Whether no more pages can be marked.
   final bool isFull;
   final VoidCallback onTap;
+
+  /// Asks why a page that did not open cannot be marked.
+  final VoidCallback onBrokenTap;
 
   static const _number = AppText.buttonSmall;
 
@@ -450,17 +511,26 @@ class _PageTile extends StatelessWidget {
     excludeFromSemantics: true,
     frameBuilder: (context, picture, frame, isReady) =>
         _tile(context, isReady || frame != null ? picture : null),
-    // shortcut: looks as if it were still loading, say that it did not open in OPL-187.
-    errorBuilder: (context, _, _) => _tile(context, null, isLoading: false),
+    errorBuilder: (context, _, _) => GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      // A screen reader hears the reason right away.
+      excludeFromSemantics: true,
+      onTap: onBrokenTap,
+      child: _tile(context, null, isBroken: true),
+    ),
   );
 
-  Widget _tile(BuildContext context, Widget? picture, {bool isLoading = true}) {
+  Widget _tile(BuildContext context, Widget? picture, {bool isBroken = false}) {
     final c = AppTheme.of(context);
     final l10n = AppLocalizations.of(context);
     final label = l10n.pageOf(page + 1, count);
     return Pressable(
       checked: isMarked,
-      label: picture == null ? l10n.pageLoading(label) : label,
+      label: isBroken
+          ? l10n.pageBroken(label)
+          : picture == null
+          ? l10n.pageLoading(label)
+          : label,
       // The same words are under the pages, but nobody would look for them there.
       hint: isFull && !isMarked && picture != null ? l10n.noMorePages : null,
       onTap: picture == null ? null : onTap,
@@ -468,8 +538,10 @@ class _PageTile extends StatelessWidget {
         child: Column(
           children: [
             Expanded(
-              child: picture == null
-                  ? _Blank(isLoading: isLoading)
+              child: isBroken
+                  ? const _Broken()
+                  : picture == null
+                  ? const _Blank()
                   : Center(child: _picture(c, picture)),
             ),
             const SizedBox(height: Space.s8),
@@ -575,11 +647,42 @@ class _PageTile extends StatelessWidget {
   );
 }
 
+/// The place of a page that did not open.
+class _Broken extends StatelessWidget {
+  const _Broken();
+
+  @override
+  Widget build(BuildContext context) {
+    final c = AppTheme.of(context);
+    return Container(
+      alignment: Alignment.center,
+      padding: const EdgeInsets.symmetric(horizontal: Space.s4),
+      decoration: BoxDecoration(
+        border: Border.all(color: c.line, width: 1.5),
+        borderRadius: BorderRadius.circular(Radii.page),
+      ),
+      child: MediaQuery.withClampedTextScaling(
+        maxScaleFactor: DisplayTextScale.max,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          spacing: Space.s8,
+          children: [
+            AppIcon('warn', color: c.warn, size: 28),
+            FittingParagraph(
+              AppLocalizations.of(context).didNotOpen,
+              textAlign: TextAlign.center,
+              style: AppText.speaker.copyWith(color: c.ink2),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
 /// The place of a page that is not ready.
 class _Blank extends StatefulWidget {
-  const _Blank({required this.isLoading});
-
-  final bool isLoading;
+  const _Blank();
 
   @override
   State<_Blank> createState() => _BlankState();
@@ -589,7 +692,7 @@ class _BlankState extends State<_Blank> with SingleTickerProviderStateMixin {
   late final _breath = AnimationController(vsync: this, duration: Motion.blank);
 
   void _move() {
-    if (!widget.isLoading || AppScope.of(context).reduceMotion) {
+    if (AppScope.of(context).reduceMotion) {
       _breath.value = 0;
     } else if (!_breath.isAnimating) {
       _breath.repeat(reverse: true);
@@ -599,12 +702,6 @@ class _BlankState extends State<_Blank> with SingleTickerProviderStateMixin {
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    _move();
-  }
-
-  @override
-  void didUpdateWidget(_Blank old) {
-    super.didUpdateWidget(old);
     _move();
   }
 
@@ -723,11 +820,19 @@ class _PopState extends State<_Pop> with SingleTickerProviderStateMixin {
 /// How many pages are marked and the four places that go to the AI at once: what is in the draft
 /// already, the marked pages, what is free.
 class _Choice extends StatelessWidget {
-  const _Choice(this.marked, {required this.inDraft, required this.onShow});
+  const _Choice(
+    this.marked, {
+    required this.inDraft,
+    required this.broken,
+    required this.onShow,
+  });
 
   /// In the order of the file.
   final List<int> marked;
   final int inDraft;
+
+  /// The page to tell about instead: it cannot be marked.
+  final int? broken;
   final ValueChanged<int> onShow;
 
   @override
@@ -772,7 +877,9 @@ class _Choice extends StatelessWidget {
     final left = all - marked.length;
     String more(String text) =>
         inDraft == 0 ? text : l10n.alreadyInDraft(text, inDraft);
-    final (title, text) = marked.isEmpty
+    final (title, text) = broken != null
+        ? (l10n.pageDidNotOpen(broken! + 1), l10n.pageDidNotOpenText)
+        : marked.isEmpty
         ? (l10n.markPages, more(l10n.markUpTo(all)))
         : left > 0
         ? (l10n.pagesMarked(marked.length), more(l10n.canMarkMore(left)))
@@ -785,8 +892,8 @@ class _Choice extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(title, style: AppText.speaker),
-              Text(
+              FittingParagraph(title, style: AppText.speaker),
+              FittingParagraph(
                 text,
                 style: AppText.foot.copyWith(color: AppTheme.of(context).ink2),
               ),

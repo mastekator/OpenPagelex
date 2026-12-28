@@ -338,8 +338,8 @@ class _PhotosScreenState extends State<PhotosScreen> {
         pages.last,
       ),
       [
-        if (_photos.of(widget.draftId).isNotEmpty) l10n.restInDraft,
         l10n.pagesNotAddedText(pages.length),
+        if (_photos.of(widget.draftId).isNotEmpty) l10n.restInDraft,
       ].join(' '),
     );
   }

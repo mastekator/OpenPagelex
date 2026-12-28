@@ -59,6 +59,8 @@ class Pdf(private val activity: Activity, messenger: BinaryMessenger) {
     private class Opening(val signal: CancellationSignal, val result: MethodChannel.Result)
 
     private class PdfFile(val uri: Uri) {
+        val isInCloud = uri.authority !in phone
+
         /** Only for the main thread. */
         var opening: Opening? = null
 
@@ -158,12 +160,13 @@ class Pdf(private val activity: Activity, messenger: BinaryMessenger) {
         picking = null
         if (uri == null) return result.success(null)
         val id = ++lastId
-        files[id] = PdfFile(uri)
+        val file = PdfFile(uri)
+        files[id] = file
         // A provider may be slow to tell even the name.
         thread {
             val name = name(uri)
             main.post {
-                result.success(mapOf("id" to id, "name" to name, "isInCloud" to (uri.authority !in phone)))
+                result.success(mapOf("id" to id, "name" to name, "isInCloud" to file.isInCloud))
             }
         }
     }
@@ -202,7 +205,9 @@ class Pdf(private val activity: Activity, messenger: BinaryMessenger) {
                         answer(result)
                     }
                 }) {
-                    file.source = loaded.getOrElse { throw if (isNoSpace(it)) it else Problem("cannotLoad") }
+                    file.source = loaded.getOrElse {
+                        throw if (isNoSpace(it)) it else Problem(if (file.isInCloud) "cannotLoad" else "cannotOpen")
+                    }
                     try {
                         file.renderer().pageCount.also { if (it == 0) throw Problem("cannotOpen") }
                     } catch (e: Exception) {

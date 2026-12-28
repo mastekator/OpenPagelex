@@ -56,6 +56,7 @@ class FittingText extends StatelessWidget {
     this.iconColor,
     this.example,
     required this.style,
+    this.textAlign,
     required this.width,
   });
 
@@ -76,6 +77,7 @@ class FittingText extends StatelessWidget {
   /// In bold after the [text] and a colon, in the same size.
   final Example? example;
   final TextStyle style;
+  final TextAlign? textAlign;
   final double width;
 
   static const iconMark = '\uFFFC';
@@ -87,24 +89,40 @@ class FittingText extends StatelessWidget {
 
   static const _bold = TextStyle(fontWeight: FontWeight.w600);
 
+  /// The most that a text of these [parts] and of the font [size] may grow.
+  static double maxScale(
+    BuildContext context,
+    Iterable<(String, TextStyle)> parts, {
+    required double size,
+    required double width,
+  }) {
+    final scale = MediaQuery.textScalerOf(context).scale(size) / size;
+    final word = [
+      for (final (text, style) in parts)
+        measureText(context, text.replaceAll(_names, ''), style).word,
+    ].reduce(max);
+    final fit = min(1.0, (width - 1) / word);
+    return max(scale * fit, min(scale, AppText.minSize / size));
+  }
+
   @override
   Widget build(BuildContext context) {
     final size = style.fontSize!;
-    final scale = MediaQuery.textScalerOf(context).scale(size) / size;
-    double wordOf(String text, TextStyle style) =>
-        measureText(context, text.replaceAll(_names, ''), style).word;
     final lead = this.lead;
     final icon = this.icon;
     final example = this.example;
     final text = example == null ? this.text : '${this.text}: ';
-    final word = [
-      wordOf(text, style),
-      for (final bold in [lead, example?.language.isolate(example.word)])
-        if (bold != null) wordOf(bold, style.merge(_bold)),
-    ].reduce(max);
-    final fit = min(1.0, (width - 1) / word);
     return MediaQuery.withClampedTextScaling(
-      maxScaleFactor: max(scale * fit, min(scale, AppText.minSize / size)),
+      maxScaleFactor: maxScale(
+        context,
+        [
+          (text, style),
+          for (final bold in [lead, example?.language.isolate(example.word)])
+            if (bold != null) (bold, style.merge(_bold)),
+        ],
+        size: size,
+        width: width,
+      ),
       child: Text.rich(
         TextSpan(
           locale: language?.locale,
@@ -139,6 +157,7 @@ class FittingText extends StatelessWidget {
             : [?lead, text.replaceAll(iconMark, icon.label)].join(' '),
         locale: language?.locale,
         textDirection: language?.direction,
+        textAlign: textAlign,
         style: style,
       ),
     );
@@ -147,14 +166,27 @@ class FittingText extends StatelessWidget {
 
 /// A text of the app in a column that gives the width by itself, see [FittingText].
 class FittingParagraph extends StatelessWidget {
-  const FittingParagraph(this.text, {super.key, this.icon});
+  const FittingParagraph(
+    this.text, {
+    super.key,
+    this.icon,
+    this.style = AppText.body,
+    this.textAlign,
+  });
 
   final String text;
   final InlineIcon? icon;
+  final TextStyle style;
+  final TextAlign? textAlign;
 
   @override
   Widget build(BuildContext context) => LayoutBuilder(
-    builder: (context, box) =>
-        FittingText(text, icon: icon, style: AppText.body, width: box.maxWidth),
+    builder: (context, box) => FittingText(
+      text,
+      icon: icon,
+      style: style,
+      textAlign: textAlign,
+      width: box.maxWidth,
+    ),
   );
 }

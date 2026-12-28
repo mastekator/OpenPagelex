@@ -636,8 +636,13 @@
   "pages": "Pages",
   "openingFile": "Opening the file",
   "openingFileText": "A large textbook takes a few seconds.",
+  "openingCloudFileText": "It is coming from the cloud. How long it takes depends on the internet.",
   "fileNotOpened": "The file did not open",
   "fileNotOpenedText": "It may be damaged or protected by the store. Choose another one or take photos of the pages.",
+  "fileLocked": "This file has a password",
+  "fileLockedText": "OpenPagelex can’t open files like this. Choose another one or take photos of the pages.",
+  "fileNotLoaded": "The file did not download",
+  "fileNotLoadedText": "It is in the cloud, and there is no internet. Connect and try again. A file saved to the phone opens without internet.",
   "photosAreSafe": "The photos in the draft are safe.",
   "chooseAnotherFile": "Choose another file",
   "pagesInFile": "{count, plural, =1{1 page} other{{count} pages}}. They are numbered as in the file. The printed numbers may differ.",
@@ -659,6 +664,24 @@
       }
     }
   },
+  "pageBroken": "{page}. Did not open",
+  "@pageBroken": {
+    "placeholders": {
+      "page": {
+        "type": "String"
+      }
+    }
+  },
+  "didNotOpen": "Did not open",
+  "pageDidNotOpen": "Page {page} did not open",
+  "@pageDidNotOpen": {
+    "placeholders": {
+      "page": {
+        "type": "int"
+      }
+    }
+  },
+  "pageDidNotOpenText": "You can take a photo of it.",
   "pageLoading": "{page}. Loading",
   "@pageLoading": {
     "placeholders": {

@@ -1,8 +1,10 @@
 import 'package:flutter/widgets.dart';
 
 import '../theme/theme.dart';
+import 'measure_text.dart';
 
 /// Text where the parts between asterisks are bold. With a [style] they keep its size and color.
+/// No word is split, see [FittingText].
 class MarkedText extends StatelessWidget {
   const MarkedText(this.text, {super.key, this.style, this.textAlign});
 
@@ -11,22 +13,36 @@ class MarkedText extends StatelessWidget {
   final TextAlign? textAlign;
 
   @override
-  Widget build(BuildContext context) => Text.rich(
-    TextSpan(
-      children: [
-        for (final (i, part) in text.split('*').indexed)
+  Widget build(BuildContext context) {
+    final style = this.style ?? AppText.body;
+    final bold =
+        this.style?.copyWith(fontWeight: AppText.headline.fontWeight) ??
+        AppText.headline;
+    final parts = [
+      for (final (i, part) in text.split('*').indexed)
+        (part, i.isEven ? style : bold),
+    ];
+    return LayoutBuilder(
+      builder: (context, box) => MediaQuery.withClampedTextScaling(
+        maxScaleFactor: FittingText.maxScale(
+          context,
+          parts,
+          size: style.fontSize!,
+          width: box.maxWidth,
+        ),
+        child: Text.rich(
           TextSpan(
-            text: part,
-            style: i.isEven
-                ? null
-                : style?.copyWith(fontWeight: AppText.headline.fontWeight) ??
-                      AppText.headline,
+            children: [
+              for (final (part, style) in parts)
+                TextSpan(text: part, style: style),
+            ],
           ),
-      ],
-    ),
-    style: style ?? AppText.body,
-    textAlign: textAlign,
-  );
+          style: style,
+          textAlign: textAlign,
+        ),
+      ),
+    );
+  }
 }
 
 /// Numbered instructions. Names of buttons between asterisks are bold.

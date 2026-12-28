@@ -1,6 +1,7 @@
 import 'package:flutter/widgets.dart';
 
 import '../theme/theme.dart';
+import 'measure_text.dart';
 import 'nav_bar.dart';
 import 'steps.dart';
 
@@ -68,7 +69,7 @@ class StatusPage extends StatelessWidget {
                             header: true,
                             liveRegion: true,
                             child: DisplayTextScale(
-                              child: Text(
+                              child: FittingParagraph(
                                 title,
                                 textAlign: TextAlign.center,
                                 style: AppText.title,
