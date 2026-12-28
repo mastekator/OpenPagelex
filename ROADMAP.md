@@ -8,7 +8,6 @@ There are no dates here, and the order can change. What is already done is in th
 - **Exercises in small portions**, and extra practice for the words you got wrong.
 - **More cards for today**, when you are done and want to go on.
 - **Dialogues** in addition to stories.
-- **The Google voice for whole texts**, not only for single words.
 - **A series of texts as one item** in the list, with a way to go to the next part.
 - Fixes for large text, and checks on real phones.
 

@@ -37,7 +37,8 @@ The first version, for iPhone and Android. You build and install it yourself.
 
 - Words are read by the system voice, or by the Google Gemini voice if you add a key for it.
 - Download the audio of a whole lesson to study offline.
-- The system voice reads whole texts.
+- Whole texts are read by the system voice, or by the Google Gemini voice after one more consent.
+  Its recording is saved and then plays offline.
 
 ### AI
 

@@ -1738,6 +1738,56 @@
   "rewrite": "Rewrite",
   "readText": "Play the text",
   "stopReading": "Stop",
+  "preparingRecording": "Preparing the recording",
+  "preparingRecordingText": "You can read meanwhile, or leave: the recording will be saved when it is ready.",
+  "textNotRead": "{reason, select, noNetwork{No internet.} limit{Google limit reached.} wrongKey{Google rejected the voice key.} unfitModel{This voice model doesn’t work.} noSpace{No space on the phone.} other{Google did not answer.}}",
+  "@textNotRead": {
+    "placeholders": {
+      "reason": {
+        "type": "String"
+      }
+    }
+  },
+  "phoneReads": "The phone’s voice is reading.",
+  "googleReadsOnce": "Google is reading now, but the recording won’t be saved.",
+  "tryGoogleAfter": "You can try Google again after {time}.",
+  "@tryGoogleAfter": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "pressAgain": "Press {button} again.",
+  "@pressAgain": {
+    "placeholders": {
+      "button": {
+        "type": "String"
+      }
+    }
+  },
+  "connectAndPress": "Connect and press {button} again.",
+  "@connectAndPress": {
+    "placeholders": {
+      "button": {
+        "type": "String"
+      }
+    }
+  },
+  "pressAgainAfter": "Press {button} again after {time}.",
+  "@pressAgainAfter": {
+    "placeholders": {
+      "button": {
+        "type": "String"
+      },
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "hideMessage": "Hide the message",
+  "saveForGoogle": "Save the text, and the Google voice will read it.",
+  "saveSeriesForGoogle": "Save the series, and the Google voice will read it.",
   "saveTextQuestion": "Save the text?",
   "saveTextText": "If you don’t, it will be lost.",
   "saveSeriesQuestion": "Save the series?",
@@ -1754,6 +1804,7 @@
   "textStaysHere": "The text is still on the screen.",
   "deleteTextQuestion": "Delete this text?",
   "deleteTextText": "The words of the lesson will stay.",
+  "recordingDeletedToo": "Its recording will be deleted too.",
   "textLeavesReview": "Its sentences will leave your review.",
   "deletePartQuestion": "Delete part {part}?",
   "@deletePartQuestion": {
