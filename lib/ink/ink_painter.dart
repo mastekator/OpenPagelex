@@ -14,6 +14,21 @@ InkColors inkColors(AppColors c, Ink who) => switch (who) {
   Ink.amber => (body: c.amber, belly: c.amberLo, cheek: c.pink),
 };
 
+void _curve(Path path, List<Offset> at, int i) {
+  final p = at[i], middle = (p + at[(i + 1) % inkPoints]) / 2;
+  path.quadraticBezierTo(p.dx, p.dy, middle.dx, middle.dy);
+}
+
+/// A smooth closed line along [inkPoints] points.
+Path inkRing(List<Offset> at) {
+  final start = (at.last + at.first) / 2;
+  final ring = Path()..moveTo(start.dx, start.dy);
+  for (var i = 0; i < inkPoints; i++) {
+    _curve(ring, at, i);
+  }
+  return ring;
+}
+
 /// Plain fills and strokes only: no blur, layers or clipping, so it stays cheap.
 class InkPainter extends CustomPainter {
   InkPainter(
@@ -43,7 +58,7 @@ class InkPainter extends CustomPainter {
     final (:center, :xx, :xy, :yy) = _stand(Size.square(width));
     final unit = width / 120 * body.scale;
     return unit > 0 &&
-        _ring(_outline(xx, xy, yy)).contains((position - center) / unit);
+        inkRing(_outline(xx, xy, yy)).contains((position - center) / unit);
   }
 
   /// Where the shape is in its place and how it is stretched, for drawing and for touches.
@@ -107,22 +122,8 @@ class InkPainter extends CustomPainter {
         return Offset(xx * x + xy * y, xy * x + yy * y);
       });
 
-  void _curve(Path path, List<Offset> at, int i) {
-    final p = at[i], middle = (p + at[(i + 1) % inkPoints]) / 2;
-    path.quadraticBezierTo(p.dx, p.dy, middle.dx, middle.dy);
-  }
-
-  Path _ring(List<Offset> at) {
-    final start = (at.last + at.first) / 2;
-    final ring = Path()..moveTo(start.dx, start.dy);
-    for (var i = 0; i < inkPoints; i++) {
-      _curve(ring, at, i);
-    }
-    return ring;
-  }
-
   void _shape(Canvas canvas, List<Offset> at, double melt, Paint fill) {
-    canvas.drawPath(_ring(at), fill);
+    canvas.drawPath(inkRing(at), fill);
 
     // The darker belly follows the same outline, so nothing has to be clipped.
     const right = inkPoints ~/ 4, left = inkPoints - right;

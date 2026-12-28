@@ -256,6 +256,10 @@ abstract final class Springs {
 
   /// The drop between two places: its front edge runs ahead, the back one catches up.
   static const dropLead = (k: 460.0, c: 36.0), dropTrail = (k: 210.0, c: 25.0);
+
+  /// The mark of the level of a word: it grows, or flows calmly. The ink in the tube of a lesson.
+  static const levelUp = (k: 180.0, c: 11.0), level = (k: 90.0, c: 19.0);
+  static const trail = (k: 60.0, c: 14.0);
 }
 
 /// Thick ink in the bars. Lengths are in points, time in seconds.
@@ -501,6 +505,11 @@ abstract final class Sizes {
       reasonOverCard = 18,
       reasonShare = .52,
       reasonTail = 10;
+
+  /// The mark of the level of a word: in a list, small, on the word. It grows with the text up to
+  /// [levelGrow] times. The tube of a lesson: in the list and in the lesson.
+  static const double level = 30, levelSmall = 26, levelLarge = 64;
+  static const double levelGrow = 1.5, trail = 14, trailLarge = 24;
 
   /// The drop under an icon of the menu.
   static const tabSpot = Size(49, 29);
