@@ -830,7 +830,7 @@ void main() {
       await sendAll(t);
       pass(3000);
       wait.complete(answer([word('aba')]));
-      while (motor.touches.isEmpty) {
+      for (var i = 0; i < 1000 && motor.touches.isEmpty; i++) {
         await t.pump(const Duration(milliseconds: 1));
       }
       expect(find.byType(CheckScreen), findsOneWidget);

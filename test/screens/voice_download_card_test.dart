@@ -965,6 +965,30 @@ void main() {
         await settle(t);
       }
     });
+
+    testCard('not while the card is behind the tabs', (t) async {
+      final answers = hold();
+      await open(t, numbered(1));
+      await start(t);
+      final top = t.getRect(card).top;
+      final covered = MediaQuery.paddingOf(t.element(card)).bottom;
+
+      // One point of it is seen over the tabs, then none.
+      for (final height in [top + covered + 1, top + covered - 1]) {
+        t.view.physicalSize = Size(t.view.physicalSize.width, height);
+        await settle(t);
+        expect(t.getRect(card).top, top);
+        pass(3);
+        answers.last.completeError(http.ClientException('no network'));
+        await settle(t);
+        expect(speech.download!.isRunning, isFalse);
+        expect(motor.strengths, [.8]);
+        speech
+          ..closeDownload()
+          ..downloadLesson(lesson);
+        await settle(t);
+      }
+    });
   });
 
   testCard('200 words are looked for only when something changes', (t) async {
