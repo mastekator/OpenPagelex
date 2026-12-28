@@ -151,6 +151,7 @@ class WordsToFixCard extends StatelessWidget {
             l10n.fixCount(toAsk),
             semanticsLabel: l10n.fixWords(toAsk),
             kind: AppButtonKind.secondary,
+            isSmall: true,
             onTap: AppScope.of(context).hasVoice == null
                 ? null
                 : () => startExercise(context, null, cards, lessonId: lessonId),
