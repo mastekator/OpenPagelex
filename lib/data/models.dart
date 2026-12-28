@@ -246,6 +246,12 @@ class LessonText {
     return start.length <= 40 ? start.string : '${start.take(40)}…';
   }
 
+  /// What a voice reads.
+  List<TextLine> get lines => [
+    for (final (i, line) in body.trim().split(lineBreaks).indexed)
+      (speaker: dialogue?.speakers[i], text: line),
+  ];
+
   LessonText withId(int id) => LessonText(
     id: id,
     title: title,

@@ -50,6 +50,7 @@ class FittingText extends StatelessWidget {
     this.lead,
     this.language,
     this.icon,
+    this.iconColor,
     required this.style,
     required this.width,
   });
@@ -64,6 +65,9 @@ class FittingText extends StatelessWidget {
   /// Drawn in place of [iconMark] in the [text]. Only for sentences of the app: words of the user
   /// may have any character.
   final InlineIcon? icon;
+
+  /// That of a link when it is null.
+  final Color? iconColor;
   final TextStyle style;
   final double width;
 
@@ -105,7 +109,7 @@ class FittingText extends StatelessWidget {
                     // Grows with the text by itself.
                     child: AppIcon(
                       icon.name,
-                      color: AppTheme.of(context).link,
+                      color: iconColor ?? AppTheme.of(context).link,
                       size: size * 1.25,
                     ),
                   ),
@@ -115,7 +119,7 @@ class FittingText extends StatelessWidget {
         ),
         semanticsLabel: icon == null
             ? null
-            : text.replaceAll(iconMark, icon.label),
+            : [?lead, text.replaceAll(iconMark, icon.label)].join(' '),
         locale: language?.locale,
         textDirection: language?.direction,
         style: style,

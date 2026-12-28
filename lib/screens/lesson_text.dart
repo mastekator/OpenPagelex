@@ -11,12 +11,14 @@ import '../data/disk_full.dart';
 import '../data/languages.dart';
 import '../data/models.dart';
 import '../data/store.dart';
+import '../keep_screen_on.dart';
 import '../l10n/app_localizations.dart';
 import '../speech/speech.dart';
 import '../study/find_words.dart';
 import '../theme/theme.dart';
 import '../widgets/app_button.dart';
 import '../widgets/app_card.dart';
+import '../widgets/app_icon.dart';
 import '../widgets/app_page.dart';
 import '../widgets/app_page_route.dart';
 import '../widgets/dialogs.dart';
@@ -28,12 +30,25 @@ import '../widgets/part_summary.dart';
 import '../widgets/speak_button.dart';
 import '../widgets/try_save.dart';
 import 'new_text.dart';
+import 'text_voice_card.dart';
+import 'texts_consent.dart';
+import 'voice.dart';
 
 /// A word in one of the texts on the screen.
 typedef _Place = ({int part, FoundWords found});
 
 /// The panel of a word and the place it shows, which changes while the panel is open.
 typedef _OpenPanel = ({GlobalKey key, ValueNotifier<_Place> place});
+
+/// What the voice does. Until [waiting] is worth showing it is only [starting].
+enum _Voice { quiet, starting, waiting, reading }
+
+/// The card about the voice: a null [failure] means that the recording is being prepared.
+typedef _Card = ({CloudFailure? failure});
+
+/// Where a card is: over the bottom buttons, or under the title if they would take too much of the
+/// screen together.
+typedef _PlacedCard = ({_Card card, bool isUnderTitle, double height});
 
 /// A text of the AI to read, saved or not saved yet, or a series that is not saved. What is not
 /// saved lives only here.
@@ -63,7 +78,25 @@ class _LessonTextScreenState extends State<LessonTextScreen> {
   /// The screen of a saved series closes at once.
   bool _isSeriesSaved = false;
   bool _isTranslated = false;
-  bool _isReading = false;
+
+  _Voice _voice = _Voice.quiet;
+
+  /// The number of the last reading: an older one may end later.
+  int _lastReading = 0;
+
+  /// Why the cloud voice has not read the text the last time, until the user hides it.
+  CloudFailure? _failure;
+
+  /// What is seen of [_card]. A frame late: how high the card is decides where it goes.
+  _PlacedCard? _placed;
+
+  /// The same card where nobody sees it.
+  final _measured = GlobalKey();
+  final _buttons = GlobalKey();
+
+  /// Between the title and the text.
+  final _aboveText = GlobalKey();
+  final _hint = GlobalKey();
 
   /// Null as soon as the panel starts to leave.
   _OpenPanel? _open;
@@ -161,32 +194,192 @@ class _LessonTextScreenState extends State<LessonTextScreen> {
     await _scrollTo(PrimaryScrollController.of(context).offset + top - goal);
   }
 
+  _Card? get _card =>
+      _failure != null || _voice == _Voice.waiting ? (failure: _failure) : null;
+
+  bool get _isPreparing =>
+      _voice == _Voice.starting || _voice == _Voice.waiting;
+
+  String get _backTitle =>
+      kindName(AppLocalizations.of(context), _texts.first.kind);
+
+  /// Only after a tap: a saved text may go to the cloud voice.
   Future<void> _read() async {
-    setState(() => _isReading = true);
+    if (_voice != _Voice.quiet) return;
+    if (_texts.first.id == null) return _readByPhone();
+    final speech = AppScope.of(context).speech;
+    if (speech.hasCloudVoice == true && speech.readsTexts == null) {
+      final answer = await askAboutTexts(context, back: _backTitle);
+      if (answer == null || !mounted) return;
+    }
+    return _readSaved();
+  }
+
+  Future<void> _readByPhone() {
     final speech = AppScope.of(context).speech;
     final owner = ModalRoute.of(context);
-    // One part at a time: the voice of Android takes no more than 4000 characters.
-    for (final text in _texts) {
-      // Without the id of a word the text never goes to the cloud voice.
-      final result = await speech.speak(text.body, owner: owner);
-      if (result != SpeechResult.spoken) break;
+    return _follow(_Voice.reading, (_) async {
+      // One part at a time: the voice of Android takes no more than 4000 characters.
+      for (final text in _texts) {
+        final result = await speech.speak(text.body, owner: owner);
+        if (result != SpeechResult.spoken) break;
+      }
+    });
+  }
+
+  /// Also goes on with the waiting that a panel has stopped: the request is still the same.
+  Future<void> _readSaved() {
+    final AppScopeData(:speech, :hasSystemVoice) = AppScope.of(context);
+    final owner = ModalRoute.of(context);
+    final id = _text.id!;
+    final isAsked =
+        speech.hasCloudVoice == true &&
+        speech.readsTexts == true &&
+        !speech.hasTextRecording(id);
+    final voice = _voice == _Voice.waiting
+        ? _Voice.waiting
+        : isAsked
+        ? _Voice.starting
+        : _Voice.reading;
+    return _follow(
+      voice,
+      (change) => speech.speakText(
+        id,
+        _text.lines,
+        owner: owner,
+        onWait: (isWaiting) =>
+            change(() => _voice = isWaiting ? _Voice.waiting : _Voice.reading),
+        onFailure: (failure) {
+          final isRead =
+              (hasSystemVoice ?? false) ||
+              failure.reason == SpeechResult.noSpace;
+          change(() {
+            _failure = failure;
+            _voice = isRead ? _Voice.reading : _Voice.quiet;
+          });
+          // Otherwise the voice of the text and the screen reader would talk at once.
+          return isRead && mounted && MediaQuery.accessibleNavigationOf(context)
+              ? Future<void>.delayed(timeToAnnounce(context, failure))
+              : null;
+        },
+      ),
+    );
+  }
+
+  /// Shows what [read] does, from [voice] to the end, and keeps the screen of the phone on
+  /// meanwhile. The change that [read] gets does nothing after another reading has begun.
+  Future<void> _follow(
+    _Voice voice,
+    Future<void> Function(void Function(VoidCallback) change) read,
+  ) async {
+    final reading = ++_lastReading;
+    void change(VoidCallback change) {
+      if (mounted && reading == _lastReading) setState(change);
     }
-    if (mounted) setState(() => _isReading = false);
+
+    change(() {
+      _voice = voice;
+      _failure = null;
+    });
+    keepScreenOn(true);
+    try {
+      await read(change);
+    } finally {
+      // Also after the screen has been closed.
+      keepScreenOn(false);
+    }
+    change(() => _voice = _Voice.quiet);
   }
 
   void _stop() =>
       AppScope.of(context).speech.stop(owner: ModalRoute.of(context));
 
+  void _hideFailure() => setState(() => _failure = null);
+
+  void _openVoiceSettings() {
+    _hideFailure();
+    Navigator.of(
+      context,
+      rootNavigator: true,
+    ).push(AppPageRoute<void>(builder: (_) => VoiceScreen(back: _backTitle)));
+  }
+
+  Widget _cardView(_Card card, {Key? key}) => TextVoiceCard(
+    key: key ?? ValueKey(card),
+    failure: card.failure,
+    onPhone: _readByPhone,
+    onCancel: _stop,
+    onHide: _hideFailure,
+    onSettings: _openVoiceSettings,
+  );
+
+  /// Shows, moves or removes the card after a frame in which its height was measured.
+  void _placeCard() {
+    if (!mounted) return;
+    final card = _card, placed = _placed;
+    _PlacedCard? next;
+    if (card != null) {
+      final height = _measured.currentContext!.size!.height;
+      final footer =
+          height +
+          Space.s12 +
+          _buttons.currentContext!.size!.height +
+          2 * Space.s8 +
+          MediaQuery.paddingOf(context).bottom;
+      next = (
+        card: card,
+        isUnderTitle:
+            footer > MediaQuery.sizeOf(context).height * Sizes.footerShare,
+        height: height,
+      );
+    }
+    if (next == placed) return;
+    // With the gap after it.
+    double heightAt(_PlacedCard? card, {required bool isUnderTitle}) =>
+        card?.isUnderTitle == isUnderTitle ? card!.height + Space.s12 : 0;
+    double growth({required bool isUnderTitle}) =>
+        heightAt(next, isUnderTitle: isUnderTitle) -
+        heightAt(placed, isUnderTitle: isUnderTitle);
+    final lost = -growth(isUnderTitle: false);
+    if (lost > 0) {
+      // The end of the text would go down after the buttons.
+      final position = PrimaryScrollController.of(context).position;
+      _room += _open != null
+          ? lost
+          : max(0, position.pixels - (position.maxScrollExtent - lost));
+    }
+    setState(() => _placed = next);
+    _keepText(growth(isUnderTitle: true));
+  }
+
+  /// To be called when something above the text gets higher by [growth], before the layout. The
+  /// text stays where it is on the screen, also under a finger.
+  void _keepText(double growth) {
+    final text = _bodies.first.currentContext?.findRenderObject() as RenderBox?;
+    // What is not built is not counted in the scroll offset, a text below the screen cannot jump.
+    if (growth == 0 ||
+        text == null ||
+        _aboveText.currentContext == null ||
+        text.localToGlobal(Offset.zero).dy >= _footerTop) {
+      return;
+    }
+    final position = PrimaryScrollController.of(context).position;
+    position.correctBy(max(growth, -position.pixels));
+  }
+
   Future<void> _openWords(_Place place, List<Item> items) async {
     if (_open case final open?) {
       if (_isSame(place, open.place.value)) return;
+      final isPreparing = _isPreparing;
       // The observer stops the voice only when a panel opens or closes.
       AppScope.of(context).speech.stop();
+      if (isPreparing) unawaited(_readSaved());
       setState(() => open.place.value = place);
       return _showAbovePanel(open);
     }
     final open = (key: GlobalKey(), place: ValueNotifier(place));
     setState(() => _open = open);
+    final isPreparing = _isPreparing;
     final closed = showAppSheet<void>(
       context,
       title: items[place.found.words.first].term,
@@ -218,6 +411,8 @@ class _LessonTextScreenState extends State<LessonTextScreen> {
               );
       },
     );
+    // The observer has just stopped the voice, but words may be looked up while it is prepared.
+    if (isPreparing) unawaited(_readSaved());
     unawaited(_showAbovePanel(open));
     await closed;
     if (!mounted) return;
@@ -328,6 +523,7 @@ class _LessonTextScreenState extends State<LessonTextScreen> {
         } else {
           final id = store.addText(widget.lessonId, _text);
           setState(() => _texts[0] = _text.withId(id));
+          _keepText(-(_hint.currentContext?.size?.height ?? 0));
         }
         return true;
       } on Exception catch (error, stack) {
@@ -385,7 +581,7 @@ class _LessonTextScreenState extends State<LessonTextScreen> {
 
   Future<void> _delete() async {
     final l10n = AppLocalizations.of(context);
-    final store = AppScope.of(context).store;
+    final AppScopeData(:store, :speech) = AppScope.of(context);
     final part = _text.part;
     final hasOthers = part != null && _partsOf(part, store).length > 1;
     final confirmed = await confirmDelete(
@@ -396,6 +592,7 @@ class _LessonTextScreenState extends State<LessonTextScreen> {
       text: [
         if (store.isInReview(_text.id!))
           part == null ? l10n.textLeavesReview : l10n.partLeavesReview,
+        if (speech.hasTextRecording(_text.id!)) l10n.recordingDeletedToo,
         hasOthers ? l10n.otherPartsStay : l10n.deleteTextText,
       ].join(' '),
       action: l10n.delete,
@@ -427,12 +624,18 @@ class _LessonTextScreenState extends State<LessonTextScreen> {
     ),
   );
 
+  /// Which voice reads texts may change behind this screen.
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: AppScope.of(context).speech,
+    builder: (_, _) => _page(),
+  );
+
+  Widget _page() {
     final l10n = AppLocalizations.of(context);
-    final AppScopeData(:store, :languages, :hasSystemVoice) = AppScope.of(
-      context,
-    );
+    final AppScopeData(:store, :languages, :speech, :hasSystemVoice) =
+        AppScope.of(context);
+    final hasCloudVoice = speech.hasCloudVoice ?? false;
     final learning = languages[store.learningLanguage!];
     final items = store.items(widget.lessonId);
     final isSaved = _texts.first.id != null;
@@ -449,6 +652,10 @@ class _LessonTextScreenState extends State<LessonTextScreen> {
     final places = [
       for (final text in _texts) findWords(text.body, terms, names: text.names),
     ];
+    final card = _card, placed = _placed;
+    if (card != null || placed != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _placeCard());
+    }
     final title = _isSeries ? l10n.seriesTitle(_texts.length) : _text.name;
     final translate = _isTranslated ? l10n.hideTranslation : l10n.translation;
     final last = isSaved ? l10n.delete : l10n.rewrite;
@@ -482,16 +689,42 @@ class _LessonTextScreenState extends State<LessonTextScreen> {
             : LanguageText(title, learning, style: AppText.wordL),
         work: true,
         leading: NavButton.back(l10n.texts),
-        trailing: !(hasSystemVoice ?? false)
-            ? null
-            : _isReading
-            ? NavButton(l10n.stopReading, onTap: _stop)
-            : NavButton.icon('say', l10n.readText, onTap: _read),
-        footer: isSaved
-            ? buttons
-            : Column(
-                spacing: Space.s12,
-                children: [
+        trailing: switch (_voice) {
+          _Voice.reading => NavButton(l10n.stopReading, onTap: _stop),
+          _Voice.waiting => NavButton.icon(
+            'say',
+            l10n.preparingRecording,
+            isWaiting: true,
+            onTap: _read,
+          ),
+          _
+              when (hasSystemVoice ?? false) ||
+                  isSaved && hasCloudVoice && speech.readsTexts != false =>
+            NavButton.icon('say', l10n.readText, onTap: _read),
+          _ => null,
+        },
+        footer: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Offstage(
+              child: card == null ? null : _cardView(card, key: _measured),
+            ),
+            if (placed != null && !placed.isUnderTitle)
+              Padding(
+                padding: const EdgeInsets.only(bottom: Space.s12),
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    borderRadius: Radii.blobbyCard,
+                    boxShadow: [AppTheme.of(context).shadow],
+                  ),
+                  child: _cardView(placed.card),
+                ),
+              ),
+            Column(
+              key: _buttons,
+              spacing: Space.s12,
+              children: [
+                if (!isSaved)
                   _isSeries
                       ? AppButton(
                           l10n.saveSeries,
@@ -499,9 +732,11 @@ class _LessonTextScreenState extends State<LessonTextScreen> {
                           onTap: _saveSeries,
                         )
                       : AppButton(l10n.saveToLesson, work: true, onTap: _save),
-                  buttons,
-                ],
-              ),
+                buttons,
+              ],
+            ),
+          ],
+        ),
         children: [
           Text(
             [
@@ -518,7 +753,28 @@ class _LessonTextScreenState extends State<LessonTextScreen> {
             ].join('\n'),
             style: AppText.sub.copyWith(color: AppTheme.of(context).ink2),
           ),
-          const SizedBox(height: Space.s16),
+          // Always there: the text after it keeps its place in the list.
+          Column(
+            key: _aboveText,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              if (!isSaved && hasCloudVoice && speech.readsTexts == true)
+                _SaveHint(
+                  _isSeries ? l10n.saveSeriesForGoogle : l10n.saveForGoogle,
+                  key: _hint,
+                ),
+              const SizedBox(height: Space.s16),
+              if (placed != null && placed.isUnderTitle)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: Space.s12),
+                  // See the card of the next part.
+                  child: IgnorePointer(
+                    ignoring: _open != null,
+                    child: _cardView(placed.card),
+                  ),
+                ),
+            ],
+          ),
           // One child of the list: the end of a long text is laid out together with its start.
           Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -577,6 +833,31 @@ class _LessonTextScreenState extends State<LessonTextScreen> {
                 ),
               SizedBox(height: _room),
             ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// How to have the text read by the cloud voice.
+class _SaveHint extends StatelessWidget {
+  const _SaveHint(this.text, {super.key});
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = AppTheme.of(context);
+    return Padding(
+      padding: const EdgeInsets.only(top: Space.s8),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        spacing: Space.s8,
+        children: [
+          AppIcon('say', color: c.link),
+          Expanded(
+            child: Text(text, style: AppText.sub.copyWith(color: c.ink2)),
           ),
         ],
       ),

@@ -419,6 +419,12 @@ abstract final class Motion {
   static const levelWait = Duration(milliseconds: 300);
   static const hopEase = Cubic(.35, 0, .6, 1), hopArc = Offset(52, -24);
 
+  /// The drop of a voice whose recording is being prepared jumps, squashes, rests: one round, the
+  /// share of it for each of the three moves, how high, and its width and height on the way.
+  static const talk = Duration(milliseconds: 1200);
+  static const double talkMove = .2, talkHop = 5;
+  static const talkUp = Size(.94, 1.08), talkDown = Size(1.08, .92);
+
   /// Where they come from.
   static const riseFrom = Offset(0, 56);
   static const cardFrom = Offset(18, 0), optionsFrom = Offset(0, 22);
@@ -529,6 +535,12 @@ abstract final class Sizes {
 
   /// How much a small mark in a row covers the next one.
   static const double levelOver = 7;
+
+  /// The drop of the voice that reads a text: at the usual text size and at most.
+  static const double voiceDrop = 21, voiceDropMax = 28;
+
+  /// The highest bottom buttons with a card over them, as a share of the screen.
+  static const double footerShare = .45;
 
   /// The drop under an icon of the menu.
   static const tabSpot = Size(49, 29);
