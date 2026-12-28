@@ -484,3 +484,69 @@ canvas.flow{position:absolute;pointer-events:none}
 .krh .nb{white-space:normal;overflow-wrap:anywhere;min-width:0}.rp span,.mine span,.opt .g{hyphens:auto}
 [data-theme=dark] :is(.chat,.sheet) .rp:not(.on){background:var(--bg)}[data-theme=dark] .chat .bub{--surf:var(--link-soft)}
 .wt165 .one165{width:min(130px,34cqi)}
+
+/* ---------- OPL-180: pages from a PDF ---------- */
+/* a page of the file looks like paper in both themes: it is a picture, not a part of the interface */
+.pp{display:block;position:relative;container-type:inline-size;width:100%;aspect-ratio:3/4;overflow:hidden;border-radius:4px;background:#FBFBF7;color:#2C3550;text-align:start;box-shadow:inset 0 0 0 1px rgb(20 32 79/.16)}
+.pp>*{font:500 4.7cqi/1.5 var(--ui);margin:0 9cqi 3.500cqi;display:block}.pp>b{font-weight:700;font-size:9.500cqi;line-height:1.15;margin-top:9cqi}.pp>u{position:absolute;bottom:4cqi;left:0;right:0;margin:0;text-align:center;text-decoration:none}
+.pp ul{list-style:none;padding:0}.pp li{display:flex;gap:2cqi;font-size:6.200cqi;line-height:1.62}.pp s{flex:1;border-bottom:1px dotted #8C94AD;margin-bottom:2.500cqi}.pp i{font-style:normal;font-weight:700}
+.pp .art{width:82cqi}.pp .big{font-size:20cqi;line-height:1;margin-top:14cqi}.pp.cover{background:#FFF1C9}
+.pp.wide,.pp.spread{aspect-ratio:4/3}.pp.spread>*{font-size:2.900cqi;margin:0;height:100%}.pp .two{display:grid;grid-template-columns:1fr 1fr}.pp .two>div{padding:5cqi 4cqi}.pp .two>div+div{border-inline-start:1px solid #C6CBDA;background:linear-gradient(90deg,#ECEDEA,#FBFBF7 14%)}.pp .two b{font-size:5cqi}.pp .two li{font-size:3.600cqi}
+.pp table{border-collapse:collapse;width:82cqi;display:table}.pp td{border:1px solid #8C94AD;padding:2cqi;font-size:5.500cqi}.pp.wide>b{margin-top:6cqi;font-size:8cqi}
+.paper.pdf{padding:0;display:grid;place-items:center;background:none;box-shadow:none}.thumbs .paper.pdf{font-size:0}
+/* the grid: two columns at any width and any text size */
+.fh180{margin-bottom:var(--s4)}.fn180{font:var(--headline);overflow-wrap:anywhere;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}.fh180 .foot{color:var(--ink2);margin-top:var(--s1)}
+.mid0 .fn180{color:var(--ink2);margin-top:var(--s2)}
+.grid180{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--s5) var(--s5)}.grid180.single{grid-template-columns:minmax(0,1fr);width:72%;margin:0 auto}
+.tl180{display:flex;flex-direction:column;align-items:center;gap:var(--s2);min-width:0;content-visibility:auto;contain-intrinsic-size:auto 170px auto 260px;overflow-clip-margin:12px}
+.bx{position:relative;width:100%;aspect-ratio:3/4;display:grid;align-items:center}.bx .pp{grid-area:1/1}
+.no b{display:block;min-width:44px;padding:3px var(--s3);border-radius:14px;font:700 calc(1.05*min(1rem,28.9px))/1.25 var(--disp);font-variant-numeric:tabular-nums;color:var(--ink);text-align:center}
+.mk180{position:absolute;right:-6px;bottom:-6px;width:32px;height:32px;border-radius:17px 14px 18px 13px/15px 18px 13px 16px;background:var(--shine);box-shadow:inset 0 0 0 2.5px var(--blot),0 0 0 3px var(--page)}
+.bx:has(.wide,.spread) .mk180{bottom:calc(21.875% - 6px)}
+[aria-checked=true] .mk180{background:var(--link);box-shadow:0 0 0 3px var(--page)}
+[aria-checked=true] .mk180::after{content:"";position:absolute;left:11px;top:6px;width:7px;height:13px;border:solid var(--on-link);border-width:0 3px 3px 0;transform:rotate(42deg);border-radius:1px}
+.tl180[aria-checked=true] .pp{outline:4px solid var(--link);outline-offset:2px}.tl180[aria-checked=true] .no b{background:var(--link);color:var(--on-link)}
+.tl180.wait .mk180,.broken .mk180{display:none}.tl180.wait,.broken{cursor:default}
+.pp.sk{background:var(--surf);box-shadow:inset 0 0 0 1.5px var(--hair)}
+.pp.sk::before{content:"";position:absolute;inset:12% 12% 24%;background:linear-gradient(var(--hair) 0 0) 0 0/62% 12% no-repeat,repeating-linear-gradient(transparent 0 9px,var(--hair) 9px 13px) 0 100%/100% 74% no-repeat;border-radius:3px}
+@media (prefers-reduced-motion:no-preference){.pp.sk::before{animation:breathe180 1.4s ease-in-out infinite alternate}@keyframes breathe180{to{opacity:.35}}}
+[data-still] .pp.sk::before{animation:none}
+.pp.none{background:none;box-shadow:inset 0 0 0 1.5px var(--line);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:var(--s2);color:var(--ink2)}.pp.none>*{margin:0}.pp.none svg{color:var(--warn);width:28px;height:28px}.pp.none em{font:600 min(.9rem,26px)/1.25 var(--ui);font-style:normal;text-align:center;padding:0 var(--s1);overflow-wrap:anywhere;hyphens:auto}
+[data-flash] .pp{animation:flash180 1.5s var(--ease) both}@keyframes flash180{0%,35%{box-shadow:0 0 0 7px var(--lip)}100%{box-shadow:0 0 0 0 transparent}}
+[data-still] [data-flash] .pp{animation:none;box-shadow:0 0 0 4px var(--lip)}
+/* above the button: words on the left, four slots on the right */
+.pick180{display:flex;align-items:center;justify-content:space-between;gap:var(--s2) var(--s3);min-height:62px}.pick180 p{flex:1 1 0;min-width:0;font:400 min(.9rem,24px)/1.3 var(--ui);color:var(--ink2)}.pick180 p b{display:block;color:var(--ink);font-weight:600;font-size:1.08em}.pick180 p span{display:block}
+.sls{display:flex;gap:2px;flex:none}.sl{display:grid;place-items:center;width:44px;height:52px;position:relative;color:var(--ink2)}
+.sl::before{content:"";position:absolute;inset:1px 3px;border-radius:11px 9px 12px 8px;border:2px dashed var(--line)}.sl.ph::before{border:0;background:var(--surf);box-shadow:inset 0 0 0 1.5px var(--line)}.sl svg{position:relative;width:22px;height:22px}
+.sl.on::before{border:0;background:var(--link)}.sl span{position:relative;font:700 15px/1 var(--disp);color:var(--on-link);font-variant-numeric:tabular-nums}
+.sl:nth-child(2n)::before{border-radius:9px 12px 8px 11px}
+[data-w="320"] .pick180{flex-direction:column;align-items:stretch;min-height:0;gap:var(--s1)}[data-w="320"] .pick180 p{flex:none}[data-w="320"] .sls{justify-content:space-between}[data-w="320"] .sl{height:44px;width:66px}
+.big180 .pick180{flex-direction:column;align-items:stretch;gap:var(--s1)}.big180 .pick180 p{flex:none}.big180 .sls{justify-content:space-between}.big180 .sl{width:66px;height:44px}.big180 .sl span{font-size:20px}
+.phone:has(.pick180) footer{padding-top:var(--s1)}
+/* the row with the number */
+.jump180{padding:var(--s1) var(--s4) var(--s3);border-bottom:1px solid var(--hair)}.jump180>div{display:flex;align-items:center;gap:var(--s2)}
+.jump180 input{width:calc(3.2em + 26px);max-width:150px;height:48px;padding:0 12px;border:2px solid var(--link);border-radius:14px;background:var(--field);color:var(--ink);font:700 min(1.2rem,30px)/1 var(--disp);font-variant-numeric:tabular-nums;outline-offset:2px}.jump180 input::placeholder{color:var(--ink2);opacity:1}
+.jump180 .of{flex:1;min-width:0;color:var(--ink2);font-size:min(1rem,28.9px)}.jump180 .nb{font-size:min(1rem,28.9px)}.jump180 .nb:disabled{color:var(--ink2);opacity:.7}.jump180 .foot{color:var(--ink2);margin-top:var(--s1);font-size:min(.8rem,24px)}
+.phone:has(.jump180) .top::before{background:var(--page);-webkit-mask:none;mask:none;inset:0;opacity:1}
+/* the limit: there is nothing to press on the other pages, so their empty marks leave */
+.phone:has(.pick180):not(:has(.sl:not(.on,.ph))) .tl180[aria-checked=false] .mk180{display:none}
+.pad180 i{flex:1!important;height:46px}.pad180 .nil{visibility:hidden}
+/* the file with a face */
+.file180{width:128px;height:136px;margin:0 auto var(--s4);display:block}.file180 .bd{fill:var(--surf);stroke:var(--line);stroke-width:3}.file180 .fo{fill:var(--link-soft);stroke:var(--line);stroke-width:3;stroke-linejoin:round}
+.file180 .sh{fill:var(--shine);stroke:var(--line);stroke-width:2}.file180 .fc{fill:var(--face)}.file180 .ln{fill:none;stroke:var(--ink);stroke-width:3.500;stroke-linecap:round;stroke-linejoin:round}
+.file180 .am{fill:var(--amber)}.file180 .ob{fill:none;stroke:var(--amber-lo);stroke-width:6}.file180 .on{stroke:var(--on-pri);stroke-width:5;stroke-linecap:round}.file180 .crack{fill:none;stroke:var(--pink);stroke-width:5;stroke-linecap:round;stroke-linejoin:round}.file180 .cl{fill:var(--spark)}.file180 .no{stroke:var(--pink);stroke-width:5;stroke-linecap:round}
+@media (prefers-reduced-motion:no-preference){.file180 .look{animation:look180 2.4s ease-in-out infinite}@keyframes look180{0%,20%,100%{transform:none}35%,55%{transform:translateX(-5px)}70%,90%{transform:translateX(4px)}}}
+[data-still] .file180 .look{animation:none}
+/* a page being added */
+.busy180{display:grid;place-items:center;background:var(--surf);box-shadow:inset 0 0 0 1.5px var(--hair)}.ring180{width:28px;height:28px;border:3px solid var(--hair);border-top-color:var(--link);border-radius:50%;animation:turn180 .9s linear infinite}@keyframes turn180{to{transform:rotate(1turn)}}
+.shot:has(.busy180){min-height:0}.shot .acts:empty{height:44px}
+/* the window of the phone: grey on purpose, it is not ours */
+.sys180 .sheet{background:Canvas;color:CanvasText;color-scheme:light;font-family:var(--ui);height:88%}[data-theme=dark] .sys180 .sheet{color-scheme:dark}.sys180 .nb{color:LinkText}.sys180 h1{font-family:var(--ui)}.sys180 .foot{margin:var(--s2) 0;color:GrayText;color:color-mix(in srgb,CanvasText 70%,Canvas)}
+.sys180 .sheet>button{display:flex;gap:var(--s3);align-items:center;width:100%;min-height:60px;padding:var(--s2) 0;text-align:start;border-bottom:1px solid color-mix(in srgb,CanvasText 18%,Canvas);font:var(--sub);overflow-wrap:anywhere}.sys180 .sheet>button b{font-weight:600}.sys180 .sheet>button:disabled{color:color-mix(in srgb,CanvasText 50%,Canvas)}
+.sl .l{font-size:12.5px}.big180 .sl .l{font-size:18px}
+.big180 .jump180>div{flex-wrap:wrap}.jump180 .of{white-space:nowrap}
+@container (max-width:9rem){.sheet .li:has(>svg.ti)>svg:last-child{display:none}}
+/* the draft on a narrow phone with the largest text */
+.shots{grid-template-columns:repeat(2,minmax(0,1fr))}.shots>*{min-width:0}.addp{font-size:var(--dr);padding:0 var(--s1);overflow-wrap:anywhere}
+.big180 .jump180 .of{flex:1 0 auto}.big180 .jump180 .nb{margin-inline-start:auto}.big180 .fn180{font-size:min(1rem,28.9px)}.big180 .file180{width:76px;height:81px;margin-bottom:var(--s3)}.big180 .fh180 .foot{font-size:min(.8rem,24px)}
+.mid0 .sub{text-wrap:pretty}

@@ -213,7 +213,7 @@ const inside140 = () => { const ans = /^l[qrlf]-/.test(one.id), k = ans ? one.id
 
 // OPL-129: a question with a sentence after the answer
 PARTS140.push(SC);
-const inside = () => { if (one.g !== SC) return PARTS140.includes(one.g) ? inside140() : inside165(); const k = one.id.split('-')[0];
+const inside = () => { if (P180.includes(one.g)) return inside180(); if (one.g !== SC) return PARTS140.includes(one.g) ? inside140() : inside165(); const k = one.id.split('-')[0];
   return `<h2>${T('A sentence stays in sight','Предложение остаётся на экране')}</h2><p>${T('Press an answer on the phone, or jump to a state here. The panel shows only what has left the screen.','Нажмите ответ на телефоне или выберите состояние здесь. Панель показывает только то, что ушло с экрана.')}</p>`
     + choiceOf(T('State','Состояние'),'screen',[[k+'-q',T('Question','Вопрос')],[k+'-ok',T('Correct','Верно')],[k+'-bad',T('Mistake','Ошибка')],[k+'-idk',T('I don’t know','Не знаю')]])
     + choiceOf(T('Direction','Направление'),'screen',[[one.id.replace(/^s./,'sq'),T('Recognize','Узнавание')],[one.id.replace(/^s./,'sg'),T('Recall','Вспоминание')]])

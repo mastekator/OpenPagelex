@@ -1,4 +1,32 @@
-# OPL-165: study without a textbook
+# OPL-180: pages of a lesson from a PDF
+
+A continuation of the OPL-165 prototype. The page opens on an empty "Today"; press "Add pages", then "Choose from a PDF". In the file window every file leads to its own case. The panel beside the phone jumps to a state. "New ones" in the bar at the top shows all screens of this task in six parts.
+
+The idea: four slots above the button. At most four pictures go to the AI at a time, and the slots show them: what the draft has already, which pages are marked, what is free. A number in a slot scrolls to its page.
+
+## Files
+
+- `pdf.js`: everything new. Made-up files and pages, the panel, opening, the grid, slots, the row with the number, failures, edge data.
+- `app.css`: the block "OPL-180" at the end. No new tokens.
+- `run.js`, `levels.js`: one line each, the gallery and the panel beside the phone.
+
+## Sizes
+
+| Element | Value |
+|---|---|
+| Grid | two columns at any width and text size, gap 20, box 3:4, a page is fitted inside and keeps its own shape |
+| Marked page | frame 4 `link` with a gap of 2, tick 32 (`link` / `on-link`), the number becomes a pill |
+| Empty mark | 32, `shine` with a ring 2.5 `blot`; at the limit empty marks disappear |
+| Slot | 44 x 52, gap 2, corners 11 / 9 / 12 / 8 and mirrored for every second one |
+| Row with the number | field 48 high, border 2 `link`; the page comes to the top and gets a frame 7 `lip` for 0.5 s, gone by 1.5 s |
+
+At 320 pt or with text over 1.2 the words stand above the slots, the slots are 66 x 44.
+
+All file names, pages and texts are made up for the prototype, nothing is taken from a textbook.
+
+---
+
+# Earlier: OPL-165: study without a textbook
 
 A continuation of the OPL-129 prototype. The page opens on an empty "Today"; press "Make a lesson with AI" and walk to the end. The panel beside the phone jumps to a state. "New ones" in the bar at the top shows all 82 new screens in seven parts.
 
