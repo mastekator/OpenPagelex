@@ -310,6 +310,7 @@ void main() {
     ) async {
       await open(t, on: true, stored: {'google': _other});
       final recording = File('${folder.path}/note.wav')..createSync();
+      await speech.setReadsTexts(false);
       expect(isChosen(t, gemini), isTrue);
       await scrollTo(t, input);
       expect(shown(t), _mask);
@@ -323,6 +324,8 @@ void main() {
       expect(input, findsNothing);
       expect(await saved(KeySlot.voice), isNull);
       expect(await saved(KeySlot.google), _other);
+      expect(speech.readsTexts, isNull);
+      expect(File('${folder.path}/texts').existsSync(), isFalse);
       expect(recording.existsSync(), isTrue);
       await hear(t);
       expect(sent, isEmpty);
@@ -353,6 +356,16 @@ void main() {
       expect(await saved(KeySlot.voice), 'google $_key');
       await scrollTo(t, gemini);
       expect(isChosen(t, gemini), isTrue);
+    });
+
+    testWidgets('a new one keeps the consent to texts', (t) async {
+      await open(t, on: true);
+      await const AiKeys().agreeToTexts('google');
+      await speech.setReadsTexts(true);
+      await enter(t, _other);
+      await tapOn(t, button('Check and save'));
+      expect(await saved(KeySlot.voice), 'google+texts $_other');
+      expect(speech.readsTexts, isTrue);
     });
 
     testWidgets('a new one takes the failure of the old one away', (t) async {

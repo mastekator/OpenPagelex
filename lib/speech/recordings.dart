@@ -6,11 +6,12 @@ import 'package:flutter/foundation.dart';
 import '../data/disk_full.dart';
 import '../data/store.dart';
 
-/// Words read by the cloud voice, one file each: `<word id>-<fingerprint>.wav`. Files of deleted
-/// and edited words disappear by themselves.
+/// Words and texts read by the cloud voice, one file each: `<word id>-<fingerprint>.wav` and
+/// `text-<text id>.wav`. Files of deleted and edited words and of deleted texts disappear by
+/// themselves.
 ///
-/// Files are small, so they are written and deleted synchronously: no change of [Store] can come
-/// in the middle.
+/// Files of words are small, so they are written and deleted synchronously: no change of [Store]
+/// can come in the middle.
 class Recordings {
   Recordings(this._folder, this._store) {
     _store.addListener(_onStore);
@@ -37,21 +38,49 @@ class Recordings {
     }
   }
 
+  /// Says whether the cloud voice reads texts. Not in the database for the same reason.
+  File get _textsChoice => File('${_folder.path}/texts');
+
+  /// Null until the user has decided.
+  bool? get readsTexts => _textsChoice.existsSync()
+      ? switch (_textsChoice.readAsStringSync()) {
+          'yes' => true,
+          'no' => false,
+          // The phone had no space for it.
+          _ => null,
+        }
+      : null;
+
+  set readsTexts(bool? value) {
+    // First of all: if the new decision cannot be saved, the old one must not come back.
+    if (_textsChoice.existsSync()) _textsChoice.deleteSync();
+    if (value == null) return;
+    _folder.createSync(recursive: true);
+    _textsChoice.writeAsStringSync(value ? 'yes' : 'no', flush: true);
+  }
+
+  /// The files that are being written now.
+  final _unfinished = <String>{};
+
   void dispose() => _store.removeListener(_onStore);
 
   /// Where the recording of a word is or will be. Null if no lesson has this word any more, or
   /// it is written differently now.
-  File? fileOf(int itemId, String term) {
-    final name = _name(itemId, term);
-    return _names!.contains(name) ? File('${_folder.path}/$name') : null;
-  }
+  File? fileOf(int itemId, String term) => _file(_name(itemId, term));
 
-  /// Whether there is any word to play. Neither the mark nor a file that is not finished is one.
+  /// Where the recording of a text is or will be. Null if no lesson has this text any more. The id
+  /// is enough: texts are not edited.
+  File? fileOfText(int textId) => _file(_textName(textId));
+
+  File? _file(String name) =>
+      _names!.contains(name) ? File('${_folder.path}/$name') : null;
+
+  /// Whether there is anything to play. Neither the choices nor a file that is not finished is one.
   bool get isNotEmpty =>
       _folder.existsSync() &&
       _folder.listSync().any((file) => file.path.endsWith('.wav'));
 
-  /// Deletes a recording that cannot be played: otherwise the word would never sound again.
+  /// Deletes a recording that cannot be played: otherwise it would never sound again.
   void delete(File file) {
     if (file.existsSync()) file.deleteSync();
   }
@@ -69,32 +98,65 @@ class Recordings {
         ..renameSync(file.path);
       return true;
     } on FileSystemException catch (error, stack) {
-      isDiskFullFor('a recording', error, stack);
-      try {
-        // It would take up the last of the space.
-        unfinished.deleteSync();
-      } on FileSystemException {
-        // There is nothing to delete.
-      }
+      _giveUp(unfinished, error, stack);
       return false;
     }
   }
 
-  /// [Store] also notifies after every answer of a review: the folder is read only if the words
-  /// have changed.
+  /// The same for a text. Its recording takes megabytes, so the screen does not wait for it.
+  Future<bool> saveText(File file, Uint8List wav) async {
+    if (!_names!.contains(_nameOf(file))) return true;
+    final unfinished = File('${file.path}.tmp');
+    final name = '${_nameOf(file)}.tmp';
+    _unfinished.add(name);
+    try {
+      _folder.createSync(recursive: true);
+      await unfinished.writeAsBytes(wav, flush: true);
+      // No `await` from here on: the text may have been deleted during the one above.
+      if (_names!.contains(_nameOf(file))) {
+        unfinished.renameSync(file.path);
+      } else {
+        unfinished.deleteSync();
+      }
+      return true;
+    } on FileSystemException catch (error, stack) {
+      _giveUp(unfinished, error, stack);
+      return false;
+    } finally {
+      _unfinished.remove(name);
+    }
+  }
+
+  void _giveUp(File unfinished, FileSystemException error, StackTrace stack) {
+    isDiskFullFor('a recording', error, stack);
+    try {
+      // It would take up the last of the space.
+      unfinished.deleteSync();
+    } on FileSystemException {
+      // There is nothing to delete.
+    }
+  }
+
+  /// [Store] also notifies after every answer of a review: the folder is read only if the words or
+  /// the texts have changed.
   void _onStore() {
     final names = {
       for (final MapEntry(:key, :value) in _store.terms().entries)
         _name(key, value),
+      for (final id in _store.textIds()) _textName(id),
     };
     if (setEquals(names, _names)) return;
     _names = names;
     try {
       if (!_folder.existsSync()) return;
+      final kept = {
+        ...names,
+        ..._unfinished,
+        _nameOf(_mark),
+        _nameOf(_textsChoice),
+      };
       for (final file in _folder.listSync().whereType<File>()) {
-        if (file.path != _mark.path && !names.contains(_nameOf(file))) {
-          file.deleteSync();
-        }
+        if (!kept.contains(_nameOf(file))) file.deleteSync();
       }
     } on FileSystemException catch (error, stack) {
       FlutterError.reportError(
@@ -109,6 +171,8 @@ class Recordings {
   }
 
   static String _nameOf(File file) => file.uri.pathSegments.last;
+
+  static String _textName(int textId) => 'text-$textId.wav';
 
   /// Neither the provider nor its voice is in the name: old recordings stay after a change.
   String _name(int itemId, String term) {

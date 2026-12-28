@@ -1,0 +1,521 @@
+import 'dart:async';
+import 'dart:io';
+
+import 'package:flutter/widgets.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+import 'package:openpagelex/ai/ai_keys.dart';
+import 'package:openpagelex/data/models.dart';
+import 'package:openpagelex/data/store.dart';
+import 'package:openpagelex/speech/speech.dart';
+
+import '../helpers.dart';
+import 'cut_recording_test.dart' show record, wavOf;
+
+// All texts and keys are made up.
+void main() {
+  const lines = <TextLine>[
+    (speaker: null, text: 'Aba ebe.'),
+    (speaker: null, text: 'Ebe aba!'),
+  ];
+  const read = 'Aba ebe.\nEbe aba!';
+  final wav = wavOf(record([0, 100], rate: 100), rate: 100);
+
+  late Store store;
+  late Directory folder;
+  late int id;
+  late List<http.Request> sent;
+  late MockClientHandler respond;
+  late DateTime now;
+  late FakePhoneVoice phone;
+  late Speech speech;
+
+  setUp(() {
+    FlutterSecureStorage.setMockInitialValues({'voice': 'google+texts key-1'});
+    store = readyStore();
+    id = store.addText(
+      store.createLesson('Lesson 1', const [
+        ItemInput('aba'),
+        ItemInput('ebe'),
+      ]),
+      testStory,
+    );
+    folder = newFolder();
+    sent = [];
+    respond = (_) async => voiceAnswer(wav);
+    now = DateTime(2030);
+  });
+
+  /// Stops what is still being read at the end.
+  void testText(String name, Future<void> Function(WidgetTester t) body) =>
+      testWidgets(name, (t) async {
+        await body(t);
+        speech.stop();
+      });
+
+  File file() => File('${folder.path}/text-$id.wav');
+
+  /// Gemini is on. [texts] is the decision about texts.
+  Future<Speech> on(
+    WidgetTester t, {
+    bool voice = true,
+    bool? texts = true,
+  }) async {
+    phone = FakePhoneVoice(voices: [if (voice) FakePhoneVoice.xaxa]);
+    speech = testSpeech(
+      store,
+      folder: folder,
+      now: () => now,
+      respond: (request) {
+        sent.add(request);
+        return respond(request);
+      },
+    );
+    await speech.setCloudOn(true);
+    if (texts != null) await speech.setReadsTexts(texts);
+    await t.pump();
+    return speech;
+  }
+
+  /// What the screen is told, in order: a [SpeechResult] is the result, a [CloudFailure] is why the
+  /// phone reads, a bool is whether the user waits.
+  List<Object> say({Future<void>? pause}) {
+    final told = <Object>[];
+    speech
+        .speakText(
+          id,
+          lines,
+          onWait: told.add,
+          onFailure: (failure) {
+            told.add(failure);
+            return pause;
+          },
+        )
+        .then(told.add)
+        .ignore();
+    return told;
+  }
+
+  /// Checking and writing a recording need real time.
+  Future<void> until(WidgetTester t, bool Function() isTrue) async {
+    for (var i = 0; !isTrue(); i++) {
+      expect(i, lessThan(5000), reason: 'it never happens');
+      await t.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 1)),
+      );
+      await t.pump();
+    }
+  }
+
+  /// Until the recording plays.
+  Future<void> untilPlayed(WidgetTester t, [int count = 1]) =>
+      until(t, () => phone.played.length == count);
+
+  Future<void> sayWord(WidgetTester t, String word) async {
+    final itemId = store.terms().entries.firstWhere((e) => e.value == word).key;
+    speech.speak(word, itemId: itemId).ignore();
+    await t.pump();
+  }
+
+  Future<void> changeState(
+    WidgetTester t,
+    List<AppLifecycleState> states,
+  ) async {
+    states.forEach(t.binding.handleAppLifecycleStateChanged);
+    await t.pump();
+  }
+
+  Future<void> hide(WidgetTester t) => changeState(t, const [
+    AppLifecycleState.inactive,
+    AppLifecycleState.hidden,
+    AppLifecycleState.paused,
+  ]);
+
+  Future<void> show(WidgetTester t) => changeState(t, const [
+    AppLifecycleState.hidden,
+    AppLifecycleState.inactive,
+    AppLifecycleState.resumed,
+  ]);
+
+  testText('a text is requested once, then plays without a network', (t) async {
+    await on(t);
+    expect(speech.hasTextRecording(id), isFalse);
+    final first = say();
+    await t.pump(const Duration(milliseconds: 300));
+    await untilPlayed(t);
+    expect(file().readAsBytesSync(), wav);
+    expect(speech.hasTextRecording(id), isTrue);
+    await phone.started();
+    await phone.finished('spoken');
+    await t.pump();
+    expect(first.last, SpeechResult.spoken);
+    expect(first.whereType<CloudFailure>(), isEmpty);
+
+    respond = (_) => throw http.ClientException('no network');
+    say();
+    await t.pump();
+    expect((sent.length, phone.played.length), (1, 2));
+    expect(phone.words, isEmpty);
+  });
+
+  testText('waits for two minutes and tells about it', (t) async {
+    respond = (_) => Completer<http.Response>().future;
+    await on(t);
+    final told = say();
+    await t.pump(const Duration(milliseconds: 300));
+    expect(told, [true]);
+    await t.pump(const Duration(seconds: 119));
+    expect((told.length, phone.words.length), (1, 0));
+    await t.pump(const Duration(seconds: 1));
+    expect(told.last, (reason: SpeechResult.noAnswer, at: now));
+    expect(phone.words, [read]);
+    await phone.started();
+    expect(told.last, isFalse);
+  });
+
+  testText('a second tap waits for the same request', (t) async {
+    final answer = Completer<http.Response>();
+    respond = (_) => answer.future;
+    await on(t);
+    final first = say();
+    await t.pump();
+    final second = say();
+    await t.pump();
+    answer.complete(voiceAnswer(wav));
+    await untilPlayed(t);
+    expect(first, [SpeechResult.interrupted]);
+    expect(second.whereType<SpeechResult>(), isEmpty);
+    expect(sent, hasLength(1));
+  });
+
+  testText('cancelled: the recording is saved and does not sound', (t) async {
+    final answer = Completer<http.Response>();
+    respond = (_) => answer.future;
+    await on(t);
+    final told = say();
+    await t.pump();
+    speech.stop();
+    await t.pump();
+    expect(told, [SpeechResult.interrupted]);
+    answer.complete(voiceAnswer(wav));
+    await until(t, () => speech.hasTextRecording(id));
+    await t.pump(const Duration(seconds: 1));
+    expect([phone.played, phone.words], [isEmpty, isEmpty]);
+    expect(told, [SpeechResult.interrupted]);
+  });
+
+  testText('read by the phone instead: a late recording does not interrupt', (
+    t,
+  ) async {
+    final answer = Completer<http.Response>();
+    respond = (_) => answer.future;
+    await on(t);
+    say();
+    await t.pump();
+    SpeechResult? result;
+    speech.speak(read).then((r) => result = r).ignore();
+    await t.pump();
+    expect(phone.words, [read]);
+    await phone.started();
+    final stops = phone.count('stop');
+    answer.complete(voiceAnswer(wav));
+    await until(t, () => speech.hasTextRecording(id));
+    await t.pump(const Duration(seconds: 1));
+    expect([result, phone.played, phone.count('stop')], [null, isEmpty, stops]);
+  });
+
+  for (final (name, handler, reason)
+      in <(String, MockClientHandler, SpeechResult)>[
+        (
+          'no network',
+          (_) => throw http.ClientException('no network'),
+          SpeechResult.noNetwork,
+        ),
+        ('429', (_) async => http.Response('', 429), SpeechResult.limit),
+        ('403', (_) async => http.Response('', 403), SpeechResult.wrongKey),
+        ('404', (_) async => http.Response('', 404), SpeechResult.unfitModel),
+        ('504', (_) async => http.Response('', 504), SpeechResult.noAnswer),
+        (
+          'a recording that is too short',
+          (_) async =>
+              voiceAnswer(wavOf(record([0, 20], rate: 100), rate: 100)),
+          SpeechResult.noAnswer,
+        ),
+      ]) {
+    testText('$name: the reason is known before the phone ends', (t) async {
+      respond = handler;
+      await on(t);
+      final told = say();
+      await until(t, () => phone.words.isNotEmpty);
+      expect(told, [(reason: reason, at: now)]);
+      expect(speech.cloudFailure, (reason: reason, at: now));
+      expect(
+        [phone.words, file().existsSync()],
+        [
+          [read],
+          false,
+        ],
+      );
+      await phone.finished('spoken');
+      await t.pump();
+      expect(told.last, SpeechResult.spoken);
+    });
+
+    testText('$name and no voice on the phone', (t) async {
+      respond = handler;
+      await on(t, voice: false);
+      final told = say();
+      await until(t, () => told.length == 2);
+      expect(told, [(reason: reason, at: now), reason]);
+    });
+  }
+
+  testText('no space: the phone reads, nothing is left', (t) async {
+    await on(t);
+    fillDisk();
+    final told = say();
+    await until(t, () => phone.words.isNotEmpty);
+    IOOverrides.global = null;
+    expect(told, [(reason: SpeechResult.noSpace, at: now)]);
+    expect(speech.cloudFailure, isNull, reason: 'Google has answered');
+    expect(folder.listSync().map((f) => f.uri.pathSegments.last).toSet(), {
+      'on',
+      'texts',
+    });
+  });
+
+  testText('the phone waits for the screen, unless it is cancelled', (t) async {
+    respond = (_) async => http.Response('', 504);
+    await on(t);
+    for (final isCancelled in [false, true]) {
+      final pause = Completer<void>();
+      final told = say(pause: pause.future);
+      // Neither a sign of waiting nor the end of the silence comes in between.
+      await t.pump(const Duration(seconds: 5));
+      expect(told, [(reason: SpeechResult.noAnswer, at: now)]);
+      expect(phone.words, isEmpty);
+      if (isCancelled) speech.stop();
+      pause.complete();
+      await t.pump();
+      expect(phone.words, isCancelled ? isEmpty : [read]);
+      speech.stop();
+      phone.calls.clear();
+    }
+  });
+
+  testText('a damaged recording is deleted, that is no failure of Google', (
+    t,
+  ) async {
+    await on(t);
+    file().writeAsBytesSync(wav);
+    final pause = Completer<void>();
+    final told = say(pause: pause.future);
+    await t.pump();
+    await phone.finished('damaged');
+    // The phone has not said that the recording has started.
+    await t.pump(const Duration(seconds: 5));
+    expect(told, [(reason: SpeechResult.noAnswer, at: now)]);
+    expect([file().existsSync(), phone.words], [false, isEmpty]);
+    pause.complete();
+    await t.pump();
+    expect(phone.words, [read]);
+    expect([speech.cloudFailure, sent], [null, isEmpty]);
+    say();
+    await untilPlayed(t, 2);
+    expect(sent, hasLength(1));
+  });
+
+  group('without a consent or a decision', () {
+    testText('texts are not sent, words are', (t) async {
+      FlutterSecureStorage.setMockInitialValues({'voice': 'google key-1'});
+      await on(t);
+      expect(speech.readsTexts, isNull, reason: 'a decision alone is nothing');
+      expect(say(), isEmpty);
+      await t.pump();
+      expect(
+        [phone.words, sent],
+        [
+          [read],
+          isEmpty,
+        ],
+      );
+      respond = (_) async => voiceAnswer();
+      await sayWord(t, 'aba');
+      expect((phone.played.length, sent.length), (1, 1));
+
+      await const AiKeys().agreeToTexts('google');
+      var changes = 0;
+      speech.addListener(() => changes++);
+      await speech.setReadsTexts(true);
+      expect((speech.readsTexts, changes), (true, 1));
+    });
+
+    for (final texts in [null, false]) {
+      testText('$texts: the phone reads even if there is a recording', (
+        t,
+      ) async {
+        await on(t, texts: texts);
+        file().writeAsBytesSync(wav);
+        say();
+        await t.pump();
+        expect(
+          [speech.readsTexts, phone.words],
+          [
+            texts,
+            [read],
+          ],
+        );
+        expect([phone.played, sent], [isEmpty, isEmpty]);
+        expect(file().existsSync(), isTrue);
+      });
+    }
+
+    testText('Gemini is off: the phone reads, the decision stays', (t) async {
+      await on(t);
+      await speech.setCloudOn(false);
+      say();
+      await t.pump();
+      expect(
+        [speech.readsTexts, phone.words, sent],
+        [
+          true,
+          [read],
+          isEmpty,
+        ],
+      );
+      speech.stop();
+      // After a restart.
+      expect((await on(t, texts: null)).readsTexts, isTrue);
+    });
+
+    testText('taken back right before the sending', (t) async {
+      await on(t);
+      await const AiKeys().delete(KeySlot.voice);
+      await const AiKeys().writeVoice('google', 'key-1');
+      final told = say();
+      await t.pump();
+      expect(
+        [phone.words, sent, told],
+        [
+          [read],
+          isEmpty,
+          isEmpty,
+        ],
+      );
+      expect((speech.readsTexts, speech.hasCloudVoice), (null, true));
+    });
+
+    testText('forgotten together with the key', (t) async {
+      await on(t);
+      await const AiKeys().delete(KeySlot.voice);
+      speech.forgetTexts();
+      expect(speech.readsTexts, isNull);
+      expect(File('${folder.path}/texts').existsSync(), isFalse);
+    });
+  });
+
+  group('shared with words:', () {
+    for (final (status, reason) in [
+      (429, SpeechResult.limit),
+      (403, SpeechResult.wrongKey),
+      (404, SpeechResult.unfitModel),
+    ]) {
+      testText('${reason.name} of a text', (t) async {
+        respond = (_) async => http.Response('', status);
+        await on(t);
+        say();
+        await t.pump();
+        await sayWord(t, 'aba');
+        expect(
+          [sent.length, phone.words],
+          [
+            1,
+            [read, 'aba'],
+          ],
+        );
+        expect(speech.cloudFailure?.reason, reason);
+      });
+
+      testText('${reason.name} of a word', (t) async {
+        respond = (_) async => http.Response('', status);
+        await on(t);
+        final at = now;
+        await sayWord(t, 'aba');
+        now = now.add(const Duration(minutes: 14));
+        final told = say();
+        await t.pump();
+        expect(
+          [sent.length, phone.words],
+          [
+            1,
+            ['aba', read],
+          ],
+        );
+        expect(told, [(reason: reason, at: at)], reason: 'the time is of then');
+      });
+    }
+
+    testText('a text is asked again when the pause is over', (t) async {
+      respond = (_) async => http.Response('', 429);
+      await on(t);
+      await sayWord(t, 'aba');
+      now = now.add(Speech.limitPause);
+      respond = (_) async => voiceAnswer(wav);
+      say();
+      await untilPlayed(t);
+      expect((sent.length, speech.cloudFailure), (2, null));
+    });
+
+    testText('a new key on the way is asked instead', (t) async {
+      final answer = Completer<http.Response>();
+      respond = (_) => answer.future;
+      await on(t);
+      final told = say();
+      await t.pump();
+      await const AiKeys().writeVoice('google', 'key-2');
+      await speech.readCloudKey();
+      respond = (_) async => voiceAnswer(wav);
+      answer.complete(http.Response('', 403));
+      await untilPlayed(t);
+      expect(sent.last.headers['x-goog-api-key'], 'key-2');
+      expect(told.whereType<CloudFailure>(), isEmpty);
+    });
+  });
+
+  testText('cut off in the background: no failure, the next tap asks again', (
+    t,
+  ) async {
+    final answer = Completer<http.Response>();
+    respond = (_) => answer.future;
+    await on(t);
+    final told = say();
+    await t.pump();
+    await hide(t);
+    answer.completeError(http.ClientException('closed'));
+    await t.pump();
+    await show(t);
+    expect(told, [SpeechResult.interrupted]);
+    expect((speech.cloudFailure, sent.length), (null, 1));
+    respond = (_) async => voiceAnswer(wav);
+    say();
+    await untilPlayed(t);
+    expect(sent, hasLength(2));
+  });
+
+  testText('a text deleted on the way leaves no recording', (t) async {
+    final answer = Completer<http.Response>();
+    respond = (_) => answer.future;
+    await on(t);
+    say();
+    await t.pump();
+    speech.stop();
+    store.deleteText(id);
+    var changes = 0;
+    speech.addListener(() => changes++);
+    answer.complete(voiceAnswer(wav));
+    await until(t, () => changes > 0);
+    expect((file().existsSync(), speech.hasTextRecording(id)), (false, false));
+  });
+}

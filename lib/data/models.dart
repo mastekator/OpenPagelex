@@ -161,6 +161,12 @@ class Sentence {
   final List<Item> words;
 }
 
+/// Who says a line of a dialogue. The names are stored in the database: do not rename them.
+enum Speaker { woman, man }
+
+/// A paragraph of a story, which has no [speaker], or what one of the two says in a dialogue.
+typedef TextLine = ({Speaker? speaker, String text});
+
 /// Where a text stands in its series: the number of the series in the lesson, the number of the
 /// part from 1, and how many parts there were when the series was saved.
 typedef SeriesPart = ({int series, int number, int count});
