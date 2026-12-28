@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:openpagelex/data/draft_photos.dart';
 import 'package:openpagelex/data/models.dart';
@@ -10,8 +11,10 @@ import 'package:openpagelex/data/store.dart';
 import 'package:openpagelex/l10n/app_localizations.dart';
 import 'package:openpagelex/screens/pages.dart';
 import 'package:openpagelex/screens/photos.dart';
+import 'package:openpagelex/theme/theme.dart';
 import 'package:openpagelex/widgets/app_button.dart';
 import 'package:openpagelex/widgets/file_face.dart';
+import 'package:openpagelex/widgets/nav_bar.dart';
 import 'package:openpagelex/widgets/row_group.dart';
 
 import '../helpers.dart';
@@ -283,6 +286,281 @@ void main() {
     await t.tap(place(499));
     await settle(t);
     expect(page(499, of: 500).hitTestable(), findsOneWidget);
+  });
+
+  group('by number', () {
+    final go = find.widgetWithText(NavButton, 'Go');
+    final field = find.byType(CupertinoTextField);
+
+    Future<void> openMany(WidgetTester t, {int count = 500}) async {
+      prepare();
+      pdf.count = count;
+      await open(t);
+      await choosePdf(t);
+    }
+
+    Future<void> goTo(WidgetTester t, String number) async {
+      await t.tap(find.text('By number'));
+      await t.pumpAndSettle();
+      t.view.viewInsets = const FakeViewPadding(bottom: 250);
+      await t.pumpAndSettle();
+      await t.enterText(field, number);
+      await t.pump();
+      await t.tap(go);
+      // The keyboard is still there when the page is found.
+      await t.pump();
+      await t.pump();
+      await t.pump();
+      t.view.viewInsets = FakeViewPadding.zero;
+      await settle(t);
+    }
+
+    double top(WidgetTester t, int number, {int of = 500}) =>
+        t.getRect(page(number, of: of)).top;
+    const underBar = 40 + 44 + 12;
+
+    testWidgets('a page comes under the bar, the marks stay', (t) async {
+      addTearDown(() => t.view.viewInsets = FakeViewPadding.zero);
+      await openMany(t);
+      await tap(t, page(2, of: 500));
+      await goTo(t, '46');
+      expect(field, findsNothing);
+      expect(top(t, 46), underBar);
+      expect(place(2), findsOneWidget);
+      expect(find.text('Add 1\u00a0page'), findsOneWidget);
+
+      // From the middle of the file too.
+      await goTo(t, '0');
+      expect(top(t, 1), underBar);
+      await goTo(t, '300');
+      expect(top(t, 300), underBar);
+    });
+
+    testWidgets('a number over the last one opens the last page and draws '
+        'only what is seen', (t) async {
+      addTearDown(() => t.view.viewInsets = FakeViewPadding.zero);
+      await openMany(t);
+      await goTo(t, '900');
+      final last = t.getRect(page(500, of: 500));
+      expect(last.top, greaterThan(underBar));
+      expect(
+        last.bottom,
+        lessThanOrEqualTo(t.getRect(find.text('Mark the pages')).top),
+      );
+      final drawn = pdf.calls.where((call) => call.startsWith('thumb'));
+      expect(drawn, contains('thumbnail 1 499'));
+      expect(drawn.length, lessThan(40));
+    });
+
+    testWidgets('an empty field goes nowhere, and only digits get there', (
+      t,
+    ) async {
+      await openMany(t);
+      await t.tap(find.text('By number'));
+      await t.pumpAndSettle();
+      expect(find.text('of 500'), findsOneWidget);
+      expect(find.byType(AppButton).hitTestable(), findsNothing);
+      expect(t.testTextInput.setClientArgs!['inputType'], {
+        'name': 'TextInputType.number',
+        'signed': false,
+        'decimal': false,
+      });
+      final before = top(t, 1);
+      expect(t.widget<NavButton>(go).onTap, isNull);
+      await t.testTextInput.receiveAction(TextInputAction.done);
+      await t.pumpAndSettle();
+      expect(top(t, 1), before);
+      await t.enterText(field, 'a-12 b34567');
+      expect(find.text('12345'), findsOneWidget);
+      await t.enterText(field, '46');
+      await t.testTextInput.receiveAction(TextInputAction.done);
+      await settle(t);
+      expect(top(t, 46), underBar);
+    });
+
+    testWidgets('is not offered for one page', (t) async {
+      await openMany(t, count: 1);
+      expect(find.byType(NavButton), findsOneWidget);
+      expect(find.text('By number'), findsNothing);
+    });
+
+    testWidgets('"back" closes the number first, "Cancel" the screen', (
+      t,
+    ) async {
+      await openMany(t);
+      for (final close in <Future<void> Function()>[
+        t.binding.handlePopRoute,
+        () => swipeBack(t),
+        () => t.tap(find.text('Close')),
+      ]) {
+        await t.tap(find.text('By number'));
+        await t.pumpAndSettle();
+        expect(field, findsOneWidget);
+        await close();
+        await t.pumpAndSettle();
+        expect(field, findsNothing);
+        expect(find.byType(PagesScreen), findsOneWidget);
+      }
+      await t.tap(find.text('By number'));
+      await t.pumpAndSettle();
+      await t.tap(find.text('Cancel'));
+      await t.pumpAndSettle();
+      expect(find.byType(PagesScreen), findsNothing);
+      expect(pdf.calls.last, 'close 1');
+    });
+
+    testWidgets('a screen reader goes to the page and stays on it when it '
+        'turns out to be broken', (t) async {
+      final semantics = t.ensureSemantics();
+      final focused = <Object?>[];
+      t.binding.defaultBinaryMessenger.setMockDecodedMessageHandler<Object?>(
+        SystemChannels.accessibility,
+        (message) async {
+          if (message case {'type': 'focus', 'nodeId': final id}) {
+            focused.add(id);
+          }
+          return null;
+        },
+      );
+      addTearDown(
+        () => t.binding.defaultBinaryMessenger
+            .setMockDecodedMessageHandler<Object?>(
+              SystemChannels.accessibility,
+              null,
+            ),
+      );
+      await openMany(t);
+      pdf.badPages[45] = 'cannotOpen';
+      for (final (number, label) in [
+        ('46', 'Page 46 of 500. Did not open'),
+        ('301', 'Page 301 of 500'),
+      ]) {
+        focused.clear();
+        await goTo(t, number);
+        expect(focused, [t.getSemantics(find.bySemanticsLabel(label)).id]);
+      }
+      semantics.dispose();
+    });
+
+    /// The width of the ring around the page [number]. Null without a ring.
+    double? ring(WidgetTester t, int number) {
+      final boxes = t.widgetList<DecoratedBox>(
+        find.descendant(
+          of: page(number, of: 500),
+          matching: find.byType(DecoratedBox),
+        ),
+      );
+      for (final box in boxes) {
+        final border = (box.decoration as BoxDecoration).border;
+        if (border is Border &&
+            border.top.strokeAlign == BorderSide.strokeAlignOutside) {
+          return border.top.width;
+        }
+      }
+      return null;
+    }
+
+    testWidgets('the ring stays with reduced motion until the page is marked '
+        'or another one is found', (t) async {
+      await openMany(t);
+      await goTo(t, '46');
+      expect(t.hasRunningAnimations, isFalse);
+      await t.pump(const Duration(seconds: 5));
+      expect(ring(t, 46), Sizes.pageFrame);
+      expect(ring(t, 45), isNull);
+      await goTo(t, '48');
+      expect(ring(t, 48), Sizes.pageFrame);
+      await t.tap(page(48, of: 500));
+      await settle(t);
+      expect(ring(t, 48), isNull);
+      await t.tap(page(48, of: 500));
+      await settle(t);
+      expect(ring(t, 48), isNull);
+    });
+
+    testWidgets('the ring fades in 1.5 seconds', (t) async {
+      await openMany(t);
+      await t.tap(find.text('By number'));
+      await t.pumpAndSettle();
+      await t.enterText(field, '3');
+      await t.pump();
+      reduceMotion(t, false);
+      await t.pump();
+      await t.tap(go);
+      for (var i = 0; i < 3; i++) {
+        await t.pump();
+      }
+      expect(ring(t, 3), Sizes.foundRing);
+      await t.pump(const Duration(milliseconds: 500));
+      expect(ring(t, 3), Sizes.foundRing);
+      await t.pump(const Duration(milliseconds: 200));
+      expect(ring(t, 3), inExclusiveRange(0, Sizes.foundRing));
+      await t.pump(const Duration(milliseconds: 850));
+      expect(ring(t, 3), isNull);
+      reduceMotion(t, true);
+      await settle(t);
+    });
+
+    for (final locale in ['en', 'ru']) {
+      for (final (width, scale) in [
+        (320.0, 1.0),
+        (320.0, 1.15),
+        (320.0, 1.2),
+        (393.0, 1.3),
+        (320.0, 3.12),
+      ]) {
+        testWidgets('fits over the keyboard, $locale, $width x$scale', (
+          t,
+        ) async {
+          prepare();
+          store.setSetting(Setting.interfaceLanguage, locale);
+          final l10n = lookupAppLocalizations(Locale(locale));
+          pdf.count = 1204;
+          await open(t, width: width, height: 568, textScale: scale);
+          await tapOn(t, find.widgetWithText(AppButton, l10n.addPages));
+          await tap(t, find.widgetWithText(AppRow, l10n.chooseFromPdf));
+          final isLarge = scale > 1.2;
+          await t.tap(
+            isLarge
+                ? find.bySemanticsLabel(l10n.goToPageByNumber)
+                : find.text(l10n.byNumber),
+          );
+          await t.pumpAndSettle();
+          expect(
+            isLarge
+                ? find.bySemanticsLabel(l10n.closePageNumber)
+                : find.text(l10n.close),
+            findsOneWidget,
+          );
+          t.view.viewInsets = const FakeViewPadding(bottom: 216);
+          addTearDown(() => t.view.viewInsets = FakeViewPadding.zero);
+          await t.pumpAndSettle();
+          await t.enterText(field, '1204');
+          await t.pumpAndSettle();
+          expect(
+            t.getSize(field).width,
+            lessThan(width - 2 * 16),
+            reason: 'the field',
+          );
+          // The digits of the test font are almost twice as wide as real ones.
+          if (scale < 3) expectWhole(t, find.text(l10n.ofPages(1204)));
+          expectWhole(t, find.text(l10n.pageNumberNote));
+          final button = find.widgetWithText(NavButton, l10n.goToPage);
+          expect(t.getRect(button).bottom, lessThan(568 - 216));
+          expect(t.getSize(button).shortestSide, greaterThanOrEqualTo(44));
+          expect(t.takeException(), isNull);
+          await t.tap(button);
+          t.view.viewInsets = FakeViewPadding.zero;
+          await settle(t);
+          expect(field, findsNothing);
+          expect(
+            find.bySemanticsLabel(l10n.pageOf(1204, 1204)).hitTestable(),
+            findsOneWidget,
+          );
+          expect(t.takeException(), isNull);
+        });
+      }
+    }
   });
 
   group('opening', () {

@@ -634,6 +634,20 @@
   "photosIntro": "Up to 4 photos or PDF pages. Crop them so only the lesson is left.",
   "addMore": "Add more",
   "pages": "Pages",
+  "byNumber": "By number",
+  "goToPageByNumber": "Go to a page by number",
+  "closePageNumber": "Close the number",
+  "pageNumber": "Page number in the file",
+  "pageNumberNote": "This is the number in the file. The one printed on the page may differ.",
+  "ofPages": "of {count}",
+  "@ofPages": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "goToPage": "Go",
   "openingFile": "Opening the file",
   "openingFileText": "A large textbook takes a few seconds.",
   "openingCloudFileText": "It is coming from the cloud. How long it takes depends on the internet.",

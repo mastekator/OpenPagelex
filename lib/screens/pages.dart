@@ -12,6 +12,7 @@ import '../l10n/app_localizations.dart';
 import '../speech/sounds.dart';
 import '../theme/theme.dart';
 import '../widgets/app_button.dart';
+import '../widgets/app_field.dart';
 import '../widgets/app_icon.dart';
 import '../widgets/app_page.dart';
 import '../widgets/app_page_route.dart';
@@ -22,6 +23,7 @@ import '../widgets/ink_bars.dart';
 import '../widgets/measure_text.dart';
 import '../widgets/nav_bar.dart';
 import '../widgets/pressable.dart';
+import '../widgets/reader_focus.dart';
 import '../widgets/status_page.dart';
 import '../widgets/try_save.dart';
 import 'photos.dart';
@@ -64,7 +66,7 @@ class PagesScreen extends StatefulWidget {
 }
 
 class _PagesScreenState extends State<PagesScreen>
-    with SingleTickerProviderStateMixin {
+    with TickerProviderStateMixin {
   late PdfFile? _file = widget.file;
 
   /// The number of pages. Null until the file is open.
@@ -83,6 +85,17 @@ class _PagesScreenState extends State<PagesScreen>
 
   /// The page that did not open and was tapped last: the footer tells about it.
   int? _explained;
+
+  /// Whether the number of a page is being typed under the bar.
+  bool _isTyping = false;
+
+  /// The page opened by its number last. The ring around it is seen until [_ring] is complete.
+  int? _found;
+  final _foundKey = GlobalKey();
+  late final _ring = AnimationController(
+    vsync: this,
+    duration: Motion.foundPage,
+  );
 
   /// The file belongs to the draft now.
   bool _isAdded = false;
@@ -113,6 +126,7 @@ class _PagesScreenState extends State<PagesScreen>
   void dispose() {
     _slow?.cancel();
     _shake.dispose();
+    _ring.dispose();
     _close();
     super.dispose();
   }
@@ -126,7 +140,8 @@ class _PagesScreenState extends State<PagesScreen>
   Future<void> _open({bool isRetry = false}) async {
     final file = _file;
     _slow?.cancel();
-    _count = _explained = null;
+    _count = _explained = _found = null;
+    _isTyping = false;
     _marked.clear();
     _problem = file == null ? .cannotOpen : null;
     _isSlow = isRetry;
@@ -161,7 +176,10 @@ class _PagesScreenState extends State<PagesScreen>
       // Marked while it could be seen, and now it could not even be unmarked.
       _marked.removeAll(bad);
       if (!bad.contains(_explained)) _explained = null;
-      if (bad.length == _count) _problem = .cannotOpen;
+      if (bad.length == _count) {
+        _problem = .cannotOpen;
+        _isTyping = false;
+      }
     });
   }
 
@@ -204,15 +222,37 @@ class _PagesScreenState extends State<PagesScreen>
       return;
     }
     haptics.play(Moment.mark, reduceMotion: reduceMotion);
+    // The page gets a frame of its own.
+    if (page == _found) _ring.value = 1;
     setState(() {
       _explained = null;
       if (!_marked.remove(page)) _marked.add(page);
     });
   }
 
-  /// Puts [page] right under the bar.
-  void _show(int page) {
-    final grid = _grid.currentContext?.findRenderObject();
+  Future<void> _goTo(int page) async {
+    final isStill = AppScope.of(context).reduceMotion;
+    setState(() {
+      _isTyping = false;
+      _found = page;
+    });
+    // The page tells its list the new height of the bar only after the first frame.
+    await WidgetsBinding.instance.endOfFrame;
+    await WidgetsBinding.instance.endOfFrame;
+    if (!mounted) return;
+    _show(page, atOnce: true);
+    if (isStill) {
+      _ring.value = 0;
+    } else {
+      unawaited(_ring.forward(from: 0));
+    }
+    moveReaderFocus(_foundKey);
+  }
+
+  /// Puts [page] right under the bar. [atOnce] the pages on the way are not drawn.
+  void _show(int page, {bool atOnce = false}) {
+    final list = _grid.currentContext;
+    final grid = list?.findRenderObject();
     if (grid is! RenderSliverGrid) return;
     final constraints = grid.constraints;
     final layout = grid.gridDelegate.getLayout(constraints);
@@ -220,9 +260,9 @@ class _PagesScreenState extends State<PagesScreen>
     final to =
         constraints.precedingScrollExtent +
         layout.getGeometryForChildIndex(page).scrollOffset -
-        (MediaQuery.paddingOf(context).top + Sizes.navBar + Space.s12);
+        (MediaQuery.paddingOf(list!).top + Space.s12);
     final offset = min(max(0.0, to), position.maxScrollExtent);
-    if (AppScope.of(context).reduceMotion) {
+    if (atOnce || AppScope.of(context).reduceMotion) {
       position.jumpTo(offset);
     } else {
       position.animateTo(
@@ -268,8 +308,13 @@ class _PagesScreenState extends State<PagesScreen>
 
   @override
   Widget build(BuildContext context) => PopScope(
+    canPop: !_isTyping,
     onPopInvokedWithResult: (didPop, _) {
-      if (didPop) _close();
+      if (didPop) {
+        _close();
+      } else {
+        setState(() => _isTyping = false);
+      }
     },
     child: ListenableBuilder(
       listenable: AppScope.of(context).photos,
@@ -350,8 +395,23 @@ class _PagesScreenState extends State<PagesScreen>
 
   NavButton _cancel(BuildContext context) => NavButton(
     AppLocalizations.of(context).cancel,
-    onTap: () => Navigator.maybePop(context),
+    // Not maybePop: it would only close the number.
+    onTap: () {
+      if (ModalRoute.of(context)!.isCurrent) Navigator.pop(context);
+    },
   );
+
+  /// Opens and closes the number.
+  NavButton _byNumber(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    void toggle() => setState(() => _isTyping = !_isTyping);
+    if (MediaQuery.textScalerOf(context).scale(1) > DisplayTextScale.large) {
+      return _isTyping
+          ? NavButton.icon('close', l10n.closePageNumber, onTap: toggle)
+          : NavButton.icon('hash', l10n.goToPageByNumber, onTap: toggle);
+    }
+    return NavButton(_isTyping ? l10n.close : l10n.byNumber, onTap: toggle);
+  }
 
   /// Only the bar until the file is open.
   Widget _pages(BuildContext context) {
@@ -361,13 +421,20 @@ class _PagesScreenState extends State<PagesScreen>
     final isFull = _marked.length >= maxPhotos - inDraft;
     return AppPage(
       work: true,
-      bar: NavBar(
-        leading: _cancel(context),
-        title: l10n.pages,
-        showTitle: true,
-        readAloud: true,
+      bar: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          NavBar(
+            leading: _cancel(context),
+            title: l10n.pages,
+            showTitle: true,
+            readAloud: true,
+            trailing: count == null || count == 1 ? null : _byNumber(context),
+          ),
+          if (_isTyping) _PageNumber(count: count!, onGo: _goTo),
+        ],
       ),
-      footer: count == null
+      footer: count == null || _isTyping
           ? null
           : Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -422,6 +489,7 @@ class _PagesScreenState extends State<PagesScreen>
                       count: count,
                       isMarked: _marked.contains(page),
                       isFull: isFull,
+                      found: page == _found ? (_foundKey, _ring) : null,
                       onTap: () => _tap(page),
                       onBrokenTap: () => setState(() => _explained = page),
                     ),
@@ -432,7 +500,8 @@ class _PagesScreenState extends State<PagesScreen>
       children: [
         if (count != null) ...[
           _FileName(_file!.name),
-          if (count > 1) ...[
+          // The same is said under the number.
+          if (count > 1 && !_isTyping) ...[
             const SizedBox(height: Space.s4),
             FittingParagraph(
               l10n.pagesInFile(count),
@@ -442,6 +511,120 @@ class _PagesScreenState extends State<PagesScreen>
           const SizedBox(height: Space.s16),
         ],
       ],
+    );
+  }
+}
+
+/// The line under the bar where the number of a page is typed.
+class _PageNumber extends StatefulWidget {
+  const _PageNumber({required this.count, required this.onGo});
+
+  final int count;
+
+  /// Gets the page nearest to the number, counted from 0.
+  final ValueChanged<int> onGo;
+
+  @override
+  State<_PageNumber> createState() => _PageNumberState();
+}
+
+class _PageNumberState extends State<_PageNumber> {
+  static const _digits = 5;
+  final _number = TextEditingController();
+
+  @override
+  void dispose() {
+    _number.dispose();
+    super.dispose();
+  }
+
+  void _go() {
+    final number = int.tryParse(_number.text);
+    if (number != null) widget.onGo(number.clamp(1, widget.count) - 1);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = AppTheme.of(context);
+    final l10n = AppLocalizations.of(context);
+    return Container(
+      padding: const EdgeInsets.fromLTRB(
+        Space.s16,
+        Space.s4,
+        Space.s16,
+        Space.s12,
+      ),
+      decoration: BoxDecoration(
+        border: Border(bottom: BorderSide(color: c.hair)),
+      ),
+      child: MediaQuery.withClampedTextScaling(
+        maxScaleFactor: DisplayTextScale.max,
+        child: LayoutBuilder(
+          builder: (context, box) {
+            final go = ValueListenableBuilder(
+              valueListenable: _number,
+              builder: (_, number, _) => NavButton(
+                l10n.goToPage,
+                strong: true,
+                onTap: number.text.isEmpty ? null : _go,
+              ),
+            );
+            final all = l10n.ofPages(widget.count);
+            // With room for the cursor.
+            final field =
+                measureText(context, '0' * _digits, AppText.body).line +
+                2 * Space.s16 +
+                Space.s4;
+            final isLow =
+                field +
+                    measureText(context, all, AppText.body).line +
+                    NavButton(
+                      l10n.goToPage,
+                      strong: true,
+                      onTap: null,
+                    ).width(context) +
+                    2 * Space.s8 >
+                box.maxWidth;
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Row(
+                  spacing: Space.s8,
+                  children: [
+                    SizedBox(
+                      width: field,
+                      child: AppField(
+                        label: l10n.pageNumber,
+                        showLabel: false,
+                        controller: _number,
+                        placeholder: '№',
+                        singleLine: true,
+                        digits: _digits,
+                        autofocus: true,
+                        onSubmit: _go,
+                      ),
+                    ),
+                    Expanded(
+                      child: Text(
+                        all,
+                        style: AppText.body.copyWith(color: c.ink2),
+                      ),
+                    ),
+                    if (!isLow) go,
+                  ],
+                ),
+                if (isLow)
+                  Align(alignment: AlignmentDirectional.centerEnd, child: go),
+                const SizedBox(height: Space.s4),
+                FittingParagraph(
+                  l10n.pageNumberNote,
+                  style: AppText.foot.copyWith(color: c.ink2),
+                ),
+              ],
+            );
+          },
+        ),
+      ),
     );
   }
 }
@@ -478,6 +661,7 @@ class _PageTile extends StatelessWidget {
     required this.count,
     required this.isMarked,
     required this.isFull,
+    required this.found,
     required this.onTap,
     required this.onBrokenTap,
   });
@@ -489,6 +673,10 @@ class _PageTile extends StatelessWidget {
 
   /// Whether no more pages can be marked.
   final bool isFull;
+
+  /// For the page that was opened by its number: where a screen reader goes and how much of the
+  /// time of the ring has passed.
+  final (GlobalKey, Animation<double>)? found;
   final VoidCallback onTap;
 
   /// Asks why a page that did not open cannot be marked.
@@ -511,20 +699,15 @@ class _PageTile extends StatelessWidget {
     excludeFromSemantics: true,
     frameBuilder: (context, picture, frame, isReady) =>
         _tile(context, isReady || frame != null ? picture : null),
-    errorBuilder: (context, _, _) => GestureDetector(
-      behavior: HitTestBehavior.opaque,
-      // A screen reader hears the reason right away.
-      excludeFromSemantics: true,
-      onTap: onBrokenTap,
-      child: _tile(context, null, isBroken: true),
-    ),
+    errorBuilder: (context, _, _) => _tile(context, null, isBroken: true),
   );
 
   Widget _tile(BuildContext context, Widget? picture, {bool isBroken = false}) {
     final c = AppTheme.of(context);
     final l10n = AppLocalizations.of(context);
     final label = l10n.pageOf(page + 1, count);
-    return Pressable(
+    final tile = Pressable(
+      key: found?.$1,
       checked: isMarked,
       label: isBroken
           ? l10n.pageBroken(label)
@@ -539,10 +722,10 @@ class _PageTile extends StatelessWidget {
           children: [
             Expanded(
               child: isBroken
-                  ? const _Broken()
+                  ? _ringed(c, const _Broken())
                   : picture == null
-                  ? const _Blank()
-                  : Center(child: _picture(c, picture)),
+                  ? _ringed(c, const _Blank())
+                  : Center(child: _ringed(c, _picture(c, picture))),
             ),
             const SizedBox(height: Space.s8),
             Container(
@@ -568,7 +751,46 @@ class _PageTile extends StatelessWidget {
         ),
       ),
     );
+    // Always here: a screen reader would lose a page that turns out to be broken.
+    return GestureDetector(
+      behavior: isBroken ? HitTestBehavior.opaque : null,
+      // A screen reader hears the reason right away.
+      excludeFromSemantics: true,
+      onTap: isBroken ? onBrokenTap : null,
+      child: tile,
+    );
   }
+
+  /// [child] with a ring around it if the page was opened by its number.
+  Widget _ringed(AppColors c, Widget child) => AnimatedBuilder(
+    animation: found?.$2 ?? kAlwaysCompleteAnimation,
+    child: child,
+    builder: (context, child) {
+      final time = found?.$2.value ?? 1;
+      final isStill = AppScope.of(context).reduceMotion;
+      final left =
+          1 -
+          const Interval(
+            Motion.foundHold,
+            1,
+            curve: Motion.ease,
+          ).transform(time);
+      return DecoratedBox(
+        decoration: BoxDecoration(
+          // The frame of a marked page is enough when nothing moves.
+          border: time == 1 || isStill && isMarked
+              ? null
+              : Border.all(
+                  color: c.lip.withValues(alpha: left),
+                  width: isStill ? Sizes.pageFrame : Sizes.foundRing * left,
+                  strokeAlign: BorderSide.strokeAlignOutside,
+                ),
+          borderRadius: BorderRadius.circular(Radii.page),
+        ),
+        child: child,
+      );
+    },
+  );
 
   Widget _picture(AppColors c, Widget picture) {
     const frame = Sizes.pageGap + Sizes.pageFrame;
