@@ -94,6 +94,10 @@ class _LessonTextScreenState extends State<LessonTextScreen> {
   final _measured = GlobalKey();
   final _buttons = GlobalKey();
 
+  /// For one frame after a card has changed under a panel. Flutter keeps the old places of
+  /// everything it moved for screen readers, until they are made anew.
+  bool _isRereading = false;
+
   /// Between the title and the text.
   final _aboveText = GlobalKey();
   final _hint = GlobalKey();
@@ -380,6 +384,8 @@ class _LessonTextScreenState extends State<LessonTextScreen> {
     final open = (key: GlobalKey(), place: ValueNotifier(place));
     setState(() => _open = open);
     final isPreparing = _isPreparing;
+    final placed = _placed;
+    ModalRoute<void>? panel;
     final closed = showAppSheet<void>(
       context,
       title: items[place.found.words.first].term,
@@ -392,7 +398,8 @@ class _LessonTextScreenState extends State<LessonTextScreen> {
         ),
       ),
       builder: (context) {
-        final panel = ValueListenableBuilder(
+        panel = ModalRoute.of(context);
+        final words = ValueListenableBuilder(
           key: open.key,
           valueListenable: open.place,
           // With the key a new word does not get the waiting or the failure of the last one.
@@ -402,12 +409,12 @@ class _LessonTextScreenState extends State<LessonTextScreen> {
           ),
         );
         return AppScope.of(context).reduceMotion
-            ? panel
+            ? words
             : AnimatedSize(
                 duration: Motion.scroll,
                 curve: Curves.easeOutCubic,
                 alignment: Alignment.topCenter,
-                child: panel,
+                child: words,
               );
       },
     );
@@ -417,11 +424,24 @@ class _LessonTextScreenState extends State<LessonTextScreen> {
     await closed;
     if (!mounted) return;
     setState(() => _open = null);
+    unawaited(_rereadAfter(panel, placed));
     if (_room == 0) return;
     final position = PrimaryScrollController.of(context).position;
     await _scrollTo(min(position.pixels, position.maxScrollExtent - _room));
     // The next panel may be open already.
     if (mounted && _open == null) setState(() => _room = 0);
+  }
+
+  /// See [_isRereading]. The card was [placed] when the [panel] opened.
+  Future<void> _rereadAfter(
+    ModalRoute<void>? panel,
+    _PlacedCard? placed,
+  ) async {
+    await panel?.completed;
+    if (!mounted || placed == _placed) return;
+    setState(() => _isRereading = true);
+    await WidgetsBinding.instance.endOfFrame;
+    if (mounted) setState(() => _isRereading = false);
   }
 
   bool _isSame(_Place a, _Place? b) =>
@@ -584,6 +604,17 @@ class _LessonTextScreenState extends State<LessonTextScreen> {
     final AppScopeData(:store, :speech) = AppScope.of(context);
     final part = _text.part;
     final hasOthers = part != null && _partsOf(part, store).length > 1;
+    if (_isPreparing) {
+      // The question ends the waiting anyway, but the page must not change under it.
+      _stop();
+      while (mounted && (_card != null || _placed != null)) {
+        await WidgetsBinding.instance.endOfFrame;
+      }
+      // The buttons go down in the next frame, and the page learns their new height a frame later.
+      await WidgetsBinding.instance.endOfFrame;
+      await WidgetsBinding.instance.endOfFrame;
+      if (!mounted) return;
+    }
     final confirmed = await confirmDelete(
       context,
       title: part == null
@@ -677,164 +708,172 @@ class _LessonTextScreenState extends State<LessonTextScreen> {
         ),
       ],
     );
-    return PopScope(
-      canPop: isSaved,
-      onPopInvokedWithResult: (didPop, _) {
-        if (!didPop) _leave();
-      },
-      child: AppPage(
-        title: title,
-        heading: _isSeries
-            ? DisplayTextScale(child: Text(title, style: AppText.title))
-            : LanguageText(title, learning, style: AppText.wordL),
-        work: true,
-        leading: NavButton.back(l10n.texts),
-        trailing: switch (_voice) {
-          _Voice.reading => NavButton(l10n.stopReading, onTap: _stop),
-          _Voice.waiting => NavButton.icon(
-            'say',
-            l10n.preparingRecording,
-            isWaiting: true,
-            onTap: _read,
-          ),
-          _
-              when (hasSystemVoice ?? false) ||
-                  isSaved && hasCloudVoice && speech.readsTexts != false =>
-            NavButton.icon('say', l10n.readText, onTap: _read),
-          _ => null,
+    return ExcludeSemantics(
+      excluding: _isRereading,
+      child: PopScope(
+        canPop: isSaved,
+        onPopInvokedWithResult: (didPop, _) {
+          if (!didPop) _leave();
         },
-        footer: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Offstage(
-              child: card == null ? null : _cardView(card, key: _measured),
+        child: AppPage(
+          title: title,
+          heading: _isSeries
+              ? DisplayTextScale(child: Text(title, style: AppText.title))
+              : LanguageText(title, learning, style: AppText.wordL),
+          work: true,
+          leading: NavButton.back(l10n.texts),
+          trailing: switch (_voice) {
+            _Voice.reading => NavButton(l10n.stopReading, onTap: _stop),
+            _Voice.waiting => NavButton.icon(
+              'say',
+              l10n.preparingRecording,
+              isWaiting: true,
+              onTap: _read,
             ),
-            if (placed != null && !placed.isUnderTitle)
-              Padding(
-                padding: const EdgeInsets.only(bottom: Space.s12),
-                child: DecoratedBox(
-                  decoration: BoxDecoration(
-                    borderRadius: Radii.blobbyCard,
-                    boxShadow: [AppTheme.of(context).shadow],
-                  ),
-                  child: _cardView(placed.card),
-                ),
+            _
+                when (hasSystemVoice ?? false) ||
+                    isSaved && hasCloudVoice && speech.readsTexts != false =>
+              NavButton.icon('say', l10n.readText, onTap: _read),
+            _ => null,
+          },
+          footer: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Offstage(
+                child: card == null ? null : _cardView(card, key: _measured),
               ),
+              if (placed != null && !placed.isUnderTitle)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: Space.s12),
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      borderRadius: Radii.blobbyCard,
+                      boxShadow: [AppTheme.of(context).shadow],
+                    ),
+                    child: _cardView(placed.card),
+                  ),
+                ),
+              Column(
+                key: _buttons,
+                spacing: Space.s12,
+                children: [
+                  if (!isSaved)
+                    _isSeries
+                        ? AppButton(
+                            l10n.saveSeries,
+                            work: true,
+                            onTap: _saveSeries,
+                          )
+                        : AppButton(
+                            l10n.saveToLesson,
+                            work: true,
+                            onTap: _save,
+                          ),
+                  buttons,
+                ],
+              ),
+            ],
+          ),
+          children: [
+            Text(
+              [
+                if (part != null)
+                  l10n.kindPart(
+                    kindName(l10n, _texts.first.kind),
+                    part.number,
+                    part.count,
+                  ),
+                l10n.wordsUsed(
+                  _isSeries ? usedWords(places) : _text.used,
+                  _texts.first.total,
+                ),
+              ].join('\n'),
+              style: AppText.sub.copyWith(color: AppTheme.of(context).ink2),
+            ),
+            // Always there: the text after it keeps its place in the list.
             Column(
-              key: _buttons,
-              spacing: Space.s12,
+              key: _aboveText,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                if (!isSaved)
-                  _isSeries
-                      ? AppButton(
-                          l10n.saveSeries,
-                          work: true,
-                          onTap: _saveSeries,
-                        )
-                      : AppButton(l10n.saveToLesson, work: true, onTap: _save),
-                buttons,
+                if (!isSaved && hasCloudVoice && speech.readsTexts == true)
+                  _SaveHint(
+                    _isSeries ? l10n.saveSeriesForGoogle : l10n.saveForGoogle,
+                    key: _hint,
+                  ),
+                const SizedBox(height: Space.s16),
+                if (placed != null && placed.isUnderTitle)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: Space.s12),
+                    // See the card of the next part.
+                    child: IgnorePointer(
+                      ignoring: _open != null,
+                      child: _cardView(placed.card),
+                    ),
+                  ),
+              ],
+            ),
+            // One child of the list: the end of a long text is laid out together with its start.
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                for (final (i, text) in _texts.indexed) ...[
+                  if (_isSeries)
+                    _PartTitle(
+                      text.name,
+                      learning,
+                      part: i,
+                      parts: _texts.length,
+                    ),
+                  _Body(
+                    key: _bodies[i],
+                    text,
+                    learning,
+                    places: places[i],
+                    open: open?.part == i ? open!.found : null,
+                    onTap: (found) =>
+                        _openWords((part: i, found: found), items),
+                  ),
+                  // Laid out while it is hidden too, see _toggleTranslations.
+                  Offstage(
+                    offstage: !_isTranslated,
+                    child: Padding(
+                      padding: EdgeInsets.only(
+                        top: _isSeries ? Space.s8 : Space.s24,
+                      ),
+                      // See _BodyState.build.
+                      child: Semantics(
+                        container: true,
+                        child: LanguageText(
+                          key: _translations[i],
+                          _withNames(text),
+                          languages[text.translationLanguage],
+                          style: _isSeries
+                              ? AppText.body.copyWith(
+                                  color: AppTheme.of(context).ink2,
+                                )
+                              : AppText.body,
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+                if (next != null)
+                  Padding(
+                    padding: const EdgeInsets.only(top: Space.s24),
+                    // While a panel is open, a tap here only closes it, see _touchPage.
+                    child: IgnorePointer(
+                      ignoring: _open != null,
+                      child: AppCard(
+                        onTap: () => _openPart(next),
+                        child: PartSummary(next, isNext: true),
+                      ),
+                    ),
+                  ),
+                SizedBox(height: _room),
               ],
             ),
           ],
         ),
-        children: [
-          Text(
-            [
-              if (part != null)
-                l10n.kindPart(
-                  kindName(l10n, _texts.first.kind),
-                  part.number,
-                  part.count,
-                ),
-              l10n.wordsUsed(
-                _isSeries ? usedWords(places) : _text.used,
-                _texts.first.total,
-              ),
-            ].join('\n'),
-            style: AppText.sub.copyWith(color: AppTheme.of(context).ink2),
-          ),
-          // Always there: the text after it keeps its place in the list.
-          Column(
-            key: _aboveText,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              if (!isSaved && hasCloudVoice && speech.readsTexts == true)
-                _SaveHint(
-                  _isSeries ? l10n.saveSeriesForGoogle : l10n.saveForGoogle,
-                  key: _hint,
-                ),
-              const SizedBox(height: Space.s16),
-              if (placed != null && placed.isUnderTitle)
-                Padding(
-                  padding: const EdgeInsets.only(bottom: Space.s12),
-                  // See the card of the next part.
-                  child: IgnorePointer(
-                    ignoring: _open != null,
-                    child: _cardView(placed.card),
-                  ),
-                ),
-            ],
-          ),
-          // One child of the list: the end of a long text is laid out together with its start.
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              for (final (i, text) in _texts.indexed) ...[
-                if (_isSeries)
-                  _PartTitle(
-                    text.name,
-                    learning,
-                    part: i,
-                    parts: _texts.length,
-                  ),
-                _Body(
-                  key: _bodies[i],
-                  text,
-                  learning,
-                  places: places[i],
-                  open: open?.part == i ? open!.found : null,
-                  onTap: (found) => _openWords((part: i, found: found), items),
-                ),
-                // Laid out while it is hidden too, see _toggleTranslations.
-                Offstage(
-                  offstage: !_isTranslated,
-                  child: Padding(
-                    padding: EdgeInsets.only(
-                      top: _isSeries ? Space.s8 : Space.s24,
-                    ),
-                    // See _BodyState.build.
-                    child: Semantics(
-                      container: true,
-                      child: LanguageText(
-                        key: _translations[i],
-                        _withNames(text),
-                        languages[text.translationLanguage],
-                        style: _isSeries
-                            ? AppText.body.copyWith(
-                                color: AppTheme.of(context).ink2,
-                              )
-                            : AppText.body,
-                      ),
-                    ),
-                  ),
-                ),
-              ],
-              if (next != null)
-                Padding(
-                  padding: const EdgeInsets.only(top: Space.s24),
-                  // While a panel is open, a tap here only closes it, see _touchPage.
-                  child: IgnorePointer(
-                    ignoring: _open != null,
-                    child: AppCard(
-                      onTap: () => _openPart(next),
-                      child: PartSummary(next, isNext: true),
-                    ),
-                  ),
-                ),
-              SizedBox(height: _room),
-            ],
-          ),
-        ],
       ),
     );
   }

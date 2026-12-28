@@ -796,6 +796,45 @@ void main() {
       semantics.dispose();
     });
 
+    for (final isPanel in [false, true]) {
+      testVoice('finds the buttons where they are after the card has left '
+          'under a ${isPanel ? 'panel' : 'question'}', (t) async {
+        final semantics = t.ensureSemantics();
+        final answer = hold();
+        await open(t, height: 1200);
+        await tap(t, say());
+        if (isPanel) {
+          await tapWord(t, 'Aba');
+          answer.complete(voiceAnswer(wav));
+          await untilPlayed(t);
+          expect(find.byType(AppSheet), findsOne);
+        } else {
+          await tap(t, find.text('Delete'));
+        }
+        if (isPanel) {
+          await back(t);
+        } else {
+          await tap(t, find.text('Cancel').last);
+        }
+        await settle(t);
+        expect(card, findsNothing);
+        final button = find.ancestor(
+          of: find.text('Translation'),
+          matching: find.byType(GestureDetector),
+        );
+        SemanticsNode? node = t.getSemantics(button.first);
+        var rect = node.rect;
+        for (; node != null; node = node.parent) {
+          rect = MatrixUtils.transformRect(
+            node.transform ?? Matrix4.identity(),
+            rect,
+          );
+        }
+        expect(rect.top, closeTo(t.getRect(button.first).top, 1));
+        semantics.dispose();
+      });
+    }
+
     testVoice('"Stop" cancels the voice before it begins', (t) async {
       respond = (_) async => status(504);
       await open(t);
