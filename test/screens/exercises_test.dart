@@ -97,20 +97,6 @@ void main() {
     return phone;
   }
 
-  /// The button that starts the main set of words of an exercise.
-  Finder startOf(String exercise) {
-    final buttons = find.descendant(
-      of: choice,
-      matching: find.byWidgetPredicate(
-        (widget) =>
-            widget is AppButton &&
-            (widget.label.startsWith('Practice') ||
-                widget.label.startsWith('Пройти')),
-      ),
-    );
-    return exercise == 'Spelling' ? buttons.first : buttons.last;
-  }
-
   Future<void> start(WidgetTester t, String exercise) =>
       tapOn(t, startOf(exercise));
 

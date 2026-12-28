@@ -678,11 +678,14 @@ void main() {
     expect(find.text('Practice before class'), findsOneWidget);
     expect(find.text('Empty'), findsNothing);
     await tapOn(t, find.text('Lesson 2'));
-    expect(find.textContaining('Lesson 2\u2069. 1 word.'), findsOneWidget);
-    await tapOn(t, find.text('Spelling'));
+    expect(find.textContaining('Lesson 2\u2069. Exercises do not change'), findsOneWidget);
+    await tapOn(t, startOf('Spelling'));
     expect(find.text('to x0'), findsOneWidget);
-    await t.binding.handlePopRoute();
-    await t.pumpAndSettle();
+    // Back to the exercises, then to the day.
+    for (var i = 0; i < 2; i++) {
+      await t.binding.handlePopRoute();
+      await t.pumpAndSettle();
+    }
     expect(find.text('All done for today'), findsOneWidget);
   });
 

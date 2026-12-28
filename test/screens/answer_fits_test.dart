@@ -74,7 +74,7 @@ void main() {
         await tapOn(t, find.text(l10n.lessons).last);
         await tapOn(t, find.text('Lesson 1'));
         await tapOn(t, find.widgetWithText(AppButton, l10n.exercises));
-        await tapOn(t, find.text(exercise));
+        await tapOn(t, startOf(exercise));
         return voice;
       }
 
