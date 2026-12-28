@@ -34,6 +34,9 @@ class AppColors {
     required this.warnSoft,
     required this.mark,
     required this.onMark,
+    required this.talkMark,
+    required this.talk1,
+    required this.talk2,
     required this.smear,
     required this.spark,
     required this.blot,
@@ -82,6 +85,9 @@ class AppColors {
   /// Highlighted word in a text.
   final Color mark, onMark;
 
+  /// The same in a bubble of a dialogue; the bubbles of who talks first and of the other one.
+  final Color talkMark, talk1, talk2;
+
   /// Ink over a text that is not to be seen yet.
   final Color smear;
 
@@ -128,6 +134,9 @@ const lightColors = AppColors(
   warnSoft: Color(0xFFFFE6BD),
   mark: Color(0xFFFFDF85),
   onMark: Color(0xFF2A1000),
+  talkMark: Color(0xFFFFDF85),
+  talk1: Color(0xFFFFFFFF),
+  talk2: Color(0xFFFFE8F1),
   smear: Color(0xFFCFE0FF),
   spark: Color(0xFF2F66F6),
   blot: Color(0xFF2F66F6),
@@ -184,6 +193,9 @@ const darkColors = AppColors(
   warnSoft: Color(0xFF5A3A3E),
   mark: Color(0xFF57456E),
   onMark: Color(0xFFFFE3A8),
+  talkMark: Color(0xFF121A4A),
+  talk1: Color(0xFF304099),
+  talk2: Color(0xFF4B2F6E),
   smear: Color(0xFF4E62C8),
   spark: Color(0xFF8FB0FF),
   blot: Color(0xFF3F6DEE),
@@ -539,6 +551,17 @@ abstract final class Sizes {
   /// The drop of the voice that reads a text: at the usual text size and at most.
   static const double voiceDrop = 21, voiceDropMax = 28;
 
+  /// Between the two drops of a dialogue.
+  static const double voiceDropGap = 3;
+
+  /// A bubble of a dialogue: its least width as a share of the page, its outline. On a screen that
+  /// is narrower than so many lines of body text are high it takes the whole width.
+  static const double talkShare = .6, talkEdge = 1.5, talkNarrow = 17;
+
+  /// The drop before the name, at the usual text size, and how much lower than the name it starts,
+  /// as a share of the text size.
+  static const double talkDrop = 15.75, talkDropTop = .16;
+
   /// The highest bottom buttons with a card over them, as a share of the screen.
   static const double footerShare = .45;
 
@@ -614,6 +637,20 @@ abstract final class Radii {
     topRight: Radius.circular(12),
     bottomRight: Radius.circular(8),
     bottomLeft: Radius.circular(11),
+  );
+
+  /// The bubbles of a dialogue. The sharp corner is at the side of the person.
+  static const talk1 = BorderRadiusDirectional.only(
+    topStart: Radius.elliptical(8, 8),
+    topEnd: Radius.elliptical(26, 24),
+    bottomEnd: Radius.elliptical(24, 28),
+    bottomStart: Radius.elliptical(22, 24),
+  );
+  static const talk2 = BorderRadiusDirectional.only(
+    topStart: Radius.elliptical(24, 26),
+    topEnd: Radius.elliptical(8, 8),
+    bottomEnd: Radius.elliptical(22, 24),
+    bottomStart: Radius.elliptical(26, 22),
   );
   static const bubbleBelow = BorderRadius.only(
     topLeft: Radius.elliptical(12, 12),
@@ -753,6 +790,23 @@ abstract final class AppText {
     fontSize: 20,
     fontWeight: FontWeight.w400,
     height: 1.62,
+  );
+
+  /// A line of a dialogue, its translation and the name of who says it.
+  static const reply = TextStyle(
+    fontSize: 20,
+    fontWeight: FontWeight.w400,
+    height: 1.5,
+  );
+  static const replyTranslation = TextStyle(
+    fontSize: 16.15,
+    fontWeight: FontWeight.w400,
+    height: 1.36,
+  );
+  static const speaker = TextStyle(
+    fontSize: 15,
+    fontWeight: FontWeight.w600,
+    height: 1.36,
   );
 
   /// Style of a word that a question or an answer is about: a long one is smaller.

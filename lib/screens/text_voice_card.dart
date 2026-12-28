@@ -16,6 +16,7 @@ import '../widgets/app_icon.dart';
 import '../widgets/date_text.dart';
 import '../widgets/measure_text.dart';
 import '../widgets/nav_bar.dart';
+import '../widgets/talk_drop.dart';
 import '../widgets/waiting_ink.dart';
 import 'texts_consent.dart';
 
@@ -26,6 +27,7 @@ class TextVoiceCard extends StatefulWidget {
   const TextVoiceCard({
     super.key,
     required this.failure,
+    required this.isDialogue,
     required this.onPhone,
     required this.onCancel,
     required this.onHide,
@@ -34,6 +36,9 @@ class TextVoiceCard extends StatefulWidget {
 
   /// Null while the recording is being prepared.
   final CloudFailure? failure;
+
+  /// Two voices are being prepared.
+  final bool isDialogue;
   final VoidCallback onPhone, onCancel, onHide, onSettings;
 
   @override
@@ -106,6 +111,7 @@ class _TextVoiceCardState extends State<TextVoiceCard> {
     final l10n = AppLocalizations.of(context);
     final (:title, :text) = _wordsOf(context, null);
     final cancel = OutlinedAppButton(l10n.cancel, onTap: widget.onCancel);
+    final drops = _VoiceDrops(widget.isDialogue ? 2 : 1);
     return AppCard(
       child: LayoutBuilder(
         builder: (context, box) => Column(
@@ -120,15 +126,13 @@ class _TextVoiceCardState extends State<TextVoiceCard> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     spacing: Space.s8,
                     children: [
-                      const _VoiceDrop(),
+                      drops,
                       Expanded(
                         child: FittingText(
                           title,
                           style: AppText.headline,
                           width:
-                              box.maxWidth -
-                              _VoiceDrop.sizeOf(context) -
-                              Space.s8,
+                              box.maxWidth - drops.widthIn(context) - Space.s8,
                         ),
                       ),
                     ],
@@ -253,20 +257,26 @@ class _TextVoiceCardState extends State<TextVoiceCard> {
   };
 }
 
-/// A drop of ink that jumps as if it were talking. With reduced motion it changes its brightness.
-class _VoiceDrop extends StatefulWidget {
-  const _VoiceDrop();
+/// Drops of ink that jump as if they were talking, two in turn. With reduced motion they change
+/// their brightness.
+class _VoiceDrops extends StatefulWidget {
+  const _VoiceDrops(this.count);
 
-  static double sizeOf(BuildContext context) => min(
+  final int count;
+
+  static double _sizeOf(BuildContext context) => min(
     Sizes.voiceDropMax,
     MediaQuery.textScalerOf(context).scale(Sizes.voiceDrop),
   );
 
+  double widthIn(BuildContext context) =>
+      count * _sizeOf(context) + (count - 1) * Sizes.voiceDropGap;
+
   @override
-  State<_VoiceDrop> createState() => _VoiceDropState();
+  State<_VoiceDrops> createState() => _VoiceDropsState();
 }
 
-class _VoiceDropState extends State<_VoiceDrop>
+class _VoiceDropsState extends State<_VoiceDrops>
     with TickerProviderStateMixin, WaitingInk {
   @override
   final _Talk ink = _Talk();
@@ -276,16 +286,18 @@ class _VoiceDropState extends State<_VoiceDrop>
 
   @override
   Widget build(BuildContext context) {
-    final c = AppTheme.of(context);
+    final colors = talkColors(AppTheme.of(context));
     return RepaintBoundary(
-      child: CustomPaint(
-        size: Size.square(_VoiceDrop.sizeOf(context)),
-        painter: _DropPainter(
-          ink,
-          c.brightness == Brightness.dark ? c.spark : c.blot,
-          brightness,
-          repaint,
-        ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        spacing: Sizes.voiceDropGap,
+        children: [
+          for (var i = 0; i < widget.count; i++)
+            CustomPaint(
+              size: Size.square(_VoiceDrops._sizeOf(context)),
+              painter: _DropPainter(ink, i, colors[i], brightness, repaint),
+            ),
+        ],
       ),
     );
   }
@@ -297,8 +309,9 @@ class _Talk extends InkMotion {
   /// How much of the round has passed.
   double _share = 0;
 
-  /// How high the drop is, and its width and height.
-  ({double up, Size shape}) get pose {
+  /// How high a drop is, and its width and height. The second one is half a round behind.
+  ({double up, Size shape}) poseOf(int drop) {
+    final share = (_share + drop / 2) % 1;
     const rest = (0.0, Size(1, 1));
     const poses = [
       rest,
@@ -306,9 +319,9 @@ class _Talk extends InkMotion {
       (0.0, Motion.talkDown),
       rest,
     ];
-    final move = _share ~/ Motion.talkMove;
+    final move = share ~/ Motion.talkMove;
     if (move >= poses.length - 1) return (up: rest.$1, shape: rest.$2);
-    final t = Motion.ease.transform(_share / Motion.talkMove - move);
+    final t = Motion.ease.transform(share / Motion.talkMove - move);
     final (from, to) = (poses[move], poses[move + 1]);
     return (
       up: lerpDouble(from.$1, to.$1, t)!,
@@ -324,30 +337,30 @@ class _Talk extends InkMotion {
 }
 
 class _DropPainter extends CustomPainter {
-  _DropPainter(this.ink, this.color, this.brightness, Listenable repaint)
-    : super(repaint: repaint);
+  _DropPainter(
+    this.ink,
+    this.drop,
+    this.color,
+    this.brightness,
+    Listenable repaint,
+  ) : super(repaint: repaint);
 
   final _Talk ink;
+
+  /// 0 or 1.
+  final int drop;
   final Color color;
   final Animation<double> brightness;
 
-  /// In a square of 24.
-  static final _drop = Path()
-    ..moveTo(12, 2)
-    ..cubicTo(16, 7, 20, 10, 20, 15)
-    ..arcToPoint(const Offset(4, 15), radius: const Radius.elliptical(8, 7.5))
-    ..cubicTo(4, 10, 8, 7, 12, 2)
-    ..close();
-
   @override
   void paint(Canvas canvas, Size size) {
-    final (:up, :shape) = ink.pose;
+    final (:up, :shape) = ink.poseOf(drop);
     canvas
       ..translate(size.width / 2, size.height / 2 - up)
       ..scale(shape.width * size.width / 24, shape.height * size.height / 24)
       ..translate(-12, -12)
       ..drawPath(
-        _drop,
+        talkDrops[drop],
         Paint()..color = color.withValues(alpha: color.a * brightness.value),
       );
   }

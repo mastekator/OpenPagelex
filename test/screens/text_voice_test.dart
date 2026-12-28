@@ -616,6 +616,97 @@ void main() {
     );
   });
 
+  group('a dialogue', () {
+    const body = 'Aba ebe!\nNor ebe.';
+    Finder drops() => find.descendant(
+      of: card,
+      matching: find.byWidgetPredicate(
+        (w) => w is CustomPaint && '${w.painter.runtimeType}' == '_DropPainter',
+      ),
+    );
+
+    testVoice('that is not saved is read by the phone, with the hint', (
+      t,
+    ) async {
+      await open(t, isSaved: false, texts: const [dialogue]);
+      expect(
+        find.text('Save the text, and the Google voice will read it.'),
+        findsOne,
+      );
+      await tap(t, say());
+      expect((phone.words.single, sent.length), (body, 0));
+      await tap(t, stop);
+      expectQuiet();
+    });
+
+    testVoice('has two drops while it is prepared, a story has one', (t) async {
+      hold();
+      await open(t);
+      await tap(t, say());
+      expect(drops(), findsOne);
+      await tap(t, find.text('Cancel'));
+      await open(t, texts: const [dialogue]);
+      await tap(t, say());
+      expect(drops(), findsNWidgets(2));
+      final [first, second] = [
+        for (final i in [0, 1]) t.getRect(drops().at(i)),
+      ];
+      expect(second.left - first.right, 3);
+      expect(first.top, second.top);
+    });
+
+    testVoice('is prepared under an open translation and word, then plays '
+        'until "Stop"', (t) async {
+      final answer = hold();
+      await open(t, texts: const [dialogue], height: 1200);
+      await tap(t, find.text('Translation'));
+      await tap(t, say());
+      await tapWord(t, 'ebe', nth: 1);
+      expect([waiting, find.text('Two.')], [findsOne, findsOne]);
+      answer.complete(voiceAnswer(wav));
+      await untilPlayed(t);
+      expect([stop, card], [findsOne, findsNothing]);
+      expect(find.bySemanticsLabel('Play: ebe'), findsOne);
+      expect(find.text('Two.'), findsOne);
+      await back(t);
+      expect((sent.length, phone.words.length), (1, 0));
+      await tap(t, stop);
+      await tap(t, say());
+      await untilPlayed(t, 2);
+      await tap(t, stop);
+      expectQuiet();
+    });
+
+    testVoice('is read by the phone if it is asked to', (t) async {
+      hold();
+      await open(t, texts: const [dialogue]);
+      await tap(t, say());
+      await tap(t, find.text('Use the phone’s voice'));
+      expect([stop, card], [findsOne, findsNothing]);
+      expect(phone.words, [body]);
+    });
+
+    for (final (name, code, reason) in [
+      ('no answer', 504, 'Google did not answer.'),
+      ('the limit', 429, 'Google limit reached.'),
+      ('a wrong key', 403, 'Google rejected the voice key.'),
+    ]) {
+      testVoice('after $name is read by the phone', (t) async {
+        respond = (_) async => status(code);
+        await open(t, texts: const [dialogue]);
+        await tap(t, say());
+        await until(t, () => phone.words.isNotEmpty);
+        await settle(t);
+        expect(cardText(t), contains(reason));
+        expect(phone.words, [body]);
+        await tap(t, say('Hide the message'));
+        expect([card, stop], [findsNothing, findsOne]);
+        await tap(t, stop);
+        expectQuiet();
+      });
+    }
+  });
+
   group('a failure', () {
     final failures =
         <(String, http.Response Function(), String, String, String)>[
@@ -1145,50 +1236,71 @@ void main() {
     for (final brightness in Brightness.values) {
       for (final long in [longPhrase, longWord]) {
         for (final scale in [1.0, 1.5, 3.12]) {
-          testVoice('no overflow: $language, ${brightness.name}, '
-              '${long.length} characters, x$scale', (t) async {
-            final answer = hold();
-            await open(
-              t,
-              width: 320,
-              height: 568,
-              textScale: scale,
-              brightness: brightness,
-              language: language,
-              learning: 'word',
-              items: [ItemInput(long)],
-              texts: [
-                LessonText(
-                  title: long,
-                  body: '$long. $long!',
-                  translation: long,
-                  translationLanguage: 'yy',
-                  length: TextLength.short,
-                  used: 1,
-                  total: 1,
-                ),
-              ],
-            );
-            final speaker = say(
-              language == 'en' ? 'Play the text' : 'Озвучить текст',
-            );
-            await tap(t, speaker);
-            await reveal(t, card);
-            await reveal(t, textWith('$long. $long!'));
-            await tapWord(t, long);
-            await back(t);
-            expect(t.takeException(), isNull);
-            answer.complete(status(403));
-            await until(t, () => phone.words.isNotEmpty);
-            await settle(t);
-            await reveal(t, card);
-            expect(card, findsOne);
-            final page = Offset.zero & const Size(320, 568);
-            final rect = t.getRect(card);
-            expect(rect.left, greaterThanOrEqualTo(page.left));
-            expect(rect.right, lessThanOrEqualTo(page.right));
-            expect(t.takeException(), isNull);
-          });
+          for (final kind in TextKind.values) {
+            testVoice('no overflow: $language, ${brightness.name}, '
+                '${long.length} characters, x$scale, ${kind.name}', (t) async {
+              final isDialogue = kind == TextKind.dialogue;
+              final end = isDialogue ? '\nNor.' : '';
+              final answer = hold();
+              await open(
+                t,
+                width: 320,
+                height: 568,
+                textScale: scale,
+                brightness: brightness,
+                language: language,
+                learning: 'word',
+                items: [ItemInput(long)],
+                texts: [
+                  LessonText(
+                    title: long,
+                    body: '$long. $long!$end',
+                    translation: '$long$end',
+                    translationLanguage: 'yy',
+                    length: TextLength.short,
+                    used: 1,
+                    total: 1,
+                    dialogue: isDialogue
+                        ? (
+                            woman: longWord.toUpperCase(),
+                            man: 'Oro',
+                            speakers: Speaker.values,
+                          )
+                        : null,
+                    sentences: [
+                      if (isDialogue)
+                        for (final (i, speaker) in Speaker.values.indexed)
+                          Sentence(
+                            line: i,
+                            speaker: speaker,
+                            body: i == 0 ? '$long. $long!' : 'Nor.',
+                            translation: i == 0 ? long : 'Nor.',
+                          ),
+                    ],
+                  ),
+                ],
+              );
+              final speaker = say(
+                language == 'en' ? 'Play the text' : 'Озвучить текст',
+              );
+              await tap(t, speaker);
+              await reveal(t, card);
+              await reveal(t, textWith('$long. $long!'));
+              await tapWord(t, long);
+              await back(t);
+              expect(t.takeException(), isNull);
+              answer.complete(status(403));
+              await until(t, () => phone.words.isNotEmpty);
+              await settle(t);
+              await reveal(t, card);
+              expect(card, findsOne);
+              final page = Offset.zero & const Size(320, 568);
+              final rect = t.getRect(card);
+              expect(rect.left, greaterThanOrEqualTo(page.left));
+              expect(rect.right, lessThanOrEqualTo(page.right));
+              expect(t.takeException(), isNull);
+            });
+          }
         }
       }
     }

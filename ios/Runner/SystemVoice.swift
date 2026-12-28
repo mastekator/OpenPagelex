@@ -8,8 +8,9 @@ import Flutter
 class SystemVoice: NSObject, AVSpeechSynthesizerDelegate, AVAudioPlayerDelegate {
   private let channel: FlutterMethodChannel
   private let synthesizer = AVSpeechSynthesizer()
-  /// The source is an AVSpeechUtterance or an AVAudioPlayer, nil if there is nothing to play.
-  private var current: (id: Int, source: AnyObject?)?
+  /// The sources are an AVSpeechUtterance for each line or one AVAudioPlayer, empty if there is
+  /// nothing to play.
+  private var current: (id: Int, sources: [AnyObject])?
 
   /// Whether the app wants sounds of answers.
   private var hasSounds = false
@@ -80,16 +81,23 @@ class SystemVoice: NSObject, AVSpeechSynthesizerDelegate, AVAudioPlayerDelegate 
   }
 
   private func speak(_ id: Int, _ text: String, _ voice: String) {
-    let utterance = AVSpeechUtterance(string: text)
-    utterance.voice = AVSpeechSynthesisVoice(identifier: voice)
-    guard begin(id, utterance) else { return }
+    let voice = AVSpeechSynthesisVoice(identifier: voice)
+    // A line break alone makes no pause, and lines of different people would sound as one.
+    let lines = text.split(whereSeparator: \.isNewline)
+      .filter { !$0.allSatisfy(\.isWhitespace) }
+      .map { AVSpeechUtterance(string: String($0)) }
+    guard begin(id, lines) else { return }
     // Without this check the default voice would read the word.
-    guard utterance.voice != nil else { return end("failed") }
-    synthesizer.speak(utterance)
+    guard voice != nil, !lines.isEmpty else { return end("failed") }
+    for (i, line) in lines.enumerated() {
+      line.voice = voice
+      if i > 0 { line.preUtteranceDelay = 0.5 }
+      synthesizer.speak(line)
+    }
   }
 
   private func play(_ id: Int, _ player: AVAudioPlayer?) {
-    guard begin(id, player) else { return }
+    guard begin(id, player.map { [$0] } ?? []) else { return }
     guard let player else { return end("damaged") }
     player.delegate = self
     guard player.play() else { return end("failed") }
@@ -143,10 +151,10 @@ class SystemVoice: NSObject, AVSpeechSynthesizerDelegate, AVAudioPlayerDelegate 
   }
 
   /// Interrupts the previous phrase and takes the sound.
-  private func begin(_ id: Int, _ source: AnyObject?) -> Bool {
+  private func begin(_ id: Int, _ sources: [AnyObject]) -> Bool {
     silence()
     soundQueue.async { self.hush(0.08) }
-    current = (id, source)
+    current = (id, sources)
     let session = AVAudioSession.sharedInstance()
     do {
       // Heard with the ringer switched off; the music of other apps gets quieter meanwhile.
@@ -160,7 +168,7 @@ class SystemVoice: NSObject, AVSpeechSynthesizerDelegate, AVAudioPlayerDelegate 
   }
 
   private func silence() {
-    (current?.source as? AVAudioPlayer)?.stop()
+    (current?.sources.first as? AVAudioPlayer)?.stop()
     current = nil
     synthesizer.stopSpeaking(at: .immediate)
   }
@@ -187,13 +195,16 @@ class SystemVoice: NSObject, AVSpeechSynthesizerDelegate, AVAudioPlayerDelegate 
 
   func speechSynthesizer(_: AVSpeechSynthesizer, didStart utterance: AVSpeechUtterance) {
     DispatchQueue.main.async {
-      guard let current = self.current, current.source === utterance else { return }
+      guard let current = self.current, current.sources.first === utterance else { return }
       self.channel.invokeMethod("started", arguments: [current.id])
     }
   }
 
   func speechSynthesizer(_: AVSpeechSynthesizer, didFinish utterance: AVSpeechUtterance) {
-    onEnd(utterance, "spoken")
+    DispatchQueue.main.async {
+      // The last line. An earlier one is followed by the next.
+      if self.current?.sources.last === utterance { self.end("spoken") }
+    }
   }
 
   func speechSynthesizer(_: AVSpeechSynthesizer, didCancel utterance: AVSpeechUtterance) {
@@ -210,7 +221,7 @@ class SystemVoice: NSObject, AVSpeechSynthesizerDelegate, AVAudioPlayerDelegate 
 
   private func onEnd(_ source: AnyObject, _ result: String) {
     DispatchQueue.main.async {
-      if self.current?.source === source { self.end(result) }
+      if self.current?.sources.contains(where: { $0 === source }) == true { self.end(result) }
     }
   }
 }
