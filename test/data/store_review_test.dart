@@ -830,6 +830,44 @@ void main() {
       },
     );
 
+    test('of a dialogue: the name is not a place of the word', () {
+      store.addText(
+        lesson,
+        LessonText(
+          title: '',
+          body: 'Blumo, blumo!\nEbe.',
+          translation: 'about\nabout',
+          translationLanguage: 'aa',
+          length: TextLength.short,
+          used: 1,
+          total: 3,
+          dialogue: (
+            woman: 'Blumo',
+            man: 'Nor',
+            speakers: const [Speaker.man, Speaker.woman],
+          ),
+          sentences: [
+            Sentence(
+              line: 0,
+              speaker: Speaker.man,
+              body: 'Blumo, blumo!',
+              translation: 'about',
+              words: [store.items(lesson).first],
+            ),
+            const Sentence(
+              line: 1,
+              speaker: Speaker.woman,
+              body: 'Ebe.',
+              translation: 'about',
+            ),
+          ],
+        ),
+      );
+      final sentence = store.sentenceFor(card('blumo', Direction.recognize))!;
+      expect(sentence.places, [(start: 7, length: 5)]);
+      expect(ask('blumo', Direction.recall), isNull, reason: 'it is seen');
+    });
+
     test('is not affected by the words of other lessons', () {
       store.createLesson('Two', const [
         ItemInput('ebe blumo', translations: {'aa': 'a4'}),

@@ -1192,6 +1192,11 @@
   "createTexts": "Create texts",
   "notNow": "Not now",
   "newTextIntro": "The AI will write a text using the words from this lesson.",
+  "textKind": "Kind",
+  "story": "Story",
+  "oneNarrator": "One narrator",
+  "dialogue": "Dialogue",
+  "womanAndMan": "A woman and a man",
   "textLength": "Length",
   "shortText": "Short",
   "mediumText": "Medium",
@@ -1212,9 +1217,12 @@
       }
     }
   },
-  "textSummary": "{length}, {used} of {total, plural, =1{1 word} other{{total} words}}",
+  "textSummary": "{kind}, {length}, {used} of {total, plural, =1{1 word} other{{total} words}}",
   "@textSummary": {
     "placeholders": {
+      "kind": {
+        "type": "String"
+      },
       "length": {
         "type": "String"
       },
@@ -1286,10 +1294,10 @@
       }
     }
   },
-  "languagesAndLength": "Languages and length",
+  "kindAndLength": "Kind and length",
   "ofParts": "a series of {count} parts",
   "@ofParts": {
-    "description": "After the languages of a new text, instead of its length",
+    "description": "After the kind of a new text, instead of its length",
     "placeholders": {
       "count": {
         "type": "int"
@@ -1297,25 +1305,52 @@
     }
   },
   "oneRequest": "One request, all parts come together.",
-  "seriesTask": "Write a story in {count} short parts with these words, different ones in each part. Translate each sentence, list the numbers of the words in it and give each part a title. The words are sent with numbers in order.",
+  "seriesTask": "Write {kind, select, dialogue{a dialogue between a woman and a man} other{a story}} in {count} short parts with these words, different ones in each part. Translate each sentence, list the numbers of the words in it and {kind, select, dialogue{give each part a title and name the two people} other{give each part a title}}. The words are sent with numbers in order.",
   "@seriesTask": {
     "placeholders": {
+      "kind": {
+        "type": "String"
+      },
       "count": {
         "type": "int"
       }
     }
   },
-  "seriesTaskTwoLists": "Write a story in {count} short parts with as many words from the first list as possible, different ones in each part, and from the second only when needed. Translate each sentence, list the numbers of the words in it and give each part a title. The words are sent with numbers in order.",
+  "seriesTaskTwoLists": "Write {kind, select, dialogue{a dialogue between a woman and a man} other{a story}} in {count} short parts with as many words from the first list as possible, different ones in each part, and from the second only when needed. Translate each sentence, list the numbers of the words in it and {kind, select, dialogue{give each part a title and name the two people} other{give each part a title}}. The words are sent with numbers in order.",
   "@seriesTaskTwoLists": {
     "placeholders": {
+      "kind": {
+        "type": "String"
+      },
       "count": {
         "type": "int"
       }
     }
   },
-  "textTask": "Write a text with these words, translate each sentence, list the numbers of the words in it and give the text a title. The words are sent with numbers in order.",
-  "textTaskTwoLists": "Write a text with as many words from the first list as possible, and from the second only when needed. Translate each sentence, list the numbers of the words in it and give the text a title. The words are sent with numbers in order.",
-  "writingText": "Writing a text",
+  "textTask": "Write {kind, select, dialogue{a dialogue between a woman and a man} other{a story}} with these words, translate each sentence, list the numbers of the words in it and {kind, select, dialogue{give the text a title and name the two people} other{give the text a title}}. The words are sent with numbers in order.",
+  "@textTask": {
+    "placeholders": {
+      "kind": {
+        "type": "String"
+      }
+    }
+  },
+  "textTaskTwoLists": "Write {kind, select, dialogue{a dialogue between a woman and a man} other{a story}} with as many words from the first list as possible, and from the second only when needed. Translate each sentence, list the numbers of the words in it and {kind, select, dialogue{give the text a title and name the two people} other{give the text a title}}. The words are sent with numbers in order.",
+  "@textTaskTwoLists": {
+    "placeholders": {
+      "kind": {
+        "type": "String"
+      }
+    }
+  },
+  "writingText": "Writing {kind, select, dialogue{a dialogue} other{a story}}",
+  "@writingText": {
+    "placeholders": {
+      "kind": {
+        "type": "String"
+      }
+    }
+  },
   "writingTextWait": "This can take a few minutes.",
   "writingSeries": "Writing a series",
   "writingSeriesWait": "{count} parts. This can take a few minutes.",
@@ -1328,6 +1363,10 @@
   },
   "brokenText": "The text didn’t work out",
   "brokenTextHelp": "The AI’s answer is incomplete. Ask it to write the text again.",
+  "brokenDialogue": "The dialogue didn’t work out",
+  "brokenDialogueHelp": "The AI’s answer is incomplete. Ask it to write the dialogue again.",
+  "mixedSpeakersHelp": "The answer doesn’t make clear who is speaking. Ask the AI to write it again.",
+  "writeStory": "Write a story instead",
   "noKeyForText": "Add a key and the AI will write a text. A free Google key is enough.",
   "seriesTitle": "A series: {count} parts",
   "@seriesTitle": {
@@ -1348,9 +1387,12 @@
       }
     }
   },
-  "storyPart": "Story, part {part} of {total}",
-  "@storyPart": {
+  "kindPart": "{kind}, part {part} of {total}",
+  "@kindPart": {
     "placeholders": {
+      "kind": {
+        "type": "String"
+      },
       "part": {
         "type": "int"
       },

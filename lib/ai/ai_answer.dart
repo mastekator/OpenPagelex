@@ -5,11 +5,14 @@ import '../study/answer_check.dart';
 import '../study/find_words.dart';
 
 /// [title] is empty if the AI did not give one. [text] and [translation] are made of [sentences].
+/// [dialogue] is null for a story, and also if it is not clear who the two people are and who of them
+/// says each line.
 typedef TextAnswer = ({
   String title,
   String text,
   String translation,
   List<Sentence> sentences,
+  Dialogue? dialogue,
 });
 
 /// What the model wrote. [isCut] means that it ran out of space.
@@ -69,15 +72,26 @@ WordsAnswer? parseWords(Completion completion, Map<String, String> languages) {
 /// numbers of words are not an error: the request has already spent the limit.
 ///
 /// [words] are in the order of their numbers, which start from 1. Every part of a series is a
-/// text, however many have come. Otherwise several parts are one text.
+/// text, however many have come. Otherwise several parts are one text. A dialogue has the same names
+/// in all parts.
 List<TextAnswer>? parseText(
   Completion completion,
   List<Item> words, {
   bool isSeries = false,
+  TextKind kind = TextKind.story,
 }) {
   if (completion.isCut) return null;
-  if (decodeJson(completion.content) case {'parts': final List<Object?> parts}
+  if (decodeJson(completion.content)
+      case {'parts': final List<Object?> parts} && final answer
       when parts.isNotEmpty) {
+    final people = kind == TextKind.dialogue ? answer['names'] : null;
+    final (woman, man) = people is Map<String, Object?>
+        ? (_text(people['woman']), _text(people['man']))
+        : ('', '');
+    final names = [
+      for (final name in [woman, man])
+        if (name.isNotEmpty) name,
+    ];
     final terms = [for (final word in words) word.term];
     final texts = <({String title, List<Sentence> sentences})>[];
     for (final part in parts) {
@@ -90,10 +104,21 @@ List<TextAnswer>? parseText(
       final sentences = texts.last.sentences;
       final before = sentences.length;
       for (final paragraph in lines) {
-        if (paragraph case {'sentences': final List<Object?> list}) {
+        if (paragraph
+            case {'sentences': final List<Object?> list} && final fields) {
+          final speaker = kind == TextKind.dialogue
+              ? Speaker.values.asNameMap()[fields['speaker']]
+              : null;
           final line = sentences.isEmpty ? 0 : sentences.last.line + 1;
           for (final json in list) {
-            final sentence = _sentence(json, line, words, terms);
+            final sentence = _sentence(
+              json,
+              line,
+              speaker,
+              words,
+              terms,
+              names,
+            );
             if (sentence.body.isEmpty != sentence.translation.isEmpty) {
               return null;
             }
@@ -112,18 +137,37 @@ List<TextAnswer>? parseText(
           text: _join(sentences, (sentence) => sentence.body),
           translation: _join(sentences, (sentence) => sentence.translation),
           sentences: sentences,
+          dialogue: _dialogue(woman, man, sentences),
         ),
     ];
   }
   return null;
 }
 
+/// Null unless there are two people with different names, both of them talk, and every line is said by
+/// one of them.
+Dialogue? _dialogue(String woman, String man, List<Sentence> sentences) {
+  final speakers = <Speaker>[];
+  for (final (i, Sentence(:line, :speaker)) in sentences.indexed) {
+    if (speaker == null) return null;
+    if (i == 0 || line != sentences[i - 1].line) speakers.add(speaker);
+  }
+  final isClear =
+      woman.isNotEmpty &&
+      man.isNotEmpty &&
+      woman != man &&
+      speakers.toSet().length == Speaker.values.length;
+  return isClear ? (woman: woman, man: man, speakers: speakers) : null;
+}
+
 /// What is missing is empty. A word that is not in the sentence is not marked.
 Sentence _sentence(
   Object? json,
   int line,
+  Speaker? speaker,
   List<Item> words,
   List<String> terms,
+  List<String> names,
 ) {
   final fields = json is Map<String, Object?>
       ? json
@@ -131,9 +175,12 @@ Sentence _sentence(
   final body = _text(fields['text']);
   final numbers = fields['words'];
   final marked = numbers is List<Object?> ? numbers.toSet() : const <Object?>{};
-  final found = {for (final place in findWords(body, terms)) ...place.words};
+  final found = {
+    for (final place in findWords(body, terms, names: names)) ...place.words,
+  };
   return Sentence(
     line: line,
+    speaker: speaker,
     body: body,
     translation: _text(fields['translation']),
     words: [

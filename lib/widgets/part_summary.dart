@@ -8,6 +8,16 @@ import 'app_icon.dart';
 import 'language_text.dart';
 import 'number_drop.dart';
 
+String lengthName(AppLocalizations l10n, TextLength length) => switch (length) {
+  TextLength.short => l10n.shortText,
+  TextLength.medium => l10n.mediumText,
+};
+
+String kindName(AppLocalizations l10n, TextKind kind) => switch (kind) {
+  TextKind.story => l10n.story,
+  TextKind.dialogue => l10n.dialogue,
+};
+
 /// A saved part of a series: its number in a drop, its title and which part of the story it is.
 class PartSummary extends StatelessWidget {
   const PartSummary(this.text, {super.key, this.isNext = false});
@@ -42,7 +52,7 @@ class PartSummary extends StatelessWidget {
               ),
               if (!isNext)
                 Text(
-                  '${l10n.storyPart(number, count)}\n'
+                  '${l10n.kindPart(kindName(l10n, text.kind), number, count)}\n'
                   '${l10n.partWords(text.used, text.total)}',
                   style: sub,
                 ),

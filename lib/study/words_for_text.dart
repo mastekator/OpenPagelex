@@ -21,7 +21,8 @@ int partsOfSeries(int words) => min((words / 30).ceil(), 4);
   for (final text in texts) {
     // A word counts once per text, however often it is there.
     final found = {
-      for (final place in findWords(text.body, terms)) ...place.words,
+      for (final place in findWords(text.body, terms, names: text.names))
+        ...place.words,
     };
     for (final i in found) {
       counts[i]++;

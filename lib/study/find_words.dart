@@ -1,3 +1,5 @@
+import 'package:characters/characters.dart';
+
 import 'answer_check.dart';
 
 /// A place in a text where a word is, with the indexes of all words that are spelled this way.
@@ -8,41 +10,75 @@ typedef FoundWords = ({TextSpot spot, List<int> words});
 ///
 /// Spelling is compared as in answers, and any space or line break is one space. Another form of
 /// a word is not found.
-List<FoundWords> findWords(String text, List<String> words) {
-  final chars = <String>[];
-  // Where each of [chars] is in the text.
+///
+/// A name of [names] with the same capital letters is not a word: it only takes its place. They are
+/// given for a dialogue, where a word cannot go on in the next line, which somebody else says.
+List<FoundWords> findWords(
+  String text,
+  List<String> words, {
+  List<String> names = const [],
+}) {
+  final lineEnds = names.isEmpty
+      ? const <int>{}
+      : {
+          for (final (i, char) in text.characters.indexed)
+            if (char == '\n') i,
+        };
+  final cased = <String>[];
+  // Where each of [cased] is in the text.
   final places = <int>[];
-  for (final (i, char) in normalizeCharacters(text).indexed) {
-    if (char == ' ' && chars.lastOrNull == ' ') continue;
-    chars.add(char);
+  for (final (i, char) in normalizeCharacters(text, keepsCase: true).indexed) {
+    if (char == ' ' && cased.lastOrNull == ' ') continue;
+    cased.add(lineEnds.contains(i) ? '\n' : char);
     places.add(i);
   }
+  final chars = [for (final char in cased) char.toLowerCase()];
 
   final bySpelling = <String, List<int>>{};
   for (final (i, word) in words.indexed) {
     final spelling = normalizeAnswer(word).replaceAll(_spaces, ' ');
     if (spelling.isNotEmpty) (bySpelling[spelling] ??= []).add(i);
   }
-  final wanted = [
-    for (final MapEntry(:key, :value) in bySpelling.entries)
-      (chars: normalizeCharacters(key), words: value),
-  ]..sort((a, b) => b.chars.length.compareTo(a.chars.length));
+  final wanted =
+      [
+          for (final MapEntry(:key, :value) in bySpelling.entries)
+            (chars: normalizeCharacters(key), words: value),
+          for (final name in names)
+            (
+              chars: normalizeCharacters(
+                name.trim().replaceAll(_spaces, ' '),
+                keepsCase: true,
+              ),
+              words: const <int>[],
+            ),
+        ]
+        // Of the same length, a name comes first.
+        ..sort(
+          (a, b) => a.chars.length != b.chars.length
+              ? b.chars.length - a.chars.length
+              : a.words.length - b.words.length,
+        );
 
   final found = <FoundWords>[];
   var i = 0;
   while (i < chars.length) {
     final match = wanted
-        .where((word) => _isWordAt(chars, i, word.chars))
+        .where(
+          (word) =>
+              _isWordAt(word.words.isEmpty ? cased : chars, i, word.chars),
+        )
         .firstOrNull;
     if (match == null) {
       i++;
       continue;
     }
     final end = i + match.chars.length;
-    found.add((
-      spot: (start: places[i], length: places[end - 1] + 1 - places[i]),
-      words: match.words,
-    ));
+    if (match.words.isNotEmpty) {
+      found.add((
+        spot: (start: places[i], length: places[end - 1] + 1 - places[i]),
+        words: match.words,
+      ));
+    }
     i = end;
   }
   return found;

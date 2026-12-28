@@ -712,6 +712,67 @@ void main() {
         expect((count('sentence'), count('sentence_word')), (0, 0));
       });
 
+      test('of a dialogue are saved with the names and who says them', () {
+        LessonText dialogue(String woman, List<Speaker> speakers) => LessonText(
+          title: 'Two',
+          body: speakers.map((_) => 'Blumo. Arfa.').join('\n'),
+          translation: speakers.map((_) => 'A flower. It is.').join('\n'),
+          translationLanguage: 'aa',
+          length: TextLength.short,
+          used: 2,
+          total: 2,
+          dialogue: (woman: woman, man: 'Nor', speakers: speakers),
+          sentences: [
+            for (final (line, speaker) in speakers.indexed) ...[
+              Sentence(
+                line: line,
+                speaker: speaker,
+                body: 'Blumo.',
+                translation: 'A flower.',
+              ),
+              Sentence(
+                line: line,
+                speaker: speaker,
+                body: 'Arfa.',
+                translation: 'It is.',
+              ),
+            ],
+          ],
+        );
+        const one = [Speaker.man, Speaker.woman, Speaker.woman];
+        const two = [Speaker.woman, Speaker.man];
+        store
+          ..addText(lesson, withSentences())
+          ..addText(lesson, dialogue('Ebe', one))
+          ..addSeries(lesson, [dialogue('Ibi', two), dialogue('Ibi', one)]);
+        final [story, single, first, second] = store.texts(lesson);
+        expect((story.kind, story.dialogue), (TextKind.story, null));
+        for (final (text, woman, speakers) in [
+          (single, 'Ebe', one),
+          (first, 'Ibi', two),
+          (second, 'Ibi', one),
+        ]) {
+          expect(text.kind, TextKind.dialogue);
+          expect(text.names, [woman, 'Nor']);
+          expect(text.dialogue!.speakers, speakers);
+          expect(text.withId(7).dialogue, text.dialogue);
+        }
+        expect(single.speakerOf(0), 'Nor');
+        expect(single.speakerOf(2), 'Ebe');
+        expect(second.part, (series: 1, number: 2, count: 2));
+        expect(
+          db
+              .select('SELECT woman, man FROM lesson_text ORDER BY created_at')
+              .rows,
+          [
+            [null, null],
+            ['Ebe', 'Nor'],
+            ['Ibi', 'Nor'],
+            ['Ibi', 'Nor'],
+          ],
+        );
+      });
+
       /// The series, the number of the part and how many there were, in the order of the list.
       List<List<Object?>> parts() => db
           .select(

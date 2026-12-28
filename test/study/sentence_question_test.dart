@@ -15,8 +15,9 @@ void main() {
     bool lapsed = false,
     int? lastOn,
     List<String> terms = const ['aba'],
+    List<String> names = const [],
   }) => pickSentence(
-    sentences,
+    [for (final body in sentences) (body: body, names: names)],
     terms: terms,
     word: 0,
     direction: direction,
@@ -117,6 +118,29 @@ void main() {
     );
   });
 
+  test(
+    'a name spelled like the word is not its place, and "Recall" has no such '
+    'sentence',
+    () {
+      for (final (sentence, forRecognize, forRecall) in [
+        ('Aba, nor.', isNull, isNull),
+        ('Aba, aba nor.', 0, isNull),
+        ('Nor aba.', 0, 0),
+      ]) {
+        for (final (direction, expected) in [
+          (Direction.recognize, forRecognize),
+          (Direction.recall, forRecall),
+        ]) {
+          expect(
+            pick([sentence], names: ['Aba', 'Ebe'], direction: direction),
+            expected,
+            reason: '$sentence ${direction.name}',
+          );
+        }
+      }
+    },
+  );
+
   test('the longest sentence', () {
     String filled(String char, int count) => 'aba ${char * count}';
     expect(pick([filled('o', 86)]), 0);
@@ -135,7 +159,7 @@ void main() {
 
   test('all places of the word, but not inside a longer expression', () {
     final picked = pickSentence(
-      ['Aba nor, aba «ABA».'],
+      [(body: 'Aba nor, aba «ABA».', names: const [])],
       terms: ['aba', 'aba nor'],
       word: 0,
       direction: Direction.recognize,

@@ -17,18 +17,18 @@ typedef AskedSentence = ({
 });
 
 /// Which of [sentences] to ask a card in, with all places of its word there. Null for a question
-/// without a sentence.
+/// without a sentence. `names` are those of the people of a dialogue, see `findWords`.
 ///
 /// [sentences] are those where the AI has marked the word, always in the same order. [terms] are
 /// all words of its lesson and [word] is its index there: a word inside a longer expression is
-/// not in its own place. In "Recall" it would tell the answer from there, so such a sentence is only
-/// for "Recognize". [languages] is the number of hint languages.
+/// not in its own place, and neither is a name. In "Recall" it would tell the answer from there, so
+/// such a sentence is only for "Recognize". [languages] is the number of hint languages.
 ///
 /// Questions with and without a sentence take turns, each for as many right answers as there are
 /// languages to ask in, see `questionLanguages`. A sentence comes back only after all others, and
 /// the two directions start from different ones.
 ({int index, List<TextSpot> places})? pickSentence(
-  List<String> sentences, {
+  List<({String body, List<String> names})> sentences, {
   required List<String> terms,
   required int word,
   required Direction direction,
@@ -45,10 +45,10 @@ typedef AskedSentence = ({
   if ((streak ~/ round).isOdd) return null;
 
   final suitable = <({int index, List<TextSpot> places})>[];
-  for (final (index, sentence) in sentences.indexed) {
+  for (final (index, (body: sentence, :names)) in sentences.indexed) {
     if (_width(sentence) > _maxWidth) continue;
     final places = [
-      for (final (:spot, :words) in findWords(sentence, terms))
+      for (final (:spot, :words) in findWords(sentence, terms, names: names))
         if (words.contains(word)) spot,
     ];
     if (places.isEmpty) continue;

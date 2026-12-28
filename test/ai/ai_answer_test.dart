@@ -455,6 +455,150 @@ void main() {
       );
     });
 
+    group('that is a dialogue', () {
+      const people = {'woman': ' Sakit ', 'man': 'Budi'};
+
+      Map<String, Object?> line(Object? speaker, List<Object?> sentences) => {
+        'speaker': speaker,
+        'sentences': sentences,
+      };
+
+      Map<String, Object?> said(List<Map<String, Object?>> lines) => {
+        'title': 'Mirelo',
+        'lines': lines,
+      };
+
+      final whole = said([
+        line('man', [
+          sentence('Halo.'),
+          sentence('Sakit, sakit?', 'Ill?', [1]),
+        ]),
+        line('woman', [
+          sentence('Sakit.', 'Sakit.', [1]),
+        ]),
+      ]);
+
+      List<TextAnswer>? parse(
+        List<Object?> parts, {
+        Object? names = people,
+        bool isSeries = false,
+        bool isCut = false,
+        TextKind kind = TextKind.dialogue,
+      }) => parseText(
+        (content: jsonEncode({'names': names, 'parts': parts}), isCut: isCut),
+        words,
+        isSeries: isSeries,
+        kind: kind,
+      );
+
+      test('has the names and who says each line apart from the text', () {
+        final answer = parse([whole])!.single;
+        expect(answer.text, 'Halo. Sakit, sakit?\nSakit.');
+        final (:woman, :man, :speakers) = answer.dialogue!;
+        expect((woman, man), ('Sakit', 'Budi'));
+        expect(speakers, [Speaker.man, Speaker.woman]);
+        expect(
+          [for (final s in answer.sentences) (s.line, s.speaker)],
+          [(0, Speaker.man), (0, Speaker.man), (1, Speaker.woman)],
+        );
+        // In the last sentence there is only the name.
+        expect([for (final s in answer.sentences) s.words.length], [0, 1, 0]);
+      });
+
+      test('is not clear without two names and a speaker of every line', () {
+        final text = sentence('Halo.');
+        for (final (reason, names, parts) in [
+          ('no names', null, [whole]),
+          ('a list', ['Sakit', 'Budi'], [whole]),
+          ('one name', {'woman': 'Sakit'}, [whole]),
+          ('an empty name', {'woman': 'Sakit', 'man': ' '}, [whole]),
+          ('the same name', {'woman': 'Budi ', 'man': ' Budi'}, [whole]),
+          for (final speaker in [null, 'Budi', 'child', 5])
+            (
+              'said by $speaker',
+              people,
+              [
+                said([
+                  line('man', [text]),
+                  line('woman', [text]),
+                  line(speaker, [text]),
+                ]),
+              ],
+            ),
+          (
+            'only one talks',
+            people,
+            [
+              said([
+                line('man', [text]),
+                line('man', [text]),
+              ]),
+            ],
+          ),
+          (
+            'the other line is empty',
+            people,
+            [
+              said([
+                line('man', [text]),
+                line('woman', []),
+                line('woman', [sentence('', '')]),
+              ]),
+            ],
+          ),
+        ]) {
+          final answer = parse(parts, names: names)!.single;
+          expect(answer.dialogue, isNull, reason: reason);
+        }
+      });
+
+      test('may have an empty line that nobody says', () {
+        final answer = parse([
+          said([
+            line(null, []),
+            line('woman', [sentence('Halo.')]),
+            line(null, [sentence(' ', '')]),
+            line('man', [sentence('Halo!')]),
+          ]),
+        ])!.single;
+        expect(answer.text, 'Halo.\nHalo!');
+        expect(answer.dialogue!.speakers, [Speaker.woman, Speaker.man]);
+      });
+
+      test('needs both people in every part of a series', () {
+        final one = said([
+          line('man', [sentence('Halo.')]),
+        ]);
+        final two = said([
+          line('woman', [sentence('Halo!')]),
+        ]);
+        expect(
+          [
+            for (final part in parse([whole, one], isSeries: true)!)
+              part.dialogue?.woman,
+          ],
+          ['Sakit', null],
+        );
+        // One part was asked for: the parts are one text, and there both talk.
+        final joined = parse([one, two])!.single;
+        expect(joined.dialogue!.speakers, [Speaker.man, Speaker.woman]);
+      });
+
+      test('has to be whole like a story', () {
+        expect(parse([whole], isCut: true), isNull);
+        final broken = said([
+          line('man', [sentence('Halo.', '')]),
+        ]);
+        expect(parse([broken]), isNull);
+      });
+
+      test('was not asked for: the names and speakers are dropped', () {
+        final answer = parse([whole], kind: TextKind.story)!.single;
+        expect(answer.dialogue, isNull);
+        expect(answer.sentences.first.speaker, isNull);
+      });
+    });
+
     test('without a title is accepted', () {
       for (final title in ['', ' ', null, 5]) {
         final answer = parseParts([

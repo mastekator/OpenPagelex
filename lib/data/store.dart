@@ -499,29 +499,49 @@ class Store extends ChangeNotifier {
   // Texts of the AI
 
   /// In the order they were added.
-  List<LessonText> texts(int lessonId) => [
+  List<LessonText> texts(int lessonId) {
+    final speakers = <int, List<Speaker>>{};
     for (final row in _db.select(
-      'SELECT * FROM lesson_text WHERE lesson_id = ? ORDER BY created_at',
+      'SELECT DISTINCT text_id, line, speaker '
+      'FROM sentence JOIN lesson_text ON id = text_id '
+      'WHERE lesson_id = ? AND speaker IS NOT NULL ORDER BY text_id, line',
       [lessonId],
-    ))
-      LessonText(
-        id: row['id'] as int,
-        title: row['title'] as String,
-        body: row['body'] as String,
-        translation: row['translation'] as String,
-        translationLanguage: row['translation_lang'] as String,
-        length: TextLength.values.byName(row['length'] as String),
-        used: row['used'] as int,
-        total: row['total'] as int,
-        part: row['series'] == null
-            ? null
-            : (
-                series: row['series'] as int,
-                number: row['part'] as int,
-                count: row['parts'] as int,
-              ),
-      ),
-  ];
+    )) {
+      (speakers[row['text_id'] as int] ??= []).add(
+        Speaker.values.byName(row['speaker'] as String),
+      );
+    }
+    return [
+      for (final row in _db.select(
+        'SELECT * FROM lesson_text WHERE lesson_id = ? ORDER BY created_at',
+        [lessonId],
+      ))
+        LessonText(
+          id: row['id'] as int,
+          title: row['title'] as String,
+          body: row['body'] as String,
+          translation: row['translation'] as String,
+          translationLanguage: row['translation_lang'] as String,
+          length: TextLength.values.byName(row['length'] as String),
+          used: row['used'] as int,
+          total: row['total'] as int,
+          dialogue: row['woman'] == null
+              ? null
+              : (
+                  woman: row['woman'] as String,
+                  man: row['man'] as String,
+                  speakers: speakers[row['id']]!,
+                ),
+          part: row['series'] == null
+              ? null
+              : (
+                  series: row['series'] as int,
+                  number: row['part'] as int,
+                  count: row['parts'] as int,
+                ),
+        ),
+    ];
+  }
 
   /// The ids of the texts of all lessons.
   Set<int> textIds() => {
@@ -582,8 +602,8 @@ class Store extends ChangeNotifier {
     final last = _int('SELECT coalesce(max(created_at), 0) FROM lesson_text');
     final id = _insertWithId(
       'INSERT INTO lesson_text (id, lesson_id, title, body, translation, '
-      'translation_lang, length, used, total, created_at) '
-      'VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+      'translation_lang, length, used, total, woman, man, created_at) '
+      'VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
       [
         lessonId,
         text.title,
@@ -593,6 +613,8 @@ class Store extends ChangeNotifier {
         text.length.name,
         text.used,
         text.total,
+        text.dialogue?.woman,
+        text.dialogue?.man,
         max(_now().millisecondsSinceEpoch, last + 1),
       ],
     );
@@ -600,9 +622,17 @@ class Store extends ChangeNotifier {
     final saved = {for (final item in items(lessonId)) item.id: item};
     for (final (position, sentence) in text.sentences.indexed) {
       _db.execute(
-        'INSERT INTO sentence (text_id, position, line, body, translation) '
-        'VALUES (?, ?, ?, ?, ?)',
-        [id, position, sentence.line, sentence.body, sentence.translation],
+        'INSERT INTO sentence '
+        '(text_id, position, line, speaker, body, translation) '
+        'VALUES (?, ?, ?, ?, ?, ?)',
+        [
+          id,
+          position,
+          sentence.line,
+          sentence.speaker?.name,
+          sentence.body,
+          sentence.translation,
+        ],
       );
       for (final sent in sentence.words) {
         final item = saved[sent.id];
@@ -698,7 +728,7 @@ class Store extends ChangeNotifier {
   AskedSentence? sentenceFor(StudyCard card) {
     final id = card.item.id;
     final marked = _db.select(
-      'SELECT sentence.body, sentence.translation, translation_lang '
+      'SELECT sentence.body, sentence.translation, translation_lang, woman, man '
       'FROM sentence_word JOIN sentence USING (text_id, position) '
       'JOIN lesson_text ON lesson_text.id = text_id '
       'WHERE item_id = ? ORDER BY created_at, position',
@@ -712,7 +742,13 @@ class Store extends ChangeNotifier {
     );
     final languages = hintLanguages;
     final picked = pickSentence(
-      [for (final row in marked) row['body'] as String],
+      [
+        for (final row in marked)
+          (
+            body: row['body'] as String,
+            names: [?row['woman'] as String?, ?row['man'] as String?],
+          ),
+      ],
       terms: [for (final row in lesson) row['term'] as String],
       word: lesson.indexWhere((row) => row['id'] == id),
       direction: card.direction,
