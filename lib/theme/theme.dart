@@ -389,6 +389,11 @@ abstract final class Motion {
   static const leave = Duration(milliseconds: 320);
   static const card = Duration(milliseconds: 300);
 
+  /// After more cards are taken the lessons go to their new place, and the line under the button
+  /// waits and comes, each as long as [comes].
+  static const lessons = Duration(milliseconds: 420);
+  static const comes = Duration(milliseconds: 250);
+
   /// The ink leaves the translation of a sentence.
   static const dry = Duration(milliseconds: 500);
 
@@ -431,6 +436,9 @@ abstract final class Sizes {
   /// Room for the Today blot at any size, so that the button below stays in place. The small
   /// blots around it: points and share of the screen width.
   static const double pool = 318, pink = 92, pinkShare = .22;
+
+  /// Above the blot of a finished day, which has no such room.
+  static const double poolTop = 28;
   static const double amber = 76, amberShare = .18;
 
   /// The blots of an empty screen; the one that asks; the one that answers.

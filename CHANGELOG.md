@@ -15,6 +15,7 @@ The first version, for iPhone and Android. You build and install it yourself.
 
 - Spaced repetition in three directions: see a word, recall it, hear it. First with answer options,
   later by typing.
+- When everything for today is done, take one more set of new cards, only for today.
 - Small typos are accepted and shown.
 - Questions can use a sentence from a saved text of the lesson.
 - Spelling and Dictation exercises that do not change review dates.

@@ -155,6 +155,23 @@ void main() {
         'day': 20000,
         'min_left': 0.25,
         'done_before': 0,
+        'new_before': 0,
+      });
+    });
+  });
+
+  test('version 5 keeps the share and the set of the day', () {
+    withFile((db) {
+      migrate(db, migrations: schemaMigrations.sublist(0, 4));
+      db.execute('INSERT INTO day VALUES (20000, 0.25, 7)');
+    });
+    withFile((db) {
+      migrate(db);
+      expect(db.select('SELECT * FROM day').single, {
+        'day': 20000,
+        'min_left': 0.25,
+        'done_before': 7,
+        'new_before': 0,
       });
     });
   });

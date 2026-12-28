@@ -118,6 +118,26 @@ void main() {
     expect(db.select('SELECT * FROM day'), hasLength(1));
   });
 
+  testWidgets('more cards are taken with the second try', (t) async {
+    store
+      ..createLesson('Lesson 1', words)
+      ..setSetting(Setting.newPerDay, '4');
+    for (final card in store.today(canSpeak: true).cards) {
+      store.answer(card, correct: true, canSpeak: true);
+    }
+    await open(t);
+    final more = find.widgetWithText(AppButton, '2\u00a0more new cards');
+    fillDatabase(db);
+    await tapOn(t, more);
+    expect(store.today(canSpeak: true).cards, isEmpty);
+    expect(find.text('All done for today'), findsOneWidget);
+    await closeMessage(t);
+    repair(db);
+    await tapOn(t, more);
+    expect(noSpace, findsNothing);
+    expect(find.bySemanticsLabel('2 cards'), findsOneWidget);
+  });
+
   test('Today reports any other error of the database', () {
     store.createLesson('Lesson 1', words);
     for (final card in store.today(canSpeak: true).cards) {

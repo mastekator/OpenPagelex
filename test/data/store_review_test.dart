@@ -683,6 +683,193 @@ void main() {
     });
   });
 
+  group('more cards', () {
+    bool take({bool canSpeak = true}) =>
+        store.takeMoreCards(canSpeak: canSpeak);
+    int more({bool canSpeak = true}) => store.moreCards(canSpeak: canSpeak);
+
+    test('are a set as large as the limit, any number of times a day', () {
+      store.createLesson('One', words(5));
+      setLimit(4);
+      final all = [
+        for (final word in words(5))
+          for (final direction in Direction.values)
+            '${word.term} ${direction.name}',
+      ];
+      for (final set in [1, 2, 3]) {
+        expect(names(today()), all.skip(4 * (set - 1)).take(4));
+        expect(minLeft(), 1);
+        answer(today().first);
+        answer(today().first, correct: false);
+        expect(minLeft(), 0.75);
+        answerAll();
+        expect(minLeft(), 0);
+        expect(store.overview(canSpeak: true).done, 4 * set);
+        expect(more(), set == 3 ? 3 : 5);
+        expect(take(), isTrue);
+      }
+      expect(today(), hasLength(3), reason: 'fewer than the limit');
+      expect(minLeft(), 1);
+      answerAll();
+      expect(more(), 0);
+      expect(take(), isFalse);
+      expect(store.newPerDay, 4);
+      expect(store.tomorrow(canSpeak: true), 15);
+    });
+
+    test('are not given in the middle of a day, so twice gives one set', () {
+      store.createLesson('One', words(9));
+      setLimit(4);
+      expect(take(), isFalse);
+      answerAll();
+      expect(take(), isTrue);
+      expect(take(), isFalse);
+      expect(today(), hasLength(4));
+      answer(today().first);
+      expect(take(), isFalse);
+      expect(today(), hasLength(3));
+    });
+
+    test('follow the limit of the moment', () {
+      store.createLesson('One', words(20));
+      setLimit(8);
+      answerAll();
+      setLimit(4);
+      expect(today(), isEmpty);
+      expect(minLeft(), 0);
+      expect(take(), isTrue);
+      expect(today(), hasLength(4), reason: 'more were done than the limit');
+      setLimit(6);
+      expect(today(), hasLength(6));
+      setLimit(3);
+      expect(today(), hasLength(3));
+      answerAll();
+      expect(minLeft(), 0);
+      setLimit(5);
+      expect(today(), hasLength(2));
+    });
+
+    test('are not there with the limit of 0, but are known', () {
+      store.createLesson('One', words(2));
+      setLimit(0);
+      expect(minLeft(), 0);
+      expect(more(), 1);
+      expect(take(), isFalse);
+      expect(today(), isEmpty);
+    });
+
+    test('appear with a new lesson when there were none', () {
+      store.createLesson('One', words(2));
+      setLimit(6);
+      answerAll();
+      expect(more(), 0);
+      expect(take(), isFalse);
+      store.createLesson('Two', words(1, prefix: 'x'));
+      expect(today(), isEmpty);
+      expect(more(), 3);
+      expect(take(), isTrue);
+      expect(today(), hasLength(3));
+    });
+
+    test('are only those that can be shown now', () {
+      store.createLesson('One', [...words(3), const ItemInput('blumo')]);
+      setLimit(2);
+      for (final card in store.today(canSpeak: false).cards) {
+        store.answer(card, correct: true, canSpeak: false);
+      }
+      expect(more(canSpeak: false), 3);
+      setLimit(10);
+      setLimit(2);
+      expect(take(canSpeak: false), isTrue);
+      expect(store.today(canSpeak: false).cards, hasLength(2));
+      setLimit(20);
+      for (final card in store.today(canSpeak: false).cards) {
+        store.answer(card, correct: true, canSpeak: false);
+      }
+      expect(more(canSpeak: false), 0);
+      expect(take(canSpeak: false), isFalse);
+      expect(today(), hasLength(3), reason: 'three to hear with a voice');
+    });
+
+    test('start from 1 even if the end of the day was not saved', () {
+      store.createLesson('One', words(4));
+      setLimit(4);
+      answerAll();
+      db.execute('DELETE FROM day');
+      expect(take(), isTrue);
+      expect(minLeft(), 1);
+      expect(today(), hasLength(4));
+      answer(today().first);
+      expect(minLeft(), 0.75);
+    });
+
+    test('are taken as a whole or not at all', () {
+      store.createLesson('One', words(4));
+      setLimit(4);
+      answerAll();
+      expect(minLeft(), 0);
+      final before = db.select('SELECT * FROM day').single;
+      notifications = 0;
+      fillDatabase(db);
+      expect(take, throwsA(isA<SqliteException>()));
+      expect(notifications, 0);
+      repair(db);
+      expect(db.select('SELECT * FROM day').single, before);
+      expect(today(), isEmpty);
+      expect(take(), isTrue);
+      expect(notifications, 1);
+    });
+
+    test('survive a restart and do not go over to the next day', () {
+      final folder = Directory.systemTemp.createTempSync('openpagelex');
+      addTearDown(() => folder.deleteSync(recursive: true));
+      final path = '${folder.path}/test.db';
+      final before = Store(sqlite3.open(path), now: () => now)
+        ..addHintLanguage('aa')
+        ..createLesson('One', words(9))
+        ..setSetting(Setting.newPerDay, '4');
+      for (final card in before.today(canSpeak: true).cards) {
+        before.answer(card, correct: true, canSpeak: true);
+      }
+      expect(before.takeMoreCards(canSpeak: true), isTrue);
+      final first = before.today(canSpeak: true).cards.first;
+      before
+        ..answer(first, correct: true, canSpeak: true)
+        ..dispose();
+
+      store = open(sqlite3.open(path));
+      expect(today(), hasLength(3));
+      expect(minLeft(), 0.75);
+      // Due again: 4 of the first set and 1 of the second one.
+      expect(store.tomorrow(canSpeak: true), 5 + 4);
+      nextDay();
+      expect(today(), hasLength(5 + 4));
+      expect(minLeft(), 1);
+      expect(take(), isFalse, reason: 'the screen may show the last day');
+      answerAll();
+      expect(take(), isTrue);
+      expect(today(), hasLength(4));
+    });
+
+    test('stay within the limit after words of an earlier set are deleted', () {
+      final one = store.createLesson('One', words(2));
+      store.createLesson('Two', words(9, prefix: 'x'));
+      setLimit(6);
+      answerAll();
+      expect(take(), isTrue);
+      store.deleteLesson(one);
+      expect(today(), hasLength(6));
+      expect(minLeft(), 1);
+      answerAll();
+      // Deleted cards give their place in the limit back, as without any set.
+      expect(today(), hasLength(6));
+      expect(minLeft(), 1);
+      answerAll();
+      expect(minLeft(), 0);
+      expect(today(), isEmpty);
+    });
+  });
+
   group('overview', () {
     test('counts what a review of each lesson has', () {
       final one = store.createLesson('One', words(3));

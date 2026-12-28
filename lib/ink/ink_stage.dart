@@ -366,6 +366,9 @@ class _Character {
       }
       lead = place;
       if (scene != null) {
+        if (scene.source case final source?) {
+          body.source = (source - center) * (120 / width);
+        }
         body.play(scene.play);
         isMoving = true;
       }
@@ -442,7 +445,10 @@ class _BlotState extends State<Blot> {
       _leave();
       _enter();
     }
-    if (widget.scene != old.scene) _place.scene = widget.scene;
+    if (widget.scene != old.scene) {
+      _place.scene = widget.scene;
+      if (widget.scene?.keepsLook ?? false) _place.hold(old.pose);
+    }
     if (widget.isHeld != old.isHeld) {
       if (widget.isHeld) {
         _place.hold(old.pose);
@@ -479,13 +485,9 @@ class _BlotState extends State<Blot> {
     _enter();
   }
 
-  /// Places are measured on it and not on the phone screen: a page moves while it opens.
-  RenderObject? get _page => _route?.subtreeContext?.findRenderObject();
+  RenderObject? get _page => _pageOf(_route);
 
-  Offset get _center {
-    final box = context.findRenderObject()! as RenderBox;
-    return box.localToGlobal(box.size.center(Offset.zero), ancestor: _page);
-  }
+  Offset get _center => centerOnPage(context, _route);
 
   /// Not only after a layout: the page scrolls, and the parts of a question come to their places.
   InkRoom _roomAt(Offset center, double width) {
@@ -600,6 +602,19 @@ class _BlotState extends State<Blot> {
   }
 }
 
+/// Places are measured on it and not on the phone screen: a page moves while it opens.
+RenderObject? _pageOf(ModalRoute<Object?>? route) =>
+    route?.subtreeContext?.findRenderObject();
+
+/// Where the middle of a widget on the page of [route] is, see [InkScene.source].
+Offset centerOnPage(BuildContext context, ModalRoute<Object?>? route) {
+  final box = context.findRenderObject()! as RenderBox;
+  return box.localToGlobal(
+    box.size.center(Offset.zero),
+    ancestor: _pageOf(route),
+  );
+}
+
 extension on InkBody {
   /// Drawn in a place of [width] at [center], it is seen as [look].
   void stand(_Look look, double width, Offset center) {
@@ -607,6 +622,13 @@ extension on InkBody {
     scale = look.width / width;
     x = way.dx;
     y = way.dy;
+    for (final d in drops) {
+      final (homeX, homeY, homeR) = d.home!;
+      d
+        ..x = homeX * scale
+        ..y = homeY * scale
+        ..r = homeR * scale;
+    }
   }
 }
 
