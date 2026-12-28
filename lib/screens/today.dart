@@ -2,7 +2,6 @@ import 'dart:math';
 
 import 'package:flutter/rendering.dart';
 import 'package:flutter/widgets.dart';
-import 'package:image_picker/image_picker.dart';
 
 import '../app_scope.dart';
 import '../data/models.dart';
@@ -215,7 +214,7 @@ class _TodayScreenState extends State<TodayScreen>
                   AppButton(
                     l10n.photograph,
                     icon: 'cam',
-                    onTap: () => startDraft(context, ImageSource.camera),
+                    onTap: () => startDraft(context, title: l10n.newLesson),
                   ),
                 ] else ...[
                   EmptyState(l10n.draftStarted, l10n.draftStartedText),

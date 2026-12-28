@@ -31,11 +31,10 @@ class LessonsScreen extends StatelessWidget {
     AppPageRoute<void>(builder: (_) => LessonScreen(id)),
   );
 
-  void _create(BuildContext context) => choosePhotoSource(
+  void _create(BuildContext context) => startDraft(
     context,
     title: AppLocalizations.of(context).newLesson,
-    onSource: (source) =>
-        startDraft(context, source, onSaved: (id) => _open(context, id)),
+    onSaved: (id) => _open(context, id),
     byHand: () async {
       final id = await createLessonByHand(context);
       if (id != null && context.mounted) _open(context, id);

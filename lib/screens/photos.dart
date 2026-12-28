@@ -25,7 +25,7 @@ import 'lesson_manual.dart';
 import 'send_photos.dart';
 
 /// Asks where to take photos from. [byHand] adds the way without them.
-Future<void> choosePhotoSource(
+Future<void> _choosePhotoSource(
   BuildContext context, {
   required String title,
   required ValueChanged<ImageSource> onSource,
@@ -67,18 +67,25 @@ Future<void> choosePhotoSource(
   if (context.mounted) action?.call();
 }
 
-/// Adds photos to a new draft, which may belong to a lesson, and opens it, see [openDraft].
+/// Asks for photos in a panel with [title], adds them to a new draft, which may belong to a lesson,
+/// and opens it, see [openDraft]. [byHand] adds the way without photos to the panel.
 Future<void> startDraft(
-  BuildContext context,
-  ImageSource source, {
+  BuildContext context, {
+  required String title,
   int? lessonId,
   ValueChanged<int>? onSaved,
-}) async {
-  final id = await _pick(context, source, lessonId: lessonId);
-  if (id != null && context.mounted) {
-    await openDraft(context, id, onSaved: onSaved);
-  }
-}
+  VoidCallback? byHand,
+}) => _choosePhotoSource(
+  context,
+  title: title,
+  onSource: (source) async {
+    final id = await _pick(context, source, lessonId: lessonId);
+    if (id != null && context.mounted) {
+      await openDraft(context, id, onSaved: onSaved);
+    }
+  },
+  byHand: byHand,
+);
 
 /// Over the tabs. The words that are already found open instead of the photos.
 ///
@@ -248,7 +255,7 @@ class _PhotosScreenState extends State<PhotosScreen> {
     }
   }
 
-  void _add() => choosePhotoSource(
+  void _add() => _choosePhotoSource(
     context,
     title: AppLocalizations.of(context).addPhoto,
     onSource: (source) async {
