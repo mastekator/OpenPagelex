@@ -362,8 +362,8 @@ class _AiRequestScreenState<T extends Object>
       _Problem.notSaved => (l10n.wordsNotSaved, null),
     };
     final isAnswered = _answer != null;
-    AppButton button(String label, VoidCallback onTap, {String? icon}) =>
-        AppButton(label, icon: icon, work: true, onTap: onTap);
+    AppButton button(String label, VoidCallback onTap) =>
+        AppButton(label, work: true, onTap: onTap);
     AppButton quiet(String label, VoidCallback onTap) =>
         AppButton(label, kind: AppButtonKind.quiet, onTap: onTap);
     void again() => setState(() => _failure = null);
@@ -375,10 +375,7 @@ class _AiRequestScreenState<T extends Object>
       title: title,
       text: [
         ?text,
-        if (isAnswered)
-          l10n.wordsStayHere
-        else if (problem != _Problem.nothingFound)
-          ?widget.kept,
+        if (isAnswered) l10n.wordsStayHere else ?widget.kept,
       ].join(' '),
       leading: NavButton(l10n.close, onTap: _close),
       footer: Column(
@@ -398,7 +395,7 @@ class _AiRequestScreenState<T extends Object>
             ...byHand,
           ],
           _Problem.nothingFound => [
-            button(l10n.retake, () => Navigator.pop(context), icon: 'cam'),
+            button(l10n.toPhotos, () => Navigator.pop(context)),
             ...byHand,
           ],
           _Problem.timedOut when widget.sendLessText != null => [
