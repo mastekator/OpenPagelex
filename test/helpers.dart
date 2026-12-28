@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:math';
@@ -18,6 +19,7 @@ import 'package:openpagelex/data/backup.dart';
 import 'package:openpagelex/data/draft_photos.dart';
 import 'package:openpagelex/data/languages.dart';
 import 'package:openpagelex/data/models.dart';
+import 'package:openpagelex/data/pdf.dart';
 import 'package:openpagelex/data/store.dart';
 import 'package:openpagelex/ink/ink_body.dart';
 import 'package:openpagelex/ink/ink_painter.dart';
@@ -88,6 +90,64 @@ DraftPhotos testPhotos(Store store, {Directory? folder, ImagePicker? picker}) {
   );
   addTearDown(photos.dispose);
   return photos;
+}
+
+/// Stands for the native code that reads PDFs. Page n is [testPicture] of the width 60 + n.
+class FakePdf {
+  FakePdf() {
+    final messenger =
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    messenger.setMockMethodCallHandler(_channel, _answer);
+    addTearDown(() => messenger.setMockMethodCallHandler(_channel, null));
+  }
+
+  static const _channel = MethodChannel('openpagelex/pdf');
+  static const name = 'Made-up private name.pdf';
+
+  /// `open 1`, `save 1 3`, `close 1`: the method, the file and the page.
+  final calls = <String>[];
+  bool isInCloud = false, isCancelled = false;
+
+  /// Codes of the problems. The text of the system may have the name in it.
+  String? openError;
+  final badPages = <int, String>{};
+
+  /// Hold the answer until they are completed.
+  Completer<void>? opening, saving;
+  int _lastId = 0;
+
+  /// A file that is closed after the test.
+  Future<PdfFile> pick() async {
+    final file = (await PdfFile.pick())!;
+    addTearDown(file.close);
+    return file;
+  }
+
+  Future<Object?> _answer(MethodCall call) async {
+    if (call.method == 'pick') {
+      if (isCancelled) return null;
+      return {'id': ++_lastId, 'name': name, 'isInCloud': isInCloud};
+    }
+    final arguments = call.arguments as Map;
+    final page = arguments['page'] as int?;
+    calls.add([call.method, arguments['id'], ?page].join(' '));
+    switch (call.method) {
+      case 'open':
+        await opening?.future;
+        if (openError case final code?) _fail(code);
+        return 12;
+      case 'save' || 'thumbnail':
+        if (call.method == 'save') await saving?.future;
+        if (badPages[page] case final code?) _fail(code);
+        final picture = testPicture(width: 60 + page!);
+        if (call.method == 'thumbnail') return picture;
+        File(arguments['path'] as String).writeAsBytesSync(picture);
+    }
+    return null;
+  }
+
+  Never _fail(String code) =>
+      throw PlatformException(code: code, message: 'Cannot read $name');
 }
 
 /// A drawn picture: the top half is red, the bottom half is blue.

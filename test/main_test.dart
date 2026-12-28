@@ -61,6 +61,7 @@ void main() {
       testLanguages,
       () async => sqlite3.openInMemory(),
       () async => newFolder(),
+      () async => newFolder(),
     );
     await pumpApp(t, app: app);
     expect(find.text('What language are you learning?'), findsOneWidget);
@@ -74,7 +75,12 @@ void main() {
       ..createSync(recursive: true);
     final recording = File('${folder.path}/voice/5-260ab711.wav')
       ..createSync(recursive: true);
-    await startApp(testLanguages, _damagedDatabase, () async => folder);
+    await startApp(
+      testLanguages,
+      _damagedDatabase,
+      () async => folder,
+      () async => newFolder(),
+    );
     expect(t.takeException(), isNotNull);
     expect((photo.existsSync(), recording.existsSync()), (true, true));
 
@@ -83,20 +89,26 @@ void main() {
       testLanguages,
       () async => sqlite3.openInMemory(),
       () async => folder,
+      () async => newFolder(),
     );
     expect((photo.existsSync(), recording.existsSync()), (false, false));
   });
 
-  testWidgets('unfinished backups are deleted at the start', (t) async {
-    final folder = newFolder();
+  testWidgets('unfinished backups and copies are deleted at the start', (
+    t,
+  ) async {
+    final folder = newFolder(), cache = newFolder();
+    final copy = File('${cache.path}/pdf/copy1.pdf')
+      ..createSync(recursive: true);
     final file = File('${folder.path}/backup/import/backup')
       ..createSync(recursive: true);
     await startApp(
       testLanguages,
       () async => sqlite3.openInMemory(),
       () async => folder,
+      () async => cache,
     );
-    expect(file.existsSync(), isFalse);
+    expect((file.existsSync(), copy.existsSync()), (false, false));
   });
 
   for (final (name, openDatabase, texts) in [
@@ -110,6 +122,7 @@ void main() {
       final app = await startApp(
         testLanguages,
         openDatabase,
+        () async => newFolder(),
         () async => newFolder(),
       );
       expect(t.takeException(), isNotNull);
@@ -133,6 +146,7 @@ void main() {
             final app = await startApp(
               testLanguages,
               openDatabase,
+              () async => newFolder(),
               () async => newFolder(),
             );
             t.takeException();

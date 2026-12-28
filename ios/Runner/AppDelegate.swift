@@ -18,6 +18,7 @@ import UIKit
       binaryMessenger: engineBridge.applicationRegistrar.messenger()
     ).setStreamHandler(ReduceTransparencyHandler())
     _ = SystemVoice(messenger: engineBridge.applicationRegistrar.messenger())
+    _ = Pdf(messenger: engineBridge.applicationRegistrar.messenger())
     FlutterMethodChannel(
       name: "openpagelex/open_url",
       binaryMessenger: engineBridge.applicationRegistrar.messenger()

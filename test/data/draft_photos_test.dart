@@ -1,14 +1,21 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/painting.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' show Response;
 import 'package:image/image.dart' as img;
 import 'package:image_picker/image_picker.dart';
+import 'package:openpagelex/ai/ai_client.dart' hide Language;
+import 'package:openpagelex/ai/providers.dart';
 import 'package:openpagelex/data/draft_photos.dart';
+import 'package:openpagelex/data/pdf.dart';
 import 'package:openpagelex/data/prepare_photo.dart';
 import 'package:openpagelex/data/store.dart';
+import 'package:sqlite3/sqlite3.dart';
 
 import '../helpers.dart';
 
@@ -242,6 +249,223 @@ void main() {
       final id = store.saveManualDraft(null, 'Lesson 1', const []);
       await photos.restore();
       expect(store.drafts().single.id, id);
+    });
+
+    group('from a PDF', () {
+      late FakePdf pdf;
+      setUp(() => pdf = FakePdf());
+
+      /// The pages that the originals of [id] are made of. The photos of the picker are "0".
+      List<int> pagesOf(int id) => [
+        for (final photo in photos.of(id))
+          img
+                  .decodeJpg(
+                    File(photo.file.path.replaceAll('.jpg', ''))
+                        .readAsBytesSync(),
+                  )!
+                  .width -
+              60,
+      ];
+
+      Future<PdfFile> open() async {
+        final file = await pdf.pick();
+        await file.open();
+        pdf.calls.clear();
+        return file;
+      }
+
+      test('pages come after the photos in the order of the file', () async {
+        final id = await newDraft(1);
+        final file = await open();
+        final (:draftId, :failed) = photos.addPages(file, {
+          7,
+          2,
+          5,
+        }, draftId: id);
+        expect(draftId, id);
+        // They have their places at once.
+        expect(photos.of(id), hasLength(4));
+        expect(photos.of(id).map(photos.isBusy), [false, true, true, true]);
+        expect(await failed, isEmpty);
+        expect(pagesOf(id), [0, 2, 5, 7]);
+
+        expect(await photos.prepare(id), isEmpty);
+        expect(photos.of(id).every((p) => p.isReady), isTrue);
+        expect(photos.of(id).any(photos.isBusy), isFalse);
+      });
+
+      test('there are four with the photos at most', () async {
+        final id = await newDraft(2);
+        final file = await open();
+        await photos.addPages(file, {4, 3, 2, 1}, draftId: id).failed;
+        expect(pagesOf(id), [0, 0, 1, 2]);
+        expect(pdf.calls, ['save 1 1', 'save 1 2', 'close 1']);
+      });
+
+      test(
+        'photos added meanwhile come after them, within the limit',
+        () async {
+          pdf.saving = Completer();
+          final (:draftId, :failed) = photos.addPages(await open(), {1, 2, 3});
+          picker.pictures.addAll([testPicture(), testPicture()]);
+          await photos.pick(ImageSource.gallery, draftId: draftId);
+          expect(picker.limit, 1);
+          pdf.saving!.complete();
+          await failed;
+          expect(pagesOf(draftId), [1, 2, 3, 0]);
+        },
+      );
+
+      test('a new draft may belong to a lesson and is not empty', () async {
+        final lesson = store.createLesson('One', []);
+        pdf.saving = Completer();
+        final (:draftId, :failed) = photos.addPages(await open(), {
+          1,
+        }, lessonId: lesson);
+        final draft = store.drafts().single;
+        expect(draft.id, draftId);
+        expect(photos.isEmpty(draft), isFalse);
+        photos.deleteIfEmpty(draftId);
+        expect(store.drafts(), hasLength(1));
+        pdf.saving!.complete();
+        await failed;
+        expect(pagesOf(draftId), [1]);
+        store.deleteLesson(lesson);
+        expect(store.drafts(), isEmpty);
+      });
+
+      test('the file is closed right after the last page', () async {
+        final (:draftId, :failed) = photos.addPages(await open(), {1, 2});
+        // It waits for the pages that are still being saved.
+        final prepared = photos.prepare(draftId);
+        pdf.saving = Completer();
+        await pumpEventQueue();
+        expect(pdf.calls, ['save 1 1']);
+        pdf.saving!.complete();
+        await failed;
+        expect(pdf.calls, ['save 1 1', 'save 1 2', 'close 1']);
+        expect(await prepared, isEmpty);
+        expect(photos.of(draftId).every((p) => p.isReady), isTrue);
+      });
+
+      test('a page that fails does not touch the others', () async {
+        pdf.badPages.addAll({2: 'cannotOpen', 3: 'noSpace'});
+        final (:draftId, :failed) = photos.addPages(await open(), {1, 2, 3, 4});
+        // Only one of the two tells about it.
+        final prepared = photos.prepare(draftId);
+        expect(await failed, {
+          2: PhotoProblem.cannotOpen,
+          3: PhotoProblem.noSpace,
+        });
+        expect(await prepared, isEmpty);
+        expect(pagesOf(draftId), [1, 4]);
+        expect(pdf.calls.last, 'close 1');
+        expect(
+          Directory('${folder.path}/$draftId')
+              .listSync()
+              .where((file) => file.path.endsWith('.tmp')),
+          isEmpty,
+        );
+      });
+
+      test('a draft without a single page is empty again', () async {
+        pdf.badPages[1] = 'noSpace';
+        final (:draftId, :failed) = photos.addPages(await open(), {1});
+        expect(await failed, {1: PhotoProblem.noSpace});
+        photos.deleteIfEmpty(draftId);
+        expect(store.drafts(), isEmpty);
+      });
+
+      test('the file is closed if the draft was not made', () async {
+        final file = await open();
+        expect(
+          () => photos.addPages(file, {1}, lessonId: 404),
+          throwsException,
+        );
+        await pumpEventQueue();
+        expect(pdf.calls, ['close 1']);
+      });
+
+      test('a page deleted meanwhile stays deleted', () async {
+        pdf.saving = Completer();
+        final (:draftId, :failed) = photos.addPages(await open(), {1, 2, 3});
+        final [first, second, _] = photos.of(draftId);
+        photos
+          ..delete(first)
+          ..delete(second);
+        expect(photos.of(draftId), hasLength(1));
+        pdf.saving!.complete();
+        expect(await failed, isEmpty);
+        expect(pagesOf(draftId), [3]);
+        expect(pdf.calls, isNot(contains('save 1 2')));
+      });
+
+      test('nothing is left of a draft deleted meanwhile', () async {
+        pdf.saving = Completer();
+        final (:draftId, :failed) = photos.addPages(await open(), {1, 2});
+        await pumpEventQueue();
+        store.deleteDraft(draftId);
+        pdf.saving!.complete();
+        expect(await failed, isEmpty);
+        expect(photos.of(draftId), isEmpty);
+        expect(folder.listSync(), isEmpty);
+        expect(pdf.calls, ['save 1 1', 'close 1']);
+      });
+
+      test('the name of the file does not leave the screen', () async {
+        final db = sqlite3.openInMemory();
+        store = readyStore(db: db);
+        photos = testPhotos(store, folder: folder);
+        final reports = <String>[];
+        final report = FlutterError.onError;
+        FlutterError.onError = (details) => reports.add('$details');
+        addTearDown(() => FlutterError.onError = report);
+
+        final file = await open();
+        expect(file.name, FakePdf.name);
+        pdf.badPages.addAll({2: 'cannotOpen', 5: 'cannotOpen'});
+        // Nobody listens to the error of the image, so it is reported.
+        PdfPageImage(file, 5).resolve(ImageConfiguration.empty);
+        await pumpEventQueue();
+        final (:draftId, :failed) = photos.addPages(file, {1, 2});
+        await photos.prepare(draftId);
+
+        var request = '';
+        FlutterSecureStorage.setMockInitialValues({
+          for (final provider in AiProvider.values) provider.name: 'key-1',
+        });
+        final ai = testAi((sent) async {
+          request = sent.body;
+          return Response('', 500);
+        });
+        await expectLater(
+          ai.readWords(
+            provider: AiProvider.values.first,
+            model: 'model',
+            photos: [
+              for (final photo in photos.of(draftId))
+                photo.file.readAsBytesSync(),
+            ],
+            learning: 'Learnish',
+            hints: const [(code: 'yy', name: 'Hintish')],
+          ),
+          throwsA(isA<AiException>()),
+        );
+
+        final copy = '${newFolder().path}/copy.db';
+        db.execute('VACUUM INTO ?', [copy]);
+        expect(reports, isNotEmpty);
+        expect(request, contains('base64'));
+        for (final text in [
+          ...reports,
+          '${await failed}',
+          request,
+          latin1.decode(File(copy).readAsBytesSync()),
+          for (final file in folder.listSync(recursive: true)) file.path,
+        ]) {
+          expect(text, isNot(contains('private name')));
+        }
+      });
     });
 
     group('when Android closed the app while the camera was open', () {
