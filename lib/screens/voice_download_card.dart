@@ -606,23 +606,31 @@ class _ConfirmationState extends State<_Confirmation> {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final AppScopeData(:store, :languages) = AppScope.of(context);
+    final learning = languages[store.learningLanguage!];
     final count = _words.length;
     return AppSheet(
       title: l10n.sendWordsQuestion(count),
       children: [
-        ContentsList(l10n.sent, included: true, [
-          if (count == 1)
-            SentWord(_words.single.term)
-          else
-            Text(l10n.sentWords(count, voiceBatchSize)),
-          Text(l10n.sentLanguage(languages[store.learningLanguage!].label)),
-          Text(l10n.sentInstructionShort),
-        ]),
+        ContentsList(
+          l10n.sent,
+          included: true,
+          example: count == 1
+              ? (word: _words.single.term, language: learning)
+              : null,
+          [
+            if (count == 1)
+              l10n.sentWord
+            else
+              l10n.sentWords(count, voiceBatchSize),
+            l10n.sentLanguage(learning.label),
+            l10n.sentInstructionShort,
+          ],
+        ),
         const SizedBox(height: Space.s4),
         ContentsList(l10n.notSent, included: false, [
-          Text(l10n.notSentNotes),
-          Text(l10n.notSentLessonProgress),
-          if (count < _all) Text(l10n.notSentRecorded),
+          l10n.notSentNotes,
+          l10n.notSentLessonProgress,
+          if (count < _all) l10n.notSentRecorded,
         ]),
         Text(l10n.recordingsSize(_sizeOf(l10n, count)), style: AppText.body),
         Note.warning(l10n.googleVoiceNotice),

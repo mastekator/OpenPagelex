@@ -338,34 +338,6 @@ class _KeyScreen extends StatelessWidget {
   }
 }
 
-/// A line of what is sent: one word, with [word] as the example or the only one.
-class SentWord extends StatelessWidget {
-  const SentWord(this.word, {super.key});
-
-  final String? word;
-
-  @override
-  Widget build(BuildContext context) {
-    final AppScopeData(:store, :languages) = AppScope.of(context);
-    final learning = languages[store.learningLanguage!];
-    return Text.rich(
-      TextSpan(
-        text: AppLocalizations.of(context).sentWord,
-        children: [
-          if (word case final word?) ...[
-            const TextSpan(text: ': '),
-            TextSpan(
-              text: learning.isolate(word),
-              locale: learning.locale,
-              style: const TextStyle(fontWeight: FontWeight.w600),
-            ),
-          ],
-        ],
-      ),
-    );
-  }
-}
-
 /// The second step. Its texts repeat section 5 of the design document: change them only together.
 class _ConsentScreen extends StatefulWidget {
   const _ConsentScreen(this.apiKey, {required this.close});
@@ -423,23 +395,28 @@ class _ConsentScreenState extends State<_ConsentScreen> {
         work: true,
         leading: NavButton.back(l10n.back),
         children: [
-          Text(l10n.geminiConsent, style: AppText.body),
+          FittingParagraph(l10n.geminiConsent),
           const SizedBox(height: Space.s8),
-          Text(l10n.geminiConsentLesson, style: AppText.body),
+          FittingParagraph(l10n.geminiConsentLesson),
           const SizedBox(height: Space.s24),
-          ContentsList(l10n.sent, included: true, [
-            SentWord(word),
-            Text(l10n.sentLanguage(learning.label)),
-            Text(l10n.sentInstruction),
-          ]),
+          ContentsList(
+            l10n.sent,
+            included: true,
+            example: word == null ? null : (word: word, language: learning),
+            [
+              l10n.sentWord,
+              l10n.sentLanguage(learning.label),
+              l10n.sentInstruction,
+            ],
+          ),
           const SizedBox(height: Space.s24),
           ContentsList(l10n.notSent, included: false, [
-            Text(l10n.notSentTranslations),
-            Text(l10n.notSentLesson),
-            Text(l10n.notSentProgress),
+            l10n.notSentTranslations,
+            l10n.notSentLesson,
+            l10n.notSentProgress,
           ]),
           const SizedBox(height: Space.s16),
-          Text(l10n.sentOnce, style: AppText.body),
+          FittingParagraph(l10n.sentOnce),
           const SizedBox(height: Space.s16),
           Note.warning(l10n.googleVoiceNotice),
           // Not in the footer: nobody agrees before the last line is on the screen.

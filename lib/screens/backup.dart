@@ -214,13 +214,13 @@ Future<bool?> _showExport(BuildContext context) {
       title: l10n.saveCopy,
       children: [
         ContentsList(l10n.inFile, included: true, [
-          Text(l10n.inFileLessons),
-          Text(l10n.inFileProgress),
-          Text(l10n.inFileSettings),
+          l10n.inFileLessons,
+          l10n.inFileProgress,
+          l10n.inFileSettings,
         ]),
         ContentsList(l10n.notInFile, included: false, [
-          Text(l10n.notInFileKeys),
-          Text(l10n.notInFilePhotos),
+          l10n.notInFileKeys,
+          l10n.notInFilePhotos,
         ]),
         Padding(
           padding: const EdgeInsets.symmetric(vertical: Space.s8),

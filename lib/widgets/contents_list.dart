@@ -2,6 +2,7 @@ import 'package:flutter/widgets.dart';
 
 import '../theme/theme.dart';
 import 'app_icon.dart';
+import 'measure_text.dart';
 
 /// What is [included] in something that leaves the app, or what is not.
 class ContentsList extends StatelessWidget {
@@ -10,13 +11,16 @@ class ContentsList extends StatelessWidget {
     this.lines, {
     super.key,
     required this.included,
+    this.example,
   });
 
   final String title;
 
-  /// Texts without a style of their own.
-  final List<Widget> lines;
+  final List<String> lines;
   final bool included;
+
+  /// At the end of the first line.
+  final Example? example;
 
   @override
   Widget build(BuildContext context) {
@@ -26,7 +30,7 @@ class ContentsList extends StatelessWidget {
       spacing: Space.s4,
       children: [
         Semantics(header: true, child: Text(title, style: AppText.headline)),
-        for (final line in lines)
+        for (final (i, line) in lines.indexed)
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             spacing: Space.s8,
@@ -36,9 +40,15 @@ class ContentsList extends StatelessWidget {
                 color: included ? c.link : c.ink2,
               ),
               Expanded(
-                child: DefaultTextStyle.merge(
-                  style: AppText.body.copyWith(color: included ? null : c.ink2),
-                  child: line,
+                child: LayoutBuilder(
+                  builder: (context, box) => FittingText(
+                    line,
+                    example: i == 0 ? example : null,
+                    style: AppText.body.copyWith(
+                      color: included ? null : c.ink2,
+                    ),
+                    width: box.maxWidth,
+                  ),
                 ),
               ),
             ],
