@@ -15,6 +15,7 @@ import 'package:openpagelex/study/word_level.dart';
 import 'package:openpagelex/theme/theme.dart';
 import 'package:openpagelex/widgets/app_button.dart';
 import 'package:openpagelex/widgets/level_tag.dart';
+import 'package:openpagelex/widgets/speak_button.dart';
 import 'package:sqlite3/sqlite3.dart';
 
 import '../helpers.dart';
@@ -724,6 +725,30 @@ void main() {
       await t.pump();
     }
 
+    /// Opens the first question ever: every answer gives a new level. Returns an option.
+    Future<Finder> openNew(WidgetTester t, {required bool right}) async {
+      await open(t, readyStore()..createLesson('Lesson 1', grid));
+      Finder? option() {
+        for (final ItemInput(:term, :translations) in grid) {
+          final pair = [text(term), text(translations['yy']!)];
+          if (pair.any((f) => f.evaluate().isEmpty)) continue;
+          final isRecall = t.getTopLeft(pair[0]).dy > t.getTopLeft(pair[1]).dy;
+          final word = grid.firstWhere((word) => (word.term == term) == right);
+          return text(isRecall ? word.term : word.translations['yy']!);
+        }
+        return null;
+      }
+
+      // Not a dictation: the order is random.
+      while (option() == null) {
+        await tapOn(t, find.bySemanticsLabel(l10n.endSession));
+        await tapOn(t, button(l10n.startReview));
+      }
+      reduceMotion(t, false);
+      await t.pump();
+      return option()!;
+    }
+
     testWidgets('the drop flies from the blot to the mark, then it grows', (
       t,
     ) async {
@@ -747,6 +772,98 @@ void main() {
       expect(mark(t).isCalm, isFalse);
     });
 
+    group('a touch when the drop is at the mark:', () {
+      late FakeMotor motor;
+      setUp(() => motor = FakeMotor());
+
+      testWidgets('a higher level', (t) async {
+        await start(t, rise, right: true);
+        await play(t, 620);
+        expect(motor.strengths, [.6]);
+        await play(t, 30);
+        expect(motor.strengths, [.6, .4]);
+        expect(mark(t).level, WordLevel.growing);
+        await play(t, 1000);
+        expect(motor.strengths, [.6, .4], reason: 'once');
+      });
+
+      for (final right in [true, false]) {
+        testWidgets('the first answer to a new word, '
+            '${right ? 'right: felt' : 'a mistake: not felt'}', (t) async {
+          await t.tap(await openNew(t, right: right));
+          await t.pump();
+          await play(t, 1000);
+          expect(mark(t).level, WordLevel.started);
+          expect(motor.strengths, right ? [.6, .4] : [.8]);
+          await hearAnswer(t, voice);
+        });
+      }
+
+      testWidgets('not for the same level', (t) async {
+        await start(t, noRise, right: true);
+        await play(t, 1000);
+        expect(tag, findsNothing);
+        expect(motor.strengths, [.6]);
+      });
+
+      testWidgets('not for a lower level', (t) async {
+        await start(t, fall, right: false);
+        await play(t, 1000);
+        expect(mark(t).level, WordLevel.growing);
+        expect(motor.strengths, [.8]);
+      });
+
+      testWidgets('not with reduced motion', (t) async {
+        await open(t, storeOf(grid, rise));
+        await t.tap(text(options.first).last);
+        await t.pump();
+        await play(t, 1000);
+        expect(mark(t).level, WordLevel.growing);
+        expect(motor.strengths, [.6]);
+      });
+
+      for (final (name, leave) in [
+        ('"Next"', () => next),
+        ('closing', () => find.bySemanticsLabel(en.endSession)),
+      ]) {
+        testWidgets('not after $name on the way', (t) async {
+          await start(t, rise, right: true);
+          await play(t, 600);
+          expect(motor.strengths, [.6]);
+          await t.tap(leave());
+          // On Today the blot has touches of its own only when the screen is closed.
+          await play(t, 100);
+          expect(motor.strengths, [.6]);
+          await t.pumpAndSettle();
+          expect(motor.strengths, isNot(contains(.4)));
+        });
+      }
+
+      testWidgets('the word that is read does not cancel it', (t) async {
+        await open(t, storeOf(grid, rise, direction: Direction.recall));
+        reduceMotion(t, false);
+        await t.pump();
+        await t.tap(text(grid.first.term).last);
+        await t.pump();
+        await play(t, 1000);
+        expect(voice.words, [grid.first.term], reason: 'by itself');
+        expect(motor.strengths, [.6, .4]);
+        await voice.finished('spoken');
+      });
+
+      testWidgets('the speaker does not cancel it', (t) async {
+        await start(t, rise, right: true);
+        await play(t, 200);
+        await t.tap(inSession(find.byType(SpeakButton)).last);
+        await play(t, 200);
+        expect(voice.words.last, grid.first.term);
+        expect(motor.strengths, [.6]);
+        await play(t, 300);
+        expect(motor.strengths, [.6, .4]);
+        await voice.finished('spoken');
+      });
+    });
+
     testWidgets('no drop for a lower level', (t) async {
       await start(t, fall, right: false);
       await play(t, 280);
@@ -758,26 +875,7 @@ void main() {
     });
 
     testWidgets('"Next" and a double tap on the way leave no trace', (t) async {
-      // The first answers ever: every one has a new level.
-      await open(t, readyStore()..createLesson('Lesson 1', grid));
-      Finder right() {
-        for (final ItemInput(:term, :translations) in grid) {
-          final pair = [text(term), text(translations['yy']!)];
-          if (pair.any((f) => f.evaluate().isEmpty)) continue;
-          return pair.reduce(
-            (a, b) => t.getTopLeft(a).dy > t.getTopLeft(b).dy ? a : b,
-          );
-        }
-        return find.byWidgetPredicate((_) => false);
-      }
-
-      while (right().evaluate().isEmpty) {
-        await tapOn(t, find.bySemanticsLabel(l10n.endSession));
-        await tapOn(t, button(l10n.startReview));
-      }
-      reduceMotion(t, false);
-      await t.pump();
-      final place = t.getCenter(right());
+      final place = t.getCenter(await openNew(t, right: true));
       await t.tapAt(place);
       await t.tapAt(place);
       await play(t, 400);

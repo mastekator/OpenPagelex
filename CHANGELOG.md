@@ -55,5 +55,6 @@ The first version, for iPhone and Android. You build and install it yourself.
 - Ink blots that react to answers, touch and tilt, and a switch to reduce motion.
 - Light and dark themes. The interface is in English and Russian.
 - Sounds at launch, when you take more cards, after answers and at the end of a session.
-- Vibration at launch, after answers, when the blot of the day changes, after an exercise without
-  mistakes, at the end of a long wait and when you touch a blot, with a switch of its own.
+- Vibration at launch, after answers, when a word grows, when the blot of the day changes, after an
+  exercise without mistakes, at the end of a long wait and when you touch a blot, with a switch of
+  its own.
