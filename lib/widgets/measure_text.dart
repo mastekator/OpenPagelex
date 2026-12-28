@@ -39,6 +39,9 @@ import 'app_icon.dart';
 /// An icon inside a sentence. [label] stands there for a screen reader.
 typedef InlineIcon = ({String name, String label});
 
+/// A word of the user at the end of a text of the app.
+typedef Example = ({String word, Language language});
+
 /// Smaller only when its longest word is wider than [width], so that no word is split, but not
 /// below [AppText.minSize]. Names such as `made-up-3` keep their size and go on in the next line.
 /// The width has to be given: a [LayoutBuilder] here would not work where the parent asks for the
@@ -51,6 +54,7 @@ class FittingText extends StatelessWidget {
     this.language,
     this.icon,
     this.iconColor,
+    this.example,
     required this.style,
     required this.width,
   });
@@ -68,6 +72,9 @@ class FittingText extends StatelessWidget {
 
   /// That of a link when it is null.
   final Color? iconColor;
+
+  /// In bold after the [text] and a colon, in the same size.
+  final Example? example;
   final TextStyle style;
   final double width;
 
@@ -88,10 +95,13 @@ class FittingText extends StatelessWidget {
         measureText(context, text.replaceAll(_names, ''), style).word;
     final lead = this.lead;
     final icon = this.icon;
-    final word = max(
+    final example = this.example;
+    final text = example == null ? this.text : '${this.text}: ';
+    final word = [
       wordOf(text, style),
-      lead == null ? 0.0 : wordOf(lead, style.merge(_bold)),
-    );
+      for (final bold in [lead, example?.language.isolate(example.word)])
+        if (bold != null) wordOf(bold, style.merge(_bold)),
+    ].reduce(max);
     final fit = min(1.0, (width - 1) / word);
     return MediaQuery.withClampedTextScaling(
       maxScaleFactor: max(scale * fit, min(scale, AppText.minSize / size)),
@@ -116,6 +126,12 @@ class FittingText extends StatelessWidget {
                   ),
                 TextSpan(text: part),
               ],
+            if (example case (:final word, :final language)?)
+              TextSpan(
+                text: language.isolate(word),
+                locale: language.locale,
+                style: _bold,
+              ),
           ],
         ),
         semanticsLabel: icon == null
@@ -127,4 +143,18 @@ class FittingText extends StatelessWidget {
       ),
     );
   }
+}
+
+/// A text of the app in a column that gives the width by itself, see [FittingText].
+class FittingParagraph extends StatelessWidget {
+  const FittingParagraph(this.text, {super.key, this.icon});
+
+  final String text;
+  final InlineIcon? icon;
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, box) =>
+        FittingText(text, icon: icon, style: AppText.body, width: box.maxWidth),
+  );
 }

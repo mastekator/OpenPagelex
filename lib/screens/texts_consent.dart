@@ -89,31 +89,27 @@ class _TextsConsentScreenState extends State<_TextsConsentScreen> {
         work: true,
         leading: NavButton.back(widget.back),
         children: [
-          LayoutBuilder(
-            builder: (context, box) => FittingText(
-              l10n.textsConsent(FittingText.iconMark),
-              icon: readTextIcon(l10n),
-              style: AppText.body,
-              width: box.maxWidth,
-            ),
+          FittingParagraph(
+            l10n.textsConsent(FittingText.iconMark),
+            icon: readTextIcon(l10n),
           ),
           const SizedBox(height: Space.s8),
-          Text(l10n.textsConsentOnce, style: AppText.body),
+          FittingParagraph(l10n.textsConsentOnce),
           const SizedBox(height: Space.s24),
           ContentsList(l10n.sent, included: true, [
-            Text(l10n.sentText),
-            Text(l10n.sentSpeakers),
-            Text(l10n.sentLanguage(learning.label)),
-            Text(l10n.sentInstruction),
+            l10n.sentText,
+            l10n.sentSpeakers,
+            l10n.sentLanguage(learning.label),
+            l10n.sentInstruction,
           ]),
           const SizedBox(height: Space.s24),
           ContentsList(l10n.notSent, included: false, [
-            Text(l10n.notSentTextWords),
-            Text(l10n.notSentTitles),
-            Text(l10n.notSentProgress),
+            l10n.notSentTextWords,
+            l10n.notSentTitles,
+            l10n.notSentProgress,
           ]),
           const SizedBox(height: Space.s16),
-          Text(l10n.textSentOnce, style: AppText.body),
+          FittingParagraph(l10n.textSentOnce),
           const SizedBox(height: Space.s16),
           Note.warning(l10n.googleVoiceNotice),
           // Not in the footer: nobody agrees before the last line is on the screen.
