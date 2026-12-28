@@ -26,8 +26,7 @@ class NavBar extends StatelessWidget {
   final bool showTitle;
 
   /// Whether [title] is read aloud. Off when the large title on the page
-  /// says the same. When it is on, the bar may get higher than [Sizes.navBar], but [AppPage]
-  /// leaves room only for that: a long title there would cover the page.
+  /// says the same. When it is on, the bar may get higher than [Sizes.navBar].
   final bool readAloud;
   final NavButton? trailing;
 

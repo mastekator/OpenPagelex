@@ -391,6 +391,10 @@ abstract final class Motion {
   static const place = Duration(milliseconds: 320);
   static const shake = Duration(milliseconds: 320);
 
+  /// The ring around a page found by its number, and the share of the time it stays whole.
+  static const foundPage = Duration(milliseconds: 1500);
+  static const double foundHold = .35;
+
   /// How long it is written at a button why its word is not heard.
   static const reason = Duration(seconds: 4);
 
@@ -473,6 +477,9 @@ abstract final class Sizes {
   /// around it. The frame of a marked page and the gap under it.
   static const double check = 32, checkOver = 6, checkLine = 2.5, checkGap = 3;
   static const double pageFrame = 4, pageGap = 2;
+
+  /// The ring around a page found by its number; with reduced motion it is a [pageFrame].
+  static const double foundRing = 7;
 
   /// The only page of a file, as a share of the width.
   static const double onePage = .72;

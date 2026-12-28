@@ -21,6 +21,7 @@ class AppField extends StatelessWidget {
     this.language,
     this.strong = false,
     this.singleLine = false,
+    this.digits,
     this.autofocus = false,
     this.next = false,
     this.onSubmit,
@@ -50,6 +51,9 @@ class AppField extends StatelessWidget {
   /// Scrolls sideways instead of growing; only the placeholder takes as many lines as it needs.
   /// Line breaks are removed, not replaced with spaces.
   final bool singleLine;
+
+  /// Only a number of up to so many digits, with a keyboard for it.
+  final int? digits;
   final bool autofocus;
 
   /// The return key goes to the next field instead of closing the keyboard.
@@ -69,7 +73,9 @@ class AppField extends StatelessWidget {
         autofocus: autofocus,
         maxLines: maxLines,
         // Otherwise a growing field gets a return key that adds lines.
-        keyboardType: TextInputType.text,
+        keyboardType: digits == null
+            ? TextInputType.text
+            : TextInputType.number,
         // Centered, a placeholder of several lines goes over the border. Text smaller than usual
         // leaves space in the field and would be too high at the top.
         textAlignVertical: MediaQuery.textScalerOf(context).scale(1) < 1
@@ -83,6 +89,10 @@ class AppField extends StatelessWidget {
               lineBreaks,
               replacementString: ' ',
             ),
+          if (digits != null) ...[
+            FilteringTextInputFormatter.digitsOnly,
+            LengthLimitingTextInputFormatter(digits),
+          ],
         ],
         textInputAction: next ? TextInputAction.next : null,
         onEditingComplete: onSubmit,

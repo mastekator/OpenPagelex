@@ -39,7 +39,7 @@ class AppPage extends StatefulWidget {
   final bool work;
   final bool navBar;
 
-  /// Replaces the navigation line. Only [Sizes.navBar] is left for it.
+  /// Replaces the navigation line. May be higher than it.
   final Widget? bar;
   final NavButton? leading;
   final NavButton? trailing;
@@ -73,6 +73,7 @@ class AppPage extends StatefulWidget {
 class _AppPageState extends State<AppPage> with WidgetsBindingObserver {
   bool _above = false;
   bool _below = false;
+  double _barHeight = Sizes.navBar;
   double _footerHeight = 0;
 
   @override
@@ -152,7 +153,7 @@ class _AppPageState extends State<AppPage> with WidgetsBindingObserver {
     // Without buttons the line has only the title, which is not read aloud.
     final barIsRead =
         widget.bar != null || widget.leading != null || widget.trailing != null;
-    final top = media.padding.top + (bar == null ? 0 : Sizes.navBar);
+    final top = media.padding.top + (bar == null ? 0 : _barHeight);
     final bottom = footer == null ? media.padding.bottom : _footerHeight;
     return ColoredBox(
       color: page,
@@ -259,7 +260,14 @@ class _AppPageState extends State<AppPage> with WidgetsBindingObserver {
                 top: media.padding.top,
                 left: 0,
                 right: 0,
-                child: barIsRead ? inOrder(0, bar) : bar,
+                child: _ReportHeight(
+                  onChange: (height) {
+                    if (height != _barHeight) {
+                      setState(() => _barHeight = height);
+                    }
+                  },
+                  child: barIsRead ? inOrder(0, bar) : bar,
+                ),
               ),
             if (footer != null) ...[
               Positioned(
@@ -354,7 +362,7 @@ Widget inOrder(double order, Widget child) => Semantics(
   child: child,
 );
 
-/// Tells the height of [child] after layout, so the list can end above it.
+/// Tells the height of [child] after layout, so the list can start or end next to it.
 class _ReportHeight extends SingleChildRenderObjectWidget {
   const _ReportHeight({required this.onChange, required super.child});
 

@@ -77,6 +77,22 @@ Widget everything(String text) => TabShell(
 );
 
 void main() {
+  testWidgets('a page begins under its bar, however high the bar is', (
+    t,
+  ) async {
+    for (final height in [100.0, 44.0]) {
+      await pumpApp(
+        t,
+        home: AppPage(
+          bar: SizedBox(height: height),
+          children: const [Text('First')],
+        ),
+      );
+      await t.pumpAndSettle();
+      expect(t.getRect(find.text('First')).top, 40 + height + 12);
+    }
+  });
+
   testWidgets('a page that goes on under the button: the tag is there until '
       'the end, a part of a point before it too', (t) async {
     for (final hasMore in [true, false]) {
