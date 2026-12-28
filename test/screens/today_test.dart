@@ -678,7 +678,10 @@ void main() {
     expect(find.text('Practice before class'), findsOneWidget);
     expect(find.text('Empty'), findsNothing);
     await tapOn(t, find.text('Lesson 2'));
-    expect(find.textContaining('Lesson 2\u2069. Exercises do not change'), findsOneWidget);
+    expect(
+      find.textContaining('Lesson 2\u2069. Exercises do not change'),
+      findsOneWidget,
+    );
     await tapOn(t, startOf('Spelling'));
     expect(find.text('to x0'), findsOneWidget);
     // Back to the exercises, then to the day.
