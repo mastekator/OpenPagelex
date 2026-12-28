@@ -23,6 +23,9 @@ The first version, for iPhone and Android. You build and install it yourself.
 - Questions can use a sentence from a saved text of the lesson.
 - Spelling and Dictation exercises that do not change review dates. They go in batches of about 10
   words and show which words are correct, not asked yet or left to fix.
+- Words to fix: the mistakes of the review and exercises of a lesson in one list, with questions
+  about them in batches of about 10 words. A word leaves the list after a right answer on another
+  day.
 
 ### Texts
 

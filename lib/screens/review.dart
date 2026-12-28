@@ -71,7 +71,7 @@ class ReviewScreen extends StatefulWidget {
       isFix = false;
 
   const ReviewScreen.exercise(
-    Exercise this.exercise, {
+    this.exercise, {
     super.key,
     required int this.lessonId,
     required List<StudyCard> this.cards,
@@ -81,11 +81,13 @@ class ReviewScreen extends StatefulWidget {
   /// Null means all lessons.
   final int? lessonId;
 
-  /// Null in a review.
+  /// Null in a review and for the words to fix: each of those is asked by its own exercise.
   final Exercise? exercise;
 
-  /// The words of the exercise. A review finds its own.
+  /// The questions of the exercise or about the words to fix. A review finds its own.
   final List<StudyCard>? cards;
+
+  bool get _isReview => cards == null;
 
   /// Whether [cards] are the mistakes of the round before.
   final bool isFix;
@@ -215,10 +217,9 @@ class _ReviewScreenState extends State<ReviewScreen>
   /// Why the word was not heard this time, at the button that plays it.
   Widget? _reason;
 
-  // The score of an exercise.
-  int _correct = 0;
-  final _mistakes = <Item>[];
-  final _skipped = <SkippedWord>[];
+  // The questions of an exercise without a right answer.
+  final _mistakes = <StudyCard>[];
+  final _skipped = <SkippedCard>[];
 
   /// The word of a dictation has sounded at least once, so it can be answered.
   bool _isHeard = false;
@@ -279,7 +280,7 @@ class _ReviewScreenState extends State<ReviewScreen>
     _options = _card.isTyped
         ? const []
         : AppScope.of(context).store.options(_card, _random);
-    _sentence = widget.exercise == null
+    _sentence = widget._isReview
         ? AppScope.of(context).store.sentenceFor(_card)
         : null;
     _asked = UniqueKey();
@@ -330,7 +331,7 @@ class _ReviewScreenState extends State<ReviewScreen>
     }
     // Also when it is heard after the answer.
     if (result == SpeechResult.spoken &&
-        widget.exercise == null &&
+        widget._isReview &&
         _postponedBecause == null) {
       speech.postponedBecause = null;
     }
@@ -339,7 +340,7 @@ class _ReviewScreenState extends State<ReviewScreen>
     if (result == SpeechResult.spoken || result == SpeechResult.interrupted) {
       return;
     }
-    if (widget.exercise != null) {
+    if (!widget._isReview) {
       // Nothing may replace the screen under an exercise that is closing.
       if (!ModalRoute.of(context)!.isCurrent) return;
       if (_isHeard) {
@@ -352,7 +353,7 @@ class _ReviewScreenState extends State<ReviewScreen>
           ),
         );
       }
-      _skipped.add((item: card.item, reason: result));
+      _skipped.add((card: card, reason: result));
       _result = _Result.postponed;
       _postponed = [card];
       return _next();
@@ -432,7 +433,8 @@ class _ReviewScreenState extends State<ReviewScreen>
     NewLevel? level;
     final store = AppScope.of(context).store;
     final isSaved = trySave(context, () {
-      if (widget.exercise case final exercise?) {
+      if (!widget._isReview) {
+        final exercise = exerciseOf(_card);
         store.answerExercise(_card.item.id, exercise, correct: isCorrect);
         return;
       }
@@ -462,9 +464,7 @@ class _ReviewScreenState extends State<ReviewScreen>
       });
       return;
     }
-    if (widget.exercise != null) {
-      isCorrect ? _correct++ : _mistakes.add(_card.item);
-    }
+    if (!widget._isReview && !isCorrect) _mistakes.add(_card);
     setState(() {
       _again = again;
       _level = level;
@@ -525,15 +525,13 @@ class _ReviewScreenState extends State<ReviewScreen>
   }
 
   void _finish() {
-    final exercise = widget.exercise;
-    if (exercise == null) return Navigator.pop(context);
+    if (widget._isReview) return Navigator.pop(context);
     final AppScopeData(:sounds, :reduceMotion) = AppScope.of(context);
     final result = ExerciseResultScreen(
-      exercise,
+      widget.exercise,
       lessonId: widget.lessonId!,
       cards: widget.cards!,
-      correct: _correct,
-      mistakes: _mistakes,
+      wrong: _mistakes,
       skipped: _skipped,
       isFix: widget.isFix,
     );
@@ -801,7 +799,7 @@ class _ReviewScreenState extends State<ReviewScreen>
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     // An exercise skips the word at once. After the last one its closing screen stays as it was.
-    final isSkipped = widget.exercise != null && _result == _Result.postponed;
+    final isSkipped = !widget._isReview && _result == _Result.postponed;
     final result = isSkipped ? null : _result;
     final colors = _colors;
     // An answer leaves the question where it is.

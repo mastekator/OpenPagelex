@@ -132,7 +132,7 @@ void main() {
         findsOneWidget,
       );
       expect(bars(t), [(34, 120), (0, 120)]);
-      expect(find.text('34 of 120 correct'), findsOneWidget);
+      expect(find.text('34\u00a0of\u00a0120 correct'), findsOneWidget);
       expect(find.text('To fix: 2'), findsOneWidget);
       expect(buttons(t), [
         'Practice 10 words',
@@ -153,11 +153,11 @@ void main() {
         'Back',
         'Exercises',
         contains('Lesson 1'),
-        'Spelling\nSee the translation, type the word\n34 of 120 correct\n'
+        'Spelling\nSee the translation, type the word\n34\u00a0of\u00a0120 correct\n'
             'To fix: 2',
         'Practice 10 words',
         'All 120 words at once',
-        'Dictation\nListen and type the word\n0 of 120 correct',
+        'Dictation\nListen and type the word\n0\u00a0of\u00a0120 correct',
         'Practice 10 words',
         'All 120 words at once',
       ]);
@@ -183,11 +183,11 @@ void main() {
       answered(Exercise.spelling, 118, 120, correct: false);
       answered(Exercise.spelling, 118, 120);
       await open(t);
-      expect(find.text('117 of 120 correct'), findsOneWidget);
+      expect(find.text('117\u00a0of\u00a0120 correct'), findsOneWidget);
       expect(find.text('To fix: 3'), findsOneWidget);
       expect(
         find.text(
-          'That’s all for today. We’ll check 3 words on another\u00a0day. '
+          'That’s all for today. We’ll check 3\u00a0words on another\u00a0day. '
           'Next batch: 10 words, the oldest answers first.',
         ),
         findsOneWidget,
@@ -207,7 +207,7 @@ void main() {
       create(15);
       answered(Exercise.spelling, 1, 15);
       await open(t);
-      expect(find.text('All 15 words correct'), findsOneWidget);
+      expect(find.text('All 15\u00a0words correct'), findsOneWidget);
       expect(bars(t).first, (15, 15));
       expect(find.textContaining('That’s all'), findsNothing);
       expect(
@@ -233,7 +233,7 @@ void main() {
       final phone = await open(t, voice: FakePhoneVoice(voices: []));
       final reason = find.text('Nothing can read Xaxish aloud yet');
       expect(reason, findsOneWidget);
-      expect(find.text('4 of 20 correct'), findsOneWidget);
+      expect(find.text('4\u00a0of\u00a020 correct'), findsOneWidget);
       expect(buttons(t), [
         'Practice 10 words',
         'All 20',
@@ -275,7 +275,7 @@ void main() {
       final gate = Completer<void>();
       final phone = FakePhoneVoice()..answer = gate.future;
       await open(t, voice: phone);
-      expect(find.text('4 of 20 correct'), findsOneWidget);
+      expect(find.text('4\u00a0of\u00a020 correct'), findsOneWidget);
       expect(find.textContaining('Nothing can read'), findsNothing);
       final start = button('Practice 10 words').last;
       await tapOn(t, start);
@@ -306,19 +306,19 @@ void main() {
       (
         'en',
         {
-          1: ('Practice 1 word', 'We’ll check 1 word on'),
-          2: ('Practice 2 words', 'We’ll check 2 words on'),
-          5: ('Practice 5 words', 'We’ll check 5 words on'),
-          21: ('Practice 10 words', 'We’ll check 21 words on'),
+          1: ('Practice 1 word', 'We’ll check 1\u00a0word on'),
+          2: ('Practice 2 words', 'We’ll check 2\u00a0words on'),
+          5: ('Practice 5 words', 'We’ll check 5\u00a0words on'),
+          21: ('Practice 10 words', 'We’ll check 21\u00a0words on'),
         },
       ),
       (
         'ru',
         {
-          1: ('Пройти 1 слово', '1 слово проверим'),
-          2: ('Пройти 2 слова', '2 слова проверим'),
-          5: ('Пройти 5 слов', '5 слов проверим'),
-          21: ('Пройти 10 слов', '21 слово проверим'),
+          1: ('Пройти 1 слово', '1\u00a0слово проверим'),
+          2: ('Пройти 2 слова', '2\u00a0слова проверим'),
+          5: ('Пройти 5 слов', '5\u00a0слов проверим'),
+          21: ('Пройти 10 слов', '21\u00a0слово проверим'),
         },
       ),
     ]) {
@@ -418,7 +418,7 @@ void main() {
       expect(
         find
             .text(
-              'That’s all for today. We’ll check 3 words on another\u00a0day.',
+              'That’s all for today. We’ll check 3\u00a0words on another\u00a0day.',
             )
             .hitTestable(),
         findsOneWidget,
@@ -438,7 +438,10 @@ void main() {
       create(20);
       answered(Exercise.spelling, 1, 20);
       await openWords(t);
-      expect(find.text('All 20 words correct').hitTestable(), findsOneWidget);
+      expect(
+        find.text('All 20\u00a0words correct').hitTestable(),
+        findsOneWidget,
+      );
       expect(rows(t).first, 'Correct · 20');
       expect(
         find
@@ -578,7 +581,10 @@ void main() {
           await t.binding.handlePopRoute();
           await t.pumpAndSettle();
         }
-        expect(find.text('1 of 20 correct').hitTestable(), findsOneWidget);
+        expect(
+          find.text('1\u00a0of\u00a020 correct').hitTestable(),
+          findsOneWidget,
+        );
         expect(find.text('To fix: 1').hitTestable(), findsOneWidget);
       },
     );

@@ -35,6 +35,7 @@ import 'review.dart';
 import 'texts_offer.dart';
 import 'voice_download_card.dart';
 import 'word_editor.dart';
+import 'words_to_fix.dart';
 
 Future<bool> confirmDeleteLesson(BuildContext context, Lesson lesson) {
   final l10n = AppLocalizations.of(context);
@@ -435,6 +436,7 @@ class _LessonScreenState extends State<LessonScreen> {
                     ),
                   ),
                 ),
+              WordsToFixCard(widget.id),
               const SizedBox(height: Space.s20),
               if (hasVoice == false &&
                   store.setting(Setting.noVoiceTipSeen) == null) ...[

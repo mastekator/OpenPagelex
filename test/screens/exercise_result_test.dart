@@ -153,9 +153,9 @@ void main() {
     await tapOn(t, startOf('Spelling'));
     final first = await finishRound(t, wrong: {word(36), word(40)});
     expect(first.toSet(), {for (var i = 35; i <= 44; i++) word(i)});
-    expect(find.text('8 of 10 correct'), findsOneWidget);
+    expect(find.text('8\u00a0of\u00a010 correct'), findsOneWidget);
     expect(bar(t), (42, 60));
-    expect(find.text('42 of 60 correct so far'), findsOneWidget);
+    expect(find.text('42\u00a0of\u00a060 correct so far'), findsOneWidget);
     expect(find.text('To fix: 2'), findsOneWidget);
     expect(find.text('Mistakes'), findsOneWidget);
     expect(find.text(word(36)), findsOneWidget);
@@ -163,20 +163,20 @@ void main() {
     expect(find.text(word(35)), findsNothing);
     expect(anotherDay, findsNothing);
     expect(buttons(t), [
-      ('Fix 2 words', primary),
+      ('Fix 2\u00a0words', primary),
       ('Finish', secondary),
-      ('10 more words', secondary),
+      ('10\u00a0more words', secondary),
     ]);
     expect(phone.sounds.last, 'drops/drops');
 
     // One mistake is left.
-    await tapOn(t, button('Fix 2 words'));
+    await tapOn(t, button('Fix 2\u00a0words'));
     expect(find.text('1 of 2'), findsOneWidget);
     expect((await finishRound(t, wrong: {word(40)})).toSet(), {
       word(36),
       word(40),
     });
-    expect(find.text('1 of 2 correct'), findsOneWidget);
+    expect(find.text('1\u00a0of\u00a02 correct'), findsOneWidget);
     expect(
       find.text('We’ll check the correct word on another\u00a0day.'),
       findsOneWidget,
@@ -187,12 +187,12 @@ void main() {
     expect(find.text(word(40)), findsOneWidget);
 
     // And once more.
-    await tapOn(t, button('Fix 1 word'));
+    await tapOn(t, button('Fix 1\u00a0word'));
     expect(await finishRound(t, wrong: {word(40)}), [word(40)]);
-    expect(find.text('0 of 1 correct'), findsOneWidget);
+    expect(find.text('0\u00a0of\u00a01 correct'), findsOneWidget);
     expect(anotherDay, findsNothing);
 
-    await tapOn(t, button('Fix 1 word'));
+    await tapOn(t, button('Fix 1\u00a0word'));
     expect(await finishRound(t), [word(40)]);
     expect(find.text('The word is correct'), findsOneWidget);
     expect(
@@ -203,22 +203,22 @@ void main() {
       findsOneWidget,
     );
     expect(phone.sounds.last, 'drops/drops', reason: 'not the festive one');
-    expect(buttons(t), [('10 more words', primary), ('Finish', quiet)]);
-    await tapOn(t, button('10 more words'));
+    expect(buttons(t), [('10\u00a0more words', primary), ('Finish', quiet)]);
+    await tapOn(t, button('10\u00a0more words'));
     expect((await finishRound(t)).toSet(), {
       for (var i = 45; i <= 54; i++) word(i),
     });
 
     // No mistakes in a batch.
-    expect(find.text('All 10 words correct'), findsOneWidget);
+    expect(find.text('All 10\u00a0words correct'), findsOneWidget);
     expect(anotherDay, findsNothing, reason: 'nothing of this batch waits');
     expect(find.text('You are ready for class.'), findsNothing);
     expect(phone.sounds.last, 'drops/finish');
-    expect(buttons(t), [('6 more words', primary), ('Finish', quiet)]);
+    expect(buttons(t), [('6\u00a0more words', primary), ('Finish', quiet)]);
     await tapOn(t, button('Finish'));
     expect(result, findsNothing);
     expect(find.byType(ExercisesScreen).hitTestable(), findsOneWidget);
-    expect(find.text('52 of 60 correct'), findsOneWidget);
+    expect(find.text('52\u00a0of\u00a060 correct'), findsOneWidget);
   });
 
   testWidgets('both words are fixed', (t) async {
@@ -226,7 +226,7 @@ void main() {
     await open(t);
     await tapOn(t, startOf('Spelling'));
     await finishRound(t, wrong: {word(1), word(2)});
-    await tapOn(t, button('Fix 2 words'));
+    await tapOn(t, button('Fix 2\u00a0words'));
     await finishRound(t);
     expect(find.text('Both words correct'), findsOneWidget);
     expect(
@@ -245,10 +245,10 @@ void main() {
     await open(t);
     await tapOn(t, startOf('Spelling'));
     await finishRound(t);
-    expect(find.text('All 13 words correct'), findsOneWidget);
+    expect(find.text('All 13\u00a0words correct'), findsOneWidget);
     expect(
       find.text(
-        'That’s all for today. We’ll check 3 words on another\u00a0day.',
+        'That’s all for today. We’ll check 3\u00a0words on another\u00a0day.',
       ),
       findsOneWidget,
     );
@@ -263,13 +263,13 @@ void main() {
     await tapOn(t, button('All 20').first);
     final asked = await finishRound(t);
     expect(asked, hasLength(20));
-    expect(find.text('All 20 words correct'), findsNWidgets(2));
+    expect(find.text('All 20\u00a0words correct'), findsNWidgets(2));
     expect(find.text('You are ready for class.'), findsOneWidget);
     expect(buttons(t), [('Finish', primary), ('Practice again', quiet)]);
     await tapOn(t, button('Practice again'));
     expect((await finishRound(t)).toSet(), hasLength(10));
-    expect(find.text('All 10 words correct'), findsOneWidget);
-    expect(find.text('All 20 words correct'), findsOneWidget);
+    expect(find.text('All 10\u00a0words correct'), findsOneWidget);
+    expect(find.text('All 20\u00a0words correct'), findsOneWidget);
   });
 
   testWidgets('all mistakes are fixed at once, however many', (t) async {
@@ -279,8 +279,8 @@ void main() {
     await tapOn(t, button('All 20').first);
     await finishRound(t, wrong: {for (var i = 1; i <= 20; i++) word(i)});
     // The next batch would have only the same words.
-    expect(buttons(t), [('Fix 20 words', primary), ('Finish', secondary)]);
-    await tapOn(t, button('Fix 20 words'));
+    expect(buttons(t), [('Fix 20\u00a0words', primary), ('Finish', secondary)]);
+    await tapOn(t, button('Fix 20\u00a0words'));
     expect(find.text('1 of 20'), findsOneWidget);
   });
 
@@ -290,10 +290,10 @@ void main() {
     await tapOn(t, startOf('Spelling'));
     await finishRound(t, wrong: {word(1)});
     now = now.add(const Duration(days: 1));
-    await tapOn(t, button('Fix 1 word'));
+    await tapOn(t, button('Fix 1\u00a0word'));
     await finishRound(t);
     expect(find.text('The word is correct'), findsOneWidget);
-    expect(find.text('10 of 20 correct so far'), findsOneWidget);
+    expect(find.text('10\u00a0of\u00a020 correct so far'), findsOneWidget);
     expect(anotherDay, findsNothing);
     expect(find.textContaining('To fix'), findsNothing);
   });
@@ -303,10 +303,10 @@ void main() {
     await open(t);
     await tapOn(t, startOf('Dictation'));
     await finishRound(t, wrong: {word(1)}, silent: {word(2), word(3)});
-    expect(find.text('7 of 8 correct'), findsOneWidget);
+    expect(find.text('7\u00a0of\u00a08 correct'), findsOneWidget);
     expect(bar(t), (7, 20));
     expect(find.text('To fix: 1'), findsOneWidget);
-    expect(find.text('2 words skipped'), findsOneWidget);
+    expect(find.text('2\u00a0words skipped'), findsOneWidget);
     expect(
       find.text(
         'They couldn’t be played: the voice did not answer. '
@@ -315,11 +315,11 @@ void main() {
       findsOneWidget,
     );
     expect(buttons(t), [
-      ('Fix 1 word', primary),
+      ('Fix 1\u00a0word', primary),
       ('Finish', secondary),
-      ('13 more words', secondary),
+      ('13\u00a0more words', secondary),
     ]);
-    await tapOn(t, button('Fix 1 word'));
+    await tapOn(t, button('Fix 1\u00a0word'));
     expect(phone.words.last, word(1));
 
     // It cannot be played now, and is still a word to fix when it can.
@@ -336,10 +336,10 @@ void main() {
     await open(t);
     await tapOn(t, startOf('Dictation'));
     await finishRound(t, silent: {word(2)});
-    expect(find.text('2 of 2 correct'), findsOneWidget);
+    expect(find.text('2\u00a0of\u00a02 correct'), findsOneWidget);
     expect(find.text('Mistakes'), findsNothing);
     expect(find.textContaining('Nothing changed for it.'), findsOneWidget);
-    expect(buttons(t), [('1 more word', primary), ('Finish', quiet)]);
+    expect(buttons(t), [('1\u00a0more word', primary), ('Finish', quiet)]);
   });
 
   testWidgets('dictation: the voice goes away on the result', (t) async {
@@ -357,7 +357,7 @@ void main() {
       t.binding.handleAppLifecycleStateChanged(state);
     }
     await t.pumpAndSettle();
-    expect(find.text('9 of 10 correct'), findsOneWidget);
+    expect(find.text('9\u00a0of\u00a010 correct'), findsOneWidget);
     expect(buttons(t), [('Finish', primary)]);
   });
 
@@ -374,9 +374,9 @@ void main() {
       await tapOn(t, startOf('Spelling'));
       await finishRound(t, wrong: {word(1)});
       final last = find.text(word(1));
-      await scrollTo(t, button('11 more words'));
-      expect(isInList('Fix 1 word'), isFalse);
-      for (final label in ['Finish', '11 more words']) {
+      await scrollTo(t, button('11\u00a0more words'));
+      expect(isInList('Fix 1\u00a0word'), isFalse);
+      for (final label in ['Finish', '11\u00a0more words']) {
         expect(isInList(label), areAbove, reason: '$label, x$scale');
         await scrollTo(t, button(label));
         expect(
@@ -384,7 +384,7 @@ void main() {
           greaterThan(t.getTopLeft(last).dy),
         );
       }
-      await tapOn(t, button('11 more words'));
+      await tapOn(t, button('11\u00a0more words'));
       await finishRound(t);
       expect(isInList('Finish'), isFalse);
       expect(isInList('Practice again'), areAbove);
@@ -427,12 +427,12 @@ void main() {
     expect(focused, isEmpty, reason: 'the screen is still opening');
     await t.pump(const Duration(seconds: 1));
     await t.pump();
-    expect(focused, [t.getSemantics(find.text('0 of 2 correct')).id]);
+    expect(focused, [t.getSemantics(find.text('0\u00a0of\u00a02 correct')).id]);
 
     // With reduced motion the screen is open at once.
     reduceMotion(t, true);
     await t.pumpAndSettle();
-    await tapOn(t, button('Fix 2 words'));
+    await tapOn(t, button('Fix 2\u00a0words'));
     await finishRound(t);
     final title = t.getSemantics(find.text('Both words correct'));
     expect(focused.last, title.id);
@@ -450,14 +450,29 @@ void main() {
       ].join(', ');
     }
 
-    expect(of('en', 1), 'Fix 1 word, 1 more word, The word is correct');
-    expect(of('en', 2), 'Fix 2 words, 2 more words, Both words correct');
-    expect(of('ru', 1), 'Доработать 1 слово, Ещё 1 слово, 1 слово верно');
-    expect(of('ru', 2), 'Доработать 2 слова, Ещё 2 слова, Оба слова верно');
-    expect(of('ru', 5), 'Доработать 5 слов, Ещё 5 слов, Все 5 слов верно');
+    expect(
+      of('en', 1),
+      'Fix 1\u00a0word, 1\u00a0more word, The word is correct',
+    );
+    expect(
+      of('en', 2),
+      'Fix 2\u00a0words, 2\u00a0more words, Both words correct',
+    );
+    expect(
+      of('ru', 1),
+      'Доработать 1\u00a0слово, Ещё 1\u00a0слово, 1\u00a0слово верно',
+    );
+    expect(
+      of('ru', 2),
+      'Доработать 2\u00a0слова, Ещё 2\u00a0слова, Оба слова верно',
+    );
+    expect(
+      of('ru', 5),
+      'Доработать 5\u00a0слов, Ещё 5\u00a0слов, Все 5\u00a0слов верно',
+    );
     expect(
       of('ru', 22),
-      'Доработать 22 слова, Ещё 22 слова, Все 22 слова верно',
+      'Доработать 22\u00a0слова, Ещё 22\u00a0слова, Все 22\u00a0слова верно',
     );
   });
 
@@ -485,17 +500,17 @@ void main() {
       await open(t, textScale: 3.12, size: Size(width, 5000));
       await tapOn(t, startOf('Диктант'));
       await finishRound(t, wrong: {word(1), word(2)}, silent: {word(3)});
-      expect(find.text('Верно 7 из 9'), findsOneWidget);
+      expect(find.text('Верно 7\u00a0из\u00a09'), findsOneWidget);
       expectWhole();
-      await tapOn(t, button('Доработать 2 слова'));
+      await tapOn(t, button('Доработать 2\u00a0слова'));
       await finishRound(t, wrong: {word(1)});
       expect(find.textContaining('Верное слово проверим'), findsOneWidget);
       expectWhole();
-      await tapOn(t, button('Доработать 1 слово'));
+      await tapOn(t, button('Доработать 1\u00a0слово'));
       await finishRound(t);
       expect(find.textContaining('Это слово проверим'), findsOneWidget);
       expectWhole();
-      await tapOn(t, button('Ещё 11 слов'));
+      await tapOn(t, button('Ещё 11\u00a0слов'));
       await finishRound(t);
       expect(find.textContaining('На сегодня всё'), findsOneWidget);
       expectWhole();
@@ -513,7 +528,7 @@ void main() {
     await tapOn(t, button('All 20 words at once'));
     await finishRound(t);
     expect(button('Finish').hitTestable(), findsOneWidget);
-    for (final text in ['19 of 20 correct so far', 'To fix: 1']) {
+    for (final text in ['19\u00a0of\u00a020 correct so far', 'To fix: 1']) {
       await scrollTo(t, find.text(text));
       expect(find.text(text).hitTestable(), findsOneWidget);
     }

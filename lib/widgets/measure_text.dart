@@ -71,7 +71,8 @@ class FittingText extends StatelessWidget {
 
   // shortcut: a long part of a usual word with a hyphen can still be split, measure the parts
   // between hyphens when such a word appears in the app.
-  static final _names = RegExp(r'\S*[-\d_/]\S*');
+  // A number alone is not a name: with a space that is not a break it is a part of a word.
+  static final _names = RegExp(r'(?!\d+(?!\S))\S*[-\d_/]\S*');
 
   static const _bold = TextStyle(fontWeight: FontWeight.w600);
 

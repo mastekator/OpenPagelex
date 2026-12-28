@@ -218,7 +218,7 @@ void main() {
     expect(db.select('SELECT correct FROM exercise_answer').single.values, [0]);
     await tapOn(t, find.text('Next'));
     // The answer that was not saved is not in the score or in the mistakes.
-    expect(find.text('0 of 1 correct'), findsOneWidget);
+    expect(find.text('0\u00a0of\u00a01 correct'), findsOneWidget);
     expect(find.text('aba').hitTestable(), findsOneWidget);
   });
 

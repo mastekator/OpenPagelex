@@ -20,9 +20,10 @@ import '../widgets/reader_focus.dart';
 import '../widgets/row_group.dart';
 import '../widgets/speak_button.dart';
 import 'exercises.dart';
+import 'words_to_fix.dart';
 
-/// A word of a dictation that could not be played.
-typedef SkippedWord = ({Item item, SpeechResult reason});
+/// A question by ear that could not be played.
+typedef SkippedCard = ({StudyCard card, SpeechResult reason});
 
 /// What came out of a round of an exercise and what to do next. The answers are already saved.
 ///
@@ -33,23 +34,40 @@ class ExerciseResultScreen extends StatelessWidget {
     super.key,
     required this.lessonId,
     required this.cards,
-    required this.correct,
-    required this.mistakes,
-    required this.skipped,
+    required this.wrong,
+    required List<SkippedCard> skipped,
     required this.isFix,
-  });
+  }) : _unheard = skipped;
 
-  final Exercise exercise;
+  /// Null for the words to fix: each of them was asked by its own exercise, some by both.
+  final Exercise? exercise;
 
   final int lessonId;
 
-  /// The words that were asked.
+  /// The questions that were asked.
   final List<StudyCard> cards;
-  final int correct;
-  final List<Item> mistakes;
 
-  /// Not in the score.
-  final List<SkippedWord> skipped;
+  /// Those of them without a right answer.
+  final List<StudyCard> wrong;
+  final List<SkippedCard> _unheard;
+
+  /// Every word once.
+  late final List<Item> mistakes = {
+    for (final card in wrong) card.item.id: card.item,
+  }.values.toList();
+
+  /// Not in the score. A word with a mistake in its other question is there, not here.
+  late final List<SkippedCard> skipped = [
+    for (final it in _unheard)
+      if (!mistakes.any((item) => item.id == it.card.item.id)) it,
+  ];
+
+  /// The words with a right answer to every question.
+  late final Set<int> _correct = {for (final card in cards) card.item.id}
+    ..removeAll([
+      for (final item in mistakes) item.id,
+      for (final it in skipped) it.card.item.id,
+    ]);
 
   /// Whether [cards] were the mistakes of the round before.
   final bool isFix;
@@ -59,8 +77,8 @@ class ExerciseResultScreen extends StatelessWidget {
   /// The score, or the text that stands for it when there are no mistakes.
   final _outcome = GlobalKey();
 
-  int get _total => correct + mistakes.length;
-  bool get _isPerfect => correct == _total && skipped.isEmpty;
+  int get _total => _correct.length + mistakes.length;
+  bool get _isPerfect => mistakes.isEmpty && skipped.isEmpty;
 
   /// Null when no word was played.
   Moment? get moment => _total == 0
@@ -76,11 +94,11 @@ class ExerciseResultScreen extends StatelessWidget {
       (word) => word.reason == SpeechResult.noVoice,
     );
     final groups = <SpeechResult, List<Item>>{};
-    for (final (:item, :reason) in skipped) {
+    for (final (:card, :reason) in skipped) {
       final why = isVoiceGone && reason == SpeechResult.failed
           ? SpeechResult.noVoice
           : reason;
-      (groups[why] ??= []).add(item);
+      (groups[why] ??= []).add(card.item);
     }
     return groups;
   }
@@ -103,7 +121,7 @@ class ExerciseResultScreen extends StatelessWidget {
 
   void _start(
     BuildContext context,
-    Exercise exercise,
+    Exercise? exercise,
     List<StudyCard> cards, {
     bool isFix = false,
   }) => startExercise(
@@ -121,6 +139,26 @@ class ExerciseResultScreen extends StatelessWidget {
     return _total == 0 ? _nothingPlayed(context, l10n) : _score(context, l10n);
   }
 
+  /// How many of the right words are fixed for good and how many are checked on another day.
+  String? _fixNote(AppLocalizations l10n, WordsToFix toFix) {
+    final left = {for (final word in toFix.words) word.item.id};
+    final fixed = _correct.difference(left).length;
+    final waiting = _correct
+        .where((id) => toFix.portion.waits[id] == FixWait.anotherDay)
+        .length;
+    if (left.isEmpty) return l10n.allWordsFixedText;
+    if (fixed > 0) {
+      return [
+        l10n.wordsFixed(fixed),
+        if (waiting > 0) l10n.moreLater(waiting),
+      ].join(' ');
+    }
+    if (waiting == 0) return null;
+    return _isPerfect
+        ? l10n.allFixed(oneOrMany(waiting))
+        : l10n.partFixed(oneOrMany(waiting));
+  }
+
   /// What is said about the words that are checked on another day, or that nothing is left to do.
   String? _note(AppLocalizations l10n, ExerciseProgress progress) {
     final waiting = {for (final item in progress.waiting) item.id};
@@ -133,48 +171,53 @@ class ExerciseResultScreen extends StatelessWidget {
     // A word with a mistake before midnight and a right answer after it does not wait.
     final fixed = cards.where((card) => waiting.contains(card.item.id)).length;
     if (!isFix || fixed == 0) return null;
-    return _isPerfect ? l10n.allFixed(fixed) : l10n.partFixed(fixed);
+    return _isPerfect
+        ? l10n.allFixed(oneOrMany(fixed))
+        : l10n.partFixed(oneOrMany(fixed));
   }
 
-  /// The main button and the others, which go after the list when the text is large.
+  /// The main button and the others, which go after the list when the text is large. [next] is what
+  /// to ask after these questions, about [nextCount] words.
   (Widget, Widget?) _buttons(
     BuildContext context,
-    AppLocalizations l10n,
-    ExerciseProgress progress,
-  ) {
+    AppLocalizations l10n, {
+    required List<StudyCard> next,
+    required int nextCount,
+    required bool isRepeat,
+  }) {
     AppButton finish(AppButtonKind kind) => AppButton(
       l10n.finish,
       kind: kind,
       onTap: () => Navigator.maybePop(context),
     );
-    final (cards: next, :isRepeat) = progress.portion;
     AppButton more(AppButtonKind kind) => AppButton(
-      l10n.moreWords(next.length),
+      l10n.moreWords(nextCount),
       kind: kind,
       onTap: () => _start(context, exercise, next),
     );
 
-    // The voice has gone away since the answers.
-    if (!canStart(context, exercise)) {
-      return (finish(AppButtonKind.primary), null);
-    }
-    if (mistakes.isNotEmpty) {
-      final wrong = {for (final item in mistakes) item.id};
-      final toFix = [
-        for (final card in cards)
-          if (wrong.contains(card.item.id)) card,
-      ];
-      final hasOthers = next.any((card) => !wrong.contains(card.item.id));
+    // The voice may have gone away since the answers.
+    final toFix = [
+      for (final card in wrong)
+        if (canStart(context, exerciseOf(card))) card,
+    ];
+    if (toFix.isNotEmpty) {
+      final ids = {for (final card in toFix) card.item.id};
+      final hasOthers = next.any((card) => !ids.contains(card.item.id));
       return (
         AppButton(
-          l10n.fixWords(toFix.length),
+          l10n.fixWords(ids.length),
           icon: 'redo',
           onTap: () => _start(context, exercise, toFix, isFix: true),
         ),
         !hasOthers
-            ? finish(AppButtonKind.secondary)
+            ? finish(
+                exercise == null
+                    ? AppButtonKind.quiet
+                    : AppButtonKind.secondary,
+              )
             : ButtonPair(
-                labels: [l10n.finish, l10n.moreWords(next.length)],
+                labels: [l10n.finish, l10n.moreWords(nextCount)],
                 canStack: true,
                 children: [
                   finish(AppButtonKind.secondary),
@@ -183,6 +226,7 @@ class ExerciseResultScreen extends StatelessWidget {
               ),
       );
     }
+    if (next.isEmpty) return (finish(AppButtonKind.primary), null);
     return isRepeat
         ? (
             finish(AppButtonKind.primary),
@@ -195,38 +239,77 @@ class ExerciseResultScreen extends StatelessWidget {
         : (more(AppButtonKind.primary), finish(AppButtonKind.quiet));
   }
 
-  Widget _score(BuildContext context, AppLocalizations l10n) {
-    final sub = AppText.sub.copyWith(color: AppTheme.of(context).ink2);
-    final progress = exerciseProgress(context, exercise, lessonId: lessonId);
-    final correctInAll = progress.correct.length;
+  String _name(AppLocalizations l10n) => switch (exercise) {
+    final exercise? => exerciseName(l10n, exercise),
+    null => l10n.toFix,
+  };
+
+  /// Where the whole lesson is in the exercise.
+  Widget _inAll(
+    BuildContext context,
+    AppLocalizations l10n,
+    ExerciseProgress progress,
+  ) {
+    final correct = progress.correct.length;
     final total = progress.cards.length;
-    final note = _note(l10n, progress);
-    final (main, others) = _buttons(context, l10n, progress);
-    // At the bottom they would take the room of the mistakes.
-    final areOthersAbove = MediaQuery.textScalerOf(context).scale(1) > 1.2;
-    final width = MediaQuery.widthOf(context) - 2 * Space.s16;
-    final inAll = Semantics(
+    return Semantics(
       container: true,
       child: AppCard(
         child: Padding(
           padding: const EdgeInsets.symmetric(vertical: Space.s4),
           child: ExerciseBar(
             progress,
-            score: correctInAll == total
+            score: correct == total
                 ? l10n.allCorrect(total)
-                : l10n.scoreSoFar(correctInAll, total),
-            width: width - 2 * (Space.s16 + AppCard.border),
+                : l10n.scoreSoFar(correct, total),
+            width:
+                MediaQuery.widthOf(context) -
+                2 * (Space.s16 + Space.s16 + AppCard.border),
           ),
         ),
       ),
     );
-    final score = l10n.score(correct, _total);
+  }
+
+  Widget _score(BuildContext context, AppLocalizations l10n) {
+    final sub = AppText.sub.copyWith(color: AppTheme.of(context).ink2);
+    final Widget? inAll;
+    final String? note;
+    final (Widget, Widget?) buttons;
+    var perfect = l10n.allCorrect(_total);
+    if (exercise case final exercise?) {
+      final progress = exerciseProgress(context, exercise, lessonId: lessonId);
+      final (:cards, :isRepeat) = progress.portion;
+      inAll = _inAll(context, l10n, progress);
+      note = _note(l10n, progress);
+      buttons = _buttons(
+        context,
+        l10n,
+        next: canStart(context, exercise) ? cards : const [],
+        nextCount: cards.length,
+        isRepeat: isRepeat,
+      );
+    } else {
+      final toFix = WordsToFix.of(context, lessonId: lessonId);
+      final (:cards, :wordCount, waits: _) = toFix.portion;
+      inAll = null;
+      note = _fixNote(l10n, toFix);
+      if (toFix.words.isEmpty) perfect = l10n.allWordsFixed;
+      buttons = _buttons(
+        context,
+        l10n,
+        next: cards,
+        nextCount: wordCount,
+        isRepeat: false,
+      );
+    }
+    final (main, others) = buttons;
+    // At the bottom they would take the room of the mistakes.
+    final areOthersAbove = MediaQuery.textScalerOf(context).scale(1) > 1.2;
+    final width = MediaQuery.widthOf(context) - 2 * Space.s16;
+    final score = l10n.score(_correct.length, _total);
     return AppPage(
-      bar: NavBar(
-        title: exerciseName(l10n, exercise),
-        showTitle: true,
-        readAloud: true,
-      ),
+      bar: NavBar(title: _name(l10n), showTitle: true, readAloud: true),
       title: _isPerfect ? null : score,
       heading: DisplayTextScale(
         child: Text(score, key: _outcome, style: AppText.largeTitle),
@@ -239,13 +322,15 @@ class ExerciseResultScreen extends StatelessWidget {
                 children: [
                   EmptyState(
                     key: _outcome,
-                    l10n.allCorrect(_total),
+                    perfect,
                     note,
                     pose: InkPose.good,
                     scenes: _scenes,
                   ),
-                  const SizedBox(height: Space.s8),
-                  inAll,
+                  if (inAll != null) ...[
+                    const SizedBox(height: Space.s8),
+                    inAll,
+                  ],
                   if (areOthersAbove && others != null) ...[
                     const SizedBox(height: Space.s16),
                     others,
@@ -270,7 +355,7 @@ class ExerciseResultScreen extends StatelessWidget {
             FittingText(note, style: sub, width: width),
             const SizedBox(height: Space.s16),
           ],
-          inAll,
+          ?inAll,
         ],
         if (mistakes.isNotEmpty) ...[
           GroupTitle(l10n.mistakes, style: AppText.card),
@@ -282,7 +367,10 @@ class ExerciseResultScreen extends StatelessWidget {
               in _groups.entries.indexed) ...[
             if (i > 0) const SizedBox(height: Space.s16),
             FittingText(
-              l10n.skippedText(items.length, l10n.whyNotHeard(reason.name)),
+              (exercise == null ? l10n.skippedToFix : l10n.skippedText)(
+                oneOrMany(items.length),
+                l10n.whyNotHeard(reason.name),
+              ),
               style: sub,
               width: width,
             ),
@@ -299,11 +387,13 @@ class ExerciseResultScreen extends StatelessWidget {
   }
 
   Widget _nothingPlayed(BuildContext context, AppLocalizations l10n) {
-    final spelling = exerciseProgress(
-      context,
-      Exercise.spelling,
-      lessonId: lessonId,
-    ).portion.cards;
+    final spelling = exercise == null
+        ? const <StudyCard>[]
+        : exerciseProgress(
+            context,
+            Exercise.spelling,
+            lessonId: lessonId,
+          ).portion.cards;
     return AppPage(
       bar: NavBar(
         leading: NavButton.icon(
@@ -311,7 +401,7 @@ class ExerciseResultScreen extends StatelessWidget {
           l10n.close,
           onTap: () => Navigator.maybePop(context),
         ),
-        title: exerciseName(l10n, exercise),
+        title: _name(l10n),
         showTitle: true,
         readAloud: true,
       ),
@@ -319,7 +409,9 @@ class ExerciseResultScreen extends StatelessWidget {
         children: [
           AppButton(
             l10n.tryAgain,
-            onTap: () => _start(context, exercise, cards, isFix: isFix),
+            onTap: () => _start(context, exercise, [
+              for (final it in skipped) it.card,
+            ], isFix: isFix),
           ),
           if (spelling.isNotEmpty)
             AppButton(
@@ -330,13 +422,16 @@ class ExerciseResultScreen extends StatelessWidget {
         ],
       ),
       bottom: _Centered(
-        EmptyState(l10n.dictationNeedsVoice, switch (_groups.keys.toList()) {
-          [final reason] => l10n.nothingPlayed(
-            reason.name,
-            l10n.whyNotHeard(reason.name),
-          ),
-          _ => l10n.nothingPlayedMixed,
-        }),
+        EmptyState(
+          exercise == null ? l10n.byEarNeedsVoice : l10n.dictationNeedsVoice,
+          switch (_groups.keys.toList()) {
+            [final reason] => l10n.nothingPlayed(
+              reason.name,
+              l10n.whyNotHeard(reason.name),
+            ),
+            _ => l10n.nothingPlayedMixed,
+          },
+        ),
       ),
       children: const [],
     );

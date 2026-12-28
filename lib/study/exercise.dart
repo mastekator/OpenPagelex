@@ -34,6 +34,10 @@ List<StudyCard> exerciseCards(
       ),
 ];
 
+/// The exercise that asks [card], one of [exerciseCards].
+Exercise exerciseOf(StudyCard card) =>
+    card.direction == Direction.listen ? Exercise.dictation : Exercise.spelling;
+
 /// One answer about a word: the local calendar [day] and the UTC milliseconds [at].
 typedef ExerciseAnswer = ({int day, int at, bool correct});
 

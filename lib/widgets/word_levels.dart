@@ -207,7 +207,7 @@ class WordLevels extends StatelessWidget {
     };
     final weakest = [
       for (final MapEntry(:key, :value) in levels.entries)
-        if (value == level) _directionName(l10n, key),
+        if (value == level) directionName(l10n, key),
     ];
     final isUneven = levels.values.any((one) => one.index > level.index);
     final em = MediaQuery.textScalerOf(context).scale(AppText.body.fontSize!);
@@ -260,7 +260,7 @@ class WordLevels extends StatelessWidget {
             final directions = [
               for (final MapEntry(:key, :value) in levels.entries)
                 _DirectionLevel(
-                  _directionName(l10n, key),
+                  directionName(l10n, key),
                   levelName(l10n, value),
                   mark: mark(value, Sizes.levelSmall),
                   isRow: isColumn,
@@ -373,7 +373,7 @@ class _DirectionLevel extends StatelessWidget {
   }
 }
 
-String _directionName(AppLocalizations l10n, Direction direction) =>
+String directionName(AppLocalizations l10n, Direction direction) =>
     switch (direction) {
       Direction.recognize => l10n.recognize,
       Direction.recall => l10n.recall,
