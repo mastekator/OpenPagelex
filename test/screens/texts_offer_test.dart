@@ -48,6 +48,7 @@ void main() {
     bool hasOldText = false,
     AiKeys keys = const AiKeys(),
     http.Response Function()? respond,
+    double height = 640,
   }) async {
     t.binding.defaultBinaryMessenger.setMockMethodCallHandler(
       const MethodChannel('openpagelex/screen'),
@@ -60,6 +61,7 @@ void main() {
       t,
       store: store,
       keys: keys,
+      height: height,
       respond: (request) async {
         sent.add(request);
         return respond!();
@@ -99,6 +101,7 @@ void main() {
     await tapOn(t, find.text('Texts · 0'));
     expect(block, findsOne);
     expect(find.textContaining('No texts yet'), findsNothing);
+    await scrollTo(t, newText);
     expect(newText, findsOne);
     expect(
       t.getBottomLeft(block).dy,
@@ -256,7 +259,7 @@ void main() {
 
   testWidgets('is read in the order of the screen', (t) async {
     final semantics = t.ensureSemantics();
-    await open(t);
+    await open(t, height: 1000);
     final labels = readingOrder(t);
     final places = [
       for (final start in [

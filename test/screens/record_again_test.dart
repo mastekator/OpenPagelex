@@ -47,7 +47,7 @@ void main() {
     List<String> words = const ['aba', 'ebe'],
     int recorded = 1,
     double width = 393,
-    double height = 852,
+    double height = 1000,
     double textScale = 1,
     Brightness brightness = Brightness.light,
   }) async {

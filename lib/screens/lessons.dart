@@ -2,7 +2,10 @@ import 'package:flutter/widgets.dart';
 
 import '../app_scope.dart';
 import '../data/models.dart';
+import '../ink/ink_level.dart';
+import '../ink/ink_trail.dart';
 import '../l10n/app_localizations.dart';
+import '../study/word_level.dart';
 import '../theme/theme.dart';
 import '../widgets/app_button.dart';
 import '../widgets/app_card.dart';
@@ -15,6 +18,7 @@ import '../widgets/nav_bar.dart';
 import '../widgets/row_group.dart';
 import '../widgets/swipe_to_delete.dart';
 import '../widgets/try_save.dart';
+import '../widgets/word_levels.dart';
 import 'lesson.dart';
 import 'lesson_manual.dart';
 import 'photos.dart';
@@ -46,6 +50,7 @@ class LessonsScreen extends StatelessWidget {
       listenable: Listenable.merge([store, photos]),
       builder: (context, _) {
         final lessons = store.lessons();
+        final levels = store.lessonLevels();
         final drafts = [
           for (final draft in store.drafts())
             if (!photos.isEmpty(draft))
@@ -128,6 +133,7 @@ class LessonsScreen extends StatelessWidget {
                       trySave(context, () => store.deleteLesson(lesson.id)),
                   child: _LessonCard(
                     lesson,
+                    levels[lesson.id]!,
                     onTap: () => _open(context, lesson.id),
                   ),
                 ),
@@ -139,37 +145,73 @@ class LessonsScreen extends StatelessWidget {
   }
 }
 
+/// How far a lesson is, in words. With the number of its words where the tube alone does not tell.
+String _progressLine(
+  AppLocalizations l10n,
+  Lesson lesson,
+  Map<WordLevel, int> levels,
+) {
+  final total = lesson.itemCount;
+  final learned = levels[WordLevel.learned]!;
+  final started = total - levels[WordLevel.fresh]!;
+  final (progress, showsWords) = switch (total) {
+    0 => (l10n.wordCount(0), false),
+    _ when started == 0 => (l10n.notStartedYet, true),
+    _ when learned == total => (l10n.allWordsLearned, true),
+    _ when learned == 0 => (l10n.startedOf(started, total), false),
+    _ when started == total => (l10n.learnedOf(learned, total), false),
+    _ => (l10n.startedLearnedOf(started, learned, total), false),
+  };
+  final rest = [
+    if (showsWords) l10n.wordCount(total),
+    if (lesson.textCount > 0) l10n.textCount(lesson.textCount),
+  ].map((count) => count.replaceAll(' ', '\u00a0')).join(', ');
+  return rest.isEmpty ? progress : '$progress · $rest';
+}
+
 class _LessonCard extends StatelessWidget {
-  const _LessonCard(this.lesson, {required this.onTap});
+  const _LessonCard(this.lesson, this.levels, {required this.onTap});
 
   final Lesson lesson;
+  final Map<WordLevel, int> levels;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
     final c = AppTheme.of(context);
-    final l10n = AppLocalizations.of(context);
+    // In large text the words need the whole width, so first the blot goes, then the arrow.
+    final ems = pageEms(context);
     return AppCard(
       onTap: onTap,
       child: Row(
-        spacing: Space.s12,
         children: [
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(lesson.title, style: AppText.headline),
+                if (lesson.itemCount > 0)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 7, bottom: 6),
+                    child: LessonTrail(levels),
+                  ),
                 Text(
-                  [
-                    l10n.wordCount(lesson.itemCount),
-                    if (lesson.textCount > 0) l10n.textCount(lesson.textCount),
-                  ].join(', '),
+                  _progressLine(AppLocalizations.of(context), lesson, levels),
                   style: AppText.sub.copyWith(color: c.ink2),
                 ),
               ],
             ),
           ),
-          AppIcon('chevron_right', color: c.ink2),
+          if (ems > 14 &&
+              lesson.itemCount > 0 &&
+              levels[WordLevel.learned] == lesson.itemCount) ...[
+            const SizedBox(width: Space.s8),
+            const LevelMark(WordLevel.learned, size: Sizes.levelSmall),
+          ],
+          if (ems > 11) ...[
+            const SizedBox(width: Space.s12),
+            AppIcon('chevron_right', color: c.ink2),
+          ],
         ],
       ),
     );

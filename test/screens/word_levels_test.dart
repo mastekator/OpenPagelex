@@ -1,0 +1,437 @@
+import 'package:flutter/rendering.dart';
+import 'package:flutter/widgets.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:openpagelex/data/models.dart';
+import 'package:openpagelex/data/store.dart';
+import 'package:openpagelex/ink/ink_level.dart';
+import 'package:openpagelex/ink/ink_stage.dart';
+import 'package:openpagelex/ink/ink_trail.dart';
+import 'package:openpagelex/screens/lesson.dart';
+import 'package:openpagelex/study/word_level.dart';
+import 'package:openpagelex/widgets/app_card.dart';
+import 'package:openpagelex/widgets/word_levels.dart';
+import 'package:sqlite3/sqlite3.dart';
+
+import '../helpers.dart';
+
+void main() {
+  const fresh = WordLevel.fresh, started = WordLevel.started;
+  const growing = WordLevel.growing, learned = WordLevel.learned;
+
+  late Database db;
+  late Store store;
+
+  setUp(() {
+    db = sqlite3.openInMemory();
+    store = readyStore(db: db);
+  });
+
+  /// Gives the cards of a word their levels, in the order of [Direction].
+  void setLevels(int id, List<WordLevel> levels) {
+    for (final (i, level) in levels.indexed) {
+      db.execute(
+        'UPDATE card SET step = ?, introduced_on = ?, last_on = ?, due_on = ? '
+        'WHERE item_id = ? AND direction = ?',
+        [
+          const [0, 1, 2, 4][level.index],
+          ...List.filled(2, level == fresh ? null : 10),
+          level == fresh ? null : 99999,
+          id,
+          Direction.values[i].name,
+        ],
+      );
+    }
+  }
+
+  /// A lesson with that many learned, growing, started and new words.
+  int addLesson(List<int> counts, {String title = 'Lesson 1'}) {
+    final total = counts.reduce((a, b) => a + b);
+    final lesson = store.createLesson(title, [
+      for (var i = 0; i < total; i++)
+        ItemInput('w$i', translations: {'yy': 't$i'}),
+    ]);
+    final items = store.items(lesson).iterator;
+    for (final (i, level) in [learned, growing, started, fresh].indexed) {
+      for (var n = 0; n < counts[i]; n++) {
+        items.moveNext();
+        setLevels(items.current.id, List.filled(3, level));
+      }
+    }
+    return lesson;
+  }
+
+  Future<void> openLesson(WidgetTester t, int id, {double height = 1000}) =>
+      pumpApp(t, store: store, home: LessonScreen(id), height: height);
+
+  /// The levels of the lesson as they are read aloud.
+  List<String> numbers(WidgetTester t) => [
+    for (final element
+        in find
+            .descendant(
+              of: find.byType(LessonLevels),
+              matching: find.byWidgetPredicate(
+                (w) => w is Semantics && w.properties.label != null,
+              ),
+            )
+            .evaluate()
+            .skip(1))
+      (element.widget as Semantics).properties.label!,
+  ];
+
+  group('the progress of a lesson in the list', () {
+    for (final (counts, en, ru) in const [
+      (
+        [0, 0, 0, 34],
+        'Not started yet · 34\u00a0words',
+        'Ещё не начинали · 34\u00a0слова',
+      ),
+      ([0, 4, 17, 99], 'Started 21 of 120', 'Начали 21 из 120'),
+      ([0, 64, 56, 0], 'Started 120 of 120', 'Начали 120 из 120'),
+      (
+        [7, 20, 15, 78],
+        'Started 42, learned 7 of 120',
+        'Начали 42, выучили 7 из 120',
+      ),
+      ([60, 48, 12, 0], 'Learned 60 of 120', 'Выучили 60 из 120'),
+      (
+        [21, 0, 0, 0],
+        'All words learned · 21\u00a0words',
+        'Все слова выучены · 21\u00a0слово',
+      ),
+      ([0, 0, 0, 0], 'No words', 'Нет слов'),
+    ]) {
+      testWidgets(en, (t) async {
+        addLesson(counts);
+        for (final (locale, line, tab) in [
+          ('en', en, 'Lessons'),
+          ('ru', ru, 'Параграфы'),
+        ]) {
+          t.platformDispatcher.localesTestValue = [Locale(locale)];
+          await t.pumpWidget(const SizedBox());
+          await pumpApp(t, store: store);
+          await tapOn(t, find.text(tab).last);
+          expect(find.text(line), findsOneWidget);
+        }
+        expect(
+          find.byType(LessonTrail),
+          counts.any((count) => count > 0) ? findsOneWidget : findsNothing,
+        );
+        expect(
+          find.byType(LevelMark),
+          counts.first == 21 ? findsOneWidget : findsNothing,
+        );
+      });
+    }
+
+    testWidgets('has the texts too and is read with the title', (t) async {
+      final semantics = t.ensureSemantics();
+      store
+        ..addText(addLesson([2, 0, 0, 0]), testStory)
+        ..addText(addLesson([1, 1, 0, 0], title: 'Lesson 2'), testStory);
+      await pumpApp(t, store: store);
+      await tapOn(t, find.text('Lessons').last);
+      for (final card in [
+        'Lesson 1\nAll words learned · 2\u00a0words, 1\u00a0text',
+        'Lesson 2\nLearned 1 of 2 · 1\u00a0text',
+      ]) {
+        expect(find.bySemanticsLabel(card), findsOneWidget);
+      }
+      semantics.dispose();
+    });
+  });
+
+  group('a lesson', () {
+    testWidgets('has the number of words on every level', (t) async {
+      await openLesson(t, addLesson([1, 2, 0, 3]));
+      expect(numbers(t), ['1 Learned', '2 Growing', '0 Started', '3 New']);
+      expect(find.text('Not started yet'), findsNothing);
+      expect(
+        [
+          for (final card in find.byType(AppCard).evaluate())
+            t
+                .widget<LevelMark>(
+                  find.descendant(
+                    of: find.byWidget(card.widget),
+                    matching: find.byType(LevelMark),
+                  ),
+                )
+                .level,
+        ],
+        [
+          learned,
+          growing,
+          growing,
+          fresh,
+          fresh,
+          fresh,
+        ].take(find.byType(AppCard).evaluate().length),
+      );
+    });
+
+    testWidgets('counts added, edited and deleted words', (t) async {
+      final id = addLesson([1, 1, 0, 0]);
+      final [first, second] = store.items(id);
+      await openLesson(t, id);
+      expect(numbers(t), ['1 Learned', '1 Growing', '0 Started', '0 New']);
+      store.updateItem(first.id, const ItemInput('edited'));
+      await t.pumpAndSettle();
+      expect(numbers(t), ['1 Learned', '1 Growing', '0 Started', '0 New']);
+      store.addItems(id, const [ItemInput('new')]);
+      await t.pumpAndSettle();
+      expect(numbers(t), ['1 Learned', '1 Growing', '0 Started', '1 New']);
+      store.deleteItem(second.id);
+      await t.pumpAndSettle();
+      expect(numbers(t), ['1 Learned', '0 Growing', '0 Started', '1 New']);
+    });
+
+    testWidgets('that is learned looks finished until a word is forgotten or '
+        'added', (t) async {
+      final semantics = t.ensureSemantics();
+      final id = addLesson([2, 0, 0, 0]);
+      final finished = find.descendant(
+        of: find.byType(LessonLevels),
+        matching: find.byType(Blot),
+      );
+      await openLesson(t, id);
+      expect(finished, findsOneWidget);
+      expect(numbers(t), isEmpty);
+      expect(
+        readingOrder(t),
+        contains(
+          'Levels of words\nAll words learned\n'
+          'They will still come back for review now and then.',
+        ),
+      );
+      final trail = t.state(find.byType(LessonTrail));
+
+      store.addItems(id, const [ItemInput('new')]);
+      await t.pumpAndSettle();
+      expect(finished, findsNothing);
+      expect(numbers(t), ['2 Learned', '0 Growing', '0 Started', '1 New']);
+      expect(t.state(find.byType(LessonTrail)), same(trail));
+      store.deleteItem(store.items(id).last.id);
+      await t.pumpAndSettle();
+      expect(finished, findsOneWidget);
+
+      db.execute('UPDATE card SET due_on = 1');
+      store.answer(
+        store.today(canSpeak: false).cards.first,
+        correct: false,
+        canSpeak: false,
+      );
+      await t.pumpAndSettle();
+      expect(finished, findsNothing);
+      expect(numbers(t), ['1 Learned', '1 Growing', '0 Started', '0 New']);
+      semantics.dispose();
+    });
+
+    testWidgets('that is not started says so', (t) async {
+      await openLesson(t, addLesson([0, 0, 0, 2]));
+      expect(find.text('Not started yet'), findsOneWidget);
+      expect(numbers(t).last, '2 New');
+    });
+
+    testWidgets('without words has neither the tube nor numbers', (t) async {
+      await openLesson(t, addLesson([0, 0, 0, 0]));
+      expect(find.byType(LessonLevels), findsNothing);
+      expect(find.byType(LessonTrail), findsNothing);
+    });
+
+    for (final (width, scale, columns) in [
+      (600.0, 1.0, 4),
+      (320.0, 1.0, 2),
+      (393.0, 1.5, 2),
+      (393.0, 3.0, 1),
+      (320.0, 3.0, 1),
+    ]) {
+      testWidgets('has its numbers in columns: $columns, $width x$scale', (
+        t,
+      ) async {
+        await pumpApp(
+          t,
+          store: store,
+          home: LessonScreen(addLesson([60, 40, 0, 20])),
+          width: width,
+          height: 1400,
+          textScale: scale,
+        );
+        final marks = [
+          for (final mark
+              in find
+                  .descendant(
+                    of: find.byType(LessonLevels),
+                    matching: find.byType(LevelMark),
+                  )
+                  .evaluate())
+            t.getTopLeft(find.byWidget(mark.widget)),
+        ];
+        expect(marks.map((place) => place.dx.round()).toSet().length, columns);
+        expect(
+          marks.map((place) => place.dy.round()).toSet().length,
+          4 ~/ columns,
+        );
+      });
+    }
+  });
+
+  group('a word', () {
+    /// Opens the panel of a word whose cards have [levels].
+    Future<void> openWord(
+      WidgetTester t,
+      List<WordLevel> levels, {
+      ItemInput word = const ItemInput('aba', translations: {'yy': 'one'}),
+      double height = 1000,
+    }) async {
+      final id = store.createLesson('Lesson 1', [word]);
+      setLevels(store.items(id).single.id, levels);
+      await openLesson(t, id, height: height);
+      await tapOn(t, find.text(word.term));
+    }
+
+    List<String> block(WidgetTester t) {
+      final read = readingOrder(t);
+      final start = read.indexOf('Level of the word');
+      return start < 0 ? [] : read.sublist(start + 1, start + 5);
+    }
+
+    const follows = 'The word’s level follows its weakest side: ';
+    for (final (name, levels, title, meaning, line) in const [
+      ('new', [fresh, fresh, fresh], 'New', 'Not shown yet', null),
+      ('started', [started, fresh, fresh], 'Started', 'You have met it', null),
+      (
+        'with two weak sides',
+        [learned, growing, growing],
+        'Growing',
+        'You recall it on different days',
+        '${follows}Recall and Listen.',
+      ),
+      (
+        'with a voice that came later',
+        [learned, learned, started],
+        'Started',
+        'You have met it',
+        '${follows}Listen.',
+      ),
+      (
+        'learned',
+        [learned, learned, learned],
+        'Learned',
+        'You remember it after a week’s break',
+        null,
+      ),
+    ]) {
+      testWidgets(name, (t) async {
+        final semantics = t.ensureSemantics();
+        await openWord(t, levels);
+        String of(WordLevel level) =>
+            const ['New', 'Started', 'Growing', 'Learned'][level.index];
+        expect(block(t), [
+          '$title\n$meaning',
+          'Recognize: ${of(levels[0])}',
+          'Recall: ${of(levels[1])}',
+          'Listen: ${of(levels[2])}',
+        ]);
+        expect(
+          find.textContaining(follows),
+          line == null ? findsNothing : findsOneWidget,
+        );
+        if (line != null) expect(find.text(line), findsOneWidget);
+        expect(find.textContaining('Recall starts'), findsNothing);
+        semantics.dispose();
+      });
+    }
+
+    testWidgets('without a main translation waits for it in Recall', (t) async {
+      final semantics = t.ensureSemantics();
+      await openWord(t, const [
+        growing,
+        fresh,
+        growing,
+      ], word: const ItemInput('aba'));
+      expect(block(t).first, startsWith('Growing'));
+      expect(
+        find.text(
+          'Recall starts when the word has a translation into the main '
+          'language.',
+        ),
+        findsOneWidget,
+      );
+      expect(find.textContaining(follows), findsNothing);
+      semantics.dispose();
+    });
+
+    testWidgets('whose Recall has started waits for nothing', (t) async {
+      await openWord(t, const [
+        growing,
+        started,
+        growing,
+      ], word: const ItemInput('aba'));
+      expect(find.textContaining('Recall starts'), findsNothing);
+    });
+
+    testWidgets('that is not saved has no level', (t) async {
+      await openLesson(t, addLesson([0, 0, 0, 0]));
+      await tapOn(t, find.text('Add a word'));
+      expect(find.byType(WordLevels), findsNothing);
+    });
+  });
+
+  /// The test font is much wider than the real one, so this checks the rule, not the real look.
+  void expectWhole(WidgetTester t, Type block) {
+    final texts = t.renderObjectList<RenderParagraph>(
+      find.descendant(of: find.byType(block), matching: find.byType(RichText)),
+    );
+    expect(texts, isNotEmpty);
+    for (final text in texts) {
+      expect(
+        text.getMinIntrinsicWidth(double.infinity),
+        lessThanOrEqualTo(text.constraints.maxWidth),
+        reason: text.text.toPlainText(),
+      );
+    }
+  }
+
+  group('no overflow and every word is whole:', () {
+    for (final locale in ['en', 'ru']) {
+      for (final width in [320.0, 393.0]) {
+        for (final scale in [1.0, 1.5, 3.0]) {
+          testWidgets('$locale, $width, x$scale', (t) async {
+            t.platformDispatcher.localesTestValue = [Locale(locale)];
+            final id = store.createLesson(longWord, [
+              for (final term in [longWord, longPhrase])
+                ItemInput(term, translations: {'yy': longPhrase}),
+            ]);
+            final [first, second] = store.items(id);
+            for (final item in [first, second]) {
+              setLevels(item.id, List.filled(3, learned));
+            }
+            await pumpApp(
+              t,
+              store: store,
+              width: width,
+              height: 9000,
+              textScale: scale,
+            );
+            await tapOn(
+              t,
+              find.text(locale == 'en' ? 'Lessons' : 'Параграфы').last,
+            );
+            await tapOn(t, find.text(longWord));
+            expectWhole(t, LessonLevels);
+            setLevels(second.id, [learned, growing, growing]);
+            // Tells the screen about it.
+            store.renameLesson(id, longPhrase);
+            await t.pumpAndSettle();
+            expectWhole(t, LessonLevels);
+            final cards = find.byType(AppCard);
+            expect(cards, findsNWidgets(2));
+            expect(t.getSize(cards.first).width, width - 32);
+            await t.tap(cards.last);
+            await t.pumpAndSettle();
+            expectWhole(t, WordLevels);
+          });
+        }
+      }
+    }
+  });
+}

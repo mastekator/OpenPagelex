@@ -1071,7 +1071,10 @@ void main() {
       );
       await tapOn(t, find.text('Cancel'));
       await back(t);
-      expect(find.text('3 words, 1 text'), findsOneWidget);
+      expect(
+        find.text('Not started yet · 3\u00a0words, 1\u00a0text'),
+        findsOneWidget,
+      );
     });
   });
 

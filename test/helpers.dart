@@ -558,6 +558,13 @@ Future<void> scrollTo(WidgetTester t, Finder finder) async {
       await t.pumpAndSettle();
     }
   }
+  // A panel is built whole.
+  if (list.evaluate().isEmpty &&
+      finder.hitTestable().evaluate().isEmpty &&
+      finder.evaluate().length == 1) {
+    await t.ensureVisible(finder);
+    await t.pumpAndSettle();
+  }
 }
 
 /// Swipes from the left edge over [share] of the screen at [y], fast or with a stop at the end.

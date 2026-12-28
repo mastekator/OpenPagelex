@@ -10,6 +10,8 @@ The first version, for iPhone and Android. You build and install it yourself.
   them. Or enter the words by hand.
 - One language to learn, and one or more languages to translate into.
 - An unfinished lesson stays in a draft.
+- Every word has a level, from New to Learned, and every lesson shows how many of its words are on
+  each level.
 
 ### Review and exercises
 

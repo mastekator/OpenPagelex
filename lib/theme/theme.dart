@@ -511,6 +511,9 @@ abstract final class Sizes {
   static const double level = 30, levelSmall = 26, levelLarge = 64;
   static const double levelGrow = 1.5, trail = 14, trailLarge = 24;
 
+  /// The blot of a lesson whose words are all learned.
+  static const double learnedBlot = 72;
+
   /// The drop under an icon of the menu.
   static const tabSpot = Size(49, 29);
 
