@@ -48,6 +48,7 @@ class FillBar extends StatefulWidget {
     required this.of,
     this.requested,
     this.asks = false,
+    this.startsWithDrop = true,
     required this.track,
   });
 
@@ -57,6 +58,9 @@ class FillBar extends StatefulWidget {
   /// The pale parts after the ones that are [done]. Null in a bar that never has them.
   final int? requested;
   final bool asks;
+
+  /// Whether there is a drop of ink while nothing is done.
+  final bool startsWithDrop;
 
   /// The color of the empty part.
   final Color track;
@@ -105,7 +109,7 @@ class _FillBarState extends State<FillBar> with SingleTickerProviderStateMixin {
 
   @override
   Widget build(BuildContext context) {
-    final FillBar(:done, :of, :requested, :track) = widget;
+    final FillBar(:done, :of, :requested, :track, :startsWithDrop) = widget;
     return RepaintBoundary(
       child: CustomPaint(
         size: const Size(double.infinity, Sizes.progress),
@@ -113,6 +117,7 @@ class _FillBarState extends State<FillBar> with SingleTickerProviderStateMixin {
           _ink,
           AppTheme.of(context),
           track: track,
+          isEmpty: done == 0 && !startsWithDrop,
           pale: requested == null ? null : (done + requested) / of,
           repaint: _clock,
         ),
@@ -178,6 +183,7 @@ class _FillPainter extends CustomPainter {
     this.ink,
     this.c, {
     required this.track,
+    required this.isEmpty,
     required this.pale,
     super.repaint,
   });
@@ -185,6 +191,7 @@ class _FillPainter extends CustomPainter {
   final Fill ink;
   final AppColors c;
   final Color track;
+  final bool isEmpty;
 
   /// How far the pale part goes, a share of the tube.
   final double? pale;
@@ -194,6 +201,7 @@ class _FillPainter extends CustomPainter {
     if (size.isEmpty) return;
     ink.fit(size.width);
     canvas.drawPath(ink.tube, Paint()..color = track);
+    if (isEmpty) return;
     if (pale case final pale?) {
       canvas.drawPath(
         ink.pale(pale),

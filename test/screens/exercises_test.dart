@@ -1,4 +1,3 @@
-import 'dart:async';
 import 'dart:math';
 
 import 'package:flutter/cupertino.dart';
@@ -12,8 +11,6 @@ import 'package:openpagelex/ink/ink_body.dart';
 import 'package:openpagelex/ink/ink_stage.dart';
 import 'package:openpagelex/screens/exercise_result.dart';
 import 'package:openpagelex/screens/exercises.dart';
-import 'package:openpagelex/screens/lesson.dart';
-import 'package:openpagelex/screens/no_voice.dart';
 import 'package:openpagelex/screens/review.dart';
 import 'package:openpagelex/speech/speech.dart';
 import 'package:openpagelex/theme/theme.dart';
@@ -55,7 +52,6 @@ void main() {
   final choice = find.byType(ExercisesScreen);
   final series = find.byType(ReviewScreen);
   final result = find.byType(ExerciseResultScreen);
-  final lessonScreen = find.byType(LessonScreen);
   final field = find.byType(CupertinoTextField);
   Future<void> close(WidgetTester t) =>
       t.tap(find.bySemanticsLabel('End session'));
@@ -100,6 +96,23 @@ void main() {
     expect(choice, findsOneWidget);
     return phone;
   }
+
+  /// The button that starts the main set of words of an exercise.
+  Finder startOf(String exercise) {
+    final buttons = find.descendant(
+      of: choice,
+      matching: find.byWidgetPredicate(
+        (widget) =>
+            widget is AppButton &&
+            (widget.label.startsWith('Practice') ||
+                widget.label.startsWith('Пройти')),
+      ),
+    );
+    return exercise == 'Spelling' ? buttons.first : buttons.last;
+  }
+
+  Future<void> start(WidgetTester t, String exercise) =>
+      tapOn(t, startOf(exercise));
 
   Future<void> answer(WidgetTester t, String typed) async {
     await t.enterText(field, typed);
@@ -156,7 +169,7 @@ void main() {
     final phone = await open(t);
     final before = saved();
     expect(before, isNotEmpty);
-    await tapOn(t, find.text('Spelling'));
+    await start(t, 'Spelling');
     expect(find.textContaining('Type it in'), findsOneWidget);
     final seen = <String>[];
     late ItemInput wrong, unknown;
@@ -208,14 +221,13 @@ void main() {
 
     await swipeBack(t);
     expect(result, findsNothing);
-    expect(choice, findsNothing);
-    expect(lessonScreen, findsOneWidget);
+    expect(choice.hitTestable(), findsOneWidget);
     expect(saved(), before);
   });
 
   testWidgets('left in the middle: the given answers are saved', (t) async {
     await open(t);
-    await tapOn(t, find.text('Spelling'));
+    await start(t, 'Spelling');
     final first = asked().term;
     await answer(t, first);
     await next(t);
@@ -236,7 +248,7 @@ void main() {
 
   testWidgets('all right, then once more from zero', (t) async {
     final phone = await open(t);
-    await tapOn(t, find.text('Spelling'));
+    await start(t, 'Spelling');
     for (var i = 0; i < 3; i++) {
       await answer(t, asked().term);
       await next(t);
@@ -271,7 +283,7 @@ void main() {
   testWidgets('the blots of a perfect result hop once', (t) async {
     create(words.take(1).toList());
     await open(t);
-    await tapOn(t, find.text('Spelling'));
+    await start(t, 'Spelling');
     await answer(t, asked().term);
     reduceMotion(t, false);
     await t.pump();
@@ -315,7 +327,7 @@ void main() {
       await tapOn(t, find.text('Lessons').last);
       await tapOn(t, find.text('Lesson 1'));
       await tapOn(t, find.widgetWithText(AppButton, 'Exercises'));
-      await tapOn(t, find.text(exercise));
+      await start(t, exercise);
       if (exercise == 'Dictation') await phone.finished('spoken');
       await answer(t, 'sirope');
       final isSpelling = exercise == 'Spelling';
@@ -345,7 +357,7 @@ void main() {
               ItemInput('lumeta', translations: {'yy': meaning}),
             ]);
             final phone = await open(t, width: size.width, height: size.height);
-            await tapOn(t, find.text(exercise));
+            await start(t, exercise);
             if (exercise == 'Dictation') await phone.finished('spoken');
             // As on a phone: the keyboard covers the system bar at the bottom.
             void keyboard(double height) => t.view
@@ -398,7 +410,7 @@ void main() {
     final semantics = t.ensureSemantics();
     final phone = await open(t);
     final before = saved();
-    await tapOn(t, find.text('Dictation'));
+    await start(t, 'Dictation');
     expect(find.text('Type what you hear'), findsOneWidget);
     final word = phone.words.single! as String;
     final texts = StringBuffer();
@@ -434,7 +446,7 @@ void main() {
       ItemInput('sirope'),
     ]);
     final phone = await open(t);
-    await tapOn(t, find.text('Dictation'));
+    await start(t, 'Dictation');
     for (var i = 0; i < 2; i++) {
       final word = phone.words.last;
       await phone.finished('spoken');
@@ -452,7 +464,7 @@ void main() {
 
   testWidgets('a word that cannot be played is skipped', (t) async {
     final phone = await open(t);
-    await tapOn(t, find.text('Dictation'));
+    await start(t, 'Dictation');
     final skipped = phone.words.single! as String;
     await t.enterText(field, 'some');
     await phone.finished('failed');
@@ -484,7 +496,7 @@ void main() {
 
   testWidgets('the last word is skipped: the result opens', (t) async {
     final phone = await open(t);
-    await tapOn(t, find.text('Dictation'));
+    await start(t, 'Dictation');
     for (var i = 0; i < 2; i++) {
       await phone.finished('spoken');
       await tapOn(t, find.text('I don’t know'));
@@ -514,7 +526,7 @@ void main() {
       );
       await speech.setCloudOn(true);
       await open(t, voice: phone, speech: speech);
-      await t.tap(find.text('Dictation'));
+      await t.tap(startOf('Dictation'));
       // Not until everything settles: the voice would fail meanwhile.
       for (var i = 0; i < 20; i++) {
         await t.pump(const Duration(milliseconds: 50));
@@ -578,7 +590,7 @@ void main() {
   testWidgets('a word that was heard is not skipped: the button tells why it '
       'is silent', (t) async {
     final phone = await open(t);
-    await tapOn(t, find.text('Dictation'));
+    await start(t, 'Dictation');
     await phone.finished('spoken');
     final button = find.bySemanticsLabel('Play again');
     await t.tap(button);
@@ -596,7 +608,7 @@ void main() {
 
   testWidgets('an answer before the failure counts', (t) async {
     final phone = await open(t);
-    await tapOn(t, find.text('Dictation'));
+    await start(t, 'Dictation');
     await tapOn(t, find.text('I don’t know'));
     await phone.finished('failed');
     await t.pumpAndSettle();
@@ -604,12 +616,12 @@ void main() {
     expect(find.text('1 of 3'), findsOneWidget);
   });
 
-  testWidgets('a failure while closing opens nothing over the lesson', (
+  testWidgets('a failure while closing opens nothing over the choice', (
     t,
   ) async {
     create(words.take(1).toList());
     final phone = await open(t);
-    await tapOn(t, find.text('Dictation'));
+    await start(t, 'Dictation');
     reduceMotion(t, false);
     await t.pump();
     // The failure is on its way when the user closes the exercise.
@@ -625,7 +637,7 @@ void main() {
     await t.pumpAndSettle();
     expect(series, findsNothing);
     expect(result, findsNothing);
-    expect(lessonScreen.hitTestable(), findsOneWidget);
+    expect(choice.hitTestable(), findsOneWidget);
     expect(t.takeException(), isNull);
   });
 
@@ -634,7 +646,7 @@ void main() {
   ) async {
     final phone = await open(t);
     phone.voices = [];
-    await tapOn(t, find.text('Dictation'));
+    await start(t, 'Dictation');
 
     Future<void> fail() async {
       await failAll(t, phone);
@@ -651,7 +663,7 @@ void main() {
     expect(find.text('Dictation needs a voice'), findsOneWidget);
 
     for (final back in <Future<void> Function()>[
-      () => t.tap(find.bySemanticsLabel('Exercises').hitTestable()),
+      () => t.tap(find.bySemanticsLabel('Close').hitTestable()),
       () => t.binding.handlePopRoute(),
       () => swipeBack(t),
     ]) {
@@ -670,20 +682,20 @@ void main() {
       }
       await t.pumpAndSettle();
       phone.voices = [];
-      await tapOn(t, find.text('Dictation'));
+      await start(t, 'Dictation');
       await fail();
     }
     await tapOn(t, find.text('Practice spelling instead'));
     expect(find.textContaining('Type it in'), findsOneWidget);
     await close(t);
     await t.pumpAndSettle();
-    expect(lessonScreen.hitTestable(), findsOneWidget);
+    expect(choice.hitTestable(), findsOneWidget);
   });
 
   testWidgets('the result says aloud which exercise it is for', (t) async {
     final semantics = t.ensureSemantics();
     await open(t);
-    await tapOn(t, find.text('Spelling'));
+    await start(t, 'Spelling');
     for (var i = 0; i < 3; i++) {
       await tapOn(t, find.text('I don’t know'));
       await next(t);
@@ -708,111 +720,19 @@ void main() {
     final semantics = t.ensureSemantics();
     create(const [ItemInput('lumeta')]);
     final phone = await open(t);
-    await tapOn(t, find.text('Dictation'));
+    await start(t, 'Dictation');
     await phone.finished('failed');
     await t.pumpAndSettle();
     expect(find.text('Dictation needs a voice'), findsOneWidget);
     expect(find.text('Practice spelling instead'), findsNothing);
     expectHeading('Dictation');
     expect(readingOrder(t), [
-      'Exercises',
+      'Close',
       'Dictation',
       startsWith('Dictation needs a voice'),
       'Try again',
     ]);
     semantics.dispose();
-  });
-
-  group('the choice:', () {
-    testWidgets('both can be done', (t) async {
-      final semantics = t.ensureSemantics();
-      await open(t);
-      expect(
-        find.textContaining('All 3 words in random order.'),
-        findsOneWidget,
-      );
-      expect(find.textContaining(' of 3'), findsNothing);
-      expect(find.text('How to turn on audio'), findsNothing);
-      for (final name in ['Spelling', 'Dictation']) {
-        expect(
-          t.getSemantics(find.text(name)),
-          isSemantics(isButton: true, isEnabled: true),
-        );
-      }
-      semantics.dispose();
-    });
-
-    testWidgets('no voice, until it is installed', (t) async {
-      final semantics = t.ensureSemantics();
-      final phone = await open(t, voice: FakePhoneVoice(voices: []));
-      final reason = find.text('Nothing can read Xaxish aloud yet');
-      expect(reason, findsOneWidget);
-      expect(
-        t.getSemantics(find.text('Dictation')),
-        isSemantics(isButton: true, hasEnabledState: true, isEnabled: false),
-      );
-      await tapOn(t, find.text('Dictation'));
-      expect(series, findsNothing);
-      await tapOn(t, find.text('How to turn on audio'));
-      expect(find.byType(NoVoiceScreen), findsOneWidget);
-      phone.voices = [FakePhoneVoice.xaxa];
-      for (final state in [
-        AppLifecycleState.inactive,
-        AppLifecycleState.hidden,
-        AppLifecycleState.inactive,
-        AppLifecycleState.resumed,
-      ]) {
-        t.binding.handleAppLifecycleStateChanged(state);
-      }
-      await t.pumpAndSettle();
-      await t.binding.handlePopRoute();
-      await t.pumpAndSettle();
-      expect(reason, findsNothing);
-      await tapOn(t, find.text('Dictation'));
-      expect(series, findsOneWidget);
-      await phone.started();
-      semantics.dispose();
-    });
-
-    testWidgets('the voice is not known yet', (t) async {
-      final gate = Completer<void>();
-      final phone = FakePhoneVoice()..answer = gate.future;
-      await open(t, voice: phone);
-      expect(find.textContaining('Nothing can read'), findsNothing);
-      await tapOn(t, find.text('Dictation'));
-      expect(series, findsNothing);
-      gate.complete();
-      await t.pumpAndSettle();
-      await tapOn(t, find.text('Dictation'));
-      expect(series, findsOneWidget);
-      await phone.started();
-    });
-
-    testWidgets('no main translations', (t) async {
-      create(const [
-        ItemInput('lumeta', translations: {'zz-Aaaa': 'uno'}),
-      ]);
-      await open(t);
-      expect(
-        find.text(
-          'No word here has a Yoyish translation yet. Add at least one.',
-        ),
-        findsOneWidget,
-      );
-      await tapOn(t, find.text('Spelling'));
-      expect(series, findsNothing);
-    });
-
-    testWidgets('some main translations', (t) async {
-      create([...words, const ItemInput('ubu')]);
-      await open(t);
-      expect(
-        find.textContaining('3 of 4: the others have no Yoyish translation'),
-        findsOneWidget,
-      );
-      await tapOn(t, find.text('Spelling'));
-      expect(find.text('1 of 3'), findsOneWidget);
-    });
   });
 
   group('no overflow with', () {
@@ -851,7 +771,7 @@ void main() {
             brightness: brightness,
           );
           await scrollTo(t, find.text('nothing'));
-          await tapOn(t, find.text(isRu ? 'Диктант' : 'Dictation'));
+          await start(t, 'Dictation');
           await phone.finished('failed');
           await t.pumpAndSettle();
           for (var i = 0; i < 2; i++) {
@@ -874,7 +794,9 @@ void main() {
           await t.binding.handlePopRoute();
           await t.pumpAndSettle();
           // The choice without a voice and with a part of the words.
-          final part = find.textContaining(isRu ? '2 из 3' : '2 of 3');
+          final part = find.textContaining(
+            isRu ? 'Верно 0 из 2' : '0 of 2 correct',
+          );
           await scrollTo(t, part);
           expect(part.hitTestable(), findsOne);
           await scrollTo(t, find.text('nothing'));

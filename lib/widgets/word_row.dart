@@ -6,7 +6,7 @@ import 'app_icon.dart';
 import 'language_text.dart';
 import 'pressable.dart';
 
-/// A word that is not saved yet, in a `RowGroup`.
+/// A word in a `RowGroup`.
 class WordRow extends StatelessWidget {
   const WordRow(
     this.word, {
@@ -65,6 +65,9 @@ class WordMark extends StatelessWidget {
 
   /// The word is already in a lesson.
   const WordMark.known(this.text, {super.key}) : _icon = 'book';
+
+  /// The word was answered right today.
+  const WordMark.checked(this.text, {super.key}) : _icon = 'ok';
 
   final String text;
   final String _icon;

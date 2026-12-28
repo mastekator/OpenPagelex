@@ -24,6 +24,7 @@ class AppButton extends StatelessWidget {
     this.work = false,
     this.busy,
     this.colors,
+    this.semanticsLabel,
     required this.onTap,
   }) : assert(busy == null || icon == null, 'the ring takes the place');
 
@@ -43,6 +44,9 @@ class AppButton extends StatelessWidget {
 
   /// Instead of the usual ones, on a colored panel.
   final ({Color face, Color text})? colors;
+
+  /// Read aloud instead of a [label] that is short for the lack of room.
+  final String? semanticsLabel;
   final VoidCallback? onTap;
 
   @override
@@ -86,6 +90,7 @@ class AppButton extends StatelessWidget {
           Flexible(
             child: Text(
               label,
+              semanticsLabel: semanticsLabel,
               textAlign: TextAlign.center,
               style: (raised ? AppText.button : AppText.headline).copyWith(
                 color: color,
@@ -188,6 +193,7 @@ class ButtonPair extends StatelessWidget {
     required this.labels,
     this.style = AppText.button,
     this.canStack = false,
+    this.shares = const [1, 1],
     required this.children,
   });
 
@@ -199,6 +205,9 @@ class ButtonPair extends StatelessWidget {
   /// Keeps each label in one line and puts the buttons one under the other when the labels would
   /// be too small. Otherwise only a word is never split.
   final bool canStack;
+
+  /// How the buttons divide the width.
+  final List<int> shares;
   final List<Widget> children;
 
   /// The smallest size of a label that has to fit in one line.
@@ -208,14 +217,15 @@ class ButtonPair extends StatelessWidget {
   Widget build(BuildContext context) => DisplayTextScale(
     child: LayoutBuilder(
       builder: (context, constraints) {
-        final room =
-            (constraints.maxWidth - Space.s12) / 2 - 2 * AppButton.padding;
-        final longest = [
-          for (final label in labels)
+        final part =
+            (constraints.maxWidth - Space.s12) / (shares[0] + shares[1]);
+        final fit = [
+          1.0,
+          for (final (i, label) in labels.indexed)
             if (measureText(context, label, style) case final size)
-              canStack ? size.line : size.word,
-        ].reduce(max);
-        final fit = min(1.0, (room - 1) / longest);
+              (part * shares[i] - 2 * AppButton.padding - 1) /
+                  (canStack ? size.line : size.word),
+        ].reduce(min);
         if (canStack && fit < _minScale) {
           return Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -231,7 +241,10 @@ class ButtonPair extends StatelessWidget {
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               spacing: Space.s12,
-              children: [for (final child in children) Expanded(child: child)],
+              children: [
+                for (final (i, child) in children.indexed)
+                  Expanded(flex: shares[i], child: child),
+              ],
             ),
           ),
         );
