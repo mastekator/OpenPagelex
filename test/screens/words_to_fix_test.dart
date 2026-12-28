@@ -248,8 +248,8 @@ void main() {
         answered(i, spelling, daysAgo: i < 24 ? 2 : 0);
       }
       await open(t);
-      expect(rowOf(t), ('To fix\n26 words', 'Fix 10'));
-      expect(find.bySemanticsLabel('To fix\n26 words'), findsOneWidget);
+      expect(rowOf(t), ('To fix\n26\u00a0words', 'Fix 10'));
+      expect(find.bySemanticsLabel('To fix\n26\u00a0words'), findsOneWidget);
       expect(find.bySemanticsLabel('Fix 10\u00a0words'), findsOneWidget);
       semantics.dispose();
 
@@ -259,13 +259,13 @@ void main() {
       }
       answered(24, spelling, correct: true, daysAgo: 0);
       await t.pumpAndSettle();
-      expect(rowOf(t), ('To fix\n3 words, 1 correct today', 'Fix 2'));
+      expect(rowOf(t), ('To fix\n3\u00a0words, 1\u00a0correct today', 'Fix 2'));
       answered(25, spelling, correct: true, daysAgo: 0);
       answered(26, spelling, correct: true, daysAgo: 0);
       await t.pumpAndSettle();
       expect(rowOf(t), (
         'To fix\n'
-            '3 words. That’s all for today, we’ll check on another\u00a0day.',
+            '3\u00a0words. That’s all for today, we’ll check on another\u00a0day.',
         null,
       ));
     });
@@ -276,7 +276,7 @@ void main() {
       answered(2, dictation);
       await open(t, hasVoice: false);
       expect(rowOf(t), (
-        'To fix\n2 words. Nothing can read Xaxish aloud yet',
+        'To fix\n2\u00a0words. Nothing can read Xaxish aloud yet',
         null,
       ));
     });
@@ -291,7 +291,7 @@ void main() {
       await tapOn(t, find.text('Lesson 1'));
       final tab = find.text('Settings');
       expect(tab.hitTestable(), findsOneWidget);
-      await tapOn(t, find.text('1 word'));
+      await tapOn(t, find.text('1\u00a0word'));
       expect(list, findsOneWidget);
       expect(tab.hitTestable(), findsNothing);
       await tapOn(t, find.bySemanticsLabel('Lesson').last);
@@ -499,8 +499,8 @@ void main() {
       await t.tap(find.bySemanticsLabel('End session'));
       await t.pumpAndSettle();
       expect(result, findsNothing);
-      expect(rowOf(t), ('To fix\n2 words', 'Fix 2'));
-      await tapOn(t, find.text('2 words'));
+      expect(rowOf(t), ('To fix\n2\u00a0words', 'Fix 2'));
+      await tapOn(t, find.text('2\u00a0words'));
       expect(marks(t).keys, isNot(contains(asked.single.$1)));
       expect(marks(t), hasLength(2));
     });
@@ -727,8 +727,8 @@ void main() {
     answered(1, spelling);
     answered(2, dictation);
     await open(t, textScale: 3.12, size: const Size(320, 568));
-    await scrollTo(t, find.text('2 words'));
-    await tapOn(t, find.text('2 words'));
+    await scrollTo(t, find.text('2\u00a0words'));
+    await tapOn(t, find.text('2\u00a0words'));
     expect(list, findsOneWidget);
     await scrollTo(t, find.text('tr2'));
     await tapOn(t, button('Fix 2\u00a0words'));

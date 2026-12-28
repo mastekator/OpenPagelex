@@ -1376,7 +1376,7 @@
       }
     }
   },
-  "correctToday": "{words}, {count} correct today",
+  "correctToday": "{words}, {count}\u00a0correct today",
   "@correctToday": {
     "description": "words is wordCount",
     "placeholders": {

@@ -103,7 +103,7 @@ class WordsToFixCard extends StatelessWidget {
     final l10n = AppLocalizations.of(context);
     final c = AppTheme.of(context);
     final (:cards, wordCount: toAsk, waits: _) = toFix.portion;
-    final words = l10n.wordCount(toFix.words.length);
+    final words = l10n.wordCount(toFix.words.length).replaceAll(' ', '\u00a0');
     final text = toAsk > 0
         ? toFix.correctToday == 0
               ? words
