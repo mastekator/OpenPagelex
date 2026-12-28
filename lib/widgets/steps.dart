@@ -26,7 +26,8 @@ class MarkedText extends StatelessWidget {
       builder: (context, box) => MediaQuery.withClampedTextScaling(
         maxScaleFactor: FittingText.maxScale(
           context,
-          parts,
+          // As a whole: a mark after a bold word belongs to it, and bold is the wider of the two.
+          [(text.replaceAll('*', ''), parts.length > 1 ? bold : style)],
           size: style.fontSize!,
           width: box.maxWidth,
         ),
