@@ -18,6 +18,7 @@ import 'package:openpagelex/screens/voice.dart';
 import 'package:openpagelex/speech/speech.dart';
 import 'package:openpagelex/widgets/app_page.dart';
 import 'package:openpagelex/widgets/app_page_route.dart';
+import 'package:openpagelex/widgets/dialogs.dart';
 import 'package:openpagelex/widgets/wait_ring.dart';
 
 import '../helpers.dart';
@@ -885,6 +886,21 @@ void main() {
       }
     }
 
+    testVoice('the end of the text stays after the card over the buttons', (
+      t,
+    ) async {
+      hold();
+      await open(t, texts: [long], height: 1200);
+      await tap(t, say());
+      final scroll = pagePosition(t);
+      scroll.jumpTo(scroll.maxScrollExtent);
+      await settle(t);
+      final before = top(t);
+      await tap(t, find.text('Cancel'));
+      expect(card, findsNothing);
+      expect(top(t), before);
+    });
+
     testVoice('a finger goes on moving the text', (t) async {
       hold();
       await open(t, texts: [long], height: 460);
@@ -921,7 +937,14 @@ void main() {
 
     testVoice('the end of the text can still stand above the panel', (t) async {
       final answer = hold();
-      await open(t, texts: [long]);
+      await open(
+        t,
+        texts: [long],
+        height: 1200,
+        items: [
+          ItemInput('aba', translations: {'yy': longPhrase * 4}),
+        ],
+      );
       await tap(t, say());
       await tapWord(t, 'Aba');
       answer.complete(
@@ -934,7 +957,7 @@ void main() {
       await settle(t);
       final text = paragraph(t);
       final end = text.localToGlobal(text.size.bottomLeft(Offset.zero)).dy;
-      final panel = t.getTopLeft(find.bySemanticsLabel('Play: aba')).dy;
+      final panel = t.getTopLeft(find.byType(AppSheet)).dy;
       expect(end, lessThan(panel));
     });
 
@@ -946,12 +969,12 @@ void main() {
       await tapWord(t, 'Aba');
       // Back to the card, which stands over the panel now.
       final scroll = pagePosition(t);
-      while (t.getCenter(find.text('Cancel')).dy < 120) {
+      final cancel = find.text('Cancel');
+      while (!t.any(cancel) || t.getCenter(cancel).dy < 120) {
         scroll.jumpTo(scroll.pixels - 20);
         await t.pump();
       }
-      final cancel = t.getCenter(find.text('Cancel'));
-      await t.tapAt(cancel);
+      await t.tapAt(t.getCenter(cancel));
       await settle(t);
       expect(find.bySemanticsLabel('Play: aba'), findsNothing);
       expect(waiting, findsOne);
