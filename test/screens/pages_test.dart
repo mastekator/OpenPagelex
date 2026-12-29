@@ -633,7 +633,7 @@ void main() {
           reduceMotion(t, false);
           await t.pump();
           await t.tap(go);
-          for (var i = 0; i < 3; i++) {
+          for (var i = 0; i < 4; i++) {
             await t.pump();
           }
           final [(ringIn, ring), (_, frame)] = borders(t, number);
@@ -641,7 +641,12 @@ void main() {
           expect(ring.width - ringIn.width, moreOrLessEquals(14));
           expect(ring.left, greaterThan(0));
           expect(ring.right, lessThan(width));
-          expect(ring.top, greaterThan(t.getRect(find.text('Pages')).bottom));
+          // The bar does not cover the ring even of a picture as high as its place.
+          expect(
+            t.getRect(page(number, of: 500)).top -
+                t.getRect(find.byType(NavBar)).bottom,
+            greaterThan(ring.width / 2 - frame.width / 2 + 6),
+          );
           expect(ring.overlaps(pill(t, number)), isFalse);
           final other = 7 - number;
           expect(ring.overlaps(borders(t, other).single.$2), isFalse);

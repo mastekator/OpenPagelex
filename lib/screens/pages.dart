@@ -260,7 +260,9 @@ class _PagesScreenState extends State<PagesScreen>
     final to =
         constraints.precedingScrollExtent +
         layout.getGeometryForChildIndex(page).scrollOffset -
-        (MediaQuery.paddingOf(list!).top + Space.s12);
+        (MediaQuery.paddingOf(list!).top + Space.s12) -
+        // The ring goes around the frame, and the bar would cover its top.
+        (atOnce && _marked.contains(page) ? _PageTile._frame : 0);
     final offset = min(max(0.0, to), position.maxScrollExtent);
     if (atOnce || AppScope.of(context).reduceMotion) {
       position.jumpTo(offset);
