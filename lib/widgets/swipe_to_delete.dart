@@ -36,15 +36,19 @@ class _SwipeToDeleteState extends State<SwipeToDelete> {
   /// A row that is swiped away can come back only as a new one.
   int _failures = 0;
 
+  /// The system took the touch, such as for "back" from the edge of an Android screen.
+  /// [Dismissible] takes it for the end of a swipe.
+  bool _isCanceled = false;
+
   @override
   Widget build(BuildContext context) {
     final c = AppTheme.of(context);
     final SwipeToDelete(:radius, :isOneButton, :confirm, :onDelete, :child) =
         widget;
-    return Dismissible(
+    final row = Dismissible(
       key: ValueKey(_failures),
       direction: DismissDirection.endToStart,
-      confirmDismiss: (_) => confirm(),
+      confirmDismiss: (_) async => !_isCanceled && await confirm(),
       onDismissed: (_) {
         if (!onDelete()) setState(() => _failures++);
       },
@@ -68,6 +72,11 @@ class _SwipeToDeleteState extends State<SwipeToDelete> {
                 child: child,
               ),
             ),
+    );
+    return Listener(
+      onPointerDown: (_) => _isCanceled = false,
+      onPointerCancel: (_) => _isCanceled = true,
+      child: row,
     );
   }
 }

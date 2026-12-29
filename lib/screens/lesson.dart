@@ -25,6 +25,7 @@ import '../widgets/row_group.dart';
 import '../widgets/segments.dart';
 import '../widgets/speak_button.dart';
 import '../widgets/store_builder.dart';
+import '../widgets/swipe_to_delete.dart';
 import '../widgets/try_save.dart';
 import '../widgets/word_levels.dart';
 import 'exercises.dart';
@@ -298,6 +299,18 @@ class _LessonScreenState extends State<LessonScreen> {
     final sub = AppText.sub.copyWith(color: AppTheme.of(context).ink2);
     final language = AppScope.of(context).languages[store.learningLanguage!];
     void open(LessonText text) => _push(LessonTextScreen(widget.id, [text]));
+    Widget deletable(
+      LessonText text, {
+      required BorderRadius radius,
+      bool hasOthers = false,
+      required Widget child,
+    }) => SwipeToDelete(
+      key: ValueKey(text.id),
+      radius: radius,
+      confirm: () => confirmDeleteText(context, text, hasOthers: hasOthers),
+      onDelete: () => trySave(context, () => store.deleteText(text.id!)),
+      child: child,
+    );
     // The parts of a series are next to each other and share a card.
     final cards = <List<LessonText>>[];
     for (final text in _texts) {
@@ -312,46 +325,65 @@ class _LessonScreenState extends State<LessonScreen> {
       if (_texts.isEmpty && !isOffered) Text(l10n.noTexts, style: sub),
       for (final texts in cards)
         Padding(
-          key: ValueKey(texts.first.id),
+          // The first part may be deleted, the series stays. Ids of texts are numbers too.
+          key: switch (texts.first.part) {
+            null => ValueKey(texts.first.id),
+            final part => ValueKey('series ${part.series}'),
+          },
           padding: const EdgeInsets.only(bottom: Space.s8),
           child: texts.first.part == null
-              ? AppCard(
-                  onTap: () => open(texts.single),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      LanguageText(
-                        texts.single.name,
-                        language,
-                        style: AppText.wordM,
-                      ),
-                      Text(
-                        l10n.textSummary(
-                          kindName(l10n, texts.single.kind),
-                          lengthName(l10n, texts.single.length).toLowerCase(),
-                          texts.single.used,
-                          texts.single.total,
+              ? deletable(
+                  texts.single,
+                  radius: Radii.blobbyCard,
+                  child: AppCard(
+                    onTap: () => open(texts.single),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        LanguageText(
+                          texts.single.name,
+                          language,
+                          style: AppText.wordM,
                         ),
-                        style: sub,
-                      ),
-                    ],
+                        Text(
+                          l10n.textSummary(
+                            kindName(l10n, texts.single.kind),
+                            lengthName(l10n, texts.single.length).toLowerCase(),
+                            texts.single.used,
+                            texts.single.total,
+                          ),
+                          style: sub,
+                        ),
+                      ],
+                    ),
                   ),
                 )
               : AppCard(
+                  hasRows: true,
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
                       for (final (i, text) in texts.indexed) ...[
-                        if (i > 0) const Hairline(),
-                        Pressable(
-                          onTap: () => open(text),
-                          child: Padding(
-                            // The card has the same space at its edges.
-                            padding: EdgeInsets.only(
-                              top: i == 0 ? 0 : Space.s12,
-                              bottom: i == texts.length - 1 ? 0 : Space.s12,
+                        if (i > 0)
+                          const Padding(
+                            padding: EdgeInsets.symmetric(
+                              horizontal: Space.s16,
                             ),
-                            child: PartSummary(text),
+                            child: Hairline(),
+                          ),
+                        deletable(
+                          text,
+                          radius: BorderRadius.zero,
+                          hasOthers: texts.length > 1,
+                          child: Pressable(
+                            onTap: () => open(text),
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: Space.s16,
+                                vertical: Space.s12,
+                              ),
+                              child: PartSummary(text),
+                            ),
                           ),
                         ),
                       ],
