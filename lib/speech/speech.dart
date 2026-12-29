@@ -793,7 +793,8 @@ class Speech extends ChangeNotifier {
       if (!sent.isSaved) reason = SpeechResult.noSpace;
     } on AiException catch (error) {
       reason = switch (error.failure) {
-        AiFailure.noNetwork => SpeechResult.noNetwork,
+        AiFailure.noNetwork ||
+        AiFailure.connectionLost => SpeechResult.noNetwork,
         AiFailure.limit => SpeechResult.limit,
         AiFailure.wrongKey => SpeechResult.wrongKey,
         AiFailure.unfitModel => SpeechResult.unfitModel,
@@ -809,6 +810,7 @@ class Speech extends ChangeNotifier {
           (download != null || isText) &&
           timesHidden != _timesHidden &&
           (error.failure == AiFailure.noNetwork ||
+              error.failure == AiFailure.connectionLost ||
               error.failure == AiFailure.timedOut);
     }
 

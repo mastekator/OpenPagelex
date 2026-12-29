@@ -612,6 +612,18 @@ void reduceMotion(WidgetTester t, bool on) =>
     t.platformDispatcher.accessibilityFeaturesTestValue =
         FakeAccessibilityFeatures(reduceMotion: on);
 
+/// Sends the app to the background and returns to it.
+void hideApp(WidgetTester t) {
+  const [
+    AppLifecycleState.inactive,
+    AppLifecycleState.hidden,
+    AppLifecycleState.paused,
+    AppLifecycleState.hidden,
+    AppLifecycleState.inactive,
+    AppLifecycleState.resumed,
+  ].forEach(t.binding.handleAppLifecycleStateChanged);
+}
+
 /// Shows [app], or [home] in the real app, or the real app itself on a narrow phone with system bars.
 Future<void> pumpApp(
   WidgetTester tester, {

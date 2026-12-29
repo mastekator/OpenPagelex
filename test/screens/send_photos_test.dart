@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/semantics.dart';
@@ -377,7 +378,7 @@ void main() {
       in <(String, http.Response Function(), String)>[
         (
           'no network',
-          () => throw http.ClientException('no network'),
+          () => throw const SocketException('Failed host lookup'),
           'No internet connection',
         ),
         ('401', () => http.Response('', 401), 'The key was not accepted'),
@@ -412,6 +413,103 @@ void main() {
       expect(find.byType(CheckScreen), findsOneWidget);
     });
   }
+
+  group('a lost connection:', () {
+    late Completer<http.Response> wait;
+
+    /// Sends the photos and loses the connection after [time].
+    Future<void> lose(
+      WidgetTester t,
+      Duration time, {
+      bool hide = false,
+      String button = 'Send',
+    }) async {
+      wait = Completer();
+      respond = () => wait.future;
+      await scrollTo(t, find.text(button));
+      await t.tap(find.text(button));
+      await t.pump(const Duration(milliseconds: 400));
+      if (hide) hideApp(t);
+      now = now.add(time);
+      wait.completeError(http.ClientException('secret details'));
+      await t.pumpAndSettle();
+    }
+
+    testWidgets('the advice is about the last request only', (t) async {
+      const hidden =
+          'The app was in the background, and the phone may have closed the '
+          'connection. Try again and keep the app open while the AI answers. ';
+      const open_ =
+          'The answer from Google Gemini did not arrive. Try again. If it '
+          'happens again, try another network or turn off your VPN. ';
+      const kept = 'Your photos are saved in the draft.';
+      await open(t);
+      await openSend(t);
+      for (final (i, (hide, time, text)) in [
+        (
+          true,
+          const Duration(minutes: 2, seconds: 14),
+          '${hidden}Lost after 2\u00a0min 14\u00a0s. $kept',
+        ),
+        (
+          false,
+          const Duration(seconds: 45),
+          '${open_}Lost after 45\u00a0s. $kept',
+        ),
+        // A refused connection.
+        (false, Duration.zero, '${open_}Lost after 1\u00a0s. $kept'),
+      ].indexed) {
+        await lose(t, time, hide: hide);
+        expect(find.text('The connection was lost'), findsOneWidget);
+        expect(find.text(text), findsOneWidget);
+        // Too late to be the reason.
+        hideApp(t);
+        await t.pumpAndSettle();
+        expect(find.text(text), findsOneWidget);
+        expect(find.textContaining('secret'), findsNothing);
+        expectPhotosKept();
+
+        await tapOn(t, find.text('Try again'));
+        expect(find.text('What the AI will get'), findsWidgets);
+        expect(sent, hasLength(i + 1));
+      }
+    });
+
+    for (final locale in const [Locale('en'), Locale('ru')]) {
+      for (final hide in [false, true]) {
+        testWidgets('all is in reach, $locale, x3.12, hidden: $hide', (
+          t,
+        ) async {
+          final l10n = lookupAppLocalizations(locale);
+          await open(t, count: 4, textScale: 3.12);
+          await openSend(t);
+          await scrollTo(t, find.text('Send'));
+          t.platformDispatcher.localesTestValue = [locale];
+          await t.pumpAndSettle();
+          await lose(
+            t,
+            const Duration(minutes: 9, seconds: 59),
+            hide: hide,
+            button: l10n.send,
+          );
+          for (final text in [
+            l10n.connectionLost,
+            hide
+                ? l10n.connectionLostHidden
+                : l10n.connectionLostText('Google Gemini'),
+            l10n.lostAfter(9, 59),
+            l10n.photosKept,
+          ]) {
+            await t.ensureVisible(find.textContaining(text));
+          }
+          await t.ensureVisible(find.text(l10n.tryAgain));
+          await t.pumpAndSettle();
+          expect(find.text(l10n.tryAgain).hitTestable(), findsOneWidget);
+          expect(t.takeException(), isNull);
+        });
+      }
+    }
+  });
 
   group('another model:', () {
     for (final (status, title, text) in [

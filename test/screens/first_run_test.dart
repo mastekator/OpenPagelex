@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/foundation.dart';
@@ -187,7 +188,7 @@ void main() {
     testWidgets('that was not checked shows the reason, then Next', (t) async {
       final store = await open(
         t,
-        (_) async => throw ClientException('offline'),
+        (_) async => throw const SocketException('Failed host lookup'),
       );
       await tapOn(t, find.text('Check and save'));
       expect(find.textContaining('no internet'), findsOneWidget);

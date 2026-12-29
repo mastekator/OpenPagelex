@@ -233,7 +233,7 @@ void main() {
       ),
       (
         'no internet',
-        (_) => throw ClientException(''),
+        (_) => throw const SocketException('Failed host lookup'),
         'No internet, the key is not checked. Try again later.',
       ),
       (
@@ -588,7 +588,7 @@ void main() {
     for (final (name, handler, text) in <(String, MockClientHandler, String)>[
       (
         'no internet',
-        (_) => throw ClientException(''),
+        (_) => throw const SocketException('Failed host lookup'),
         'No internet. You can still choose a model above.',
       ),
       (

@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/rendering.dart';
@@ -191,9 +192,15 @@ void main() {
         in <(String, MockClientHandler, String, String)>[
           (
             'no internet',
-            (_) async => throw ClientException('offline'),
+            (_) async => throw const SocketException('Failed host lookup'),
             'No internet.',
             'You can still choose a model above.',
+          ),
+          (
+            'a lost connection',
+            (_) async => throw ClientException('closed'),
+            'The list did not arrive.',
+            'Try again in a minute. You can still choose a model above.',
           ),
           (
             'a rejected key',

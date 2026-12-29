@@ -1117,6 +1117,27 @@
   "noWordsText": "Check that these are the right pages and the text is large enough. You can crop out the rest.",
   "offline": "No internet connection",
   "offlineText": "Connect to the internet and try again.",
+  "connectionLost": "The connection was lost",
+  "connectionLostText": "The answer from {provider} did not arrive. Try again. If it happens again, try another network or turn off your VPN.",
+  "@connectionLostText": {
+    "placeholders": {
+      "provider": {
+        "type": "String"
+      }
+    }
+  },
+  "connectionLostHidden": "The app was in the background, and the phone may have closed the connection. Try again and keep the app open while the AI answers.",
+  "lostAfter": "{minutes, plural, =0{Lost after {seconds} s.} other{Lost after {minutes} min {seconds} s.}}",
+  "@lostAfter": {
+    "placeholders": {
+      "minutes": {
+        "type": "int"
+      },
+      "seconds": {
+        "type": "int"
+      }
+    }
+  },
   "wrongKey": "The key was not accepted",
   "wrongKeyText": "{provider} rejected the key. Check it in settings.",
   "@wrongKeyText": {
