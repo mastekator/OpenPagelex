@@ -1,3 +1,6 @@
+import 'dart:async';
+import 'dart:math';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/widgets.dart';
@@ -11,8 +14,9 @@ import 'language_text.dart';
 import 'mark_painter.dart';
 
 /// A sentence with its word highlighted, or with ink in its place, and its translation, which is
-/// under ink too or comes with the answer.
-class SentenceCard extends StatelessWidget {
+/// under ink too or comes with the answer. A seen word is a key that reads it aloud. A screen reader
+/// is not told about the key: the button beside the sentence does the same.
+class SentenceCard extends StatefulWidget {
   const SentenceCard(
     this.sentence, {
     super.key,
@@ -20,6 +24,7 @@ class SentenceCard extends StatelessWidget {
     required this.isAnswered,
     required this.translationKey,
     required this.wordComing,
+    required this.onSay,
   });
 
   final AskedSentence sentence;
@@ -36,11 +41,21 @@ class SentenceCard extends StatelessWidget {
   /// from the beginning.
   final Animation<double>? wordComing;
 
+  /// Reads the word aloud and completes when it is no longer read. Null if there is no voice: then
+  /// the word does not look like a key.
+  final Future<void> Function()? onSay;
+
   /// With a larger text the translation would push the answers off the screen: the answer panel
   /// has it instead.
   static bool hasTranslation(BuildContext context) =>
       MediaQuery.textScalerOf(context).scale(1) <= 1.3;
 
+  @override
+  State<SentenceCard> createState() => _SentenceCardState();
+}
+
+class _SentenceCardState extends State<SentenceCard>
+    with SingleTickerProviderStateMixin {
   static const _padding = EdgeInsets.fromLTRB(
     Space.s16,
     Sizes.sentenceTop,
@@ -55,11 +70,123 @@ class SentenceCard extends StatelessWidget {
   /// the spacing of the first character moves the line, and here there is none.
   static const _lead = '$_missing\u2060';
 
+  /// Stand on both sides of the word together with its room, so that a line ends there as it would
+  /// without them: never between the word and its room or a point, and between letters only in a
+  /// language that has no spaces.
+  static const _side = '*', _room = '\u2060';
+
   /// Only the room is needed: the characters themselves have no size.
   static const _roomSize = .01;
 
-  /// The sentence with the word in all its places, or with room for ink there.
-  Widget _text(BuildContext context, {required bool isMissing, Key? key}) {
+  /// How deep the key of [_place] is: from 0 to 1, pressed.
+  late final _sunk = AnimationController(vsync: this, duration: Motion.key);
+
+  /// The place of the word that is or was the last to be down.
+  int? _place;
+
+  /// The place under a finger, and the one that is being read.
+  int? _touched, _read;
+  int _turn = 0;
+
+  /// Where the seen word is.
+  var _ranges = const <TextRange>[];
+
+  bool get _isMissing => widget.wordComing != null && !widget.isAnswered;
+
+  @override
+  void didUpdateWidget(SentenceCard old) {
+    super.didUpdateWidget(old);
+    if (widget.sentence == old.sentence) return;
+    _turn++;
+    _touched = _read = null;
+    _sunk.value = 0;
+  }
+
+  @override
+  void dispose() {
+    _sunk.dispose();
+    super.dispose();
+  }
+
+  TickerFuture _sink(double depth, Duration duration) => _sunk.animateTo(
+    depth,
+    duration: AppScope.of(context).reduceMotion ? Duration.zero : duration,
+  );
+
+  void _move() {
+    final place = _touched ?? _read;
+    if (place != null && place != _place) {
+      _sunk.value = 0;
+      _place = place;
+    }
+    _sink(place == null ? 0 : 1, Motion.key);
+  }
+
+  Future<void> _say() async {
+    final place = _touched, turn = ++_turn;
+    // The question has changed under the finger.
+    if (place == null) return;
+    final isAgain = _read == place;
+    _touched = null;
+    _read = place;
+    if (isAgain && !AppScope.of(context).reduceMotion) {
+      unawaited(_sink(0, Motion.keyAgain).then((_) => _move()));
+    } else {
+      _move();
+    }
+    await widget.onSay!();
+    if (!mounted || turn != _turn) return;
+    _read = null;
+    _move();
+  }
+
+  static Rect _keyOf(Rect line) => Rect.fromLTRB(
+    line.left - Sizes.keySide,
+    line.top - Sizes.keyOver,
+    line.right + Sizes.keySide,
+    line.bottom + Sizes.keyOver,
+  );
+
+  /// The place of the word that a touch at [position] of the card is for: the nearest one. A key
+  /// that is down is touched where it was.
+  int? _placeAt(Offset position) {
+    final text =
+        widget.paragraph.currentContext!.findRenderObject()! as RenderParagraph;
+    final point = position - _padding.topLeft;
+    final least = defaultTargetPlatform == TargetPlatform.android
+        ? Sizes.touchAndroid
+        : Sizes.touch;
+    int? nearest;
+    var distance = double.infinity;
+    for (final (i, range) in _ranges.indexed) {
+      for (final line in textLines(text, range)) {
+        final key = _keyOf(line);
+        final area = Rect.fromCenter(
+          center: key.center,
+          width: max(least, key.width),
+          height: max(least, key.height),
+        );
+        final away = Offset(
+          point.dx - point.dx.clamp(key.left, key.right),
+          point.dy - point.dy.clamp(key.top, key.bottom),
+        ).distance;
+        if (!area.contains(point) || away >= distance) continue;
+        nearest = i;
+        distance = away;
+      }
+    }
+    return nearest;
+  }
+
+  /// The sentence with the word in all its places, or with room for ink there. A word that is down
+  /// is not in it: [isSunk] is the same sentence with nothing else.
+  Widget _text(
+    BuildContext context, {
+    required bool isMissing,
+    bool isSunk = false,
+    Key? key,
+  }) {
+    final SentenceCard(:sentence, :paragraph, :wordComing, :onSay) = widget;
     final c = AppTheme.of(context);
     final AppScopeData(:store, :languages) = AppScope.of(context);
     final language = languages[store.learningLanguage!];
@@ -68,25 +195,41 @@ class SentenceCard extends StatelessWidget {
     final size = MediaQuery.textScalerOf(context)
         .scale(AppText.sentence.fontSize!);
     final coming = isMissing ? 1.0 : wordComing?.value ?? 1;
+    final sunk = _sunk.value;
+    const hidden = Color(0x00000000);
     final onMark = c.onMark.withValues(alpha: coming);
     final chars = sentence.body.characters.toList();
     final spans = <TextSpan>[];
     final marks = <TextMark>[];
+    const room = TextSpan(
+      text: _room,
+      semanticsLabel: '',
+      style: TextStyle(
+        fontSize: _roomSize,
+        letterSpacing: Sizes.keySide + Sizes.keyGap,
+      ),
+    );
     var next = 0, offset = 0;
     void add(int end, {bool isWord = false}) {
       final isGap = isWord && isMissing;
       final text = isGap ? _missing : chars.sublist(next, end).join();
+      final isDown = isWord && !isGap && sunk > 0 && marks.length == _place;
       if (isWord) {
+        final lead = isGap ? _lead : _side;
         spans.add(
           // Only read aloud.
           TextSpan(
-            text: isGap ? _lead : '',
+            text: lead,
             semanticsLabel: isGap ? l10n.missingWord : '${l10n.highlighted} ',
             locale: locale,
-            style: isGap ? const TextStyle(fontSize: _roomSize) : null,
+            style: const TextStyle(fontSize: _roomSize),
           ),
         );
-        if (isGap) offset += _lead.length;
+        offset += lead.length;
+        if (!isGap) {
+          spans.add(room);
+          offset += _room.length;
+        }
         final range = TextRange(start: offset, end: offset + text.length);
         marks.add((range: range, color: Color.lerp(c.blot, c.mark, coming)!));
       }
@@ -100,12 +243,27 @@ class SentenceCard extends StatelessWidget {
                   letterSpacing: size * (Sizes.missing + 2 * Sizes.missingSide),
                 )
               : isWord
-              ? TextStyle(color: onMark, fontWeight: FontWeight.w700)
+              ? TextStyle(
+                  color: isDown == isSunk ? onMark : hidden,
+                  fontWeight: FontWeight.w700,
+                )
               : null,
         ),
       );
       next = end;
       offset += text.length;
+      if (isWord && !isGap) {
+        spans
+          ..add(room)
+          ..add(
+            const TextSpan(
+              text: _side,
+              semanticsLabel: '',
+              style: TextStyle(fontSize: _roomSize),
+            ),
+          );
+        offset += _room.length + _side.length;
+      }
     }
 
     for (final (:start, :length) in sentence.places) {
@@ -113,15 +271,23 @@ class SentenceCard extends StatelessWidget {
       add(start + length, isWord: true);
     }
     add(chars.length);
+    final ranges = [for (final mark in marks) mark.range];
+    if (!isMissing) _ranges = ranges;
     return CustomPaint(
-      painter: isMissing
-          ? _MissingPainter(
+      painter: isSunk
+          ? null
+          : isMissing
+          ? _MissingPainter(paragraph, ranges, ink: c.spark, line: c.ink)
+          : onSay == null
+          ? MarkPainter(paragraph, marks, underline: onMark)
+          : WordKeyPainter(
               paragraph,
-              [for (final mark in marks) mark.range],
-              ink: c.spark,
-              line: c.ink,
-            )
-          : MarkPainter(paragraph, marks, underline: onMark),
+              marks,
+              edge: c.key.withValues(alpha: coming),
+              down: c.keyDown,
+              place: _place,
+              sunk: sunk,
+            ),
       child: Text.rich(
         key: key,
         TextSpan(locale: language.locale, children: spans),
@@ -133,7 +299,9 @@ class SentenceCard extends StatelessWidget {
                 DefaultTextStyle.of(context).style.merge(AppText.sentence),
               )
             : null,
-        style: AppText.sentence,
+        style: isSunk
+            ? AppText.sentence.copyWith(color: hidden)
+            : AppText.sentence,
       ),
     );
   }
@@ -142,31 +310,48 @@ class SentenceCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = AppTheme.of(context);
     final languages = AppScope.of(context).languages;
-    final wordComing = this.wordComing;
+    final SentenceCard(
+      :sentence,
+      :isAnswered,
+      :translationKey,
+      :wordComing,
+      :onSay,
+      :paragraph,
+    ) = widget;
     final subStyle = AppText.sub.copyWith(color: c.ink2);
-    return Container(
+    final card = Container(
       padding: _padding,
       decoration: BoxDecoration(color: c.surf, borderRadius: Radii.sentence),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         spacing: Space.s8,
         children: [
-          if (wordComing == null || !isAnswered)
-            _text(context, key: paragraph, isMissing: wordComing != null)
-          else
-            Stack(
-              children: [
-                AnimatedBuilder(
-                  animation: wordComing,
-                  builder: (context, _) =>
-                      _text(context, key: paragraph, isMissing: false),
+          Stack(
+            fit: StackFit.passthrough,
+            children: [
+              AnimatedBuilder(
+                animation: Listenable.merge([wordComing, _sunk]),
+                builder: (context, _) => Stack(
+                  fit: StackFit.passthrough,
+                  children: [
+                    _text(context, key: paragraph, isMissing: _isMissing),
+                    if (_sunk.value > 0)
+                      Transform.translate(
+                        offset: Offset(0, Sizes.keyEdge * _sunk.value),
+                        child: ExcludeSemantics(
+                          child: _text(context, isMissing: false, isSunk: true),
+                        ),
+                      ),
+                  ],
                 ),
-                // With a short word there may be fewer lines: the card keeps its height.
+              ),
+              // With a short word there may be fewer lines: the card keeps its height.
+              if (wordComing != null && isAnswered)
                 Opacity(opacity: 0, child: _text(context, isMissing: true)),
-              ],
-            ),
+            ],
+          ),
           if (sentence.translation case final translation?
-              when hasTranslation(context))
+              when SentenceCard.hasTranslation(context))
             if (translationKey case final key?)
               InkCover(
                 translation,
@@ -184,7 +369,109 @@ class SentenceCard extends StatelessWidget {
         ],
       ),
     );
+    if (onSay == null || _isMissing) return card;
+    return Stack(
+      fit: StackFit.passthrough,
+      children: [
+        card,
+        // Over the card: the areas may go a little over the translation, which has touches of its
+        // own.
+        Positioned.fill(
+          child: GestureDetector(
+            excludeFromSemantics: true,
+            onTapDown: (details) {
+              _touched = _placeAt(details.localPosition);
+              _move();
+            },
+            onTapUp: (_) => _say(),
+            // Comes also while the card is being taken away under a finger.
+            onTapCancel: () => scheduleMicrotask(() {
+              if (!mounted) return;
+              _touched = null;
+              _move();
+            }),
+            child: CustomPaint(painter: _KeyAreas(_placeAt)),
+          ),
+        ),
+      ],
+    );
   }
+}
+
+/// Draws nothing. Takes only the touches that are for a word: the others go to what is under it.
+class _KeyAreas extends CustomPainter {
+  _KeyAreas(this.placeAt);
+
+  final int? Function(Offset position) placeAt;
+
+  @override
+  bool hitTest(Offset position) => placeAt(position) != null;
+
+  @override
+  void paint(Canvas canvas, Size size) {}
+
+  @override
+  bool shouldRepaint(_KeyAreas old) => false;
+}
+
+/// The word as a small key in every place: a face with an outline and a lower edge, which goes away
+/// when the key is down.
+class WordKeyPainter extends CustomPainter {
+  WordKeyPainter(
+    this.paragraph,
+    this.marks, {
+    required this.edge,
+    required this.down,
+    required this.place,
+    required this.sunk,
+  });
+
+  final GlobalKey paragraph;
+  final List<TextMark> marks;
+
+  /// Color of the outline and the lower edge.
+  final Color edge;
+
+  /// Color of the face that is down.
+  final Color down;
+
+  /// Which of [marks] is down, and how far, from 0 to 1.
+  final int? place;
+  final double sunk;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final text =
+        paragraph.currentContext!.findRenderObject()! as RenderParagraph;
+    for (final (i, (:range, :color)) in marks.indexed) {
+      final depth = i == place ? sunk : 0.0;
+      for (final line in textLines(text, range)) {
+        final up = Radii.key.toRRect(_SentenceCardState._keyOf(line));
+        final face = up.shift(Offset(0, Sizes.keyEdge * depth));
+        canvas
+          ..drawRRect(
+            up.shift(const Offset(0, Sizes.keyEdge)),
+            Paint()..color = edge,
+          )
+          ..drawRRect(face, Paint()..color = Color.lerp(color, down, depth)!)
+          ..drawRRect(
+            face.deflate(Sizes.keyLine / 2),
+            Paint()
+              ..color = edge
+              ..style = PaintingStyle.stroke
+              ..strokeWidth = Sizes.keyLine,
+          );
+      }
+    }
+  }
+
+  @override
+  bool shouldRepaint(WordKeyPainter old) =>
+      edge != old.edge ||
+      down != old.down ||
+      place != old.place ||
+      sunk != old.sunk ||
+      !listEquals(marks, old.marks);
 }
 
 /// Ink on a line in the place of every missing word.

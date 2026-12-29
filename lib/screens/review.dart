@@ -495,6 +495,8 @@ class _ReviewScreenState extends State<ReviewScreen>
     }
     if (!widget._isReview && !isCorrect) _mistakes.add(_card);
     setState(() {
+      // The answer ends the waiting that is seen, but the voice still comes.
+      if (_sentence != null) _ask = GlobalKey();
       _again = again;
       _level = level;
       _isFixed = isFixed;
@@ -542,6 +544,15 @@ class _ReviewScreenState extends State<ReviewScreen>
     // A screen reader is reading the question or the answer.
     if (!mounted || MediaQuery.accessibleNavigationOf(context)) return;
     button.currentState?.speak(isAsked: false);
+  }
+
+  /// A tap on the word in the sentence is a tap on the button that is seen now: over the sentence
+  /// or in the answer panel.
+  Future<void> _sayMarked() async {
+    final ask = _ask.currentState, inPanel = _say.currentState;
+    final isAskGone =
+        ask?.context.findAncestorStateOfType<_CueState>()?._isGone ?? true;
+    await (isAskGone ? inPanel ?? ask : ask)?.tap();
   }
 
   void _next() {
@@ -1029,6 +1040,7 @@ class _ReviewScreenState extends State<ReviewScreen>
                   card: _card,
                   result: result,
                   isSayInPanel: _isCueGone || _isFull,
+                  onSay: _sayMarked,
                 )
               else
                 _Question(
@@ -1536,6 +1548,7 @@ class _SentenceQuestion extends StatelessWidget {
     required this.card,
     required this.result,
     required this.isSayInPanel,
+    required this.onSay,
   });
 
   final AskedSentence sentence;
@@ -1554,6 +1567,9 @@ class _SentenceQuestion extends StatelessWidget {
   /// Whether the answer panel has a button of its own.
   final bool isSayInPanel;
 
+  /// See [SentenceCard.onSay].
+  final Future<void> Function() onSay;
+
   static final _space = RegExp(r'\s');
 
   @override
@@ -1561,8 +1577,9 @@ class _SentenceQuestion extends StatelessWidget {
     final l10n = AppLocalizations.of(context);
     final term = card.item.term;
     final isRecall = card.direction == Direction.recall;
+    final hasVoice = AppScope.of(context).hasVoice ?? false;
     // The missing word is played by the answer panel.
-    final hasSay = !isRecall && (AppScope.of(context).hasVoice ?? false);
+    final hasSay = !isRecall && hasVoice;
     // The translation of the missing word is the question itself. With a typed answer nothing moves
     // the page by itself, and the keyboard may leave no other room for it.
     final canFade = !isRecall || result != null && !card.isTyped;
@@ -1657,8 +1674,7 @@ class _SentenceQuestion extends StatelessWidget {
                         ignoring: isGone && isSayInPanel,
                         child: SpeakButton(
                           term,
-                          // The answer ends the waiting that is seen, but the voice still comes.
-                          key: result == null ? askKey : ValueKey(card.item.id),
+                          key: askKey,
                           itemId: card.item.id,
                           reasonUnder: context,
                         ),
@@ -1685,6 +1701,7 @@ class _SentenceQuestion extends StatelessWidget {
                       isAnswered: result != null,
                       translationKey: card.isTyped ? null : translationKey,
                       wordComing: isRecall ? during(Motion.found) : null,
+                      onSay: hasVoice ? onSay : null,
                     ),
                     levelTag,
                   ),
