@@ -13,6 +13,7 @@ import 'package:http/http.dart' as http;
 import 'package:openpagelex/ai/ai_client.dart' show textInstruction;
 import 'package:openpagelex/data/models.dart';
 import 'package:openpagelex/data/store.dart';
+import 'package:openpagelex/l10n/app_localizations.dart';
 import 'package:openpagelex/screens/lesson.dart';
 import 'package:openpagelex/screens/lesson_text.dart';
 import 'package:openpagelex/screens/model.dart';
@@ -29,8 +30,8 @@ import 'package:sqlite3/sqlite3.dart';
 
 import '../helpers.dart';
 
-/// The answer of a provider. Every line of [text] is a paragraph of one sentence, the first one
-/// has the numbers of its [words].
+/// The answer of a provider, in the usual form and in that of a background one. Every line of
+/// [text] is a paragraph of one sentence, the first one has the numbers of its [words].
 http.Response answer(
   String text, {
   String title = 'Ebe',
@@ -51,44 +52,54 @@ http.Response seriesAnswer(
   List<int> words = const [],
   bool cut = false,
   (String, String)? names,
-}) => http.Response.bytes(
-  utf8.encode(
-    jsonEncode({
-      'choices': [
+}) {
+  final content = jsonEncode({
+    if (names case (final woman, final man))
+      'names': {'woman': woman, 'man': man},
+    'parts': [
+      for (final (:title, :text, :translation) in parts)
         {
-          'finish_reason': cut ? 'length' : 'stop',
-          'message': {
-            'content': jsonEncode({
-              if (names case (final woman, final man))
-                'names': {'woman': woman, 'man': man},
-              'parts': [
-                for (final (:title, :text, :translation) in parts)
+          'title': title,
+          'lines': [
+            for (final (i, line) in text.trim().split('\n').indexed)
+              {
+                if (names != null) 'speaker': i.isEven ? 'man' : 'woman',
+                'sentences': [
                   {
-                    'title': title,
-                    'lines': [
-                      for (final (i, line) in text.trim().split('\n').indexed)
-                        {
-                          if (names != null)
-                            'speaker': i.isEven ? 'man' : 'woman',
-                          'sentences': [
-                            {
-                              'text': line,
-                              'translation': translation,
-                              'words': i == 0 ? words : <int>[],
-                            },
-                          ],
-                        },
-                    ],
+                    'text': line,
+                    'translation': translation,
+                    'words': i == 0 ? words : <int>[],
                   },
-              ],
-            }),
-          },
+                ],
+              },
+          ],
         },
-      ],
-    }),
-  ),
-  200,
-);
+    ],
+  });
+  return http.Response.bytes(
+    utf8.encode(
+      jsonEncode({
+        'choices': [
+          {
+            'finish_reason': cut ? 'length' : 'stop',
+            'message': {'content': content},
+          },
+        ],
+        'id': 'record-1',
+        'status': cut ? 'incomplete' : 'completed',
+        'steps': [
+          {
+            'type': 'model_output',
+            'content': [
+              {'type': 'text', 'text': content},
+            ],
+          },
+        ],
+      }),
+    ),
+    200,
+  );
+}
 
 const words = [
   ItemInput('aba', translations: {'yy': 'one', 'zz-Aaaa': 'secret'}),
@@ -151,7 +162,9 @@ void main() {
       textScale: textScale,
       brightness: brightness,
       now: now,
-      respond: (request) {
+      respond: (request) async {
+        // The record of a background answer, see background_answer_test.dart.
+        if (request.method == 'DELETE') return http.Response('{}', 200);
         sent.add(request);
         return respond();
       },
@@ -321,16 +334,13 @@ void main() {
     await send(t);
     await t.pumpAndSettle();
     final body = jsonDecode(sent.single.body) as Map<String, Object?>;
-    expect(body['messages'], [
-      {'role': 'system', 'content': instruction},
-      {
-        'role': 'user',
-        'content':
-            '[{"number":1,"word":"aba","translation":"one"},'
-            '{"number":2,"word":"ebe obo","translation":"two"},'
-            '{"number":3,"word":"ibi"}]',
-      },
-    ]);
+    expect(body['system_instruction'], instruction);
+    expect(
+      body['input'],
+      '[{"number":1,"word":"aba","translation":"one"},'
+      '{"number":2,"word":"ebe obo","translation":"two"},'
+      '{"number":3,"word":"ibi"}]',
+    );
     // The notice before the first photo is still to come.
     expect(store.setting(Setting.aiNoticeSeen), isNull);
     expect(find.text('Before your first photo'), findsNothing);
@@ -340,8 +350,7 @@ void main() {
     /// The instruction and the words of the last request.
     List<Object?> lastSent() {
       final body = jsonDecode(sent.last.body) as Map<String, Object?>;
-      final [system as Map, user as Map] = body['messages']! as List;
-      return [system['content'], jsonDecode(user['content'] as String)];
+      return [body['system_instruction'], jsonDecode(body['input']! as String)];
     }
 
     Map<String, Object> aba(int number) => {
@@ -1258,6 +1267,92 @@ void main() {
     }
   });
 
+  group('a text made in the background', () {
+    const keeps = 'Google keeps the request and the answer';
+
+    testWidgets('only its screen says that Google keeps it', (t) async {
+      await open(t);
+      for (final (provider, model, isKept) in [
+        ('google', 'gemini-helium', true),
+        ('google', 'gemini-3.8-flash', true),
+        ('google', 'gemini-made-up', false),
+        ('anthropic', 'claude-sonnet-5-6', false),
+        ('openai', 'gpt-6.2-sol', false),
+      ]) {
+        FlutterSecureStorage.setMockInitialValues({provider: 'key-1'});
+        store
+          ..setSetting(Setting.provider, provider)
+          ..setSetting(Setting.model, model);
+        await openSend(t);
+        await scrollTo(t, find.textContaining('goes to the provider'));
+        expect(
+          find.textContaining(keeps, skipOffstage: false),
+          isKept ? findsOne : findsNothing,
+          reason: model,
+        );
+        await back(t);
+        await back(t);
+      }
+    });
+
+    for (final locale in const [Locale('en'), Locale('ru')]) {
+      for (final scale in [1.0, 3.12]) {
+        testWidgets('all is in reach, $locale, x$scale', (t) async {
+          final l10n = lookupAppLocalizations(locale);
+          await open(
+            t,
+            textScale: scale,
+            items: [ItemInput(longPhrase), ItemInput(longWord)],
+          );
+          await openSend(t);
+          t.platformDispatcher.localesTestValue = [locale];
+          await t.pumpAndSettle();
+          await scrollTo(t, find.text(l10n.googleKeepsText));
+          await t.ensureVisible(find.text(l10n.googleKeepsText));
+          await t.pumpAndSettle();
+          final line = t.getRect(find.text(l10n.googleKeepsText));
+          expect(line.left, greaterThanOrEqualTo(0));
+          expect(line.right, lessThanOrEqualTo(320));
+          expect(t.takeException(), isNull);
+        });
+      }
+    }
+
+    for (final (model, isInBackground) in [
+      ('gemini-helium', true),
+      ('gemini-made-up', false),
+    ]) {
+      testWidgets('lost while the app was hidden, $model', (t) async {
+        final wait = Completer<http.Response>();
+        respond = () => wait.future;
+        await open(t);
+        store.setSetting(Setting.model, model);
+        await openSend(t);
+        await send(t);
+        for (final state in [
+          AppLifecycleState.inactive,
+          AppLifecycleState.hidden,
+          AppLifecycleState.inactive,
+          AppLifecycleState.resumed,
+        ]) {
+          t.binding.handleAppLifecycleStateChanged(state);
+        }
+        wait.completeError(http.ClientException('closed'));
+        await t.pumpAndSettle();
+        expect(find.text('The connection was lost'), findsOne);
+        final (shown, hidden) = isInBackground
+            ? ('did not arrive', 'keep the app open')
+            : ('keep the app open', 'did not arrive');
+        expect(find.textContaining(shown), findsOne);
+        expect(find.textContaining(hidden), findsNothing);
+        expect(
+          find.textContaining('Lost after'),
+          isInBackground ? findsNothing : findsOne,
+        );
+      });
+    }
+  });
+
   testWidgets('"Cancel" stops the request, a late answer is dropped', (
     t,
   ) async {
@@ -1376,10 +1471,12 @@ void main() {
         await send(t);
         await t.pumpAndSettle();
         // The length and the words are the same, only the model is another one.
-        expect(jsonDecode(sent.last.body), {
-          ...first,
-          'model': 'gemini-3.8-flash',
-        });
+        final last = jsonDecode(sent.last.body) as Map<String, Object?>;
+        expect(last['model'], 'gemini-3.8-flash');
+        expect(first['messages'], [
+          {'role': 'system', 'content': last['system_instruction']},
+          {'role': 'user', 'content': last['input']},
+        ]);
         expect(find.byType(LessonTextScreen), findsOneWidget);
       });
     }
@@ -1553,10 +1650,7 @@ void main() {
       await t.pumpAndSettle();
       expect(screenOn, [true, false]);
       final body = jsonDecode(sent.single.body) as Map<String, Object?>;
-      expect((body['messages']! as List).first, {
-        'role': 'system',
-        'content': instruction,
-      });
+      expect(body['system_instruction'], instruction);
 
       // Three parts instead of four: no warning. "aba1" counts once.
       expect(find.text('A series: 3 parts'), findsWidgets);
@@ -2361,10 +2455,7 @@ void main() {
       wait.complete(seriesAnswer([talk], names: names));
       await t.pumpAndSettle();
       final body = jsonDecode(sent.single.body) as Map<String, Object?>;
-      expect((body['messages']! as List).first, {
-        'role': 'system',
-        'content': instruction,
-      });
+      expect(body['system_instruction'], instruction);
 
       Future<void> expectText() async {
         // The names are not words, neither before a line nor in it.

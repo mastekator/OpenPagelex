@@ -32,6 +32,54 @@ Completion? parseCompletion(String body) {
   return null;
 }
 
+/// The state of an answer that Google makes in the background. [content] is what the model wrote,
+/// [errors] are the codes of what went wrong, in lower case.
+typedef Interaction = ({
+  String id,
+  String status,
+  String content,
+  String errors,
+});
+
+extension InteractionProgress on Interaction {
+  bool get isInProgress => status == 'in_progress';
+}
+
+/// Null if [body] is something else.
+Interaction? parseInteraction(String body) {
+  if (decodeJson(body)
+      case {'id': final String id, 'status': final String status} && final json
+      when id.isNotEmpty) {
+    final content = StringBuffer();
+    if (json case {'steps': final List<Object?> steps}) {
+      for (final step in steps) {
+        if (step case {
+          'type': 'model_output',
+          'content': final List<Object?> items,
+        }) {
+          for (final item in items) {
+            if (item case {'type': 'text', 'text': final String text}) {
+              content.write(text);
+            }
+          }
+        }
+      }
+    }
+    final errors = [
+      if (json case {'errors': final List<Object?> list})
+        for (final error in list)
+          if (error case {'code': final String code}) code.toLowerCase(),
+    ];
+    return (
+      id: id,
+      status: status,
+      content: '$content',
+      errors: errors.join(' '),
+    );
+  }
+  return null;
+}
+
 /// Keeps every whole word of a cut or partly wrong answer and joins repeats. Returns null if
 /// this is not an answer at all.
 ///
