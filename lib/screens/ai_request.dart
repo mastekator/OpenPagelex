@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math';
 
 import 'package:flutter/widgets.dart';
 
@@ -29,6 +30,7 @@ enum _Problem {
   noKey,
   wrongKey,
   offline,
+  connectionLost,
   limit,
   noAnswer,
   brokenText,
@@ -125,6 +127,13 @@ class _AiRequestScreenState<T extends Object>
   Completer<void>? _cancel;
   _Problem? _failure;
 
+  /// How long the last request took.
+  Duration _waited = Duration.zero;
+
+  /// Whether the app was in the background during the last request.
+  bool _wasHidden = false;
+  late final AppLifecycleListener _lifecycle;
+
   /// Kept until it is saved, so as not to spend the limit twice.
   T? _answer;
 
@@ -133,11 +142,17 @@ class _AiRequestScreenState<T extends Object>
   @override
   void initState() {
     super.initState();
+    _lifecycle = AppLifecycleListener(
+      onHide: () {
+        if (_cancel != null) _wasHidden = true;
+      },
+    );
     WidgetsBinding.instance.addPostFrameCallback((_) => _readKey());
   }
 
   @override
   void dispose() {
+    _lifecycle.dispose();
     _stop();
     super.dispose();
   }
@@ -197,6 +212,7 @@ class _AiRequestScreenState<T extends Object>
     final AppScopeData(:now, :haptics, :reduceMotion) = AppScope.of(context);
     final cancel = Completer<void>();
     final start = now();
+    _wasHidden = false;
     setState(() => _cancel = cancel);
     keepScreenOn(true);
     _Problem? failure;
@@ -209,6 +225,7 @@ class _AiRequestScreenState<T extends Object>
         AiFailure.noKey => _Problem.noKey,
         AiFailure.wrongKey => _Problem.wrongKey,
         AiFailure.noNetwork => _Problem.offline,
+        AiFailure.connectionLost => _Problem.connectionLost,
         AiFailure.limit => _Problem.limit,
         AiFailure.noAnswer => _Problem.noAnswer,
         AiFailure.brokenText => _Problem.brokenText,
@@ -224,6 +241,7 @@ class _AiRequestScreenState<T extends Object>
         setState(() {
           _cancel = null;
           _failure = failure;
+          _waited = now().difference(start);
         });
       }
     }
@@ -354,6 +372,12 @@ class _AiRequestScreenState<T extends Object>
       _Problem.noKey => (l10n.noKey, widget.noKeyText),
       _Problem.wrongKey => (l10n.wrongKey, l10n.wrongKeyText(provider.title)),
       _Problem.offline => (l10n.offline, l10n.offlineText),
+      _Problem.connectionLost => (
+        l10n.connectionLost,
+        _wasHidden
+            ? l10n.connectionLostHidden
+            : l10n.connectionLostText(provider.title),
+      ),
       _Problem.limit => (l10n.limitReached, l10n.limitReachedText),
       _Problem.noAnswer => (l10n.noAnswer, l10n.noAnswerText),
       _Problem.brokenText when widget.writeStory != null => (
@@ -371,6 +395,8 @@ class _AiRequestScreenState<T extends Object>
       _Problem.noSpace => (l10n.noSpace, l10n.noSpaceText),
       _Problem.notSaved => (l10n.wordsNotSaved, null),
     };
+    // A refused connection fails at once, and "0 s" would look like a mistake.
+    final seconds = max(1, _waited.inSeconds);
     final isAnswered = _answer != null;
     AppButton button(String label, VoidCallback onTap) =>
         AppButton(label, work: true, onTap: onTap);
@@ -385,6 +411,8 @@ class _AiRequestScreenState<T extends Object>
       title: title,
       text: [
         ?text,
+        if (problem == _Problem.connectionLost)
+          l10n.lostAfter(seconds ~/ 60, seconds % 60),
         if (isAnswered) l10n.wordsStayHere else ?widget.kept,
       ].join(' '),
       leading: NavButton(l10n.close, onTap: _close),
@@ -418,6 +446,7 @@ class _AiRequestScreenState<T extends Object>
               quiet(l10n.writeStory, writeStory),
           ],
           _Problem.offline ||
+          _Problem.connectionLost ||
           _Problem.noAnswer ||
           _Problem.timedOut => [button(l10n.tryAgain, again)],
           _Problem.noSpace ||

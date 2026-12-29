@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:http/http.dart' as http;
@@ -13,7 +14,12 @@ import 'providers.dart';
 enum AiFailure {
   noKey,
   wrongKey,
+
+  /// The phone has no internet.
   noNetwork,
+
+  /// There was no connection to the provider, or it broke before the whole answer came.
+  connectionLost,
   limit,
   noAnswer,
 
@@ -345,8 +351,11 @@ Future<String> sendRequest(
       // The client does not notice an abort while it is still connecting.
       abort.future.then((_) => throw http.RequestAbortedException()),
     ]);
-  } on Exception {
-    throw AiException(stopped ?? AiFailure.noNetwork);
+  } on Exception catch (error) {
+    throw AiException(
+      stopped ??
+          (_isOffline(error) ? AiFailure.noNetwork : AiFailure.connectionLost),
+    );
   } finally {
     timer.cancel();
   }
@@ -360,6 +369,21 @@ Future<String> sendRequest(
   );
   if (failure != null) throw AiException(failure);
   return text;
+}
+
+/// Whether the phone has no internet. The text of [error] may contain the key.
+bool _isOffline(Exception error) {
+  if (error is! SocketException) return false;
+  // The code of a failed search is different on every system.
+  if (error.message.startsWith('Failed host lookup')) return true;
+  return switch (error.osError?.errorCode) {
+    // ENETDOWN on iOS and Android.
+    50 || 100 => true,
+    // ENETUNREACH. Dart tries all addresses and may report only the IPv6 one, which cannot be
+    // reached from many networks that work.
+    51 || 101 => error.address?.type != InternetAddressType.IPv6,
+    _ => false,
+  };
 }
 
 /// The order matters: the first line that fits wins. [text] is in lower case.

@@ -288,8 +288,14 @@ void main() {
     for (final (name, respond, text) in <(String, MockClientHandler, String)>[
       (
         'no internet',
-        (_) async => throw ClientException('offline'),
+        (_) async => throw const SocketException('Failed host lookup'),
         'Key saved but not checked: no internet. Check it later.',
+      ),
+      (
+        'a lost connection',
+        (_) async => throw ClientException('closed'),
+        'Key saved but not checked: Google Gemini did not answer. '
+            'Check it later.',
       ),
       (
         'the limit',

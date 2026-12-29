@@ -1279,8 +1279,13 @@ void main() {
       in <(String, http.Response Function(), String)>[
         (
           'no network',
-          () => throw http.ClientException('no network'),
+          () => throw const SocketException('Failed host lookup'),
           'No internet connection',
+        ),
+        (
+          'a lost connection',
+          () => throw http.ClientException('closed'),
+          'The connection was lost',
         ),
         ('401', () => http.Response('', 401), 'The key was not accepted'),
         ('429', () => http.Response('', 429), 'Provider limit reached'),

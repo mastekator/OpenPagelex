@@ -898,15 +898,33 @@ words: the numbers of the words from the list that are in this sentence in the g
     }
   });
 
-  test('no connection', () async {
-    for (final error in [
-      http.ClientException('Failed host lookup'),
-      const SocketException('Network is unreachable'),
-      const HandshakeException(),
+  test('no internet is not the same as a lost connection', () async {
+    SocketException coded(int code, [InternetAddress? address]) =>
+        SocketException('', osError: OSError('', code), address: address);
+    final v4 = InternetAddress('192.0.2.1');
+    final v6 = InternetAddress('2001:db8::1');
+    for (final (error, failure) in [
+      (
+        const SocketException("Failed host lookup: 'example.com'"),
+        AiFailure.noNetwork,
+      ),
+      for (final code in [50, 51, 100, 101])
+        (coded(code, v4), AiFailure.noNetwork),
+      for (final code in [50, 100]) (coded(code, v6), AiFailure.noNetwork),
+      // The network may only have no IPv6.
+      for (final code in [51, 101]) (coded(code, v6), AiFailure.connectionLost),
+      // Refused, timed out and reset on iOS and Android.
+      for (final code in [61, 111, 60, 110, 54, 104])
+        (coded(code, v4), AiFailure.connectionLost),
+      (const SocketException('closed'), AiFailure.connectionLost),
+      (const OSError('Connection refused', 61), AiFailure.connectionLost),
+      (const HandshakeException(), AiFailure.connectionLost),
+      (http.ClientException('closed'), AiFailure.connectionLost),
     ]) {
       await expectLater(
         _read(MockClient((_) => throw error)),
-        _fails(AiFailure.noNetwork),
+        _fails(failure),
+        reason: '$error',
       );
     }
   });
@@ -1025,6 +1043,57 @@ words: the numbers of the words from the list that are in this sentence in the g
         _fails(AiFailure.cancelled),
       );
       await closed.future.timeout(const Duration(seconds: 5));
+    });
+
+    for (final (name, start) in [
+      ('before the answer', ''),
+      ('in the headers', 'HTTP/1.1 200 OK\r\ncontent-'),
+      (
+        'in the middle of the answer',
+        'HTTP/1.1 200 OK\r\ncontent-length: 1000\r\n\r\n{"choices":',
+      ),
+    ]) {
+      test('it breaks $name', () async {
+        server.listen((request) async {
+          await request.drain<void>();
+          final socket = await request.response.detachSocket(
+            writeHeaders: false,
+          );
+          socket.write(start);
+          await socket.flush();
+          socket.destroy();
+        });
+        await expectLater(
+          _read(IOClient(inner)),
+          _fails(AiFailure.connectionLost),
+        );
+      });
+    }
+
+    test('it is refused', () async {
+      await server.close(force: true);
+      await expectLater(
+        _read(IOClient(inner)),
+        _fails(AiFailure.connectionLost),
+      );
+    });
+
+    test('TLS fails', () async {
+      final plain = await ServerSocket.bind(InternetAddress.loopbackIPv4, 0);
+      addTearDown(plain.close);
+      plain.listen((socket) {
+        // The client hangs up, which may be an error for the server.
+        socket.done.ignore();
+        socket
+          ..listen((_) {}, onError: (_) {})
+          ..write('this is not TLS');
+      });
+      inner.connectionFactory = (_, _, _) =>
+          SecureSocket.startConnect(InternetAddress.loopbackIPv4, plain.port);
+      await expectLater(
+        _read(IOClient(inner)),
+        _fails(AiFailure.connectionLost),
+      );
     });
 
     test('a redirect does not take the key away', () async {
