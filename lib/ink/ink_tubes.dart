@@ -23,6 +23,9 @@ class Slosh extends InkMotion {
 
   double _width = 0, _column = 0, _time = 0;
 
+  /// The tilt of the phone to the right, -1..1. It draws the ink to the lower end.
+  double pull = 0;
+
   /// The height of the ink in each column; its speed at the left wall of each column.
   Float64List _ink = Float64List(0), _speed = Float64List(1);
   Float64List _next = Float64List(1);
@@ -62,7 +65,8 @@ class Slosh extends InkMotion {
     _time += dt;
     // The wave has to cross the tube twice in one period, whatever its length is.
     final wave = 2 * _width / Tubes.period, gravity = wave * wave / _mean;
-    final tilt = Tubes.push * sin(_time / Tubes.period * 2 * pi);
+    final tilt =
+        Tubes.push * sin(_time / Tubes.period * 2 * pi) + Tubes.lean * pull;
     final push = tilt * gravity * 2 * _mean / _width;
     double pressure(int i) => h[i] + 6 * max(0, h[i] - _height * .97);
 

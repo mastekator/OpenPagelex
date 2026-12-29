@@ -1,5 +1,7 @@
 import 'package:flutter/cupertino.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:openpagelex/ink/ink_body.dart';
+import 'package:openpagelex/ink/ink_stage.dart';
 import 'package:openpagelex/theme/theme.dart';
 import 'package:openpagelex/widgets/ink_bars.dart';
 import 'package:openpagelex/widgets/wait_ring.dart';
@@ -177,11 +179,16 @@ void main() {
   group('the waiting ink', () {
     /// It never rests, so it comes when the app is ready.
     late ValueNotifier<Widget> bar;
-    Future<void> show(WidgetTester t, Widget waiting) async {
+    Future<void> show(
+      WidgetTester t,
+      Widget waiting, {
+      FakeSensor? sensor,
+    }) async {
       bar = ValueNotifier(const SizedBox());
       addTearDown(bar.dispose);
       await pumpApp(
         t,
+        sensor: sensor,
         home: Center(
           child: ValueListenableBuilder(
             valueListenable: bar,
@@ -269,6 +276,144 @@ void main() {
         expect(t.binding.hasScheduledFrame, isFalse, reason: 'it is over');
       });
     }
+
+    /// Where the middle of the ink in the bar is on average, a share of the tube.
+    Future<double> middle(WidgetTester t) async {
+      const count = 212; // One way there and back.
+      var sum = 0.0;
+      for (var i = 0; i < count; i++) {
+        await t.pump(frame);
+        final path = ink(t);
+        var all = 0, places = 0.0;
+        for (var x = 5.0; x < 320; x += 10) {
+          for (var y = 1.0; y < 20; y += 2) {
+            if (!path.contains(Offset(x, y))) continue;
+            all++;
+            places += x / 320;
+          }
+        }
+        sum += places / all;
+      }
+      return sum / count;
+    }
+
+    testWidgets('the ink goes to the lower end', (t) async {
+      reduceMotion(t, false);
+      final sensor = FakeSensor();
+      await show(t, const WaitBar(), sensor: sensor);
+      sensor.hold();
+      await frames(t, 100);
+      expect(await middle(t), closeTo(.5, .02));
+      for (final right in [30.0, -30.0]) {
+        // The new way becomes the zero after a while.
+        bar.value = const SizedBox();
+        await frames(t, 30);
+        bar.value = const WaitBar();
+        await t.pump();
+        sensor.hold();
+        await frames(t, 2);
+        sensor.hold(right: right);
+        for (var i = 0; i < 60; i++) {
+          sensor.hold(right: right);
+          await t.pump(frame);
+        }
+        final lower = (await middle(t) - .5) * right.sign;
+        expect(lower, greaterThan(.04), reason: '$right degrees');
+      }
+    });
+
+    testWidgets('without the sensor it runs as before', (t) async {
+      reduceMotion(t, false);
+      await show(t, const WaitBar(), sensor: FakeSensor(isMissing: true));
+      await frames(t, 100);
+      expect(await middle(t), closeTo(.5, .02));
+    });
+
+    testWidgets('the sensor is on only while the bar is seen', (t) async {
+      reduceMotion(t, false);
+      final sensor = FakeSensor();
+      await show(t, const WaitBar(), sensor: sensor);
+      Future<void> expectOn(bool isOn, String reason) async {
+        await frames(t, 60);
+        expect(sensor.isOn, isOn, reason: reason);
+      }
+
+      await expectOn(true, 'seen');
+      final navigator = Navigator.of(t.element(find.byType(WaitBar)));
+      navigator
+          .push(CupertinoPageRoute<void>(builder: (_) => const SizedBox()))
+          .ignore();
+      await frames(t, 60);
+      await expectOn(false, 'another screen');
+      navigator.pop();
+      await expectOn(true, 'back');
+
+      const away = [
+        AppLifecycleState.inactive,
+        AppLifecycleState.hidden,
+        AppLifecycleState.paused,
+      ];
+      away.forEach(t.binding.handleAppLifecycleStateChanged);
+      await expectOn(false, 'the background');
+      for (final state in [
+        AppLifecycleState.hidden,
+        AppLifecycleState.inactive,
+        AppLifecycleState.resumed,
+      ]) {
+        t.binding.handleAppLifecycleStateChanged(state);
+      }
+      await expectOn(true, 'the app is back');
+
+      bar.value = const TickerMode(enabled: false, child: WaitBar());
+      await expectOn(false, 'a hidden tab');
+      bar.value = const WaitBar();
+      await expectOn(true, 'the tab is back');
+
+      reduceMotion(t, true);
+      await expectOn(false, 'reduced motion');
+      reduceMotion(t, false);
+      await expectOn(true, 'motion again');
+
+      bar.value = const WaitRing.small(color: Color(0xFF000000));
+      await expectOn(false, 'the ring does not feel the tilt');
+    });
+
+    testWidgets('a blot and the bar share the sensor and the tilt', (t) async {
+      reduceMotion(t, false);
+      const blot = Blot(Ink.blot, pose: InkPose.calm, width: 120);
+      final sensor = FakeSensor();
+      await show(t, const SizedBox(), sensor: sensor);
+      Future<double> tilt(Widget child) async {
+        bar.value = const SizedBox();
+        await frames(t, 60);
+        expect(sensor.isOn, isFalse);
+        bar.value = child;
+        await t.pump();
+        sensor.hold();
+        await frames(t, 2);
+        for (var i = 0; i < 20; i++) {
+          sensor.hold(right: 20);
+          await t.pump(frame);
+        }
+        return t.state<InkStageState>(find.byType(InkStage)).tiltForDrawing(t);
+      }
+
+      const both = Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [blot, WaitBar()],
+      );
+      final alone = await tilt(blot);
+      expect(alone, greaterThan(.1));
+      expect(await tilt(both), closeTo(alone, .01));
+
+      for (final one in [const WaitBar(), blot]) {
+        bar.value = both;
+        await frames(t, 30);
+        bar.value = one;
+        await frames(t, 60);
+        expect(sensor.isOn, isTrue, reason: 'only $one is left');
+      }
+    });
 
     testWidgets('reduced motion on the way: a lump that gets dimmer', (
       t,
