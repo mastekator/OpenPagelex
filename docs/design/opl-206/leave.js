@@ -1,4 +1,4 @@
-/* OPL-206, second round. Where the ink over a translation goes after an answer: three ways to choose from.
+/* OPL-206, second round. Where the ink over a translation goes after an answer. The owner chose way 3; way 2 stays for a character out of sight, way 1 only for the comparison.
    Each one is a function of time only: (what was measured once, seconds) -> shapes. Flutter repeats them with one CustomPainter and one controller. Lengths in points. */
 const Leave = (() => {
   const clamp = (v, a, b) => Math.min(b, Math.max(a, v)), part = (t, a, b) => clamp((t - a) / (b - a), 0, 1), soft = t => t * t * (3 - 2 * t), out = t => 1 - (1 - t) ** 3, bell = (d, w) => Math.exp(-((d / w) ** 2)), f1 = v => v.toFixed(1);

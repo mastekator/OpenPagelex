@@ -1,6 +1,6 @@
 # OPL-206: ink over a translation, and a word to press
 
-A continuation of the OPL-204 prototype. The page opens on a comparison of three ways the ink leaves. "One screen" in the bar at the top is the question itself: press the highlighted word, then the ink over the translation, then an answer. The panel beside the phone jumps to a state and can show the touch areas. "New ones" in the bar at the top shows all 62 screens of this task in five parts.
+A continuation of the OPL-204 prototype. The page opens on the question itself: press the highlighted word, then the ink over the translation, then an answer. The panel beside the phone jumps to a state and can show the touch areas. "New ones" in the bar at the top shows all 62 screens of this task in five parts.
 
 ## Files
 
@@ -22,9 +22,9 @@ One puddle for all lines, built from the boxes of the laid out lines. The text u
 | Drops | two at the end, r 3.4 and 2; one r 2.4 above the corner if there is no room; none with one line |
 | Right to left | the whole picture is turned over |
 
-### Leaving: three ways, the owner picks one
+### Leaving: way 3, to the character
 
-The page opens on a comparison of three live phones (`leave.js`; in the address `leave=1|2|3`). The same after any answer. Nothing waits for the ink: "Next" and scrolling work at once. Each way is a function of the time only, measured once when the answer comes. Times are in seconds.
+The owner chose way 3 on 2026-12-29. Way 2 is only for a character out of sight, way 1 is not taken. "Compare" in the bar at the top still shows all three side by side (`leave.js`; in the address `leave=1|2|3`). The same after any answer. Nothing waits for the ink: "Next" and scrolling work at once. Each way is a function of the time only, measured once when the answer comes. Times are in seconds.
 
 | Way | What happens | Whole | Text is open |
 |---|---|---|---|
