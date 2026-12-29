@@ -8,6 +8,7 @@ class AppCard extends StatelessWidget {
   const AppCard({
     super.key,
     this.isOff = false,
+    this.hasRows = false,
     this.onTap,
     this.trailing,
     required this.child,
@@ -15,6 +16,9 @@ class AppCard extends StatelessWidget {
 
   /// Looks and is read as a disabled button, unlike a card that is only text.
   final bool isOff;
+
+  /// [child] is rows with their own padding, as wide as the card and cut by its corners.
+  final bool hasRows;
 
   final VoidCallback? onTap;
 
@@ -28,13 +32,16 @@ class AppCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = AppTheme.of(context);
     final card = Container(
-      constraints: const BoxConstraints(minHeight: Sizes.card),
-      padding: EdgeInsetsDirectional.fromSTEB(
-        Space.s16,
-        Space.s12,
-        trailing == null ? Space.s16 : Space.s4 + Sizes.touch,
-        Space.s12,
-      ),
+      // The last row that goes away takes the height with it.
+      constraints: hasRows ? null : const BoxConstraints(minHeight: Sizes.card),
+      padding: hasRows
+          ? null
+          : EdgeInsetsDirectional.fromSTEB(
+              Space.s16,
+              Space.s12,
+              trailing == null ? Space.s16 : Space.s4 + Sizes.touch,
+              Space.s12,
+            ),
       decoration: BoxDecoration(
         color: isOff ? null : c.surf,
         borderRadius: Radii.blobbyCard,
@@ -43,7 +50,12 @@ class AppCard extends StatelessWidget {
       child: Align(
         alignment: AlignmentDirectional.centerStart,
         heightFactor: 1,
-        child: child,
+        child: !hasRows
+            ? child
+            : ClipRRect(
+                borderRadius: Radii.blobbyCard - BorderRadius.circular(border),
+                child: child,
+              ),
       ),
     );
     final tappable = onTap == null && !isOff
