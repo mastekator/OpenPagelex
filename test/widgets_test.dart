@@ -448,6 +448,15 @@ void main() {
     ('small text does not grow', longWord * 5, 0.5, 8.5),
     ('a name goes on in the next line', 'made-up-and-very-long', 3.12, 53.04),
     ('a name does not hide a long word', 'a-b Automatically', 3.12, 284 / 13),
+    // A space that is not a break makes them parts of one long word.
+    for (final text in [
+      '0\u00a0из\u00a024.',
+      'aaaaaa\u00a00:57.',
+      '(3\u00a0из\u00a010),',
+    ])
+      ('$text is not a name', text, 3.12, 284 / text.length),
+    for (final name in ['made-up-3', 'x-3.1-tts.'])
+      ('$name is a name', name, 3.12, 53.04),
   ]) {
     testWidgets('text that fits: $name', (t) async {
       await pumpApp(
