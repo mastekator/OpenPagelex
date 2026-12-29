@@ -30,8 +30,33 @@ import 'package:openpagelex/speech/sounds.dart';
 import 'package:openpagelex/speech/speech.dart';
 import 'package:openpagelex/theme/theme.dart';
 import 'package:openpagelex/widgets/app_button.dart';
+import 'package:openpagelex/widgets/drawn_mark.dart';
 import 'package:openpagelex/widgets/wait_ring.dart';
 import 'package:sqlite3/sqlite3.dart';
+
+/// The whole screen as it is drawn now, four bytes for a pixel: red, green, blue and alpha.
+Future<Uint8List> pixels(WidgetTester t) async => (await t.runAsync(() async {
+  // ignore: invalid_use_of_protected_member
+  final layer = t.binding.renderViews.first.layer! as OffsetLayer;
+  final image = await layer.toImage(Offset.zero & t.view.physicalSize);
+  final data = await image.toByteData();
+  image.dispose();
+  return data!.buffer.asUint8List();
+}))!;
+
+/// The check mark of a choice while it is being drawn.
+final drawnMark = _choiceMark((stroke) => stroke.isAnimating);
+
+/// The check mark of a choice that just stands there, drawn to the end.
+final stillMark = _choiceMark((stroke) => stroke.isCompleted);
+
+Finder _choiceMark(bool Function(Animation<double> stroke) test) =>
+    find.byWidgetPredicate(
+      (w) => switch (w) {
+        CustomPaint(painter: MarkStroke(:final stroke)) => test(stroke),
+        _ => false,
+      },
+    );
 
 /// 80 characters with spaces and 40 characters without them.
 final longPhrase = 'made up words ' * 5 + 'and an end';
@@ -820,20 +845,13 @@ Future<Map<Ink?, List<Offset>>> expectTouchesAsSeen(
       .reduce((a, b) => a.expandToInclude(b))
       .intersect(screen.deflate(1));
   final width = t.view.physicalSize.width.toInt();
-  final pixels = (await t.runAsync(() async {
-    // ignore: invalid_use_of_protected_member
-    final layer = t.binding.renderViews.first.layer! as OffsetLayer;
-    final image = await layer.toImage(Offset.zero & t.view.physicalSize);
-    final data = await image.toByteData();
-    image.dispose();
-    return data!;
-  }))!;
+  final shot = ByteData.sublistView(await pixels(t));
   final seen = <Ink?, List<Offset>>{};
   for (var y = area.top + 1; y < area.bottom; y += 4) {
     for (var x = area.left + 1; x < area.right; x += 4) {
       final pixel = Offset(x, y) * t.view.devicePixelRatio;
       final index = pixel.dy.floor() * width + pixel.dx.floor();
-      int at(int step) => pixels.getUint32((index + step) * 4);
+      int at(int step) => shot.getUint32((index + step) * 4);
       final rgba = at(0);
       final color = Color((rgba & 0xFF) << 24 | rgba >> 8);
       // An edge pixel belongs to both sides.

@@ -1,7 +1,4 @@
-import 'dart:typed_data';
-
 import 'package:flutter/cupertino.dart';
-import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:openpagelex/theme/theme.dart';
 import 'package:openpagelex/widgets/app_icon.dart';
@@ -71,15 +68,6 @@ Widget _oldSwitch(AppColors c, {required bool on}) => Container(
     child: SizedBox.square(dimension: on ? 27 : 20),
   ),
 );
-
-Future<Uint8List> _pixels(WidgetTester t) async => (await t.runAsync(() async {
-  // ignore: invalid_use_of_protected_member
-  final layer = t.binding.renderViews.first.layer! as OffsetLayer;
-  final image = await layer.toImage(Offset.zero & t.view.physicalSize);
-  final data = await image.toByteData();
-  image.dispose();
-  return data!.buffer.asUint8List();
-}))!;
 
 /// The drop on the screen as it is drawn now, and whether it is the shape at rest.
 (Rect, Color, bool) _drop(WidgetTester t) {
@@ -315,13 +303,13 @@ void main() {
             brightness: brightness,
           );
           await t.pumpAndSettle();
-          final old = await _pixels(t);
+          final old = await pixels(t);
           // Comes to this state by moving.
           _place.value = on ? 0 : 1;
           await pumpApp(t, home: _switch(), brightness: brightness);
           _place.value = on ? 1 : 0;
           await t.pumpAndSettle();
-          expect(await _pixels(t), old, reason: 'on: $on');
+          expect(await pixels(t), old, reason: 'on: $on');
         }
       });
     }
