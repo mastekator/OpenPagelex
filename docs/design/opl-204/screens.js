@@ -403,9 +403,11 @@ const LINES = on => RTL ? [[0,'انظر إلى السماء! إنها مظلمة
   [1,`Tapi ${m(0,on)} ini kecil dan merah muda!`,'Но этот зонт маленький и розовый!'],
   [0,`${m(1,on).replace(/>(.)/, (_, c) => '>' + c.toUpperCase())} tidak peduli warnanya.`,'Дождю всё равно, какого он цвета.']];
 // a drop of ink marks the person. Two colours and two shapes; the name is always written
-const inkDrop = i => `<svg class="drop d${i+1}" viewBox="0 0 24 24" aria-hidden="true">${i ? '<circle cx="10" cy="14.5" r="7.5"/><circle cx="19" cy="5.5" r="3.4"/>' : '<path d="M12 2c4 5 8 8 8 13a8 7.5 0 0 1-16 0c0-5 4-8 8-13z"/>'}</svg>`;
+// the face is there only while the drop talks (OPL-204)
+const faceD = i => { const x = i ? 10 : 12, y = i ? 13 : 13.6; return `<g class="fc"><circle class="ey" cx="${x - 2.9}" cy="${y}" r="2.1"/><circle class="ey" cx="${x + 2.9}" cy="${y}" r="2.1"/><circle class="pu" cx="${x - 2.6}" cy="${y + .2}" r="1.05"/><circle class="pu" cx="${x + 3.2}" cy="${y + .2}" r="1.05"/><ellipse class="mo" cx="${x}" cy="${y + 4.7}" rx="2.3" ry="1.7"/></g>`; };
+const inkDrop = i => `<svg class="drop d${i+1}" viewBox="0 0 24 24" aria-hidden="true">${i ? '<circle cx="10" cy="14.5" r="7.5"/><circle cx="19" cy="5.5" r="3.4"/>' : '<path d="M12 2c4 5 8 8 8 13a8 7.5 0 0 1-16 0c0-5 4-8 8-13z"/>'}${faceD(i)}</svg>`;
 let TRON = 0; // the translation is open
-const dialogue = o => `<ul class="dlg" role="list">${(o.long ? [...LINES().slice(0,6),...LINES().slice(0,6),...LINES()] : LINES(o.on)).map(([i, s, tr]) => `<li class="rep r${i+1}"><p class="who">${inkDrop(i)}<b dir="auto">${NM[i]}</b></p><p class="read" dir="auto">${s}</p><p class="rtr"${TRON||o.tr?'':' hidden'}>${tr}</p></li>`).join('')}</ul>`;
+const dialogue = o => `<ul class="dlg" role="list">${(o.rtl ? RTL204() : o.lines ? o.lines : o.long ? [...LINES().slice(0,6),...LINES().slice(0,6),...LINES()] : LINES(o.on)).map(([i, s, tr]) => `<li class="rep r${i+1}"><p class="who">${inkDrop(i)}<b dir="auto">${NM[i]}</b></p><p class="read" dir="auto">${s}</p><p class="rtr"${TRON||o.tr?'':' hidden'}>${tr}</p></li>`).join('')}</ul>`;
 const STORYTR = '<div class="gap6 rtr"><p>Этим утром небо тёмное. Рина проспала и забыла взять зонт. Она отправилась на рынок на велосипеде. По дороге пошёл дождь, и Рина промокла. Бабушка открыла окно и позвала её. «Зайди сначала», — сказала она. Они пили чай, пока дождь не закончился.</p></div>';
 const SPK = `<span class="spk" role="img" aria-label="${T('the Read aloud button','кнопку «Прочитать вслух»')}">${I('say')}</span>`;
 // the card above the buttons: the recording is being made, or why the phone reads instead of Google

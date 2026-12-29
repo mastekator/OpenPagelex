@@ -6,7 +6,7 @@ root.lang = ru ? 'ru' : 'en';
 root.style.setProperty('--grow', +q.get('scale') || 1); root.style.fontSize = 17 * (+q.get('scale') || 1) + 'px';
 if (q.get('w')) root.dataset.w = q.get('w');
 const fresh = q.get('view') === 'new', all = fresh || q.get('view') === 'all', lab = q.get('view') === 'motion';
-const find = () => S.find(s => s.id === q.get('screen')) || S.find(s => s.id === 'today-empty');
+const find = () => S.find(s => s.id === q.get('screen')) || S.find(s => s.id === 'fl-on');
 let one = find();
 const url = o => { const n = new URLSearchParams(q); n.delete('typed'); if (!('pick' in o) && 'screen' in o) n.delete('pick'); for (const k in o) o[k] ? n.set(k, o[k]) : n.delete(k); return '?' + n; };
 const pick = (label, key, opts) => `<div role="group" aria-label="${label}">${opts.map(([v, t]) => `<a href="${url({[key]:v})}" data-key="${key}" data-v="${v}"${(q.get(key) || '') === v ? ' aria-current="true"' : ''}>${t}</a>`).join('')}</div>`;
@@ -20,7 +20,7 @@ const flick = () => { const b = document.querySelector('.phone [data-calm]'); b.
 const choose = b => { const was = b.parentElement.querySelector('.sel'); if (was === b) return; was.classList.remove('sel'); was.setAttribute('aria-checked', false); const tick = was.querySelector('.ti'); tick.classList.add('ti'); b.append(tick); b.classList.add('sel'); b.setAttribute('aria-checked', true); b.classList.toggle('ink0', Flow.on); Flow.spill(b); };
 const pickOpt = i => () => { const b = document.querySelectorAll('.phone [data-opt]')[i], r = b.getBoundingClientRect(); Flow.touch(r.left + r.width * .3, r.top + r.height / 2); choose(b); };
 const statesPanel = () => `<aside class="lab states s121">${inside()}</aside>`;
-const NEW = P180.flatMap(g => S.filter(s => s.g === g)).map(s => s.id);
+const NEW = P204.flatMap(g => S.filter(s => s.g === g)).map(s => s.id);
 const LIST = fresh ? NEW.map(i => S.find(s => s.id === i)) : S;
 if (BIG) document.body.classList.add('big180');
 const steps = [['today',T('All ahead','Всё впереди')],['today-half',T('Half','Половина')],['today-few',T('Almost done','Почти всё')],['today-done',T('Done','Готово')]];
@@ -32,11 +32,11 @@ const textOf = p => (p.querySelector('[data-text]') || {dataset:{}}).dataset.tex
 const fitCard = p => { const c = p.querySelector('.dock .pl'), t = p.querySelector('.tx'); if (c && t && p.querySelector('.dock').offsetHeight > p.clientHeight * DOCK_MAX) t.after(c); };
 let recT = 0;
 const record = k => { clearTimeout(recT); recT = setTimeout(() => { if (one.id === k + '-wait') nav({screen:k + '-play'}, {script:1}); }, 7000); }; // here it always takes 7 seconds; the real time is not known yet
-const aloud = p => { Sound.quiet(); const r = p.querySelector('[data-read]'); if (!r) return; const id = one.id, end = () => { if (one.id === id && !/-fail-/.test(id)) nav({screen:r.dataset.end}, {script:1}); };
+const aloud = (p, how) => { Sound.quiet(); open204(p, how); const r = p.querySelector('[data-read]'); if (!r) return; const id = one.id, end = () => { if (one.id === id && !/-fail-/.test(id)) nav({screen:r.dataset.end}, {script:1}); };
   Sound.read([...p.querySelectorAll('main .read')].map(e => ({t:e.textContent, pitch:r.dataset.read === 'google' && e.closest('.rep') ? (e.closest('.r2') ? .6 : 1.35) : 1})), end); };
 const translate = b => { TRON = b.getAttribute('aria-expanded') === 'true' ? 0 : 1; const p = b.closest('.phone'), c = p.querySelector('.scroll'), top = c.getBoundingClientRect().top + p.querySelector('.top').offsetHeight;
-  const spot = [...p.querySelectorAll('main .read')].find(e => e.getBoundingClientRect().bottom > top) || p.querySelector('main .read'), y = spot.getBoundingClientRect().top; // the reply being read stays under the eyes
-  p.querySelectorAll('.rtr').forEach(e => e.hidden = !TRON); b.textContent = TRL[TRON]; b.setAttribute('aria-expanded', !!TRON); c.scrollTop += spot.getBoundingClientRect().top - y; c.onscroll(); Flow.wake(); };
+  const flying = Follow.flying, sound = Follow.now >= 0 && Follow.seen() && p.querySelector('.rep.now .read'), spot = sound || [...p.querySelectorAll('main .read')].find(e => e.getBoundingClientRect().bottom > top) || p.querySelector('main .read'), y = spot.getBoundingClientRect().top; // the reply being read stays under the eyes
+  p.querySelectorAll('.rtr').forEach(e => e.hidden = !TRON); b.textContent = TRL[TRON]; b.setAttribute('aria-expanded', !!TRON); c.scrollTop += spot.getBoundingClientRect().top - y; c.onscroll(); Flow.wake(); if (Follow.now >= 0) flying ? Follow.again() : Follow.button(); };
 const render = () => { const typed = q.get('typed'), key = one.id.split('-')[0]; if (!typed || !TY[key]) return one.f(); const v = judge((TY[key].w || W[4])[0], typed); return (TY[key].w ? withW4(TY[key].w, () => typing(key, {ok:'good', synonym:'syn'}[v] || v, v === 'synonym' ? '' : typed))() : typing(key, {ok:'good', synonym:'syn'}[v] || v, v === 'synonym' ? '' : typed)); };
 // bars get their material once something scrolls under them; a long answer opens with the panel in view
 // one column, after an answer. The page moves by the empty space above the question. By more only for two reasons: a marked row would stay under the button,
@@ -64,7 +64,7 @@ const restAt = (c, res) => {
 // a question with a sentence is taller. First the blot behind the button leaves, then the options get lower. The same before and after the answer
 const PEEK = 84;
 const fitSen = c => { const o = c.querySelector('.sen ~ .opts,.opts.col:not(.was)'); if (!o) return; const need = () => o.getBoundingClientRect().bottom - c.getBoundingClientRect().top + c.scrollTop + 8, room = c.clientHeight - c.querySelector('.dock').offsetHeight; c.classList.toggle('nopeek', need() + PEEK > room); c.classList.toggle('tight', !!c.querySelector('.sen') && need() > room); };
-const bars = root => root.querySelectorAll('.scroll').forEach(c => { c.querySelectorAll('[data-trail]').forEach(e => Lv.trail(e)); fitCard(c.closest('.phone')); fitSen(c); chatAt(c);
+const bars = root => root.querySelectorAll('.scroll').forEach(c => { c.querySelectorAll('[data-trail]').forEach(e => Lv.trail(e)); fitCard(c.closest('.phone')); fitSen(c); chatAt(c); Follow.place(c);
   c.onscroll = () => { c.classList.toggle('scrolled', c.scrollTop > 4); c.classList.toggle('more', c.scrollTop + c.clientHeight < c.scrollHeight - 4); }; c.onscroll();
   const spot = c.querySelector('[data-spot]'); if (spot) c.scrollTop = spot.offsetTop - c.clientHeight * .4; // the state this screen is about
   const res = c.querySelector('.res'); if (res && res.matches('.slim') || res && c.querySelector('.ask.sen .stn') && c.querySelector('.opts')) {
@@ -129,10 +129,10 @@ const open_ = (phone, launch) => {
 const show = (o = {}) => {
   Flow.leave(); const old = document.querySelector('body .phone'), at0 = old ? old.querySelector('.scroll').scrollTop : 0, had = old && old.querySelector('.sheet'), was = one, leftBy = old && old.isConnected ? Ink.leave(old) : null, res = old && old.querySelector('.res'), box = old && old.getBoundingClientRect(), tone = res && {top:res.getBoundingClientRect().top - box.top, css:getComputedStyle(res).backgroundColor, wave:WAVE};
   one = find(); document.querySelector('.viewer').innerHTML = viewer(); tiltButton(); marks();
-  const t = document.createElement('template'); t.innerHTML = render(); const phone = t.content.firstElementChild, kept = textOf(old) && textOf(old) === textOf(phone) ? old.querySelector('.scroll').scrollTop : 0; const inks = trailsOf(old); old.replaceWith(phone); bars(phone); flowTrails(phone, inks); if (kept) { phone.querySelector('.scroll').scrollTop = kept; } const openWord = old.querySelector('.ov[data-live]'); if (openWord && textOf(old) === textOf(phone)) { const w = old.querySelector('mark.on'), i = [...old.querySelectorAll('mark')].indexOf(w); phone.querySelectorAll('mark')[i].classList.add('on'); phone.append(openWord); }
+  const t = document.createElement('template'); t.innerHTML = render(); const phone = t.content.firstElementChild, kept = textOf(old) && textOf(old) === textOf(phone) ? old.querySelector('.scroll').scrollTop : 0; const inks = trailsOf(old); old.replaceWith(phone); bars(phone); flowTrails(phone, inks); if (kept && !phone.querySelector('[data-away],[data-now]:not([data-now="0"])')) { phone.querySelector('.scroll').scrollTop = kept; } const openWord = old.querySelector('.ov[data-live]'); if (openWord && textOf(old) === textOf(phone)) { const w = old.querySelector('mark.on'), i = [...old.querySelectorAll('mark')].indexOf(w); phone.querySelectorAll('mark')[i].classList.add('on'); phone.append(openWord); }
   const play = !phone.matches('.work'), same = was.id.split('-')[0] === one.id.split('-')[0];
   Flow.enter(phone, {fresh:o.cut ? 0 : had ? 'same' : 1}); if (o.launch || one.id === was.id) Flow.wake();
-  open_(phone, o.launch); aloud(phone);
+  open_(phone, o.launch); aloud(phone, o);
   // focus: the result, or the start of the new screen; the viewer keeps its own button
   const spot = o.step ? document.querySelector(`[data-step="${o.step}"]`) : phone.querySelector('.res h2, [data-typed]') || phone.querySelector('h1, .wx, .bub p'); if (spot && !o.script) { if (!spot.matches('a,input')) spot.tabIndex = -1; spot.focus({preventScroll:true}); }
   if (!all && !o.step && innerWidth <= 860) document.querySelector('.bench').scrollIntoView();
@@ -217,6 +217,7 @@ if (all) { Ink.gallery(document); document.fonts.ready.then(() => document.query
 else { Flow.enter(document.querySelector('.phone')); document.fonts.ready.then(() => { Flow.leave(); document.querySelectorAll('.phone canvas.flow').forEach(c => c.remove()); Flow.enter(document.querySelector('.phone')); }); // drops flow together when the app starts, not when the viewer panel reloads the page
   const quiet = sessionStorage.getItem('quiet'); sessionStorage.removeItem('quiet'); if (DAY[one.id]) shown = share(one.id);
   open_(document.querySelector('.phone'), DAY[one.id] && !quiet && !Ink.still);
+  open204(document.querySelector('.phone'));
   onpopstate = () => { ++run; q = new URLSearchParams(location.search); show({cut:1}); };
 }
 tiltButton(); if (!all) marks(); if (!all) { addEventListener('pointermove', overMouse); document.documentElement.addEventListener('pointerleave', () => { if (mouse && tilt === 'on' && demo !== run) Ink.hold(HOLD, 0); }); if (tilt && !mouse) tiltOn(); }

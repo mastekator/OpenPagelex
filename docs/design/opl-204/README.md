@@ -1,4 +1,51 @@
-# OPL-180: pages of a lesson from a PDF
+# OPL-204: the line of a dialogue that sounds, and the way back to it
+
+A continuation of the OPL-180 prototype. The page opens on a saved dialogue that has a recording: press the speaker and listen, then scroll away. The panel beside the phone jumps to a state. "New ones" in the bar at the top shows all 22 screens of this task in five parts.
+
+The idea: the small drop before the name wakes up and talks. It is the same drop that jumps on the card "Preparing the recording".
+
+## Files
+
+- `follow.js`: everything new. The follow rules (`Follow`), the button, states, edge data, the panel.
+- `screens.js`: `inkDrop` got a face, `dialogue` takes its lines from the caller.
+- `run.js`: opening a translation keeps the sounding line in its place.
+- `app.css`: the block "OPL-204" at the end. One new token, `--talk-now`.
+
+## The sounding line
+
+| Element | Value |
+|---|---|
+| Outline | 3, drawn inside the bubble, `talk-now`: light #1E4AC9, dark #F3F6FF. Replaces `edge` |
+| Drop | 9 larger than at rest, grows by 9 to the start and 6 up, over the outline; the name and the text do not move |
+| Face, in the box of 24 | eyes r 2.1 `shine`, 5.8 apart, pupils r 1.05 `face`, mouth 4.6 x 3.4 `face` |
+| Motion | outline 0.2 s, drop 0.3 s; it jumps like on the card (1.2 s, 5 high), the mouth opens and closes every 0.44 s |
+| Reduce Motion | outline, large drop and face at once, nothing moves |
+
+## Where the page stops
+
+The free height is from the top bar to the bottom buttons with their card. The button is not counted.
+
+1. The line is whole there: the page does not move.
+2. Otherwise its top comes to 20% of the free height, so the line before it is seen.
+3. The next line does not fit under it: the line goes up until it does, at most to 12 under the bar.
+4. The line is higher than the free height: its start stands 12 under the bar.
+
+The page moves for 0.5 s, slow at both ends. A new line during the movement gives it a new goal.
+
+## Who leads
+
+- Seen means at least 24 points of the line in the free height. The old or the new line is seen, or the page is on its way: it follows. Neither is seen: it stays, and the button is there.
+- A finger on the screen or a page that still rolls: nothing moves by itself. A line that began meanwhile is brought when the page stands still, if it is seen at all.
+
+## The button
+
+44 high, 8 over the bottom bar, in the middle, `link` / `on-link`, corners 22 / 26 / 21 / 24, arrow 24 up or down to the line. Text `headline`, grows up to 22 pt (20 pt at a width of 320), so it always stays in one line. It comes from 12 below in 0.25 s and fades in 0.2 s. The soft edge of the bottom bar goes up 28 over the button, so no text is cut by it. The page gets as much room at its end.
+
+All lines are written for the prototype, not taken from a textbook.
+
+---
+
+# Earlier: OPL-180: pages of a lesson from a PDF
 
 A continuation of the OPL-165 prototype. The page opens on an empty "Today"; press "Add pages", then "Choose from a PDF". In the file window every file leads to its own case. The panel beside the phone jumps to a state. "New ones" in the bar at the top shows all screens of this task in six parts.
 

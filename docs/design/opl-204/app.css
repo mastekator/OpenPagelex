@@ -550,3 +550,17 @@ canvas.flow{position:absolute;pointer-events:none}
 .shots{grid-template-columns:repeat(2,minmax(0,1fr))}.shots>*{min-width:0}.addp{font-size:var(--dr);padding:0 var(--s1);overflow-wrap:anywhere}
 .big180 .jump180 .of{flex:1 0 auto}.big180 .jump180 .nb{margin-inline-start:auto}.big180 .fn180{font-size:min(1rem,28.9px)}.big180 .file180{width:76px;height:81px;margin-bottom:var(--s3)}.big180 .fh180 .foot{font-size:min(.8rem,24px)}
 .mid0 .sub{text-wrap:pretty}
+/* ---------- OPL-204: the line that sounds. Nothing in the bubble moves: the outline is drawn inside, the drop grows into its padding ---------- */
+.rep{transition:box-shadow .2s}.rep.now{box-shadow:inset 0 0 0 3px var(--talk-now)}
+.drop .fc{opacity:0;transition:opacity .2s}.fc .ey{fill:var(--shine)}.fc .pu,.fc .mo{fill:var(--face)}
+.rep .drop{overflow:visible;transition:width .3s var(--ease),height .3s var(--ease),margin .3s var(--ease)}
+.rep.now .drop{width:calc(min(1.05em,28px) + 9px);height:calc(min(1.05em,28px) + 9px);margin:calc(.16em - 6px) 0 -3px -9px;animation:chat 1.2s var(--ease) infinite;transform-origin:50% 100%}.now .drop .fc{opacity:1}
+.now .mo{transform-box:fill-box;transform-origin:50% 0;animation:mouth .44s ease-in-out infinite alternate}@keyframes mouth{from{transform:scaleY(.35)}}
+.rep:focus{outline:none}
+/* the way back stands over the buttons. While it is there, the soft edge of the bottom bar goes up with it: the text fades out above the button and is never cut by it */
+.dock.has204::before{transition:opacity .2s,inset .25s var(--ease)}.dock.way::before{opacity:1;inset:calc(-1*var(--cur) - 28px) 0 0}
+.cur{position:absolute;bottom:calc(100% + var(--s2));inset-inline:var(--s4);margin-inline:auto;width:fit-content;max-width:calc(100% - 2*var(--s4));min-height:var(--touch);padding:var(--s2) var(--s5) var(--s2) var(--s4);display:flex;align-items:center;gap:var(--s2);background:var(--link);color:var(--on-link);font:var(--headline);font-size:min(1rem,22px);text-align:start;border-radius:22px 26px 21px 24px/24px 21px 26px 22px;box-shadow:var(--shadow);opacity:0;visibility:hidden;transform:translateY(12px);transition:opacity .2s,transform .25s var(--ease),visibility 0s .2s}
+.cur.on{opacity:1;visibility:visible;transform:none;transition:opacity .2s,transform .25s var(--ease)}.cur svg{flex:none;stroke-width:2.6;transition:transform .25s var(--ease)}.cur.dn svg{transform:rotate(180deg)}
+[data-w="320"] .cur{font-size:min(1rem,20px);padding-inline:var(--s3) var(--s4)}.cur:active{background:color-mix(in srgb,var(--link) 86%,var(--ink))}
+[data-still] .dock.has204::before{transition:none}[data-still] :is(.rep,.rep .drop,.fc,.cur,.cur svg){transition:none!important}[data-still] .now :is(.drop,.mo){animation:none}
+@media (prefers-reduced-motion:reduce){.dock.has204::before,:is(.rep,.rep .drop,.fc,.cur,.cur svg){transition:none!important}.now :is(.drop,.mo){animation:none!important}}
