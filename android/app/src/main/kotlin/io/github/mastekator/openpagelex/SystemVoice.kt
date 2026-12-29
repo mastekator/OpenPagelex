@@ -52,7 +52,8 @@ private class Memory(data: ByteArray) : MediaDataSource() {
 
 /**
  * Reads words aloud with the voices of the phone and plays recorded ones, also without a speech
- * engine. Every phrase has a number, and the app gets "started" and "finished" with it.
+ * engine. Every phrase has a number, and the app gets "started" and "finished" with it, and "line"
+ * for each line of a text.
  *
  * Also plays the short sounds of answers. They give way to words, and nobody waits for their end.
  */
@@ -101,7 +102,7 @@ class SystemVoice(private val context: Context, messenger: BinaryMessenger) {
             "voices" -> connect(call.arguments as String, result)
             "speak" -> {
                 result.success(null)
-                speak(call.argument("id")!!, call.argument("text")!!, call.argument("voice")!!)
+                speak(call.argument("id")!!, call.argument("lines")!!, call.argument("voice")!!)
             }
             "play" -> {
                 result.success(null)
@@ -166,13 +167,10 @@ class SystemVoice(private val context: Context, messenger: BinaryMessenger) {
         }
     }
 
-    private fun speak(id: Int, text: String, voice: String) {
+    private fun speak(id: Int, lines: List<String>, voice: String) {
         if (!begin(id)) return
         val engine = engine
         val found = voices[voice]
-        // Engines treat a line break in their own ways, and lines of different people would sound
-        // as one.
-        val lines = text.lines().filter(String::isNotBlank)
         lineCount = lines.size
         // The voice is set before every word: after a lost connection the engine forgets it, and
         // its default one may send the word to a server.
@@ -184,7 +182,7 @@ class SystemVoice(private val context: Context, messenger: BinaryMessenger) {
         ) end("failed")
     }
 
-    /** After a pause, unless it [isFirst]. */
+    /** After a pause, unless it [isFirst]: lines of different people would sound as one. */
     private fun queue(engine: TextToSpeech, id: String, line: String, isFirst: Boolean): Boolean {
         if (isFirst) {
             return engine.speak(line, TextToSpeech.QUEUE_FLUSH, null, id) == TextToSpeech.SUCCESS
@@ -320,6 +318,7 @@ class SystemVoice(private val context: Context, messenger: BinaryMessenger) {
 
         override fun onStart(id: String?) = ifCurrent(id) { line ->
             if (line == 0) channel.invokeMethod("started", listOf(current))
+            channel.invokeMethod("line", listOf(current, line))
         }
 
         override fun onDone(id: String?) = ifCurrent(id) { line -> if (line == lineCount - 1) end("spoken") }

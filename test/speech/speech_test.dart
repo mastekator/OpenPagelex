@@ -65,7 +65,7 @@ void main() {
     await t.pump();
     expect(phone.calls.last.arguments, {
       'id': 1,
-      'text': 'aba',
+      'lines': ['aba'],
       'voice': 'xaxa',
     });
     await phone.started();
