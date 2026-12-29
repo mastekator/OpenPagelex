@@ -33,7 +33,7 @@ typedef ReplyStarts = ({List<Duration> starts, double margin, double skipped});
 
 /// Whether [found] can be shown. A voice that has skipped a reply would shift all the next ones.
 bool isSure(ReplyStarts? found) =>
-    found != null && found.margin >= 2 && found.skipped < 5;
+    found != null && found.margin >= 1.5 && found.skipped < 8;
 
 /// The starts of [replies] in [wav], null if there is any doubt. Works in an isolate.
 Future<List<Duration>?> findReplies(Uint8List wav, List<String> replies) =>

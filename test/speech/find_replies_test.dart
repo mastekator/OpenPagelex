@@ -104,7 +104,7 @@ void main() {
     ]);
     const twice = ['Mire. Solu.', 'Tavi. Mire.'];
     expect(await findReplies(wav, twice), isNull);
-    expect(matchReplies(wav, twice)!.margin, lessThan(2));
+    expect(matchReplies(wav, twice)!.margin, lessThan(1.5));
   });
 
   for (var i = 0; i < replies.length; i++) {
