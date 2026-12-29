@@ -732,6 +732,9 @@ abstract final class AppText {
   /// Text that gets smaller to keep its words whole stops here.
   static const double minSize = 11;
 
+  /// A word of the user in a list gets smaller to stay whole, but not below this part of its size.
+  static const double minWordScale = .6;
+
   static const num = TextStyle(
     fontFamily: _shantell,
     fontVariations: _w800,

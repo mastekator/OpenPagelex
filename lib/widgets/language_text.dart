@@ -1,9 +1,12 @@
+import 'dart:math';
+
 import 'package:flutter/widgets.dart';
 
 import '../app_scope.dart';
 import '../data/languages.dart';
 import '../data/models.dart';
 import '../theme/theme.dart';
+import 'measure_text.dart';
 
 /// Text in [language]: its own direction, letter shapes and screen reader voice.
 class LanguageText extends StatelessWidget {
@@ -20,6 +23,34 @@ class LanguageText extends StatelessWidget {
     locale: language.locale,
     textDirection: language.direction,
     style: style,
+  );
+}
+
+/// Smaller when its longest word would be split, but not below [AppText.minWordScale] and
+/// [AppText.minSize]. If the word is split even then, the text keeps its full size.
+class _WholeWords extends StatelessWidget {
+  const _WholeWords(this.text, this.language, {required this.style});
+
+  final String text;
+  final Language language;
+  final TextStyle style;
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, box) {
+      final child = LanguageText(text, language, style: style);
+      final word = measureText(context, text, style).word;
+      if (word <= box.maxWidth) return child;
+      final full = MediaQuery.textScalerOf(context).scale(style.fontSize!);
+      final size = full * (box.maxWidth - 1) / word;
+      if (size < max(full * AppText.minWordScale, AppText.minSize)) {
+        return child;
+      }
+      return MediaQuery.withClampedTextScaling(
+        maxScaleFactor: size / style.fontSize!,
+        child: child,
+      );
+    },
   );
 }
 
@@ -46,7 +77,8 @@ class LanguageEditingController extends TextEditingController {
   );
 }
 
-/// A word with all its translations, the main one first.
+/// A word with all its translations in a list, the main one first. They get smaller before their
+/// words are split.
 class WordSummary extends StatelessWidget {
   const WordSummary(this.word, {super.key, required this.style});
 
@@ -61,12 +93,16 @@ class WordSummary extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        LanguageText(
+        _WholeWords(
           word.term,
           languages[store.learningLanguage!],
           style: style,
         ),
-        Translations(word, color: AppTheme.of(context).ink2),
+        Translations(
+          word,
+          color: AppTheme.of(context).ink2,
+          keepsWordsWhole: true,
+        ),
       ],
     );
   }
@@ -80,6 +116,7 @@ class Translations extends StatelessWidget {
     required this.color,
     this.except,
     this.firstKey,
+    this.keepsWordsWhole = false,
   });
 
   final ItemInput word;
@@ -91,12 +128,16 @@ class Translations extends StatelessWidget {
   /// Of the first translation.
   final Key? firstKey;
 
+  /// Smaller before a word is split. The codes keep their size.
+  final bool keepsWordsWhole;
+
   @override
   Widget build(BuildContext context) {
     final AppScopeData(:store, :languages) = AppScope.of(context);
     // Like icons, codes stop growing so that the text next to them keeps its room.
     final codeScaler = MediaQuery.textScalerOf(context)
         .clamp(maxScaleFactor: 1.6);
+    final style = AppText.sub.copyWith(color: color);
     final shown = [
       for (final code in store.hintLanguages)
         if (code != except)
@@ -123,11 +164,9 @@ class Translations extends StatelessWidget {
                 ),
               ),
               Flexible(
-                child: LanguageText(
-                  text,
-                  languages[code],
-                  style: AppText.sub.copyWith(color: color),
-                ),
+                child: keepsWordsWhole
+                    ? _WholeWords(text, languages[code], style: style)
+                    : LanguageText(text, languages[code], style: style),
               ),
             ],
           ),
