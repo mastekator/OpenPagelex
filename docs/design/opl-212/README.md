@@ -13,6 +13,7 @@ A continuation of the OPL-210 prototype. The owner chose two inks and asked for 
 One bar, one meaning: the length of the ink is the share of the words, the empty glass is what is left. The dark ink on the left is what is learned, the lighter ink after it is the rest of the covered words.
 
 - **All words covered or learned:** the ink fills the whole tube, no air at the top or at the right end, at any tilt. A full tube has no surface to move, only the border between the inks leans.
+- **A full tube has no outline:** it fades out as the ink fills the tube, or it looks like a gap at the edge.
 - **Words left, even one:** the ink is 74% of the height deep and stops at least half a height before the right end.
 - **The border:** no outline. The whole ink is one shape with one linear gradient, `TANK.soft` heights wide, across the leaning edge. Its middle stays where the share is, at any tilt.
 - The last word fills the tube smoothly, with the same spring as the length.

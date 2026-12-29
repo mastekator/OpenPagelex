@@ -61,7 +61,7 @@ class Vessel {
       if (two && old) { const m = this.body(M, L, this.a, this.b, 0, TANK.front.inner); poly(m.all); x.closePath(); x.fillStyle = c.top; x.fill(); poly(m.edge); x.strokeStyle = c.hollow; x.lineWidth = 2; x.stroke(); }
       if (L > H * 2.4) { const a = r * 1.05, b = a + Math.min(26, (two ? M : L) * .3), y = q => H - Math.min(H * .94, all.deep(q)) + H * .2; x.strokeStyle = c.gloss; x.lineWidth = H * .13; x.lineCap = 'round'; x.beginPath(); x.moveTo(a, y(a)); x.lineTo(b, y(b)); x.stroke(); }
     }
-    x.beginPath(); x.roundRect(1, 1, w - 2, H - 2, r - 1); x.strokeStyle = c.glass; x.lineWidth = 1.5; x.stroke();
+    x.globalAlpha = old ? 1 : 1 - Math.min(1, Math.max(0, this.full)); /* a full tube is all ink: its outline would look like a gap */ x.beginPath(); x.roundRect(1, 1, w - 2, H - 2, r - 1); x.strokeStyle = c.glass; x.lineWidth = 1.5; x.stroke(); x.globalAlpha = 1;
   }
 }
 
@@ -81,24 +81,24 @@ add(P212[0],'lb',T('Six lessons, six states','Шесть параграфов, �
 add(P212[0],'lb-many',T('Twelve lessons','Двенадцать параграфов'), () => list212(Array.from({length:12}, (_, i) => lcard(T(`Lesson ${12 - i}`,`Урок ${12 - i}`), [[0,0,0,28],[0,2,9,30],[0,9,37,74],[3,8,20,9],[8,12,10,14],[20,31,34,35],[14,9,3,0],[52,40,28,0],[31,6,0,0],[36,4,0,0],[41,0,0,0],[15,0,0,0]][i], '', i < 1 ? 'lb-zero' : i > 9 ? 'lb-done' : 'lb-part')).join('')));
 for (const [k] of LES212) add(P212[1],'lb-' + k,SN212[k], les212(k));
 add(P212[2],'lb-wait',T('The ink of the waiting bar feels the tilt too','Чернила в полосе ожидания тоже чувствуют наклон'), () => S.find(s => s.id === 'reading').f());
-const EDGE212 = [[T('Lesson 8. One word of 120','Урок 8. Одно слово из 120'),[0,0,1,119]], [T('Lesson 7. One word of 120 is left','Урок 7. Осталось одно слово из 120'),[90,20,9,1]], [T('Lesson 6. One of 120 is learned','Урок 6. Выучено одно из 120'),[1,40,79,0]], [T('Lesson 5. Three words','Урок 5. Три слова'),[1,0,1,1]], [T('Lesson 4. 1250 words','Урок 4. 1250 слов'),[310,240,200,500]]];
+const EDGE212 = [[T('Lesson 8. One word of 120','Урок 8. Одно слово из 120'),[0,0,1,119]], [T('Lesson 7. One word of 120 is left','Урок 7. Осталось одно слово из 120'),[90,20,9,1]], [T('Lesson 6. One of 120 is learned','Урок 6. Выучено одно из 120'),[1,40,79,0]], [T('Lesson 5. All but one of 120 learned','Урок 5. Выучены все, кроме одного'),[119,1,0,0]], [T('Lesson 4. Three words','Урок 4. Три слова'),[1,0,1,1]], [T('Lesson 3. 1250 words','Урок 3. 1250 слов'),[310,240,200,500]]];
 add(P212[3],'lbx',T('One word started, one left, three words, 1250 words','Начато одно слово, осталось одно, три слова, 1250 слов'), () => list212(EDGE212.map(([n, c]) => lcard(n, c, '', 'lb-part')).join('')));
 add(P212[3],'lbx-names',T('80 characters, 40 without a space, right to left','80 символов, 40 без пробела, справа налево'), () => list212([[ru ? phraseRu80 : phrase80En,ST212.part],[ru ? wordRu40 : word40En,ST212.early],['الدرس الثالث. الطقس',ST212.all]].map(([n, c]) => lcard(n, c, tx(12), 'lb-part')).join('')));
 add(P212[3],'lbx-big',T('The lesson: 1250 words','Параграф: 1250 слов'), les212('part', [310,240,200,500], T('The whole textbook','Весь учебник')));
 
 /* ---------- the page "before and after", the panel beside the phone, the tilt by hand ---------- */
 const NV212 = [, T('Before','Было'), T('After','Стало')];
-let st212 = 'part';
+let st212 = 'all';
 const withV = (v, f) => { const was = V212; V212 = v; try { return f(); } finally { V212 = was; } };
-const slide = () => `<label class="sl212"><span>${T('Tilt','Наклон')}</span><input type="range" min="-40" max="40" value="0" step="1" data-lean aria-label="${T('Tilt of the phone, degrees','Наклон телефона, градусы')}"></label><button data-sway>${T('Rock it','Покачать')}</button>`;
+const slide = () => `<label class="sl212"><span>${T('Tilt','Наклон')}</span><input type="range" min="-40" max="40" value="0" step="1" data-lean aria-label="${T('Tilt of the phone, degrees','Наклон телефона, градусы')}"></label><button data-sway>${T('Rock the phone','Покачать')}</button>`;
 const box = () => `<div class="tb212" data-box>${mouse || tilt === 'no' ? slide() : ''}${mouse ? '' : `<button class="go212" data-tilt></button>`}</div>`;
 const box212 = () => { const b = document.querySelector('.cmp [data-box]'); if (b) { b.outerHTML = box(); tiltButton(); } };
 const pair212 = html => `<div class="row212">${[1,2].map(v => `<div class="cell"><h3>${NV212[v]}</h3><div class="phone cut212" data-bar="${v}">${withV(v, html)}</div></div>`).join('')}</div>`;
 const cells212 = () => pair212(() => lvCard(ST212[st212]));
 const compare212 = () => `<main class="cmp"><h1>${T('The bar of a lesson: before and after','Полоса параграфа: было и стало')}</h1><p>${T('Tilt and compare. The ink moves, its amount does not change.','Наклоняйте и сравнивайте. Чернила двигаются, но их количество не меняется.')}</p>
   <div class="bar212">${box()}</div>
-  <h2>${T('1. A full bar is full','1. Полная полоса полна до краёв')}</h2><p>${T('All words are covered: no air, at any tilt. Even one word is left: there is air at the top and at the right end.','Пройдены все слова: воздуха нет при любом наклоне. Осталось хоть одно: воздух виден сверху и справа.')}</p>${pair212(() => ['near','all','done'].map(k => card212(k)).join(''))}
-  <h2>${T('2. The inks run into each other','2. Чернила мягко переходят друг в друга')}</h2><p>${T('No line between learned and covered words.','Между выученным и пройденным больше нет линии.')}</p>${pair212(() => card212('part') + lcard(L4, [66,12,8,34], '', 'lb-part'))}
+  <h2>${T('1. A full bar is full','1. Полная полоса полна до краёв')}</h2><p>${T('When all words are covered, there is no air at any tilt. If even one word is left, there is air at the top and on the right.','Пройдены все слова: воздуха нет при любом наклоне. Осталось хоть одно: воздух виден сверху и справа.')}</p>${['all','done','near'].map(k => pair212(() => card212(k))).join('')}
+  <h2>${T('2. The inks blend softly','2. Чернила мягко переходят друг в друга')}</h2><p>${T('There is no line any more. Where the learned part ends is still clear.','Линии больше нет. Где кончается выученное, по-прежнему видно.')}</p>${pair212(() => card212('part'))}${pair212(() => lcard(L4, [66,12,8,34], '', 'lb-part'))}
   <h2>${T('3. On the lesson screen','3. На экране параграфа')}</h2><div class="bar212 st212"><div class="ch212" role="group" aria-label="${T('State of the lesson','Состояние параграфа')}">${LES212.map(([k]) => `<button data-st="${k}" aria-pressed="${k === st212}">${SN212[k]}</button>`).join('')}</div></div><div data-cells>${cells212()}</div>
   <h2>${T('Try it in the app','Попробовать в приложении')}</h2><div class="op212"><a href="${url({view:'one', screen:'lb', bar:''})}">${T('The list of lessons','Список параграфов')}</a><a href="${url({view:'one', screen:'lb-part', bar:''})}">${T('The lesson','Экран параграфа')}</a></div>
   <h2>${T('Waiting for the AI','Ожидание ИИ')}</h2><p>${T('The approved bar. New: it feels the tilt.','Утверждённая полоса. Новое: она чувствует наклон.')}</p><div class="row212"><div class="cell"><div class="phone cut212 w212"><p class="t">${T('Finding words in 4 photos','Ищем слова на 4 фото')}</p>${waitBar(T('Finding words','Ищем слова'),'gap6')}</div></div></div></main>`;
