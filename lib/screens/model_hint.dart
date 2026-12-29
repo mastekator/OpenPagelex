@@ -140,17 +140,21 @@ class HintPlate extends StatelessWidget {
             child: DisplayTextScale(
               child: ConstrainedBox(
                 constraints: const BoxConstraints(minHeight: Sizes.quietButton),
-                child: Row(
-                  spacing: Space.s4,
-                  children: [
-                    Flexible(
-                      child: Text(
-                        AppLocalizations.of(context).chooseModel,
-                        style: AppText.headline.copyWith(color: c.link),
+                child: Padding(
+                  // Two lines of a larger text do not touch the edge.
+                  padding: const EdgeInsets.symmetric(vertical: Space.s8),
+                  child: Row(
+                    spacing: Space.s4,
+                    children: [
+                      Flexible(
+                        child: Text(
+                          AppLocalizations.of(context).chooseModel,
+                          style: AppText.headline.copyWith(color: c.link),
+                        ),
                       ),
-                    ),
-                    AppIcon('chevron_right', color: c.link),
-                  ],
+                      AppIcon('chevron_right', color: c.link),
+                    ],
+                  ),
                 ),
               ),
             ),

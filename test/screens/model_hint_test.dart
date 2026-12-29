@@ -490,4 +490,20 @@ void main() {
     );
     expect(t.getSize(button).height, greaterThanOrEqualTo(48));
   });
+
+  testWidgets('the button in two lines does not touch the edge', (t) async {
+    store.setSetting(Setting.interfaceLanguage, 'ru');
+    await open(t, NewTextScreen.new, textScale: 1.35);
+    final button = find.text(
+      lookupAppLocalizations(const Locale('ru')).chooseModel,
+    );
+    final text = t.renderObject<RenderParagraph>(
+      find.descendant(of: button, matching: find.byType(RichText)),
+    );
+    expect(text.size.height, greaterThan(text.preferredLineHeight * 1.5));
+    expect(
+      t.getRect(hint).bottom - t.getRect(button).bottom,
+      greaterThanOrEqualTo(8),
+    );
+  });
 }
