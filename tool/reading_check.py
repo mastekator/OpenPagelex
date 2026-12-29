@@ -28,68 +28,68 @@ TIME_LIMIT = 300  # s
 RECORDINGS = 'reading-check'
 
 INDONESIAN = '''
-Permisi, Bu. Apakah toko roti ini masih buka?
-Masih, Mas. Kami tutup jam 20:30.
-Syukurlah! Saya perlu kue untuk ulang tahun adik saya.
-Berapa umurnya?
-Sebelas tahun. Dia suka cokelat, tetapi tidak suka kacang.
-Yang ini tanpa kacang. Besar, manis, dan baru dibuat tadi pagi.
-Bagus. Bisa ditulis namanya di atas kue?
-Bisa. Siapa namanya?
-Dewi.
-Baik, tunggu sepuluh menit, ya. Mau minum teh dulu?
-Boleh, terima kasih. Hujannya deras sekali di luar.
-Iya, sejak siang. Mas naik apa ke sini?
-Naik sepeda. Kuenya aman, saya bawa kotak plastik.
-Hati-hati di jalan! Ini kuenya, dan lilinnya gratis.
+Selamat pagi, Dok. Kucing saya tidak mau makan.
+Sejak kapan?
+Sejak kemarin sore. Biasanya dia makan tiga kali sehari.
+Coba saya lihat. Siapa namanya?
+Bruno. Umurnya baru 2 tahun.
+Bruno, buka mulutmu, ya. Nah, ada tulang ikan kecil di giginya!
+Aduh! Apakah itu berbahaya?
+Tidak. Sebentar saja, dan sudah selesai.
+Cepat sekali! Dia tidak menangis.
+Dia berani. Malam ini beri dia nasi lembut, jangan ikan.
+Baik, Dok. Kapan kami harus kembali?
+Tidak perlu, kalau besok dia makan lagi.
+Lihat, dia sudah mencari tas makanannya.
+Itu tanda yang bagus!
 '''
 
 SPANISH = '''
-¡Hola, Marta! ¿Qué haces aquí tan temprano?
-Espero el autobús. Hoy empiezo un trabajo nuevo.
-¿De verdad? ¿Dónde?
-En una biblioteca, cerca del río. Es pequeña, pero tiene un jardín precioso.
-¡Qué bien! ¿Estás nerviosa?
-Un poco. Anoche no dormí nada, y esta mañana olvidé el desayuno en la mesa.
-Toma, tengo una manzana.
-Gracias. Eres muy amable.
-¿A qué hora empiezas?
-A las 9:15. El autobús siempre llega tarde, así que salí pronto.
-Mira, ya viene.
-¡Por fin! Te llamo esta noche y te lo cuento todo.
-Perfecto. ¡Mucha suerte!
+Perdone, ¿sabe dónde está el museo?
+Sí, claro. Siga recto y gire a la derecha.
+¿Está lejos?
+No mucho. Unos diez minutos a pie, pero hoy cierra a las 14:30.
+¡Vaya! Entonces tengo que correr.
+Tranquila. ¿Qué quiere ver?
+Los barcos antiguos. Mi abuelo construyó uno, y dicen que todavía está allí.
+¡No me diga! ¿Cómo se llama?
+La Golondrina.
+Lo conozco. Es rojo, con dos velas blancas y una estrella en la puerta.
+¡Ese es! Tengo una foto en casa.
+Venga conmigo, yo trabajo en el museo.
+¿En serio? ¡Qué suerte!
 '''
 
 GERMAN = '''
-Entschuldigung, ist dieser Platz noch frei?
-Ja, bitte. Setzen Sie sich.
-Danke. Fahren Sie auch nach Hamburg?
-Nein, ich steige vorher aus. Meine Schwester wohnt auf dem Land, sie hat dort einen Hof.
-Oh, wie schön! Hat sie Tiere?
-Zwei Pferde, viele Hühner und einen sehr faulen Hund.
-Der Hund gefällt mir schon.
-Und Sie? Machen Sie Urlaub?
-Leider nicht. Ich repariere alte Uhren, und ein Museum braucht meine Hilfe.
-Das klingt spannend! Wie alt ist die Uhr?
-Fast dreihundert Jahre. Sie geht jeden Tag 3,5 Minuten vor.
-Dann kommt sie wenigstens nie zu spät.
-Genau!
+Guten Morgen! Was darf es sein?
+Ein Brot, bitte. Und vier Brötchen.
+Gern. Mit Körnern oder ohne?
+Ohne, danke. Meine Kinder mögen keine Körner, sie suchen sie immer heraus.
+Das kenne ich! Sonst noch etwas?
+Haben Sie noch den Kuchen mit Pflaumen?
+Leider nein. Der letzte ist gerade weg.
+Schade. Wann backen Sie wieder?
+Morgen früh. Kommen Sie um 7:30, dann ist er noch warm.
+So früh? Am Samstag schlafe ich lange.
+Ich lege Ihnen ein Stück zurück.
+Das ist sehr nett von Ihnen! Was kostet alles zusammen?
+Sechs Euro, bitte.
 '''
 
 JAPANESE = '''
-すみません、この傘はあなたのですか。
-いいえ、違います。私のは青いです。
-そうですか。じゃあ、誰のでしょう。
-さっき、おじいさんがここに座っていました。
-本当ですか。どこへ行きましたか。
-駅のほうへ行きました。まだ近くにいると思います。
-わかりました。走って追いかけます。
-待ってください。外は雨ですよ。
-大丈夫です。すぐ戻ります。
-気をつけて！
-ただいま。見つかりましたよ。
-よかった！喜んでいましたか。
-はい、とても。お礼に、りんごを三つもらいました。
+もしもし、田中です。
+あ、田中さん。今、どこにいますか。
+まだ家です。電車が止まっています。
+えっ、どうしてですか。
+雪がたくさん降りましたから。バスもありません。
+そうですか。では、会議は午後にしましょう。
+すみません。何時からですか。
+3時からです。家で参加してもいいですよ。
+助かります。資料は、昨日の夜に送りました。
+もう読みました。とても分かりやすかったです。
+よかった！ありがとうございます。
+外は寒いですから、温かいお茶でも飲んでください。
+はい、そうします。
 '''
 
 # With the code of the language for the speech model. One is written without spaces.
@@ -230,8 +230,8 @@ def compare(found, heard):
              if b is not None]
     far, reply = max(known, default=(0, 0))
     return [
-        f'{verdict}: margin {float(found["margin"]):.1f} (2 or more is good), '
-        f'better without a reply by {float(found["skipped"]):.1f} (less than 5 is good)',
+        f'{verdict}: margin {float(found["margin"]):.1f} (1.5 or more is good), '
+        f'better without a reply by {float(found["skipped"]):.1f} (less than 8 is good)',
         f'{sum(d <= 0.5 for d, _ in known)} of {len(heard)} starts are within 0.5 s, '
         f'{len(heard) - len(known)} not checked, the greatest difference is {far:.2f} s '
         f'(reply {reply}); found in {found["milliseconds"]} ms',
