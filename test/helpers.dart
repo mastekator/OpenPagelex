@@ -581,7 +581,10 @@ class FakeSensor {
         -9.81 * sin(r),
         9.81 * cos(r) * cos(b),
         9.81 * cos(r) * sin(b),
-        0.0,
+        TestWidgetsFlutterBinding.instance.clock
+            .now()
+            .microsecondsSinceEpoch
+            .toDouble(),
       ]),
     );
   }

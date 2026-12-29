@@ -1,6 +1,9 @@
+import 'dart:async';
 import 'dart:math';
 import 'dart:typed_data';
 import 'dart:ui';
+
+import 'package:sensors_plus/sensors_plus.dart';
 
 import '../theme/theme.dart';
 import 'ink_body.dart';
@@ -53,7 +56,7 @@ class InkTilt {
   /// reading, the smoothed one, the zero, and where the phone was when it last moved.
   Float64List? _held;
   final _now = Float64List(3), _zero = Float64List(3), _anchor = Float64List(3);
-  double _calm = 0;
+  double _calm = 0, _debt = 0;
 
   /// To the right and down, together no longer than 1.
   double x = 0, y = 0;
@@ -76,6 +79,14 @@ class InkTilt {
   void letGo() {
     _held = null;
     x = y = 0;
+  }
+
+  /// Moves on by the time that has passed. After a long pause a second is enough for a new way.
+  void advance(Duration passed) {
+    _debt += (passed.inMicroseconds / 1e6).clamp(0, 1);
+    for (; _debt >= inkStep; _debt -= inkStep) {
+      step();
+    }
   }
 
   /// Moves on by [inkStep] seconds.
@@ -109,4 +120,58 @@ class InkTilt {
   }
 
   static double _tanh(double v) => 1 - 2 / (exp(2 * v) + 1);
+}
+
+/// The only subscription to the accelerometer: on while somebody needs the [tilt].
+class TiltSensor {
+  TiltSensor({required this.onRead, required this.onLetGo});
+
+  /// With the time since the last reading.
+  final void Function(Duration passed) onRead;
+
+  /// The next reading will be the zero.
+  final void Function() onLetGo;
+
+  final tilt = InkTilt();
+  final _users = <Object>{};
+  StreamSubscription<AccelerometerEvent>? _readings;
+  DateTime? _last;
+  Timer? _end;
+
+  void need(Object user) {
+    _users.add(user);
+    _end?.cancel();
+    _end = null;
+    _readings ??= accelerometerEventStream(samplingPeriod: Tilt.sample).listen(
+      (event) {
+        final passed = event.timestamp.difference(_last ?? event.timestamp);
+        _last = event.timestamp;
+        tilt.hold(event.x, event.y, event.z);
+        onRead(passed);
+      },
+      // Without the sensor there is no tilt, and the rest goes on.
+      onError: (_) {
+        tilt.letGo();
+        onRead(Duration.zero);
+      },
+    );
+  }
+
+  /// One slow frame also frees it, and must not change the zero.
+  void free(Object user) {
+    if (_users.remove(user) && _users.isEmpty) {
+      _end = Timer(Motion.unseen, letGo);
+    }
+  }
+
+  void letGo() {
+    _users.clear();
+    _end?.cancel();
+    _end = null;
+    unawaited(_readings?.cancel());
+    _readings = null;
+    _last = null;
+    tilt.letGo();
+    onLetGo();
+  }
 }

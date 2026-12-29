@@ -2,14 +2,15 @@
 // Not a part of the app:
 //   flutter run -t tool/ink_gallery.dart
 //   flutter run --profile -t tool/ink_gallery.dart --dart-define=AUTO=true
-// With AUTO it plays the movements for 20 seconds, then the bars alone for 10, and prints the frame
-// times of each.
+// With AUTO it plays the movements for 20 seconds, then the bars alone for 10, then a list of 30
+// lessons in a phone that is rocked for 10, and prints the frame times of each.
 import 'dart:async';
 import 'dart:io';
 import 'dart:math';
 
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/scheduler.dart';
+import 'package:flutter/services.dart';
 import 'package:http/http.dart';
 import 'package:openpagelex/ai/ai_client.dart';
 import 'package:openpagelex/ai/ai_keys.dart';
@@ -22,10 +23,13 @@ import 'package:openpagelex/data/store.dart';
 import 'package:openpagelex/ink/ink_body.dart';
 import 'package:openpagelex/ink/ink_scene.dart';
 import 'package:openpagelex/ink/ink_stage.dart';
+import 'package:openpagelex/ink/ink_trail.dart';
 import 'package:openpagelex/speech/haptics.dart';
 import 'package:openpagelex/speech/sounds.dart';
 import 'package:openpagelex/speech/speech.dart';
+import 'package:openpagelex/study/word_level.dart';
 import 'package:openpagelex/theme/theme.dart';
+import 'package:openpagelex/widgets/app_card.dart';
 import 'package:openpagelex/widgets/app_page.dart';
 import 'package:openpagelex/widgets/app_switch.dart';
 import 'package:openpagelex/widgets/glass.dart';
@@ -286,6 +290,19 @@ class _BarsState extends State<_Bars> {
   );
 }
 
+/// A made-up reading of the sensor, between the real ones if there are any: [right] is 1 when the
+/// right side of the phone is down.
+void _tilt(double right) => ServicesBinding.instance.channelBuffers.push(
+  'dev.fluttercommunity.plus/sensors/accelerometer',
+  const StandardMethodCodec().encodeSuccessEnvelope([
+    -9.81 * right,
+    9.81 * sqrt(1 - right * right),
+    0.0,
+    DateTime.now().microsecondsSinceEpoch.toDouble(),
+  ]),
+  (_) {},
+);
+
 class _Live extends StatefulWidget {
   const _Live();
 
@@ -303,8 +320,8 @@ class _LiveState extends State<_Live> {
   final _timings = <FrameTiming>[];
   String _stats = '';
 
-  /// Only the bars are on the screen.
-  bool _isBars = false;
+  /// Only the bars are on the screen, or only the lessons.
+  bool _isBars = false, _isLessons = false;
 
   late final _actions = <String, VoidCallback>{
     for (final MapEntry(:key, :value) in _poses.entries)
@@ -392,6 +409,17 @@ class _LiveState extends State<_Live> {
     if (!mounted) return;
     _showStats();
     debugPrint('BARS $_stats');
+    setState(() => _isLessons = true);
+    await Future<void>.delayed(const Duration(seconds: 2));
+    _timings.clear();
+    final time = Stopwatch()..start();
+    while (mounted && time.elapsed < const Duration(seconds: 10)) {
+      _tilt(sin(time.elapsedMilliseconds / 1000 * 4));
+      await SchedulerBinding.instance.endOfFrame;
+    }
+    if (!mounted) return;
+    _showStats();
+    debugPrint('LESSONS $_stats');
   }
 
   void _showStats() {
@@ -414,6 +442,26 @@ class _LiveState extends State<_Live> {
 
   @override
   Widget build(BuildContext context) {
+    if (_isLessons) {
+      return AppPage(
+        title: 'Lessons',
+        children: [
+          Text(_stats, style: AppText.sub),
+          for (var i = 0; i < 30; i++)
+            Padding(
+              padding: const EdgeInsets.only(bottom: Space.s8),
+              child: AppCard(
+                child: LessonTrail({
+                  WordLevel.learned: 4 * (i % 8),
+                  WordLevel.growing: 20,
+                  WordLevel.started: 10,
+                  WordLevel.fresh: i.isEven ? 0 : 60 - 2 * i,
+                }),
+              ),
+            ),
+        ],
+      );
+    }
     if (_isBars) {
       return AppPage(
         title: 'Bars',

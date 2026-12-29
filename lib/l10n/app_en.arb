@@ -293,7 +293,7 @@
   "notStartedYet": "Not started yet",
   "allWordsLearned": "All words learned",
   "learnedComeBack": "They will still come back for review now and then.",
-  "coveredOf": "Covered {covered} of\u00a0{total}",
+  "coveredOf": "Covered\u00a0{covered} of\u00a0{total}",
   "@coveredOf": {
     "placeholders": {
       "covered": {
@@ -312,7 +312,7 @@
       }
     }
   },
-  "andLearned": "learned {learned}",
+  "andLearned": "learned\u00a0{learned}",
   "@andLearned": {
     "description": "Goes on after coveredOf or coveredAll and a comma.",
     "placeholders": {

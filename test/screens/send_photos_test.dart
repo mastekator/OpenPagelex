@@ -261,7 +261,7 @@ void main() {
     expect(store.drafts(), isEmpty);
     expect(photos.of(draft), isEmpty);
     await back(t);
-    expect(find.text('Not started yet · 2\u00a0words'), findsOneWidget);
+    expect(find.text('Not started yet\u00a0· 2\u00a0words'), findsOneWidget);
   });
 
   testWidgets('without its words the draft opens with the photos', (t) async {
