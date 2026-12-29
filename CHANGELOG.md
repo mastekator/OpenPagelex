@@ -34,6 +34,8 @@ The first version, for iPhone and Android. You build and install it yourself.
 - AI writes a short text, or a series of texts, from the words of a lesson, with a translation of
   each sentence.
 - Or a dialogue between a woman and a man, with a translation inside every line.
+- Texts from the recommended Google models are made in the background: a lost connection or a hidden
+  app does not lose them.
 - Tap a word in a text to see its translation.
 - When the chosen model is not a recommended one, the app says that a text may make less sense and
   leads to the choice of a model.

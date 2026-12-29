@@ -8,6 +8,7 @@ import 'package:http/http.dart' as http;
 import '../data/models.dart';
 import 'ai_answer.dart';
 import 'ai_keys.dart';
+import 'background_answer.dart';
 import 'model_list.dart';
 import 'providers.dart';
 
@@ -39,9 +40,12 @@ enum AiFailure {
 
 /// Carries only the kind of a failure: a provider may repeat the key in its error text.
 class AiException implements Exception {
-  const AiException(this.failure);
+  const AiException(this.failure, {this.status});
 
   final AiFailure failure;
+
+  /// The HTTP code if the provider has refused, null if there was no answer.
+  final int? status;
 
   @override
   String toString() => 'AiException: ${failure.name}';
@@ -55,7 +59,7 @@ typedef Language = ({String code, String name});
 ///
 /// All methods throw [AiException]. A completed `cancel` stops the request.
 class AiClient {
-  const AiClient(this._http, this._keys);
+  const AiClient(this._http, this._keys, {this._now = DateTime.now});
 
   /// Several photos take the AI minutes.
   static const timeLimit = Duration(minutes: 5);
@@ -69,6 +73,7 @@ class AiClient {
 
   final http.Client _http;
   final AiKeys _keys;
+  final DateTime Function() _now;
 
   /// [photos] are JPEG files without metadata. The first of [hints] is the main one.
   Future<WordsAnswer> readWords({
@@ -120,6 +125,8 @@ class AiClient {
   /// another number of them may come. The AI makes up the names of a dialogue.
   ///
   /// Only these words, numbered from 1, and their translations into [hint] are sent.
+  ///
+  /// See [AiProvider.writesInBackground] for the models that do not need the connection all the time.
   Future<List<TextAnswer>> writeText({
     required AiProvider provider,
     required String model,
@@ -143,43 +150,62 @@ class AiClient {
           'translation': ?item.translations[hint.code],
         },
     ];
-    final completion = await _complete(
-      provider,
-      model,
-      instruction: textInstruction(
-        learning,
-        hint.name,
-        length,
-        kind: kind,
-        twoLists: other.isNotEmpty,
-        parts: parts,
-      ),
-      content: jsonEncode(
-        other.isEmpty
-            ? list(items)
-            : {'main': list(items), 'other': list(other)},
-      ),
-      answer: {
-        if (isDialogue)
-          'names': _object({for (final name in speakers) name: _string}),
-        'parts': _list({
-          'title': _string,
-          'lines': _list({
-            if (isDialogue) 'speaker': {'type': 'string', 'enum': speakers},
-            'sentences': _list({
-              'text': _string,
-              'translation': _string,
-              'words': {
-                'type': 'array',
-                'items': {'type': 'integer'},
-              },
-            }),
+    final instruction = textInstruction(
+      learning,
+      hint.name,
+      length,
+      kind: kind,
+      twoLists: other.isNotEmpty,
+      parts: parts,
+    );
+    final content = jsonEncode(
+      other.isEmpty ? list(items) : {'main': list(items), 'other': list(other)},
+    );
+    final answer = {
+      if (isDialogue)
+        'names': _object({for (final name in speakers) name: _string}),
+      'parts': _list({
+        'title': _string,
+        'lines': _list({
+          if (isDialogue) 'speaker': {'type': 'string', 'enum': speakers},
+          'sentences': _list({
+            'text': _string,
+            'translation': _string,
+            'words': {
+              'type': 'array',
+              'items': {'type': 'integer'},
+            },
           }),
         }),
-      },
-      timeLimit: textTimeLimit,
-      cancel: cancel,
-    );
+      }),
+    };
+    final completion = provider.writesInBackground(model)
+        ? await BackgroundAnswer(
+            _http,
+            provider.backgroundUrl!,
+            key: await _keyOf(provider),
+            now: _now,
+            cancel: cancel,
+          ).get({
+            'model': model,
+            'system_instruction': instruction,
+            'input': content,
+            'response_format': {
+              'type': 'text',
+              'mime_type': 'application/json',
+              'schema': _object(answer),
+            },
+            'background': true,
+          }, textTimeLimit)
+        : await _complete(
+            provider,
+            model,
+            instruction: instruction,
+            content: content,
+            answer: answer,
+            timeLimit: textTimeLimit,
+            cancel: cancel,
+          );
     final answers =
         parseText(
           completion,
@@ -367,7 +393,9 @@ Future<String> sendRequest(
     // The key and the list are asked for without a body.
     namesModel: body != null,
   );
-  if (failure != null) throw AiException(failure);
+  if (failure != null) {
+    throw AiException(failure, status: response.statusCode);
+  }
   return text;
 }
 

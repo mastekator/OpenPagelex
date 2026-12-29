@@ -59,6 +59,7 @@ class AiRequestScreen<T extends Object> extends StatefulWidget {
     this.sendLessText,
     this.kept,
     this.hasNotice = false,
+    this.isText = false,
     required this.request,
     this.save,
     required this.next,
@@ -90,6 +91,9 @@ class AiRequestScreen<T extends Object> extends StatefulWidget {
 
   /// Whether to explain once, before the first request, what the provider does with photos.
   final bool hasNotice;
+
+  /// Whether a text is asked for: some models make it in the background.
+  final bool isText;
 
   /// Sends the request. Null means that the AI has found nothing.
   final Future<T?> Function(
@@ -136,6 +140,9 @@ class _AiRequestScreenState<T extends Object>
 
   /// Kept until it is saved, so as not to spend the limit twice.
   T? _answer;
+
+  bool _isInBackground(AiProvider provider, String model) =>
+      widget.isText && provider.writesInBackground(model);
 
   _Problem? get _problem => _hasKey == false ? _Problem.noKey : _failure;
 
@@ -346,6 +353,13 @@ class _AiRequestScreenState<T extends Object>
           l10n.providerTerms,
           style: AppText.sub.copyWith(color: AppTheme.of(context).ink2),
         ),
+        if (_isInBackground(provider, model)) ...[
+          const SizedBox(height: Space.s8),
+          Text(
+            l10n.googleKeepsText,
+            style: AppText.sub.copyWith(color: AppTheme.of(context).ink2),
+          ),
+        ],
       ],
     );
   }
@@ -368,13 +382,15 @@ class _AiRequestScreenState<T extends Object>
   Widget _explanation(BuildContext context, _Problem problem) {
     final l10n = AppLocalizations.of(context);
     final (:provider, :model) = chosenAi(AppScope.of(context).store);
+    // Neither the time nor a hidden app explains why such an answer is lost.
+    final isInBackground = _isInBackground(provider, model);
     final (title, text) = switch (problem) {
       _Problem.noKey => (l10n.noKey, widget.noKeyText),
       _Problem.wrongKey => (l10n.wrongKey, l10n.wrongKeyText(provider.title)),
       _Problem.offline => (l10n.offline, l10n.offlineText),
       _Problem.connectionLost => (
         l10n.connectionLost,
-        _wasHidden
+        _wasHidden && !isInBackground
             ? l10n.connectionLostHidden
             : l10n.connectionLostText(provider.title),
       ),
@@ -411,7 +427,7 @@ class _AiRequestScreenState<T extends Object>
       title: title,
       text: [
         ?text,
-        if (problem == _Problem.connectionLost)
+        if (problem == _Problem.connectionLost && !isInBackground)
           l10n.lostAfter(seconds ~/ 60, seconds % 60),
         if (isAnswered) l10n.wordsStayHere else ?widget.kept,
       ].join(' '),

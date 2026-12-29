@@ -15,6 +15,8 @@ enum AiProvider {
     listUrl:
         'https://generativelanguage.googleapis.com/v1beta/models?pageSize=1000',
     listKeyHeader: 'x-goog-api-key',
+    backgroundUrl:
+        'https://generativelanguage.googleapis.com/v1beta/interactions',
     unfit: [
       'tts', 'live', 'image', 'banana', 'omni', 'genie', 'lyria', 'imagen', //
       'veo', 'embedding', 'transcribe', 'translate', 'audio', 'robotics',
@@ -49,6 +51,7 @@ enum AiProvider {
     required this.keySlot,
     required this.listUrl,
     this.listKeyHeader,
+    this.backgroundUrl,
     this.unfit = const [],
     this.headers = const {},
   });
@@ -68,6 +71,14 @@ enum AiProvider {
 
   /// Carries the key to [listUrl] in place of `authorization`.
   final String? listKeyHeader;
+
+  /// Where a text is made in the background. The provider keeps it until the app gets it.
+  final String? backgroundUrl;
+
+  /// Whether a text of [model] is made in the background. It is not known which of the models that
+  /// are not recommended can do it.
+  bool writesInBackground(String model) =>
+      backgroundUrl != null && models.contains(model);
 
   /// Parts of the names of models that surely cannot read photos and write texts.
   final List<String> unfit;
