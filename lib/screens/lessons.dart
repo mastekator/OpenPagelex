@@ -16,6 +16,7 @@ import '../widgets/dialogs.dart';
 import '../widgets/empty_state.dart';
 import '../widgets/nav_bar.dart';
 import '../widgets/row_group.dart';
+import '../widgets/store_builder.dart';
 import '../widgets/swipe_to_delete.dart';
 import '../widgets/try_save.dart';
 import '../widgets/word_levels.dart';
@@ -46,8 +47,8 @@ class LessonsScreen extends StatelessWidget {
     final l10n = AppLocalizations.of(context);
     final AppScopeData(:store, :photos) = AppScope.of(context);
     return ListenableBuilder(
-      listenable: Listenable.merge([store, photos]),
-      builder: (context, _) {
+      listenable: photos,
+      builder: (context, _) => StoreBuilder((context) {
         final lessons = store.lessons();
         final levels = store.lessonLevels();
         final drafts = [
@@ -139,7 +140,7 @@ class LessonsScreen extends StatelessWidget {
               ),
           ],
         );
-      },
+      }),
     );
   }
 }

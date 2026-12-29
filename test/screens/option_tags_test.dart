@@ -312,6 +312,7 @@ void main() {
       await t.pump();
       await t.tap(text('I don’t know'));
       await t.pump();
+      await t.pump();
       await t.pump(const Duration(milliseconds: 100));
       final part = drawn(t);
       await t.pump(const Duration(milliseconds: 300));

@@ -160,7 +160,7 @@ class AppScopeData extends InheritedWidget {
   /// See [dayNumber]. Screens that depend on it are built again on a new day.
   final int day;
 
-  /// A screen that shows data from here listens to it with a `ListenableBuilder`.
+  /// A screen that shows data from here listens to it with a `StoreBuilder`.
   final Store store;
 
   /// Also to be listened to.

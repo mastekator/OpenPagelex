@@ -24,6 +24,7 @@ import '../widgets/pressable.dart';
 import '../widgets/row_group.dart';
 import '../widgets/segments.dart';
 import '../widgets/speak_button.dart';
+import '../widgets/store_builder.dart';
 import '../widgets/try_save.dart';
 import '../widgets/word_levels.dart';
 import 'exercises.dart';
@@ -371,117 +372,112 @@ class _LessonScreenState extends State<LessonScreen> {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final AppScopeData(:store, :hasVoice) = AppScope.of(context);
-    return ListenableBuilder(
-      listenable: store,
-      builder: (context, _) {
-        _load(store);
-        final lesson = _lesson!;
-        final today = hasVoice == null
-            ? null
-            : store.today(canSpeak: hasVoice, lessonId: widget.id);
-        final count = today?.cards.length ?? 0;
-        final isOffered =
-            _offersTexts &&
-            _items.isNotEmpty &&
-            _keyOf == chosenAi(store).provider;
-        final review = count == 0 ? l10n.startReview : l10n.reviewCount(count);
-        return AppPage(
-          title: lesson.title,
-          leading: NavButton.back(l10n.lessons),
-          trailing: NavButton.icon(
-            'more',
-            l10n.lessonActions,
-            onTap: () => _openMenu(lesson),
-          ),
-          children: [
-            if (_items.isNotEmpty) ...[
-              LessonLevels({
-                for (final level in WordLevel.values)
-                  level: _levels.values.where((one) => one == level).length,
-              }),
-              const SizedBox(height: Space.s12),
-              ButtonPair(
-                labels: [review, l10n.exercises],
-                canStack: true,
-                children: [
-                  AppButton(
-                    review,
-                    onTap: count == 0
-                        ? null
-                        : () => startReview(context, lessonId: widget.id),
-                  ),
-                  AppButton(
-                    l10n.exercises,
-                    kind: AppButtonKind.secondary,
-                    onTap: () => showExercises(
-                      context,
-                      lessonId: widget.id,
-                      from: l10n.lesson,
-                    ),
-                  ),
-                ],
-              ),
-              if (hasVoice != null && count == 0)
-                Padding(
-                  padding: const EdgeInsets.only(top: Space.s8),
-                  child: Text(
-                    _whyNothing(
-                      store,
-                      canSpeak: hasVoice,
-                      needsMoreWords: today!.needsMoreWords,
-                    ),
-                    textAlign: TextAlign.center,
-                    style: AppText.sub.copyWith(
-                      color: AppTheme.of(context).ink2,
-                    ),
+    return StoreBuilder((context) {
+      _load(store);
+      final lesson = _lesson!;
+      final today = hasVoice == null
+          ? null
+          : store.today(canSpeak: hasVoice, lessonId: widget.id);
+      final count = today?.cards.length ?? 0;
+      final isOffered =
+          _offersTexts &&
+          _items.isNotEmpty &&
+          _keyOf == chosenAi(store).provider;
+      final review = count == 0 ? l10n.startReview : l10n.reviewCount(count);
+      return AppPage(
+        title: lesson.title,
+        leading: NavButton.back(l10n.lessons),
+        trailing: NavButton.icon(
+          'more',
+          l10n.lessonActions,
+          onTap: () => _openMenu(lesson),
+        ),
+        children: [
+          if (_items.isNotEmpty) ...[
+            LessonLevels({
+              for (final level in WordLevel.values)
+                level: _levels.values.where((one) => one == level).length,
+            }),
+            const SizedBox(height: Space.s12),
+            ButtonPair(
+              labels: [review, l10n.exercises],
+              canStack: true,
+              children: [
+                AppButton(
+                  review,
+                  onTap: count == 0
+                      ? null
+                      : () => startReview(context, lessonId: widget.id),
+                ),
+                AppButton(
+                  l10n.exercises,
+                  kind: AppButtonKind.secondary,
+                  onTap: () => showExercises(
+                    context,
+                    lessonId: widget.id,
+                    from: l10n.lesson,
                   ),
                 ),
-              WordsToFixCard(widget.id),
-              const SizedBox(height: Space.s20),
-              if (hasVoice == false &&
-                  store.setting(Setting.noVoiceTipSeen) == null) ...[
-                _noVoiceTip(store),
-                const SizedBox(height: Space.s20),
               ],
-            ],
-            // Always one child, so that the card below keeps its state when the block goes away.
-            Padding(
-              padding: EdgeInsets.only(bottom: isOffered ? Space.s8 : 0),
-              child: !isOffered
-                  ? null
-                  : TextsOffer(
-                      hasOldTexts: _texts.isNotEmpty,
-                      onCreate: _newText,
-                      onDecline: () =>
-                          trySave(context, () => store.declineTexts(widget.id)),
-                    ),
             ),
-            VoiceDownloadCard(
-              widget.id,
-              // Before the tabs there is as much room as after the card.
-              gapInstead: isOffered ? Space.s20 - Space.s8 : 0,
-              // In place of this lesson: "back" leads to the list of them.
-              onOpenLesson: (id) => Navigator.pushReplacement(
-                context,
-                AppPageRoute<void>(builder: (_) => LessonScreen(id)),
+            if (hasVoice != null && count == 0)
+              Padding(
+                padding: const EdgeInsets.only(top: Space.s8),
+                child: Text(
+                  _whyNothing(
+                    store,
+                    canSpeak: hasVoice,
+                    needsMoreWords: today!.needsMoreWords,
+                  ),
+                  textAlign: TextAlign.center,
+                  style: AppText.sub.copyWith(color: AppTheme.of(context).ink2),
+                ),
               ),
-            ),
-            Segments(
-              [
-                '${l10n.words} · ${_items.length}',
-                '${l10n.texts} · ${_texts.length}',
-              ],
-              selected: _showsTexts ? 1 : 0,
-              onSelect: (i) => setState(() => _showsTexts = i == 1),
-            ),
-            const SizedBox(height: Space.s12),
-            ..._showsTexts
-                ? _textList(store, isOffered: isOffered)
-                : _wordList(hasVoice ?? false),
+            WordsToFixCard(widget.id),
+            const SizedBox(height: Space.s20),
+            if (hasVoice == false &&
+                store.setting(Setting.noVoiceTipSeen) == null) ...[
+              _noVoiceTip(store),
+              const SizedBox(height: Space.s20),
+            ],
           ],
-        );
-      },
-    );
+          // Always one child, so that the card below keeps its state when the block goes away.
+          Padding(
+            padding: EdgeInsets.only(bottom: isOffered ? Space.s8 : 0),
+            child: !isOffered
+                ? null
+                : TextsOffer(
+                    hasOldTexts: _texts.isNotEmpty,
+                    onCreate: _newText,
+                    onDecline: () =>
+                        trySave(context, () => store.declineTexts(widget.id)),
+                  ),
+          ),
+          VoiceDownloadCard(
+            widget.id,
+            // Before the tabs there is as much room as after the card.
+            gapInstead: isOffered ? Space.s20 - Space.s8 : 0,
+            // In place of this lesson: "back" leads to the list of them.
+            onOpenLesson: (id) => Navigator.pushReplacement(
+              context,
+              AppPageRoute<void>(builder: (_) => LessonScreen(id)),
+            ),
+          ),
+          Segments(
+            [
+              '${l10n.words} · ${_items.length}',
+              '${l10n.texts} · ${_texts.length}',
+            ],
+            selected: _showsTexts ? 1 : 0,
+            onSelect: (i) => setState(() => _showsTexts = i == 1),
+          ),
+          const SizedBox(height: Space.s12),
+          ..._showsTexts
+              ? _textList(store, isOffered: isOffered)
+              : _wordList(hasVoice ?? false),
+        ],
+      );
+    });
   }
 }
 

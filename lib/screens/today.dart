@@ -21,6 +21,7 @@ import '../widgets/app_page_route.dart';
 import '../widgets/empty_state.dart';
 import '../widgets/reader_focus.dart';
 import '../widgets/row_group.dart';
+import '../widgets/store_builder.dart';
 import '../widgets/try_save.dart';
 import 'exercises.dart';
 import 'lesson_manual.dart';
@@ -182,11 +183,14 @@ class _TodayScreenState extends State<TodayScreen>
 
   @override
   Widget build(BuildContext context) {
+    // On another tab Today is not built, but the app has already started there.
+    if (AppScope.of(context).hasVoice != null &&
+        !TickerMode.valuesOf(context).enabled) {
+      InkStage.of(context).takeLaunch();
+    }
     // Also rebuilds on a new day.
-    final store = AppScope.of(context).store;
-    return ListenableBuilder(
-      listenable: store,
-      builder: (context, _) => AppPage(
+    return StoreBuilder(
+      (context) => AppPage(
         title: AppLocalizations.of(context).today,
         centerTitle: true,
         navBar: false,

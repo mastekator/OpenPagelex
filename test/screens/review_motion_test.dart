@@ -282,6 +282,59 @@ void main() {
     });
   }
 
+  for (final isMoving in [false, true]) {
+    testWidgets('a slow first frame is not a part of the movement, the blots '
+        '${isMoving ? 'still move' : 'rest'}', (t) async {
+      const slow = Duration(milliseconds: 100);
+      List<double> shape(Ink who) {
+        final now = body(t, who);
+        return [now.x, now.y, ...now.ring];
+      }
+
+      await open(t);
+      await play(t, isMoving ? 100 : 3000);
+      await t.tap(dontKnow);
+      await t.pump();
+      final start = top(t, 'Here it is'), blue = shape(Ink.blot);
+      await t.pump(slow);
+      expect(top(t, 'Here it is'), start);
+      expect(shape(Ink.blot), blue);
+      await t.pump(frame);
+      final way = start - top(t, 'Here it is');
+      expect(shape(Ink.blot), isNot(blue));
+      await play(t, isMoving ? 500 : 3000);
+      final whole = start - top(t, 'Here it is');
+      expect(whole, closeTo(Motion.riseFrom.dy, .5));
+      expect(way, inExclusiveRange(0, whole / 3));
+
+      await t.tap(next);
+      await t.pump();
+      final pink = shape(Ink.pink);
+      expect(opacity(t), Motion.comeOpacity);
+      await t.pump(slow);
+      expect(opacity(t), Motion.comeOpacity);
+      expect(shape(Ink.pink), pink);
+      await t.pump(frame);
+      expect(opacity(t), inExclusiveRange(Motion.comeOpacity, .6));
+      expect(shape(Ink.pink), isNot(pink));
+      await play(t, 1500);
+      expect(opacity(t), 1);
+    });
+  }
+
+  testWidgets(
+    '"Next" right after the answer: the question comes to its place',
+    (t) async {
+      await open(t);
+      await t.tap(dontKnow);
+      await t.pump();
+      await t.tap(next);
+      await play(t, 1500);
+      expect(opacity(t), 1);
+      expect(t.renderObject(leavingPanel), paintsNothing);
+    },
+  );
+
   testWidgets('the old panel leaves from where it was', (t) async {
     final semantics = t.ensureSemantics();
     await open(t);

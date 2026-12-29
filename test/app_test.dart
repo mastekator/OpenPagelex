@@ -1,7 +1,13 @@
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:openpagelex/data/models.dart';
+import 'package:openpagelex/screens/lesson.dart';
+import 'package:openpagelex/screens/lessons.dart';
+import 'package:openpagelex/screens/settings.dart';
+import 'package:openpagelex/screens/today.dart';
 import 'package:openpagelex/theme/theme.dart';
+import 'package:openpagelex/widgets/app_button.dart';
 import 'package:openpagelex/widgets/app_page.dart';
 import 'package:openpagelex/widgets/tab_shell.dart';
 
@@ -45,6 +51,66 @@ void main() {
     expect(heading('Сегодня'), findsOneWidget);
     expect(find.text('Параграфы'), findsOneWidget);
     expect(find.text('Настройки'), findsOneWidget);
+  });
+
+  testWidgets('an answer in a review does not build what is under it', (
+    t,
+  ) async {
+    final store = readyStore()
+      ..createLesson('Lesson 1', [
+        for (var i = 0; i < 4; i++)
+          ItemInput('w$i', translations: {'yy': 'to w$i'}),
+      ]);
+    Finder page(Type screen) => find.descendant(
+      of: find.byType(screen, skipOffstage: false),
+      matching: find.byType(AppPage, skipOffstage: false),
+      skipOffstage: false,
+    );
+    // A screen that is built again has a new page.
+    List<Widget> built() => [
+      for (final finder in [
+        find.byType(CupertinoApp),
+        find.byType(TabShell, skipOffstage: false),
+        page(TodayScreen),
+        page(LessonsScreen),
+        page(LessonScreen),
+        page(SettingsScreen),
+      ])
+        t.widget(finder),
+    ];
+    Finder review(int count) => find.widgetWithText(AppButton, 'Review $count');
+    int left() => store.today(canSpeak: true).cards.length;
+
+    await pumpApp(t, store: store, height: 1400);
+    await t.tap(find.text('Lessons').last);
+    await t.pumpAndSettle();
+    await t.tap(find.text('Lesson 1'));
+    await t.pumpAndSettle();
+    final before = left();
+    await t.tap(review(before));
+    await t.pumpAndSettle();
+    final pages = built();
+    await t.tap(find.widgetWithText(AppButton, 'I don’t know'));
+    await t.pumpAndSettle();
+    for (final card in store.today(canSpeak: true).cards.take(5)) {
+      store.answer(card, correct: true, canSpeak: true);
+      await t.pump();
+    }
+    final now = built();
+    for (final (i, page) in pages.indexed) {
+      expect(now[i], same(page));
+    }
+
+    // Everything is fresh as soon as it is seen again.
+    expect(left(), lessThan(before));
+    t.state<NavigatorState>(find.byType(Navigator).first).pop();
+    await t.pump();
+    expect(review(left()), findsOneWidget);
+    await t.pumpAndSettle();
+    await t.tap(find.text('Today').last);
+    await t.pump();
+    expect(find.text('${left()}'), findsOneWidget);
+    await t.pumpAndSettle();
   });
 
   testWidgets('menu clears the system bar and reads as buttons', (t) async {

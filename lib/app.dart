@@ -29,9 +29,9 @@ class OpenPagelexApp extends StatelessWidget {
     final observers = <NavigatorObserver>[
       SpeechObserver(speech, sounds, haptics),
     ];
-    return ListenableBuilder(
-      listenable: store,
-      builder: (context, _) => CupertinoApp(
+    return _StoreValue(
+      read: () => store.setting(Setting.interfaceLanguage),
+      builder: () => CupertinoApp(
         title: 'OpenPagelex',
         debugShowCheckedModeBanner: false,
         theme: cupertinoTheme(colors),
@@ -69,15 +69,49 @@ class Home extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final store = AppScope.of(context).store;
-    return ListenableBuilder(
-      listenable: store,
-      builder: (context, _) {
-        if (store.learningLanguage != null && store.hintLanguages.isNotEmpty) {
-          return HomeTabs(epoch: store.replacements);
-        }
+    bool isSetUp() =>
+        store.learningLanguage != null && store.hintLanguages.isNotEmpty;
+    return _StoreValue(
+      read: () => (isSetUp(), store.replacements),
+      builder: () {
+        if (isSetUp()) return HomeTabs(epoch: store.replacements);
         // The blots do not gather on Today after that.
         InkStage.of(context).takeLaunch();
         return const FirstRun();
+      },
+    );
+  }
+}
+
+/// Builds again only when what it [read]s from the store has changed: an answer in a review must not
+/// build the whole app.
+class _StoreValue extends StatefulWidget {
+  const _StoreValue({required this.read, required this.builder});
+
+  final Object? Function() read;
+
+  /// Without a context: what it depends on is looked up by the parent.
+  final Widget Function() builder;
+
+  @override
+  State<_StoreValue> createState() => _StoreValueState();
+}
+
+class _StoreValueState extends State<_StoreValue> {
+  Object? _value;
+  Widget? _last;
+
+  @override
+  Widget build(BuildContext context) {
+    _last = null;
+    return ListenableBuilder(
+      listenable: AppScope.of(context).store,
+      builder: (_, _) {
+        final value = widget.read();
+        final last = _last;
+        if (last != null && value == _value) return last;
+        _value = value;
+        return _last = widget.builder();
       },
     );
   }
