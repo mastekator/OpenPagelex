@@ -366,7 +366,7 @@ void main() {
       );
       final chosen = find.byKey(const ValueKey(true));
       final row = t.getRect(chosen);
-      final check = t.getRect(icon('ok'));
+      final check = t.getRect(stillMark);
       if (below) {
         final text = t.getRect(find.text('Sub').first);
         expect(check.topLeft, text.bottomLeft + const Offset(0, Space.s12));
@@ -409,7 +409,7 @@ void main() {
         icon('up'),
         find.text('Save'),
         find.text('On'),
-        icon('ok'),
+        stillMark,
       ])
         t.getRect(part),
     ];

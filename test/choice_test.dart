@@ -1,12 +1,13 @@
+import 'dart:async';
+
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:openpagelex/data/models.dart';
 import 'package:openpagelex/data/store.dart';
 import 'package:openpagelex/theme/theme.dart';
-import 'package:openpagelex/widgets/app_icon.dart';
 import 'package:openpagelex/widgets/choice_card.dart';
-import 'package:openpagelex/widgets/drawn_mark.dart';
 import 'package:openpagelex/widgets/language_list.dart';
 import 'package:openpagelex/widgets/row_group.dart';
 import 'package:openpagelex/widgets/soft_edge.dart';
@@ -15,13 +16,13 @@ import 'helpers.dart';
 
 const frame = Duration(milliseconds: 16);
 
-/// A check mark that is being drawn.
-final stroke = find.byWidgetPredicate(
-  (w) => w is CustomPaint && w.painter is MarkStroke,
-);
-
-/// A check mark that just stands there.
-final mark = find.byWidgetPredicate((w) => w is AppIcon && w.name == 'ok');
+/// Icons never load from it.
+class _NoIcons extends CachingAssetBundle {
+  @override
+  Future<ByteData> load(String key) => key.endsWith('.svg')
+      ? Completer<ByteData>().future
+      : rootBundle.load(key);
+}
 
 // Rows and cards of choices: the check mark and the color of the chosen one.
 void main() {
@@ -40,35 +41,40 @@ void main() {
     WidgetTester t, {
     required bool cards,
     List<String> names = const ['One', 'Two', 'Three'],
+    String? first,
     double textScale = 1,
     Brightness brightness = Brightness.light,
+    AssetBundle? icons,
   }) async {
-    chosen = names.first;
+    chosen = first ?? names.first;
     store = readyStore();
     await pumpApp(
       t,
       store: store,
       textScale: textScale,
       brightness: brightness,
-      home: StatefulBuilder(
-        builder: (context, setState) => ListView(
-          padding: const EdgeInsets.all(Space.s16),
-          children: [
-            for (final name in names)
-              cards
-                  ? ChoiceCard(
-                      name,
-                      subtitle: 'About $name',
-                      isSelected: name == chosen,
-                      onTap: () => setState(() => chosen = name),
-                    )
-                  : AppRow(
-                      name,
-                      subtitle: 'About $name',
-                      selected: name == chosen,
-                      onTap: () => setState(() => chosen = name),
-                    ),
-          ],
+      home: DefaultAssetBundle(
+        bundle: icons ?? rootBundle,
+        child: StatefulBuilder(
+          builder: (context, setState) => ListView(
+            padding: const EdgeInsets.all(Space.s16),
+            children: [
+              for (final name in names)
+                cards
+                    ? ChoiceCard(
+                        name,
+                        subtitle: 'About $name',
+                        isSelected: name == chosen,
+                        onTap: () => setState(() => chosen = name),
+                      )
+                    : AppRow(
+                        name,
+                        subtitle: 'About $name',
+                        selected: name == chosen,
+                        onTap: () => setState(() => chosen = name),
+                      ),
+            ],
+          ),
         ),
       ),
     );
@@ -80,24 +86,58 @@ void main() {
         t,
       ) async {
         await show(t, cards: cards);
-        expect(inside('One', mark), findsOneWidget);
-        expect(stroke, findsNothing);
+        expect(inside('One', stillMark), findsOneWidget);
+        expect(drawnMark, findsNothing);
         expect(t.binding.hasScheduledFrame, isFalse);
 
         await t.tap(find.text('Two'));
         expect(chosen, 'Two');
         await t.pump();
-        expect(inside('Two', stroke), findsOneWidget);
-        final size = t.getSize(stroke);
+        expect(inside('Two', drawnMark), findsOneWidget);
+        final size = t.getSize(drawnMark);
         // The old choice goes without a trace.
-        expect(mark, findsNothing);
+        expect(stillMark, findsNothing);
         await t.pump(frame * 10);
-        expect(inside('Two', stroke), findsOneWidget);
+        expect(inside('Two', drawnMark), findsOneWidget);
         await t.pumpAndSettle();
-        expect(stroke, findsNothing);
-        expect(inside('Two', mark), findsOneWidget);
-        expect(t.getSize(mark), size);
+        expect(drawnMark, findsNothing);
+        expect(inside('Two', stillMark), findsOneWidget);
+        expect(t.getSize(stillMark), size);
         expect(t.binding.hasScheduledFrame, isFalse);
+      });
+
+      testWidgets('the first mark never disappears while icons load', (
+        t,
+      ) async {
+        await show(t, cards: cards, first: 'nothing', icons: _NoIcons());
+        final color = AppTheme.of(t.element(find.text('Two'))).link;
+        await t.tap(find.text('Two'));
+        await t.pump();
+        final area = t.getRect(drawnMark);
+
+        Future<int> ink() async {
+          final shot = ByteData.sublistView(await pixels(t));
+          final width = t.view.physicalSize.width.toInt();
+          var count = 0;
+          for (var y = area.top.ceil(); y < area.bottom; y++) {
+            for (var x = area.left.ceil(); x < area.right; x++) {
+              final rgba = shot.getUint32((y * width + x) * 4);
+              if (Color((rgba & 0xFF) << 24 | rgba >> 8) == color) count++;
+            }
+          }
+          return count;
+        }
+
+        final seen = <int>[];
+        while (t.binding.hasScheduledFrame) {
+          await t.pump(frame);
+          seen.add(await ink());
+        }
+        await t.pump(frame);
+        seen.add(await ink());
+        expect(seen.length, greaterThan(10));
+        expect(seen.last, greaterThan(10));
+        expect(seen, everyElement(isPositive));
       });
 
       testWidgets('another choice on the way leaves no trace', (t) async {
@@ -107,16 +147,16 @@ void main() {
         await t.pump(frame * 5);
         await t.tap(find.text('Three'));
         await t.pump();
-        expect(stroke, findsOneWidget);
-        expect(inside('Three', stroke), findsOneWidget);
-        expect(mark, findsNothing);
+        expect(drawnMark, findsOneWidget);
+        expect(inside('Three', drawnMark), findsOneWidget);
+        expect(stillMark, findsNothing);
         await t.pump(frame * 5);
         await t.tap(find.text('Two'));
         await t.pump();
-        expect(inside('Two', stroke), findsOneWidget);
+        expect(inside('Two', drawnMark), findsOneWidget);
         await t.pumpAndSettle();
-        expect(inside('Two', mark), findsOneWidget);
-        expect(mark, findsOneWidget);
+        expect(inside('Two', stillMark), findsOneWidget);
+        expect(stillMark, findsOneWidget);
       });
 
       testWidgets('a tap on the chosen one starts nothing', (t) async {
@@ -124,7 +164,7 @@ void main() {
         await t.tap(find.text('One'));
         await t.pump();
         await t.pump(frame);
-        expect(stroke, findsNothing);
+        expect(drawnMark, findsNothing);
         expect(t.binding.hasScheduledFrame, isFalse);
       });
 
@@ -135,13 +175,13 @@ void main() {
         await t.pump(frame * 5);
         store.setSetting(Setting.reduceMotion, '1');
         await t.pump();
-        expect(inside('Two', mark), findsOneWidget);
+        expect(inside('Two', stillMark), findsOneWidget);
         await t.pump(frame);
         expect(t.binding.hasScheduledFrame, isFalse);
         await t.tap(find.text('Three'));
         await t.pump();
-        expect(stroke, findsNothing);
-        expect(inside('Three', mark), findsOneWidget);
+        expect(drawnMark, findsNothing);
+        expect(inside('Three', stillMark), findsOneWidget);
         await t.pump(frame);
         expect(t.binding.hasScheduledFrame, isFalse);
       });
@@ -187,14 +227,14 @@ void main() {
     );
     await t.tap(findLanguage('yy'));
     await t.pump();
-    expect(stroke, findsOneWidget);
+    expect(drawnMark, findsOneWidget);
     await t.pumpAndSettle();
     for (final query in ['zuz', '']) {
       await t.enterText(find.byType(CupertinoTextField), query);
       await t.pump();
-      expect(stroke, findsNothing);
+      expect(drawnMark, findsNothing);
     }
-    expect(mark, findsOneWidget);
+    expect(stillMark, findsOneWidget);
   });
 
   group('the color of a card', () {

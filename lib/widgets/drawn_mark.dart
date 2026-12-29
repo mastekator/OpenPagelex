@@ -93,11 +93,10 @@ class _ChoiceMarkState extends State<ChoiceMark>
     if (!widget.isSelected) {
       _pen?.stop();
     } else if (!_isStill) {
-      final pen = _pen ??=
-          AnimationController(vsync: this, duration: Motion.stroke)
-            ..addStatusListener((status) {
-              if (status.isCompleted) setState(() {});
-            });
+      final pen = _pen ??= AnimationController(
+        vsync: this,
+        duration: Motion.stroke,
+      );
       unawaited(pen.forward(from: 0));
     }
   }
@@ -111,21 +110,21 @@ class _ChoiceMarkState extends State<ChoiceMark>
   @override
   Widget build(BuildContext context) {
     if (!widget.isSelected) return widget.builder(context, null);
-    final color = AppTheme.of(context).link;
     final pen = _pen;
     return widget.builder(
       context,
-      pen == null || !pen.isAnimating
-          ? AppIcon('ok', color: color)
-          : RepaintBoundary(
-              child: CustomPaint(
-                size: Size.square(AppIcon.sizeOf(context)),
-                painter: MarkStroke(
-                  pen.drive(CurveTween(curve: Curves.easeOut)),
-                  color: color,
-                ),
-              ),
-            ),
+      RepaintBoundary(
+        child: CustomPaint(
+          size: Size.square(AppIcon.sizeOf(context)),
+          // Not an icon at the end: it loads late the first time, and the mark would blink.
+          painter: MarkStroke(
+            pen != null && pen.isAnimating
+                ? pen.drive(CurveTween(curve: Curves.easeOut))
+                : kAlwaysCompleteAnimation,
+            color: AppTheme.of(context).link,
+          ),
+        ),
+      ),
     );
   }
 }
