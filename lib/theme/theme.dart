@@ -51,6 +51,11 @@ class AppColors {
     required this.scrim,
     required this.rim,
     required this.gloss,
+    required this.inkCovered,
+    required this.inkLearned,
+    required this.hollow,
+    required this.air,
+    required this.glint,
     required this.shadow,
     required this.shadowButton,
   });
@@ -105,6 +110,10 @@ class AppColors {
 
   /// Soft light on the ink in a tube.
   final Color gloss;
+
+  /// The tube of a lesson: the ink of the covered words and of the learned ones, the empty glass,
+  /// the rim of a bubble of air and the bright point on it.
+  final Color inkCovered, inkLearned, hollow, air, glint;
   final BoxShadow shadow, shadowButton;
 }
 
@@ -155,6 +164,11 @@ const lightColors = AppColors(
   scrim: Color.fromRGBO(12, 20, 60, .46),
   rim: Color.fromRGBO(255, 255, 255, .38),
   gloss: Color.fromRGBO(255, 255, 255, .34),
+  inkCovered: Color(0xFF6089F0),
+  inkLearned: Color(0xFF173798),
+  hollow: Color(0xFFEAF6FD),
+  air: Color(0xFFEAF6FD),
+  glint: Color(0xFFFFFFFF),
   shadow: BoxShadow(
     color: Color.fromRGBO(20, 32, 79, .22),
     offset: Offset(0, 8),
@@ -215,6 +229,11 @@ const darkColors = AppColors(
   scrim: Color.fromRGBO(5, 8, 32, .66),
   rim: Color.fromRGBO(255, 255, 255, .38),
   gloss: Color.fromRGBO(255, 255, 255, .5),
+  inkCovered: Color(0xFF7E96F4),
+  inkLearned: Color(0xFFB5ECFF),
+  hollow: Color(0xFF17215C),
+  air: Color.fromRGBO(23, 33, 92, .62),
+  glint: Color(0xFFFFFFFF),
   shadow: BoxShadow(
     color: Color.fromRGBO(3, 6, 30, .6),
     offset: Offset(0, 8),
@@ -304,6 +323,28 @@ abstract final class Tubes {
   /// While the next parts are on their way they are that pale, and the edge reaches for them once
   /// in [pull] seconds.
   static const double pale = .38, pull = 2.2;
+}
+
+/// The ink in the tube of a lesson. Shares of the height, but for what is in points.
+abstract final class Trails {
+  /// How deep the ink is while words are left; the empty glass at the right end then, and how far
+  /// the round edge stays from the end.
+  static const double deep = .74, gap = .5, edgeGap = .14;
+
+  /// The least length of the ink, and of the lighter one after the learned words.
+  static const double least = .9, leastRest = .6;
+
+  /// How round the edge is; the line between the two inks at its thickest.
+  static const double bulge = .6, border = .055;
+
+  /// The bubbles in a full tube, how far one is from the other, and their rim.
+  static const bubbles = [(radius: .22, y: .38), (radius: .12, y: .3)];
+  static const double apart = .42, rim = .05;
+
+  /// The light: its place, how far it is under the surface, its thickness, the length of the ink
+  /// that has it, and its own length in points.
+  static const double glossFrom = .525, glossDepth = .2, glossWidth = .13;
+  static const double glossFor = 2.4, glossLength = 26;
 }
 
 /// The drop that runs round a ring while the app waits.
@@ -577,7 +618,11 @@ abstract final class Sizes {
   /// The mark of the level of a word: in a list, small, on the word. It grows with the text up to
   /// [levelGrow] times. The tube of a lesson: in the list and in the lesson.
   static const double level = 30, levelSmall = 26, levelLarge = 64;
-  static const double levelGrow = 1.5, trail = 14, trailLarge = 24;
+  static const double levelGrow = 1.5, trail = 22, trailLarge = 30;
+
+  /// The dot of the ink before a number under the tube: a share of the text, at most in points,
+  /// and the space after it.
+  static const double inkDot = .72, inkDotMax = 16, inkDotGap = .35;
 
   /// The blot of a lesson whose words are all learned.
   static const double learnedBlot = 72;

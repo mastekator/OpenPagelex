@@ -10,6 +10,7 @@ import 'package:openpagelex/screens/lesson.dart';
 import 'package:openpagelex/study/exercise.dart';
 import 'package:openpagelex/study/schedule.dart';
 import 'package:openpagelex/study/word_level.dart';
+import 'package:openpagelex/theme/theme.dart';
 import 'package:openpagelex/widgets/app_card.dart';
 import 'package:openpagelex/widgets/note.dart';
 import 'package:openpagelex/widgets/word_levels.dart';
@@ -92,6 +93,25 @@ void main() {
   Future<void> openLesson(WidgetTester t, int id, {double height = 1000}) =>
       pumpApp(t, store: store, home: LessonScreen(id), height: height);
 
+  /// The words under the tube as they are read aloud.
+  Finder progress(String label) => find.descendant(
+    of: find.byType(LessonProgress),
+    matching: find.byWidgetPredicate(
+      (w) => w is Text && w.semanticsLabel == label,
+    ),
+  );
+
+  /// The colors of the dots in them.
+  List<Color?> dots(WidgetTester t) => [
+    for (final box in t.widgetList<DecoratedBox>(
+      find.descendant(
+        of: find.byType(LessonProgress),
+        matching: find.byType(DecoratedBox),
+      ),
+    ))
+      (box.decoration as BoxDecoration).color,
+  ];
+
   /// The levels of the lesson as they are read aloud.
   List<String> numbers(WidgetTester t) => [
     for (final element
@@ -99,11 +119,12 @@ void main() {
             .descendant(
               of: find.byType(LessonLevels),
               matching: find.byWidgetPredicate(
-                (w) => w is Semantics && w.properties.label != null,
+                (w) =>
+                    w is Semantics &&
+                    RegExp(r'^\d').hasMatch(w.properties.label ?? ''),
               ),
             )
-            .evaluate()
-            .skip(1))
+            .evaluate())
       (element.widget as Semantics).properties.label!,
   ];
 
@@ -114,14 +135,19 @@ void main() {
         'Not started yet · 34\u00a0words',
         'Ещё не начинали · 34\u00a0слова',
       ),
-      ([0, 4, 17, 99], 'Started 21 of 120', 'Начали 21 из 120'),
-      ([0, 64, 56, 0], 'Started 120 of 120', 'Начали 120 из 120'),
+      ([0, 9, 37, 74], 'Covered 46 of\u00a0120', 'Прошли 46 из\u00a0120'),
+      ([0, 64, 56, 0], 'Covered all\u00a0120', 'Прошли все\u00a0120'),
       (
-        [7, 20, 15, 78],
-        'Started 42, learned 7 of 120',
-        'Начали 42, выучили 7 из 120',
+        [20, 31, 34, 35],
+        'Covered 85 of\u00a0120, learned 20',
+        'Прошли 85 из\u00a0120, выучили 20',
       ),
-      ([60, 48, 12, 0], 'Learned 60 of 120', 'Выучили 60 из 120'),
+      (
+        [52, 40, 28, 0],
+        'Covered all\u00a0120, learned 52',
+        'Прошли все\u00a0120, выучили 52',
+      ),
+      ([0, 0, 1, 0], 'Covered 1 of\u00a01', 'Прошли 1 из\u00a01'),
       (
         [21, 0, 0, 0],
         'All words learned · 21\u00a0words',
@@ -139,7 +165,10 @@ void main() {
           await t.pumpWidget(const SizedBox());
           await pumpApp(t, store: store);
           await tapOn(t, find.text(tab).last);
-          expect(find.text(line), findsOneWidget);
+          expect(
+            counts.any((count) => count > 0) ? progress(line) : find.text(line),
+            findsOneWidget,
+          );
         }
         expect(
           find.byType(LessonTrail),
@@ -161,7 +190,7 @@ void main() {
       await tapOn(t, find.text('Lessons').last);
       for (final card in [
         'Lesson 1\nAll words learned · 2\u00a0words, 1\u00a0text',
-        'Lesson 2\nLearned 1 of 2 · 1\u00a0text',
+        'Lesson 2\nCovered all\u00a02, learned 1\n1\u00a0text',
       ]) {
         expect(find.bySemanticsLabel(card), findsOneWidget);
       }
@@ -170,10 +199,77 @@ void main() {
   });
 
   group('a lesson', () {
+    for (final (counts, line, colors) in const [
+      ([0, 0, 0, 34], 'Not started yet', 0),
+      ([0, 9, 37, 74], 'Covered 46 of\u00a0120', 1),
+      ([20, 31, 34, 35], 'Covered 85 of\u00a0120, learned 20', 2),
+      ([52, 40, 28, 0], 'Covered all\u00a0120, learned 52', 2),
+    ]) {
+      testWidgets('says once: $line', (t) async {
+        final semantics = t.ensureSemantics();
+        final id = addLesson(counts);
+        store.addText(id, testStory);
+        for (final brightness in Brightness.values) {
+          await t.pumpWidget(const SizedBox());
+          await pumpApp(
+            t,
+            store: store,
+            home: LessonScreen(id),
+            brightness: brightness,
+          );
+          expect(progress(line), findsOneWidget);
+          final c = AppTheme.of(t.element(find.byType(LessonLevels)));
+          expect(dots(t), [c.inkCovered, c.inkLearned].take(colors));
+          final read = readingOrder(t).join('\n');
+          expect(line.allMatches(read), hasLength(1));
+          expect(read, isNot(contains('\uFFFC')));
+        }
+        semantics.dispose();
+      });
+    }
+
+    testWidgets('is the same in the list, and a learned one has its dot', (
+      t,
+    ) async {
+      addLesson([2, 0, 0, 0]);
+      await pumpApp(t, store: store);
+      await tapOn(t, find.text('Lessons').last);
+      final c = AppTheme.of(t.element(find.byType(LessonTrail)));
+      expect(dots(t), [c.inkLearned]);
+      expect(t.getSize(find.byType(LessonTrail)).height, Sizes.trail);
+    });
+
+    testWidgets('keeps a dot with its word', (t) async {
+      for (var width = 120.0; width < 330; width += 6) {
+        await pumpApp(
+          t,
+          home: Center(
+            child: SizedBox(
+              width: width,
+              child: LessonProgress(
+                const {learned: 20, growing: 31, started: 34, fresh: 35},
+                style: AppText.sub,
+                width: width,
+              ),
+            ),
+          ),
+        );
+        for (final word in ['Covered', 'learned']) {
+          final part = find.byWidgetPredicate(
+            (w) =>
+                w is RichText &&
+                w.text.toPlainText(includePlaceholders: false) == word,
+          );
+          expect(t.getSize(part).height, lessThan(AppText.sub.fontSize! * 1.6));
+        }
+      }
+    });
+
     testWidgets('has the number of words on every level', (t) async {
       await openLesson(t, addLesson([1, 2, 0, 3]));
       expect(numbers(t), ['1 Learned', '2 Growing', '0 Started', '3 New']);
-      expect(find.text('Not started yet'), findsNothing);
+      expect(progress('Covered all\u00a03, learned 1'), findsNothing);
+      expect(progress('Covered 3 of\u00a06, learned 1'), findsOneWidget);
       expect(
         [
           for (final card in find.byType(AppCard).evaluate())
@@ -256,7 +352,7 @@ void main() {
 
     testWidgets('that is not started says so', (t) async {
       await openLesson(t, addLesson([0, 0, 0, 2]));
-      expect(find.text('Not started yet'), findsOneWidget);
+      expect(progress('Not started yet'), findsOneWidget);
       expect(numbers(t).last, '2 New');
     });
 
@@ -547,6 +643,22 @@ void main() {
               t,
               find.text(locale == 'en' ? 'Lessons' : 'Параграфы').last,
             );
+            expectWhole(t, LessonProgress);
+            for (final (one, two) in [
+              (fresh, fresh),
+              (started, fresh),
+              (learned, fresh),
+              (learned, started),
+              (learned, learned),
+            ]) {
+              setLevels(first.id, List.filled(3, one));
+              setLevels(second.id, List.filled(3, two));
+              for (final title in [longPhrase, longWord]) {
+                store.renameLesson(id, title);
+                await t.pumpAndSettle();
+                expectWhole(t, LessonProgress);
+              }
+            }
             await tapOn(t, find.text(longWord));
             expectWhole(t, LessonLevels);
             setLevels(second.id, [learned, growing, growing]);

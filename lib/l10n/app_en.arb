@@ -293,10 +293,10 @@
   "notStartedYet": "Not started yet",
   "allWordsLearned": "All words learned",
   "learnedComeBack": "They will still come back for review now and then.",
-  "startedOf": "Started {started} of {total}",
-  "@startedOf": {
+  "coveredOf": "Covered {covered} of\u00a0{total}",
+  "@coveredOf": {
     "placeholders": {
-      "started": {
+      "covered": {
         "type": "int"
       },
       "total": {
@@ -304,27 +304,19 @@
       }
     }
   },
-  "startedLearnedOf": "Started {started}, learned {learned} of {total}",
-  "@startedLearnedOf": {
+  "coveredAll": "Covered all\u00a0{total}",
+  "@coveredAll": {
     "placeholders": {
-      "started": {
-        "type": "int"
-      },
-      "learned": {
-        "type": "int"
-      },
       "total": {
         "type": "int"
       }
     }
   },
-  "learnedOf": "Learned {learned} of {total}",
-  "@learnedOf": {
+  "andLearned": "learned {learned}",
+  "@andLearned": {
+    "description": "Goes on after coveredOf or coveredAll and a comma.",
     "placeholders": {
       "learned": {
-        "type": "int"
-      },
-      "total": {
         "type": "int"
       }
     }

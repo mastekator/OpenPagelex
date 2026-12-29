@@ -145,30 +145,6 @@ class LessonsScreen extends StatelessWidget {
   }
 }
 
-/// How far a lesson is, in words. With the number of its words where the tube alone does not tell.
-String _progressLine(
-  AppLocalizations l10n,
-  Lesson lesson,
-  Map<WordLevel, int> levels,
-) {
-  final total = lesson.itemCount;
-  final learned = levels[WordLevel.learned]!;
-  final started = total - levels[WordLevel.fresh]!;
-  final (progress, showsWords) = switch (total) {
-    0 => (l10n.wordCount(0), false),
-    _ when started == 0 => (l10n.notStartedYet, true),
-    _ when learned == total => (l10n.allWordsLearned, true),
-    _ when learned == 0 => (l10n.startedOf(started, total), false),
-    _ when started == total => (l10n.learnedOf(learned, total), false),
-    _ => (l10n.startedLearnedOf(started, learned, total), false),
-  };
-  final rest = [
-    if (showsWords) l10n.wordCount(total),
-    if (lesson.textCount > 0) l10n.textCount(lesson.textCount),
-  ].map((count) => count.replaceAll(' ', '\u00a0')).join(', ');
-  return rest.isEmpty ? progress : '$progress · $rest';
-}
-
 class _LessonCard extends StatelessWidget {
   const _LessonCard(this.lesson, this.levels, {required this.onTap});
 
@@ -179,6 +155,15 @@ class _LessonCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = AppTheme.of(context);
+    final l10n = AppLocalizations.of(context);
+    final style = AppText.sub.copyWith(color: c.ink2);
+    final total = lesson.itemCount;
+    final fresh = levels[WordLevel.fresh]!;
+    final learned = levels[WordLevel.learned]!;
+    String whole(String count) => count.replaceAll(' ', '\u00a0');
+    final texts = [
+      if (lesson.textCount > 0) whole(l10n.textCount(lesson.textCount)),
+    ];
     // In large text the words need the whole width, so first the blot goes, then the arrow.
     final ems = pageEms(context);
     return AppCard(
@@ -190,21 +175,31 @@ class _LessonCard extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(lesson.title, style: AppText.headline),
-                if (lesson.itemCount > 0)
+                if (total == 0)
+                  Text([l10n.wordCount(0), ...texts].join(' · '), style: style)
+                else ...[
                   Padding(
                     padding: const EdgeInsets.only(top: 7, bottom: 6),
                     child: LessonTrail(levels),
                   ),
-                Text(
-                  _progressLine(AppLocalizations.of(context), lesson, levels),
-                  style: AppText.sub.copyWith(color: c.ink2),
-                ),
+                  LayoutBuilder(
+                    builder: (context, box) => LessonProgress(
+                      levels,
+                      rest: [
+                        // Where the progress does not have it.
+                        if (fresh == total || learned == total)
+                          whole(l10n.wordCount(total)),
+                        ...texts,
+                      ],
+                      style: style,
+                      width: box.maxWidth,
+                    ),
+                  ),
+                ],
               ],
             ),
           ),
-          if (ems > 14 &&
-              lesson.itemCount > 0 &&
-              levels[WordLevel.learned] == lesson.itemCount) ...[
+          if (ems > 14 && total > 0 && learned == total) ...[
             const SizedBox(width: Space.s8),
             const LevelMark(WordLevel.learned, size: Sizes.levelSmall),
           ],
