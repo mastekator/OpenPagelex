@@ -38,7 +38,8 @@ class AppColors {
     required this.talkMark,
     required this.talk1,
     required this.talk2,
-    required this.smear,
+    required this.spill,
+    required this.spillLo,
     required this.spark,
     required this.blot,
     required this.blotLo,
@@ -97,8 +98,8 @@ class AppColors {
   /// The same in a bubble of a dialogue; the bubbles of who talks first and of the other one.
   final Color talkMark, talk1, talk2;
 
-  /// Ink over a text that is not to be seen yet.
-  final Color smear;
+  /// Ink over a text that is not to be seen yet, and its lower edge.
+  final Color spill, spillLo;
 
   /// Ink in the place of a missing word.
   final Color spark;
@@ -151,7 +152,8 @@ const lightColors = AppColors(
   talkMark: Color(0xFFFFDF85),
   talk1: Color(0xFFFFFFFF),
   talk2: Color(0xFFFFE8F1),
-  smear: Color(0xFFCFE0FF),
+  spill: Color(0xFF7099FA),
+  spillLo: Color(0xFF4F78E2),
   spark: Color(0xFF2F66F6),
   blot: Color(0xFF2F66F6),
   blotLo: Color(0xFF1B45BE),
@@ -216,7 +218,8 @@ const darkColors = AppColors(
   talkMark: Color(0xFF121A4A),
   talk1: Color(0xFF304099),
   talk2: Color(0xFF4B2F6E),
-  smear: Color(0xFF4E62C8),
+  spill: Color(0xFF6B86EE),
+  spillLo: Color(0xFF4A63CC),
   spark: Color(0xFF8FB0FF),
   blot: Color(0xFF3F6DEE),
   blotLo: Color(0xFF2F55CC),
@@ -498,8 +501,13 @@ abstract final class Motion {
   static const lessons = Duration(milliseconds: 420);
   static const comes = Duration(milliseconds: 250);
 
-  /// The ink leaves the translation of a sentence.
-  static const dry = Duration(milliseconds: 500);
+  /// The ink over the translation of a sentence shakes from a touch. After the answer it waits until
+  /// it is known where the page will stand, but not longer than [drinkWait]. Then its drops fly to
+  /// the blot, each for [drink] and [drinkNext] after the one before.
+  static const flinch = Duration(milliseconds: 420);
+  static const drinkWait = Duration(milliseconds: 100);
+  static const drink = Duration(milliseconds: 500);
+  static const drinkNext = Duration(milliseconds: 40);
 
   /// The missing word of a sentence comes in the place of its ink.
   static const found = Duration(milliseconds: 420);
@@ -766,14 +774,6 @@ abstract final class Radii {
       bottomLeft: Radius.circular(11),
     ),
   ];
-
-  /// Ink over one line of text.
-  static const smear = BorderRadius.only(
-    topLeft: Radius.circular(9),
-    topRight: Radius.circular(12),
-    bottomRight: Radius.circular(8),
-    bottomLeft: Radius.circular(11),
-  );
 
   /// The bubbles of a dialogue. The sharp corner is at the side of the person.
   static const talk1 = BorderRadiusDirectional.only(

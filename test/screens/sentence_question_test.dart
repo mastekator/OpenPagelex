@@ -684,37 +684,6 @@ void main() {
     });
   }
 
-  testWidgets('the ink leaves after the answer, at once with reduced motion', (
-    t,
-  ) async {
-    double shown() => t
-        .widget<FadeTransition>(
-          find.descendant(
-            of: translation,
-            matching: find.byType(FadeTransition),
-          ),
-        )
-        .opacity
-        .value;
-    for (final isReduced in [false, true]) {
-      await open(t, storeOf(grid));
-      reduceMotion(t, isReduced);
-      await t.pump();
-      expect(shown(), 0);
-      await t.tap(translation);
-      await t.pump(const Duration(seconds: 1));
-      expect(shown(), 0, reason: 'a tap does not open it');
-      await t.tap(text('I don’t know'));
-      await t.pump();
-      expect(shown(), isReduced ? 1 : 0);
-      await t.pump();
-      await t.pump(const Duration(milliseconds: 520));
-      expect(shown(), 1);
-      await t.pump(const Duration(seconds: 2));
-      await t.pumpWidget(const SizedBox());
-    }
-  });
-
   testWidgets('a mistake brings the word back without a sentence; a restart '
       'keeps the question', (t) async {
     final store = storeOf(grid);

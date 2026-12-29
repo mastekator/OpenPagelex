@@ -8,7 +8,9 @@ import '../app_scope.dart';
 import '../data/languages.dart';
 import '../data/models.dart';
 import '../ink/ink_body.dart';
+import '../ink/ink_flight.dart';
 import '../ink/ink_hop.dart';
+import '../ink/ink_puddle.dart';
 import '../ink/ink_scene.dart';
 import '../ink/ink_stage.dart';
 import '../l10n/app_localizations.dart';
@@ -150,6 +152,10 @@ class _ReviewScreenState extends State<ReviewScreen>
   /// The way of the drop to the new level: where it is drawn, the blot, the mark.
   final _air = GlobalKey(), _blot = GlobalKey(), _levelMark = GlobalKey();
 
+  /// The translation under ink, and where its ink flies to the blot after the answer.
+  final _translation = GlobalKey(), _inkAir = GlobalKey();
+  InkFlight? _flight;
+
   /// The way of the page to the answer, and how far the panel was when it began.
   ({double from, double to, double start})? _slide;
 
@@ -164,11 +170,10 @@ class _ReviewScreenState extends State<ReviewScreen>
 
   /// Moves everything but the blots: the panel, its wave, the card and the options. Every answer
   /// and every new question starts it again. The first question comes together with the screen.
-  late final _clock = AnimationController(
-    vsync: this,
-    duration: Motion.scene,
-    value: 1,
-  )..addListener(_slidePage);
+  late final _clock =
+      AnimationController(vsync: this, duration: Motion.scene, value: 1)
+        ..addListener(_slidePage)
+        ..addListener(_drink);
   InkScene? _blueScene, _pinkScene;
   _LeavingPanel? _leaving;
 
@@ -233,7 +238,10 @@ class _ReviewScreenState extends State<ReviewScreen>
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    if (AppScope.of(context).reduceMotion) _clock.value = 1;
+    if (AppScope.of(context).reduceMotion) {
+      _flight = null;
+      _clock.value = 1;
+    }
     if (_queue != null) return;
     final cards =
         widget.cards ??
@@ -292,6 +300,7 @@ class _ReviewScreenState extends State<ReviewScreen>
     _sentence = widget._isReview
         ? AppScope.of(context).store.sentenceFor(_card)
         : null;
+    _flight = null;
     _asked = UniqueKey();
     _number = _total - _queue!.length + 1;
     _result = null;
@@ -490,6 +499,10 @@ class _ReviewScreenState extends State<ReviewScreen>
       _level = level;
       _isFixed = isFixed;
       _result = result;
+      final ink = AppScope.of(context).reduceMotion
+          ? null
+          : _translation.currentContext?.findRenderObject();
+      if (ink != null) _flight = InkFlight(ink as RenderParagraph, _blot);
       _move(
         blue: switch (result) {
           _Result.correct => InkScene.good(),
@@ -774,6 +787,17 @@ class _ReviewScreenState extends State<ReviewScreen>
       final room = offset - show(title, 0) + _riseOf(_clock).dy;
       // A title that is itself under the button fades with the text: a low fade would cut it.
       _fade = room < 0 ? Sizes.fade : room.clamp(Sizes.fadeLow, Sizes.fade);
+      if (_flight case final flight?) {
+        final blot = _blot.currentContext!;
+        final y = topOf(blot) + blot.size!.height / 2 - offset;
+        final text = _translation.currentContext!;
+        final canFly =
+            _inkTime <= seconds(Motion.drinkWait) &&
+            topOf(text) + text.size!.height > offset + Space.s4 &&
+            y > 0 &&
+            y < position.viewportDimension - padding.vertical;
+        canFly ? flight.begin(_inkTime) : setState(() => _flight = null);
+      }
       if (_slide == null) setState(() => _isStanding = true);
       return;
     }
@@ -783,6 +807,19 @@ class _ReviewScreenState extends State<ReviewScreen>
         if (mounted) _settle(isLast: true);
       })
       ..scheduleFrame();
+  }
+
+  /// Since the answer.
+  double get _inkTime => _clock.value * seconds(Motion.scene);
+
+  /// The blot gets the drops of the ink that covered the translation.
+  void _drink() {
+    final flight = _flight;
+    // On another screen the blot is busy.
+    if (flight == null || !ModalRoute.of(context)!.isCurrent) return;
+    for (final (:angle, :r) in flight.takeLanded(_inkTime)) {
+      InkStage.of(context).gulp(Ink.blot, angle, r);
+    }
   }
 
   /// The page goes to the answer together with the rising panel, until the user takes it.
@@ -963,95 +1000,107 @@ class _ReviewScreenState extends State<ReviewScreen>
       children: [
         // One child: the list builds only what is near the screen, and the field has to open the
         // keyboard also from below a long question.
-        Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            if (sentence != null)
-              _SentenceQuestion(
-                sentence,
-                textKey: _question,
-                askKey: _ask,
-                sentenceKey: _word,
-                cueKey: _cue,
-                cardKey: _bubble,
-                levelTag: levelAt(_LevelPlace.card),
-                coming: coming,
-                clock: _clock,
-                scene: _pinkScene,
-                card: _card,
-                result: result,
-                isSayInPanel: _isCueGone || _isFull,
-              )
-            else
-              _Question(
-                textKey: _question,
-                askKey: _ask,
-                wordKey: _word,
-                cardKey: _bubble,
-                levelTag: levelAt(_LevelPlace.card),
-                coming: coming,
-                scene: _pinkScene,
-                card: _card,
-                result: result,
-                postponedBecause: _postponedBecause,
-                isNarrow: isNarrow,
-                isColumn: isColumn,
-                isWaiting: _isWaiting,
-                reason: _reason,
-                onPlay: _play,
-              ),
-            SizedBox(
-              height: isColumn
-                  ? Space.s16
-                  : sentence != null
-                  ? Space.s20
-                  : Space.s24,
-            ),
-            if (isTyping) ...[
-              if (_another case final word?) ...[
-                Note.good(l10n.alsoCorrect(word)),
-                const SizedBox(height: Space.s16),
-              ],
-              _Coming(
-                coming,
-                from: Motion.optionsFrom,
-                duration: Motion.options,
-                child: AppField(
-                  focusNode: _input,
-                  label: l10n.yourAnswer,
-                  placeholder: l10n.wordOrPhrase,
-                  controller: _field,
-                  language: _field.language,
-                  strong: true,
-                  singleLine: true,
-                  autocorrect: false,
-                  autofocus: true,
-                  onSubmit: _check,
-                ),
-              ),
-            ] else if (!_card.isTyped)
-              _Coming(
-                coming,
-                from: Motion.optionsFrom,
-                duration: Motion.options,
-                child: _Options(
-                  _options,
-                  key: _asked,
+        // The flying ink scrolls with the page, under its bar and over the answer panel. It is always
+        // here: the options would lose their state.
+        CustomPaint(
+          key: _inkAir,
+          foregroundPainter: InkFlightPainter(
+            _clock,
+            _flight,
+            _inkAir,
+            AppTheme.of(context),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              if (sentence != null)
+                _SentenceQuestion(
+                  sentence,
+                  textKey: _question,
+                  askKey: _ask,
+                  sentenceKey: _word,
+                  translationKey: _translation,
+                  cueKey: _cue,
+                  cardKey: _bubble,
+                  levelTag: levelAt(_LevelPlace.card),
+                  coming: coming,
+                  clock: _clock,
+                  scene: _pinkScene,
                   card: _card,
                   result: result,
-                  picked: _picked,
+                  isSayInPanel: _isCueGone || _isFull,
+                )
+              else
+                _Question(
+                  textKey: _question,
+                  askKey: _ask,
+                  wordKey: _word,
+                  cardKey: _bubble,
+                  levelTag: levelAt(_LevelPlace.card),
+                  coming: coming,
+                  scene: _pinkScene,
+                  card: _card,
+                  result: result,
+                  postponedBecause: _postponedBecause,
                   isNarrow: isNarrow,
-                  isLong: isLong,
-                  clock: _clock,
-                  rightKey: isShort ? _right : null,
-                  wrongKey: isShort ? _wrong : null,
-                  firstMarkKey: _firstMark,
-                  onTap: _pick,
+                  isColumn: isColumn,
+                  isWaiting: _isWaiting,
+                  reason: _reason,
+                  onPlay: _play,
                 ),
-              )
-            else if (_typed case final typed?)
-              TypedText(typed, _field.language, colors: colors, typo: _typo),
-          ],
+              SizedBox(
+                height: isColumn
+                    ? Space.s16
+                    : sentence != null
+                    ? Space.s20
+                    : Space.s24,
+              ),
+              if (isTyping) ...[
+                if (_another case final word?) ...[
+                  Note.good(l10n.alsoCorrect(word)),
+                  const SizedBox(height: Space.s16),
+                ],
+                _Coming(
+                  coming,
+                  from: Motion.optionsFrom,
+                  duration: Motion.options,
+                  child: AppField(
+                    focusNode: _input,
+                    label: l10n.yourAnswer,
+                    placeholder: l10n.wordOrPhrase,
+                    controller: _field,
+                    language: _field.language,
+                    strong: true,
+                    singleLine: true,
+                    autocorrect: false,
+                    autofocus: true,
+                    onSubmit: _check,
+                  ),
+                ),
+              ] else if (!_card.isTyped)
+                _Coming(
+                  coming,
+                  from: Motion.optionsFrom,
+                  duration: Motion.options,
+                  child: _Options(
+                    _options,
+                    key: _asked,
+                    card: _card,
+                    result: result,
+                    picked: _picked,
+                    isNarrow: isNarrow,
+                    isLong: isLong,
+                    clock: _clock,
+                    rightKey: isShort ? _right : null,
+                    wrongKey: isShort ? _wrong : null,
+                    firstMarkKey: _firstMark,
+                    onTap: _pick,
+                  ),
+                )
+              else if (_typed case final typed?)
+                TypedText(typed, _field.language, colors: colors, typo: _typo),
+            ],
+          ),
         ),
       ],
     );
@@ -1477,6 +1526,7 @@ class _SentenceQuestion extends StatelessWidget {
     required this.textKey,
     required this.askKey,
     required this.sentenceKey,
+    required this.translationKey,
     required this.cueKey,
     required this.cardKey,
     required this.levelTag,
@@ -1489,7 +1539,7 @@ class _SentenceQuestion extends StatelessWidget {
   });
 
   final AskedSentence sentence;
-  final GlobalKey textKey, sentenceKey, cueKey, cardKey;
+  final GlobalKey textKey, sentenceKey, translationKey, cueKey, cardKey;
 
   /// See [_ReviewScreenState._ask].
   final GlobalKey<SpeakButtonState> askKey;
@@ -1633,7 +1683,7 @@ class _SentenceQuestion extends StatelessWidget {
                       sentence,
                       paragraph: sentenceKey,
                       isAnswered: result != null,
-                      inkLeaving: card.isTyped ? null : during(Motion.dry),
+                      translationKey: card.isTyped ? null : translationKey,
                       wordComing: isRecall ? during(Motion.found) : null,
                     ),
                     levelTag,
