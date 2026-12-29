@@ -63,6 +63,63 @@ void main() {
       });
     }
 
+    for (final width in [240.0, 700.0]) {
+      /// Where the middle of the ink is, a share of the tube.
+      double middle(Slosh ink) {
+        final h = ink.columns;
+        var all = 0.0, sum = 0.0;
+        for (final (i, x) in h.indexed) {
+          all += x;
+          sum += x * (i + .5) / h.length;
+        }
+        return sum / all;
+      }
+
+      for (final pull in [-1.0, -.5, .5, 1.0]) {
+        test('tilted by $pull it goes to the lower end and still runs, '
+            '$width pt', () {
+          final ink = Slosh()
+            ..fit(width)
+            ..pull = pull;
+          play(ink, 2 * Tubes.period);
+          var sum = 0.0;
+          const periods = 10;
+          for (var i = 0; i < periods; i++) {
+            final places = <double>[];
+            // The thickest place, which looks like the edge of a part that is done.
+            final tops = <double>[];
+            play(ink, Tubes.period, () {
+              final h = ink.columns;
+              places.add(middle(ink));
+              tops.add(h.indexOf(h.reduce(max)) / h.length);
+            });
+            sum += places.reduce((a, b) => a + b) / places.length;
+            expect(places.reduce(max) - places.reduce(min), greaterThan(.2));
+            expect(tops.reduce(max) - tops.reduce(min), greaterThan(.3));
+          }
+          final lower = pull.sign * (sum / periods - .5);
+          expect(lower, greaterThan(pull.abs() * .15));
+        });
+      }
+
+      test('nothing is lost in 5 minutes of strong swings, $width pt', () {
+        final ink = Slosh()..fit(width);
+        double mass() => ink.columns.reduce((a, b) => a + b);
+        final before = mass();
+        var time = 0.0;
+        play(ink, 300, () {
+          time += 1 / 60;
+          // Half of the time in swings of any pace, half of it held on one side.
+          ink.pull = time % 60 < 30
+              ? sin(time * (1 + time / 60))
+              : (time % 120 < 60 ? 1 : -1);
+          expect(ink.columns.every((x) => x.isFinite && x >= 0), isTrue);
+          expect(ink.columns.reduce(max), lessThan(Sizes.waitBar * 1.8));
+        });
+        expect(mass(), closeTo(before, 1e-6 * before));
+      });
+    }
+
     test('fits another width on the way', () {
       final ink = Slosh()..fit(360);
       play(ink, 2);

@@ -316,8 +316,9 @@ abstract final class Springs {
 
 /// Thick ink in the bars. Lengths are in points, time in seconds.
 abstract final class Tubes {
-  /// The waiting bar: how full it is; there and back; how strongly it is tilted to each side.
-  static const double fill = .42, period = 3.4, push = 3.6;
+  /// The waiting bar: how full it is; there and back; how strongly it is tilted to each side, and by
+  /// the phone. That is weaker than [push], or the ink would stay at the lower end.
+  static const double fill = .42, period = 3.4, push = 3.6, lean = 2.4;
 
   /// Friction of the ink; how much harder a thin film flows, which makes the tail; how much
   /// neighbours pull each other along, so there are no ripples.

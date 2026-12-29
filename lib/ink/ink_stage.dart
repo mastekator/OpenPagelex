@@ -62,6 +62,15 @@ class InkStageState extends State<InkStage> with TickerProviderStateMixin {
     return isFirst;
   }
 
+  /// The tilt to the right, for ink with its own clock. To be asked with every drawing: the sensor
+  /// goes off soon after the last one. The readings or another clock move the tilt.
+  double tiltForDrawing(Object user) {
+    _sensor
+      ..need(user)
+      ..free(user);
+    return _sensor.tilt.x;
+  }
+
   /// How much of the text in the way of the main blot is seen, 0..1.
   double get _text => _still ? 1 : _characters[Ink.blot]!.text;
 
