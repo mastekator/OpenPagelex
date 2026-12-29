@@ -693,6 +693,18 @@ class _PageTile extends StatelessWidget {
               .scale(_number.fontSize!) *
           _number.height!;
 
+  /// How far the frame of a marked page goes out of it.
+  static const _frame = Sizes.pageGap + Sizes.pageFrame;
+
+  /// The part of the ring that is still there, from 1 to 0.
+  double get _ringLeft =>
+      1 -
+      const Interval(
+        Motion.foundHold,
+        1,
+        curve: Motion.ease,
+      ).transform(found?.$2.value ?? 1);
+
   @override
   Widget build(BuildContext context) => Image(
     image: PdfPageImage(file, page),
@@ -728,22 +740,35 @@ class _PageTile extends StatelessWidget {
                   : Center(child: _ringed(c, _picture(c, picture))),
             ),
             const SizedBox(height: Space.s8),
-            Container(
-              constraints: const BoxConstraints(minWidth: Sizes.touch),
-              padding: const EdgeInsets.symmetric(
-                horizontal: Space.s12,
-                vertical: Space.s4,
+            AnimatedBuilder(
+              animation: found?.$2 ?? kAlwaysCompleteAnimation,
+              // Keeps the same distance to the ring as under a page that is not marked.
+              builder: (context, child) => Transform.translate(
+                offset: Offset(
+                  0,
+                  isMarked && !AppScope.of(context).reduceMotion
+                      ? max(0, _frame - Sizes.foundRing * (1 - _ringLeft))
+                      : 0,
+                ),
+                child: child,
               ),
-              decoration: BoxDecoration(
-                color: isMarked ? c.link : null,
-                borderRadius: BorderRadius.circular(Radii.work),
-              ),
-              child: MediaQuery.withClampedTextScaling(
-                maxScaleFactor: DisplayTextScale.max,
-                child: Text(
-                  '${page + 1}',
-                  textAlign: TextAlign.center,
-                  style: _number.copyWith(color: isMarked ? c.onLink : null),
+              child: Container(
+                constraints: const BoxConstraints(minWidth: Sizes.touch),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: Space.s12,
+                  vertical: Space.s4,
+                ),
+                decoration: BoxDecoration(
+                  color: isMarked ? c.link : null,
+                  borderRadius: BorderRadius.circular(Radii.work),
+                ),
+                child: MediaQuery.withClampedTextScaling(
+                  maxScaleFactor: DisplayTextScale.max,
+                  child: Text(
+                    '${page + 1}',
+                    textAlign: TextAlign.center,
+                    style: _number.copyWith(color: isMarked ? c.onLink : null),
+                  ),
                 ),
               ),
             ),
@@ -761,29 +786,26 @@ class _PageTile extends StatelessWidget {
     );
   }
 
-  /// [child] with a ring around it if the page was opened by its number.
+  /// [child] with a ring around it if the page was opened by its number. Around the frame of a
+  /// marked page.
   Widget _ringed(AppColors c, Widget child) => AnimatedBuilder(
     animation: found?.$2 ?? kAlwaysCompleteAnimation,
     child: child,
     builder: (context, child) {
-      final time = found?.$2.value ?? 1;
+      final left = _ringLeft;
       final isStill = AppScope.of(context).reduceMotion;
-      final left =
-          1 -
-          const Interval(
-            Motion.foundHold,
-            1,
-            curve: Motion.ease,
-          ).transform(time);
+      final width = isStill ? Sizes.pageFrame : Sizes.foundRing * left;
       return DecoratedBox(
         decoration: BoxDecoration(
           // The frame of a marked page is enough when nothing moves.
-          border: time == 1 || isStill && isMarked
+          border: left == 0 || isStill && isMarked
               ? null
               : Border.all(
                   color: c.lip.withValues(alpha: left),
-                  width: isStill ? Sizes.pageFrame : Sizes.foundRing * left,
-                  strokeAlign: BorderSide.strokeAlignOutside,
+                  width: width,
+                  strokeAlign:
+                      BorderSide.strokeAlignOutside +
+                      (isMarked ? 2 * _frame / width : 0),
                 ),
           borderRadius: BorderRadius.circular(Radii.page),
         ),
@@ -793,7 +815,6 @@ class _PageTile extends StatelessWidget {
   );
 
   Widget _picture(AppColors c, Widget picture) {
-    const frame = Sizes.pageGap + Sizes.pageFrame;
     return Stack(
       clipBehavior: Clip.none,
       children: [
@@ -811,14 +832,14 @@ class _PageTile extends StatelessWidget {
         ),
         if (isMarked)
           Positioned.fill(
-            left: -frame,
-            top: -frame,
-            right: -frame,
-            bottom: -frame,
+            left: -_frame,
+            top: -_frame,
+            right: -_frame,
+            bottom: -_frame,
             child: DecoratedBox(
               decoration: BoxDecoration(
                 border: Border.all(color: c.link, width: Sizes.pageFrame),
-                borderRadius: BorderRadius.circular(Radii.page + frame),
+                borderRadius: BorderRadius.circular(Radii.page + _frame),
               ),
             ),
           ),

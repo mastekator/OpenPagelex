@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math';
 
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/rendering.dart';
@@ -341,7 +342,7 @@ void main() {
       for (final box in boxes) {
         final border = (box.decoration as BoxDecoration).border;
         if (border is Border &&
-            border.top.strokeAlign == BorderSide.strokeAlignOutside) {
+            border.top.strokeAlign >= BorderSide.strokeAlignOutside) {
           return border.top.width;
         }
       }
@@ -382,6 +383,58 @@ void main() {
       final drawn = pdf.calls.where((call) => call.startsWith('thumb'));
       expect(drawn, contains('thumbnail 1 499'));
       expect(drawn.length, lessThan(40));
+    });
+
+    testWidgets('the last page stays whole when the keyboard leaves after the '
+        'jump', (t) async {
+      await openMany(t);
+      await t.tap(find.text('By number'));
+      await t.pumpAndSettle();
+      // As Android tells it: the room for the system comes back with the end of the keyboard.
+      void keyboard(double height) {
+        t.view.viewInsets = FakeViewPadding(bottom: height);
+        t.view.padding = FakeViewPadding(top: 40, bottom: max(0, 30 - height));
+      }
+
+      keyboard(336);
+      await t.pumpAndSettle();
+      await t.enterText(field, '500');
+      await t.pump();
+      await t.tap(go);
+      for (var i = 0; i < 3; i++) {
+        await t.pump();
+      }
+      for (final height in [321.0, 26.0, 12.0, 0.0]) {
+        keyboard(height);
+        await t.pump(const Duration(milliseconds: 16));
+      }
+      // The found pages take a long frame, in which the list springs back to its end.
+      await t.pump(const Duration(milliseconds: 500));
+      await settle(t);
+      final position = t
+          .state<ScrollableState>(
+            find.ancestor(
+              of: page(500, of: 500),
+              matching: find.byType(Scrollable),
+            ),
+          )
+          .position;
+      expect(position.extentAfter, moreOrLessEquals(0, epsilon: 1));
+      expect(
+        t.getRect(page(500, of: 500)).bottom,
+        lessThan(t.getRect(find.text('Mark the pages')).top),
+      );
+
+      // The list is left where the user scrolls it.
+      await t.drag(page(500, of: 500), const Offset(0, 300));
+      await settle(t);
+      final left = position.pixels;
+      expect(position.extentAfter, greaterThan(100));
+      keyboard(336);
+      await t.pumpAndSettle();
+      keyboard(0);
+      await t.pumpAndSettle();
+      expect(position.pixels, left);
     });
 
     testWidgets('an empty field goes nowhere, and only digits get there', (
@@ -530,6 +583,94 @@ void main() {
       reduceMotion(t, true);
       await settle(t);
     });
+
+    /// The boxes with a border that is not thinner than the frame, from the page out.
+    List<(Rect, Rect)> borders(WidgetTester t, int number) => [
+      for (final box
+          in find
+              .descendant(
+                of: page(number, of: 500),
+                matching: find.byType(DecoratedBox),
+              )
+              .evaluate())
+        if ((box.widget as DecoratedBox).decoration
+            case BoxDecoration(border: Border(:final top))
+            when top.width >= Sizes.pageFrame)
+          (
+            t.getRect(find.byWidget(box.widget)).deflate(top.strokeInset),
+            t.getRect(find.byWidget(box.widget)).inflate(top.strokeOutset),
+          ),
+    ];
+
+    /// The place of the number under a page.
+    Rect pill(WidgetTester t, int number) => t.getRect(
+      find
+          .ancestor(
+            of: find.descendant(
+              of: page(number, of: 500),
+              matching: find.text('$number'),
+            ),
+            matching: find.byType(DecoratedBox),
+          )
+          .first,
+    );
+    for (final (width, scale) in [(393.0, 1.0), (320.0, 3.12)]) {
+      testWidgets('the ring of a marked page is around its frame and touches '
+          'nothing, $width x$scale', (t) async {
+        prepare();
+        pdf.count = 500;
+        await open(t, width: width, textScale: scale);
+        await choosePdf(t);
+        for (final number in [3, 4]) {
+          await tap(t, page(number, of: 500));
+        }
+        final hash = find.bySemanticsLabel('Go to a page by number');
+        for (final number in [3, 4]) {
+          await t.tap(scale > 1.2 ? hash : find.text('By number'));
+          await t.pumpAndSettle();
+          await t.enterText(field, '$number');
+          await t.pump();
+          reduceMotion(t, false);
+          await t.pump();
+          await t.tap(go);
+          for (var i = 0; i < 3; i++) {
+            await t.pump();
+          }
+          final [(ringIn, ring), (_, frame)] = borders(t, number);
+          expect(ringIn, rectMoreOrLessEquals(frame, epsilon: .01));
+          expect(ring.width - ringIn.width, moreOrLessEquals(14));
+          expect(ring.left, greaterThan(0));
+          expect(ring.right, lessThan(width));
+          expect(ring.top, greaterThan(t.getRect(find.text('Pages')).bottom));
+          expect(ring.overlaps(pill(t, number)), isFalse);
+          final other = 7 - number;
+          expect(ring.overlaps(borders(t, other).single.$2), isFalse);
+          expect(ring.overlaps(pill(t, other)), isFalse);
+          // The next row.
+          expect(ring.bottom, lessThan(t.getRect(page(5, of: 500)).top));
+          expect(
+            pill(t, number).bottom,
+            lessThan(t.getRect(page(5, of: 500)).top),
+          );
+
+          await t.pump(const Duration(milliseconds: 1550));
+          expect(borders(t, number), hasLength(1));
+          expect(pill(t, number).top, pill(t, other).top);
+          reduceMotion(t, true);
+          await settle(t);
+        }
+
+        // Without motion the frame is enough.
+        await t.tap(scale > 1.2 ? hash : find.text('By number'));
+        await t.pumpAndSettle();
+        await t.enterText(field, '3');
+        await t.pump();
+        await t.tap(go);
+        await settle(t);
+        expect(borders(t, 3), hasLength(1));
+        expect(t.takeException(), isNull);
+      });
+    }
 
     for (final locale in ['en', 'ru']) {
       for (final (width, scale) in [

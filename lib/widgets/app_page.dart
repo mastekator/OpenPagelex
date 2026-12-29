@@ -74,6 +74,9 @@ class _AppPageState extends State<AppPage> with WidgetsBindingObserver {
   bool _above = false;
   bool _below = false;
   double _barHeight = Sizes.navBar;
+
+  /// Without the room for the system under it: a height is told one frame late, and when the
+  /// keyboard leaves, the list would spring back to an end that is too high.
   double _footerHeight = 0;
 
   @override
@@ -154,7 +157,7 @@ class _AppPageState extends State<AppPage> with WidgetsBindingObserver {
     final barIsRead =
         widget.bar != null || widget.leading != null || widget.trailing != null;
     final top = media.padding.top + (bar == null ? 0 : _barHeight);
-    final bottom = footer == null ? media.padding.bottom : _footerHeight;
+    final bottom = media.padding.bottom + (footer == null ? 0 : _footerHeight);
     return ColoredBox(
       color: page,
       child: Padding(
@@ -274,7 +277,7 @@ class _AppPageState extends State<AppPage> with WidgetsBindingObserver {
                 bottom: 0,
                 left: 0,
                 right: 0,
-                height: _footerHeight + Sizes.softEdge,
+                height: bottom + Sizes.softEdge,
                 child: Glass(
                   visible: _below,
                   softTop: true,
@@ -284,7 +287,7 @@ class _AppPageState extends State<AppPage> with WidgetsBindingObserver {
               ),
               if (widget.more case final more?)
                 Positioned(
-                  bottom: _footerHeight,
+                  bottom: bottom,
                   left: 0,
                   right: 0,
                   child: IgnorePointer(
@@ -328,19 +331,21 @@ class _AppPageState extends State<AppPage> with WidgetsBindingObserver {
                 bottom: 0,
                 left: 0,
                 right: 0,
-                child: _ReportHeight(
-                  onChange: (height) => setState(() => _footerHeight = height),
-                  child: inOrder(
-                    2,
-                    Container(
-                      color: widget.footerColor,
-                      padding: EdgeInsets.fromLTRB(
-                        Space.s16,
-                        Space.s8,
-                        Space.s16,
-                        media.padding.bottom + Space.s8,
+                child: inOrder(
+                  2,
+                  Container(
+                    color: widget.footerColor,
+                    padding: EdgeInsets.only(bottom: media.padding.bottom),
+                    child: _ReportHeight(
+                      onChange: (height) =>
+                          setState(() => _footerHeight = height),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: Space.s16,
+                          vertical: Space.s8,
+                        ),
+                        child: footer,
                       ),
-                      child: footer,
                     ),
                   ),
                 ),
