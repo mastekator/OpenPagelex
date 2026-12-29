@@ -6,7 +6,7 @@ root.lang = ru ? 'ru' : 'en';
 root.style.setProperty('--grow', +q.get('scale') || 1); root.style.fontSize = 17 * (+q.get('scale') || 1) + 'px';
 if (q.get('w')) root.dataset.w = q.get('w');
 const fresh = q.get('view') === 'new', all = fresh || q.get('view') === 'all', lab = q.get('view') === 'motion';
-const find = () => S.find(s => s.id === q.get('screen')) || S.find(s => s.id === 'kq-q');
+const find = () => S.find(s => s.id === q.get('screen')) || S.find(s => s.id === 'hn');
 let one = find();
 const url = o => { const n = new URLSearchParams(q); n.delete('typed'); if (!('pick' in o) && 'screen' in o) n.delete('pick'); for (const k in o) o[k] ? n.set(k, o[k]) : n.delete(k); return '?' + n; };
 const pick = (label, key, opts) => `<div role="group" aria-label="${label}">${opts.map(([v, t]) => `<a href="${url({[key]:v})}" data-key="${key}" data-v="${v}"${(q.get(key) || '') === v ? ' aria-current="true"' : ''}>${t}</a>`).join('')}</div>`;
@@ -20,7 +20,7 @@ const flick = () => { const b = document.querySelector('.phone [data-calm]'); b.
 const choose = b => { const was = b.parentElement.querySelector('.sel'); if (was === b) return; was.classList.remove('sel'); was.setAttribute('aria-checked', false); const tick = was.querySelector('.ti'); tick.classList.add('ti'); b.append(tick); b.classList.add('sel'); b.setAttribute('aria-checked', true); b.classList.toggle('ink0', Flow.on); Flow.spill(b); };
 const pickOpt = i => () => { const b = document.querySelectorAll('.phone [data-opt]')[i], r = b.getBoundingClientRect(); Flow.touch(r.left + r.width * .3, r.top + r.height / 2); choose(b); };
 const statesPanel = () => `<aside class="lab states s121">${inside()}</aside>`;
-const NEW = P206.flatMap(g => S.filter(s => s.g === g)).map(s => s.id);
+const NEW = P210.flatMap(g => S.filter(s => s.g === g)).map(s => s.id);
 const LIST = fresh ? NEW.map(i => S.find(s => s.id === i)) : S;
 if (BIG) document.body.classList.add('big180');
 const steps = [['today',T('All ahead','Всё впереди')],['today-half',T('Half','Половина')],['today-few',T('Almost done','Почти всё')],['today-done',T('Done','Готово')]];
@@ -132,7 +132,7 @@ const show = (o = {}) => {
   const t = document.createElement('template'); t.innerHTML = render(); const phone = t.content.firstElementChild, kept = textOf(old) && textOf(old) === textOf(phone) ? old.querySelector('.scroll').scrollTop : 0; const inks = trailsOf(old); old.replaceWith(phone); bars(phone); flowTrails(phone, inks); if (kept && !phone.querySelector('[data-away],[data-now]:not([data-now="0"])')) { phone.querySelector('.scroll').scrollTop = kept; } const openWord = old.querySelector('.ov[data-live]'); if (openWord && textOf(old) === textOf(phone)) { const w = old.querySelector('mark.on'), i = [...old.querySelectorAll('mark')].indexOf(w); phone.querySelectorAll('mark')[i].classList.add('on'); phone.append(openWord); }
   const play = !phone.matches('.work'), same = was.id.split('-')[0] === one.id.split('-')[0];
   Flow.enter(phone, {fresh:o.cut ? 0 : had ? 'same' : 1}); if (o.launch || one.id === was.id) Flow.wake();
-  open_(phone, o.launch); aloud(phone, o); open206(phone, o);
+  open_(phone, o.launch); aloud(phone, o); open206(phone, o); open210(phone, o);
   // focus: the result, or the start of the new screen; the viewer keeps its own button
   const spot = o.step ? document.querySelector(`[data-step="${o.step}"]`) : phone.querySelector('.res h2, [data-typed]') || phone.querySelector('h1, .wx, .bub p'); if (spot && !o.script) { if (!spot.matches('a,input')) spot.tabIndex = -1; spot.focus({preventScroll:true}); }
   if (!all && !o.step && innerWidth <= 860) document.querySelector('.bench').scrollIntoView();
@@ -259,7 +259,7 @@ document.addEventListener('click', e => {
   const tone = e.target.closest('[data-tone]'); // the choice is heard at once, the chosen one too
   if (tone) { document.querySelectorAll('.ink0').forEach(x => x.classList.remove('ink0')); if (Flow.on && tone.getAttribute('aria-checked') !== 'true') tone.classList.add('ink0'); Sound.set = tone.dataset.tone; Sound.scene('good'); return soundState(); }
   const card95 = e.target.closest('[data-opt]');
-  if (card95) { choose(card95); const v = card95.dataset.opt; if (LENS[v]) LEN = v; else if (NAMEK[v]) KIND = v; card95.closest('.phone').querySelector('[data-kindgo]').dataset.go = goNew(); return; }
+  if (card95) { choose(card95); const v = card95.dataset.opt; if (LENS[v]) LEN = v; else if (NAMEK[v]) KIND = v; card95.closest('.phone').querySelector('[data-kindgo]').dataset.go = /^h[ndx]-?/.test(one.id) ? 'h-send' : goNew(); return; }
   const trb = e.target.closest('[data-tr]'); if (trb) return translate(trb);
   const word = e.target.closest('[data-word]'); if (word) { const p = word.closest('.phone'); p.querySelectorAll('mark.on').forEach(x => x.classList.remove('on')); word.classList.add('on'); p.insertAdjacentHTML('beforeend', wordSheet((word.closest('[data-w5]') ? W5 : W)[word.dataset.word], textOf(p))); const o = p.lastElementChild; o.dataset.live = 1; o.querySelector('[data-shut]').focus({preventScroll:true}); return; }
   const shut = e.target.closest('[data-shut]') || e.target.matches('.ov[data-live]') && e.target; if (shut && shut.closest('.ov').dataset.live) { const p = shut.closest('.phone'), was = p.querySelector('mark.on'); shut.closest('.ov').remove(); was.classList.remove('on'); return was.focus({preventScroll:true}); }

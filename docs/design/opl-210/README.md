@@ -1,4 +1,33 @@
-# OPL-206: ink over a translation, and a word to press
+# OPL-210: a hint when the chosen model is not a recommended one
+
+A continuation of the OPL-206 prototype. The page opens on "New text" with a model outside the recommended ones: change the kind and the length, press "Choose a model", pick the recommended one, go on to the ready text. The panel beside the phone jumps to a state. "New ones" in the bar at the top shows all 24 screens of this task in four parts.
+
+## Files
+
+- `hint.js`: everything new. The two hints, the path, states, edge data, the panel.
+- `app.css`: the block "OPL-210" at the end. One new token, `--hint`: light #DFE9FF, dark #25327F.
+- `run.js`: the kind and the length lead to the next screen of this path.
+
+## Where it stands
+
+| Place | When | What |
+|---|---|---|
+| "New text", instead of the first line | the chosen model is not in the recommended list of its provider | the hint and "Choose a model" |
+| A text that is not saved, under "N of M words used", before the hint about the voice | the text came from such a model | the hint and "Choose a model" |
+| The same place, after another model was chosen | the chosen model is not the one that wrote the text | "... is chosen now. Press Rewrite ...", no button |
+| A saved text, photos, the voice model | never | |
+
+The hint never blocks "Next". The name after "We recommend" is the first recommended model of the chosen provider.
+
+## Sizes
+
+Plate `hint`, corners 16, padding 12, no padding at the bottom under the button. Icon `pen` in `link`; above the text when the text is over 1.6 or the plate is narrow. Text `sub` in `ink`, model names 600, always left to right. The button is a line of `headline` in `link` with an arrow, at least 44 high, at the start of the text. A model name up to 24 characters does not break in regular text; otherwise it breaks after a hyphen first.
+
+All texts are written for the prototype, not taken from a textbook.
+
+---
+
+# Earlier: OPL-206: ink over a translation, and a word to press
 
 A continuation of the OPL-204 prototype. The page opens on a question with a sentence: press the highlighted word, then the ink over the translation, then an answer. The panel beside the phone jumps to a state and can show the touch areas. "New ones" in the bar at the top shows all 62 screens of this task in five parts.
 

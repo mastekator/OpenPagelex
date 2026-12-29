@@ -573,3 +573,8 @@ canvas.flow{position:absolute;pointer-events:none}
 .spot.tap.down{top:3px;box-shadow:inset 0 0 0 1.5px var(--key);background:var(--key-down)}
 [data-still] .spot.tap{transition:none}
 .area206{position:absolute;z-index:3;border:1.5px dashed #D9006C;background:rgb(217 0 108/.12);border-radius:6px;pointer-events:none}
+
+/* ---------- OPL-210: a hint about the model, with a button inside the plate ---------- */
+.note.mh{margin-top:var(--s3);background:var(--hint)}.mh>svg,.mh .btn{color:var(--link)}.mh>.g{flex:1;min-width:0}.mh p{overflow-wrap:anywhere}.mh b{font-weight:600;unicode-bidi:isolate}
+.note.mh:has(.btn){padding-bottom:0}main>.note.mh:first-child{margin-top:0}.mh .btn{width:auto;min-height:44px;padding:0;justify-content:flex-start;text-align:start;gap:var(--s1);border-radius:0}.mh .btn svg{width:1.1em;height:1.1em;flex:none}
+@container (max-width:17rem){.mh{flex-direction:column}.mh>.g{width:100%}}
