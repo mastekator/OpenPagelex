@@ -140,13 +140,6 @@ class _SentenceCardState extends State<SentenceCard>
     _move();
   }
 
-  static Rect _keyOf(Rect line) => Rect.fromLTRB(
-    line.left - Sizes.keySide,
-    line.top - Sizes.keyOver,
-    line.right + Sizes.keySide,
-    line.bottom + Sizes.keyOver,
-  );
-
   /// The place of the word that a touch at [position] of the card is for: the nearest one. A key
   /// that is down is touched where it was.
   int? _placeAt(Offset position) {
@@ -159,8 +152,7 @@ class _SentenceCardState extends State<SentenceCard>
     int? nearest;
     var distance = double.infinity;
     for (final (i, range) in _ranges.indexed) {
-      for (final line in textLines(text, range)) {
-        final key = _keyOf(line);
+      for (final key in WordKeyPainter.keysOf(text, range)) {
         final area = Rect.fromCenter(
           center: key.center,
           width: max(least, key.width),
@@ -196,7 +188,7 @@ class _SentenceCardState extends State<SentenceCard>
         .scale(AppText.sentence.fontSize!);
     final coming = isMissing ? 1.0 : wordComing?.value ?? 1;
     final sunk = _sunk.value;
-    const hidden = Color(0x00000000);
+    final hidden = c.onMark.withValues(alpha: 0);
     final onMark = c.onMark.withValues(alpha: coming);
     final chars = sentence.body.characters.toList();
     final spans = <TextSpan>[];
@@ -369,30 +361,30 @@ class _SentenceCardState extends State<SentenceCard>
         ],
       ),
     );
-    if (onSay == null || _isMissing) return card;
     return Stack(
       fit: StackFit.passthrough,
       children: [
         card,
         // Over the card: the areas may go a little over the translation, which has touches of its
         // own.
-        Positioned.fill(
-          child: GestureDetector(
-            excludeFromSemantics: true,
-            onTapDown: (details) {
-              _touched = _placeAt(details.localPosition);
-              _move();
-            },
-            onTapUp: (_) => _say(),
-            // Comes also while the card is being taken away under a finger.
-            onTapCancel: () => scheduleMicrotask(() {
-              if (!mounted) return;
-              _touched = null;
-              _move();
-            }),
-            child: CustomPaint(painter: _KeyAreas(_placeAt)),
+        if (onSay != null && !_isMissing)
+          Positioned.fill(
+            child: GestureDetector(
+              excludeFromSemantics: true,
+              onTapDown: (details) {
+                _touched = _placeAt(details.localPosition);
+                _move();
+              },
+              onTapUp: (_) => _say(),
+              // Comes also while the card is being taken away under a finger.
+              onTapCancel: () => scheduleMicrotask(() {
+                if (!mounted) return;
+                _touched = null;
+                _move();
+              }),
+              child: CustomPaint(painter: _KeyAreas(_placeAt)),
+            ),
           ),
-        ),
       ],
     );
   }
@@ -439,14 +431,42 @@ class WordKeyPainter extends CustomPainter {
   final int? place;
   final double sunk;
 
+  /// The key of a word on each of its lines, when it is up, without its lower edge. The space where
+  /// a phrase goes on to the next line is not in it.
+  static List<Rect> keysOf(RenderParagraph text, TextRange range) {
+    final all = text.text.toPlainText(includeSemanticsLabels: false);
+    final lines = <Rect>[];
+    for (final word in RegExp(r'\S+').allMatches(range.textInside(all))) {
+      for (final line in textLines(
+        text,
+        TextRange(start: range.start + word.start, end: range.start + word.end),
+      )) {
+        if (lines.isNotEmpty && line.top < lines.last.bottom) {
+          lines.last = lines.last.expandToInclude(line);
+        } else {
+          lines.add(line);
+        }
+      }
+    }
+    return [
+      for (final line in lines)
+        Rect.fromLTRB(
+          line.left - Sizes.keySide,
+          line.top - Sizes.keyOver,
+          line.right + Sizes.keySide,
+          line.bottom + Sizes.keyOver,
+        ),
+    ];
+  }
+
   @override
   void paint(Canvas canvas, Size size) {
     final text =
         paragraph.currentContext!.findRenderObject()! as RenderParagraph;
     for (final (i, (:range, :color)) in marks.indexed) {
       final depth = i == place ? sunk : 0.0;
-      for (final line in textLines(text, range)) {
-        final up = Radii.key.toRRect(_SentenceCardState._keyOf(line));
+      for (final key in keysOf(text, range)) {
+        final up = Radii.key.toRRect(key);
         final face = up.shift(Offset(0, Sizes.keyEdge * depth));
         canvas
           ..drawRRect(

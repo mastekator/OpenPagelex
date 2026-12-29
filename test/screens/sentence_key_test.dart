@@ -91,6 +91,7 @@ void main() {
     double scale = 1,
     FakePhoneVoice? voice,
     Speech Function(Store store)? speechOf,
+    bool isPair = false,
   }) async {
     final store = newStore()..setUpLanguages(learning: 'xx', hints: ['yy']);
     // All words are made up.
@@ -104,8 +105,8 @@ void main() {
       lesson,
       LessonText(
         title: '',
-        body: body,
-        translation: 'Это гость.',
+        body: isPair ? '$body Vasu ibi.' : body,
+        translation: isPair ? 'Это гость. Это река.' : 'Это гость.',
         translationLanguage: 'yy',
         length: TextLength.short,
         used: 1,
@@ -117,11 +118,20 @@ void main() {
             translation: 'Это гость.',
             words: [store.items(lesson).first],
           ),
+          if (isPair)
+            Sentence(
+              line: 0,
+              body: 'Vasu ibi.',
+              translation: 'Это река.',
+              words: [store.items(lesson)[1]],
+            ),
         ],
       ),
     );
     for (final card in store.today(canSpeak: true).cards) {
-      if (card.direction != direction || card.item.term != term) {
+      final isAsked =
+          card.item.term == term || isPair && card.item.term == 'ibi';
+      if (card.direction != direction || !isAsked) {
         store.answer(card, correct: true, canSpeak: true);
       }
     }
@@ -242,6 +252,16 @@ void main() {
       await phone.finished('spoken');
       if (places(t).single.length == 2) {
         isFound = true;
+        // The space at the end of the line is not in the key.
+        final paragraph = sentence(t), range = key(t).marks.single.range;
+        final first = WordKeyPainter.keysOf(paragraph, range).first;
+        final all = paragraph.text.toPlainText(includeSemanticsLabels: false);
+        final spaces = [
+          for (var i = range.start; i < range.end; i++)
+            if (all[i] == ' ')
+              textLines(paragraph, TextRange(start: i, end: i + 1)).single,
+        ].where((space) => space.top < first.bottom - 5);
+        expect(first.right, spaces.last.left + Sizes.keySide);
         await hear(t);
         await hear(t, 0, 1);
       }
@@ -423,6 +443,34 @@ void main() {
     await t.pumpWidget(const SizedBox());
     await again.up();
     expect(t.takeException(), isNull);
+  });
+
+  testWidgets('"Next" while the word is read: the key of the next sentence is '
+      'up and works', (t) async {
+    await ask(t, isPair: true);
+    await phone.finished('spoken');
+    await answer(t, 'I don’t know');
+    final first = sentence(t).text.toPlainText();
+    await t.tapAt(places(t)[0][0].center);
+    await t.pump();
+    expect(down(t), (0, 1));
+    final touch = await t.startGesture(places(t)[0][0].center);
+    await t.pump(const Duration(milliseconds: 120));
+    await t.tap(next);
+    await t.pump();
+    expect(sentence(t).text.toPlainText(), isNot(first));
+    expect(down(t).$1, isNull);
+    final before = phone.words.length;
+    await touch.up();
+    await t.pump();
+    expect(
+      phone.words,
+      hasLength(before),
+      reason: 'the finger was for the old',
+    );
+    await phone.finished('spoken');
+    await t.pump();
+    await hear(t);
   });
 
   testWidgets('the screen goes away with a finger on the word', (t) async {
