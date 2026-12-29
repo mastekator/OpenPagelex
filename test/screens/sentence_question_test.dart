@@ -691,6 +691,7 @@ void main() {
       await t.tap(text('I don’t know'));
       await t.pump();
       expect(shown(), isReduced ? 1 : 0);
+      await t.pump();
       await t.pump(const Duration(milliseconds: 520));
       expect(shown(), 1);
       await t.pump(const Duration(seconds: 2));
@@ -1021,6 +1022,7 @@ void main() {
         await t.tap(text('I don’t know'));
         await t.pump();
         expect(under(), isReduced ? lightColors.mark : lightColors.blot);
+        await t.pump();
         await t.pump(const Duration(milliseconds: 440));
         expect(under(), lightColors.mark);
         await hearAnswer(t, phone);

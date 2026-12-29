@@ -112,6 +112,9 @@ void main() {
       now = now.add(const Duration(seconds: 1));
       if (isDictation) {
         await phone.finished(silent.contains(term) ? 'failed' : 'spoken');
+        // The next word is already being read. Without a sign from the phone it would be skipped too, if
+        // the blots move for long.
+        if (phone.words.last != term) await phone.started();
         await t.pumpAndSettle();
         if (silent.contains(term)) continue;
       }

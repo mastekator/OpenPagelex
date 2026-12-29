@@ -17,6 +17,7 @@ import '../widgets/dialogs.dart';
 import '../widgets/measure_text.dart';
 import '../widgets/note.dart';
 import '../widgets/row_group.dart';
+import '../widgets/store_builder.dart';
 import '../widgets/try_save.dart';
 import 'ai_settings.dart';
 import 'backup.dart';
@@ -46,8 +47,8 @@ class SettingsScreen extends StatelessWidget {
         Navigator.push(context, AppPageRoute<void>(builder: (_) => screen));
     void sample() => sounds.play(Moment.correct, reduceMotion: reduceMotion);
     return ListenableBuilder(
-      listenable: Listenable.merge([store, speech, haptics.ability]),
-      builder: (context, _) {
+      listenable: Listenable.merge([speech, haptics.ability]),
+      builder: (context, _) => StoreBuilder((context) {
         final learning = languages[store.learningLanguage!].label;
         final appLanguage = store.setting(Setting.interfaceLanguage);
         return AppPage(
@@ -223,7 +224,7 @@ class SettingsScreen extends StatelessWidget {
             const BackupSettings(),
           ],
         );
-      },
+      }),
     );
   }
 }

@@ -254,7 +254,12 @@ class _ReviewScreenState extends State<ReviewScreen>
     _blueScene = blue;
     _pinkScene = pink;
     _leaving = leaving;
-    if (!AppScope.of(context).reduceMotion) _clock.forward(from: 0);
+    if (AppScope.of(context).reduceMotion) return;
+    _clock.value = 0;
+    // The first frame is slow: the movement begins when that frame is already on the screen.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && !AppScope.of(context).reduceMotion) _clock.forward();
+    });
   }
 
   /// The answer panel where the user sees it now. Null when there is none.

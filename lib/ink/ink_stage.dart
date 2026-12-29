@@ -46,6 +46,10 @@ class InkStageState extends State<InkStage>
   Duration _last = Duration.zero;
   double _debt = 0;
   bool _still = false;
+
+  /// A movement began in the last drawing. That frame may be slow, and its time is not a part of the
+  /// movement.
+  bool _hasBegun = false;
   bool _isLaunched = false;
 
   /// True only for the first caller: the first thing that the app shows decides whether the blots
@@ -180,7 +184,8 @@ class InkStageState extends State<InkStage>
       return _stop();
     }
     // After a long pause the movement goes on instead of jumping ahead.
-    _debt += min(.05, passed.inMicroseconds / 1e6);
+    _debt += _hasBegun ? 0 : min(.05, passed.inMicroseconds / 1e6);
+    _hasBegun = false;
     final steps = _debt ~/ inkStep;
     _debt -= steps * inkStep;
     for (final c in shown) {
@@ -448,6 +453,8 @@ class _BlotState extends State<Blot> {
     }
     if (widget.scene != old.scene) {
       _place.scene = widget.scene;
+      // A resting blot would be drawn, and so would start, later than the rest of the screen.
+      if (widget.scene != null) _stage._frame.next();
       if (widget.scene?.keepsLook ?? false) _place.hold(old.pose);
     }
     if (widget.isHeld != old.isHeld) {
@@ -522,6 +529,7 @@ class _BlotState extends State<Blot> {
     final center = _center;
     _place.room = _roomAt(center, width);
     final isMoving = _character.onPaint(_place, width, center);
+    if (isMoving) _stage._hasBegun = true;
     if (isMoving || _stage._rest == null) _stage._wake();
   }
 
