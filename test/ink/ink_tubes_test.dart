@@ -82,7 +82,7 @@ void main() {
             ..fit(width)
             ..pull = pull;
           play(ink, 2 * Tubes.period);
-          var sum = 0.0;
+          var sum = 0.0, free = 0, frames = 0;
           const periods = 10;
           for (var i = 0; i < periods; i++) {
             final places = <double>[];
@@ -92,13 +92,17 @@ void main() {
               final h = ink.columns;
               places.add(middle(ink));
               tops.add(h.indexOf(h.reduce(max)) / h.length);
+              frames++;
+              if ((pull < 0 ? h.first : h.last) < Sizes.waitBar * .45) free++;
             });
             sum += places.reduce((a, b) => a + b) / places.length;
             expect(places.reduce(max) - places.reduce(min), greaterThan(.2));
             expect(tops.reduce(max) - tops.reduce(min), greaterThan(.3));
           }
           final lower = pull.sign * (sum / periods - .5);
-          expect(lower, greaterThan(pull.abs() * .15));
+          expect(lower, greaterThan(pull.abs() * .07));
+          // Ink that always starts at the end of the tube looks like progress.
+          expect(free / frames, greaterThan(1 / 3));
         });
       }
 
