@@ -22,6 +22,7 @@ import '../widgets/app_page_route.dart';
 import '../widgets/contents_list.dart';
 import '../widgets/dialogs.dart';
 import '../widgets/ink_bars.dart';
+import '../widgets/measure_text.dart';
 import '../widgets/nav_bar.dart';
 import '../widgets/note.dart';
 import 'voice.dart';
@@ -213,7 +214,7 @@ class _VoiceDownloadCardState extends State<VoiceDownloadCard> {
         _download!;
     if (fromBatches + oneByOne == 0) return null;
     return _quiet(
-      Text(
+      FittingParagraph(
         batches == 0
             ? l10n.downloadedSingle(oneByOne)
             : l10n.downloadedInBatches(
@@ -245,8 +246,14 @@ class _VoiceDownloadCardState extends State<VoiceDownloadCard> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(title, style: AppText.headline.copyWith(color: color)),
-                Text(text, style: AppText.sub.copyWith(color: c.ink2)),
+                FittingParagraph(
+                  title,
+                  style: AppText.headline.copyWith(color: color),
+                ),
+                FittingParagraph(
+                  text,
+                  style: AppText.sub.copyWith(color: c.ink2),
+                ),
               ],
             ),
           ),
@@ -284,14 +291,17 @@ class _VoiceDownloadCardState extends State<VoiceDownloadCard> {
         : NavButton(l10n.cancel, onTap: _speech!.closeDownload);
     final isCornerFree = !isDone && _isNarrow;
     final count = l10n.countOf(_recorded, _all);
-    final title = Text(
-      isDone
-          ? l10n.downloadDone
-          : isWaiting
-          ? l10n.waitingForGoogle
-          : l10n.downloadingAudio,
-      semanticsLabel: isWaiting ? l10n.waitingForGoogleAloud : null,
-      style: AppText.headline,
+    final title = Semantics(
+      label: isWaiting ? l10n.waitingForGoogleAloud : null,
+      excludeSemantics: isWaiting,
+      child: FittingParagraph(
+        isDone
+            ? l10n.downloadDone
+            : isWaiting
+            ? l10n.waitingForGoogle
+            : l10n.downloadingAudio,
+        style: AppText.headline,
+      ),
     );
     final words = Semantics(
       container: true,
@@ -312,7 +322,7 @@ class _VoiceDownloadCardState extends State<VoiceDownloadCard> {
             ),
           if (isDone) ...[
             _quiet(
-              Text(
+              FittingParagraph(
                 l10n.downloadDoneText,
                 style: AppText.sub.copyWith(color: c.ink2),
               ),
@@ -417,7 +427,7 @@ class _VoiceDownloadCardState extends State<VoiceDownloadCard> {
                 if (!_hidesIcons)
                   AppIcon('warn', color: AppTheme.of(context).warn),
                 Expanded(
-                  child: Text(
+                  child: FittingParagraph(
                     reason == null
                         ? l10n.downloadPart
                         : l10n.downloadStopped(reason.name),
@@ -505,7 +515,7 @@ String _sizeOf(AppLocalizations l10n, int words) => words < 20
     ? l10n.kilobytes(words * 50)
     : l10n.megabytes((words / 20).round());
 
-/// [count] and what goes after it.
+/// [count] and what goes after it. No word is split, see [FittingText].
 class _CountText extends StatelessWidget {
   const _CountText(this.count, this.rest);
 
@@ -519,16 +529,29 @@ class _CountText extends StatelessWidget {
   );
 
   @override
-  Widget build(BuildContext context) => Text.rich(
-    TextSpan(
+  Widget build(BuildContext context) {
+    final style = AppText.sub.copyWith(color: AppTheme.of(context).ink2);
+    final bold = numberStyle(context);
+    final text = TextSpan(
       children: [
-        TextSpan(text: '$count.', style: numberStyle(context)),
+        TextSpan(text: '$count.', style: bold),
         const TextSpan(text: ' '),
         ...rest,
       ],
-    ),
-    style: AppText.sub.copyWith(color: AppTheme.of(context).ink2),
-  );
+    );
+    return LayoutBuilder(
+      builder: (context, box) => MediaQuery.withClampedTextScaling(
+        maxScaleFactor: FittingText.maxScale(
+          context,
+          // As a whole: the mark after the clock belongs to it, and bold is the wider of the two.
+          [(text.toPlainText(), style.merge(bold))],
+          size: style.fontSize!,
+          width: box.maxWidth,
+        ),
+        child: Text.rich(text, style: style),
+      ),
+    );
+  }
 }
 
 /// How long to wait for the limit. Only this text is built again every second.
