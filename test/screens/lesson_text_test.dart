@@ -30,8 +30,8 @@ import 'package:sqlite3/sqlite3.dart';
 
 import '../helpers.dart';
 
-/// The answer of a provider, in the usual form and in that of a background one. Every line of [text] is a paragraph of one sentence, the first one
-/// has the numbers of its [words].
+/// The answer of a provider, in the usual form and in that of a background one. Every line of
+/// [text] is a paragraph of one sentence, the first one has the numbers of its [words].
 http.Response answer(
   String text, {
   String title = 'Ebe',
