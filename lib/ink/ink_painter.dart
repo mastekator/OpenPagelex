@@ -15,15 +15,15 @@ InkColors inkColors(AppColors c, Ink who) => switch (who) {
 };
 
 void _curve(Path path, List<Offset> at, int i) {
-  final p = at[i], middle = (p + at[(i + 1) % inkPoints]) / 2;
+  final p = at[i], middle = (p + at[(i + 1) % at.length]) / 2;
   path.quadraticBezierTo(p.dx, p.dy, middle.dx, middle.dy);
 }
 
-/// A smooth closed line along [inkPoints] points.
+/// A smooth closed line along the points.
 Path inkRing(List<Offset> at) {
   final start = (at.last + at.first) / 2;
   final ring = Path()..moveTo(start.dx, start.dy);
-  for (var i = 0; i < inkPoints; i++) {
+  for (var i = 0; i < at.length; i++) {
     _curve(ring, at, i);
   }
   return ring;

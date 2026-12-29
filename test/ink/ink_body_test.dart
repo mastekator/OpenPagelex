@@ -134,4 +134,26 @@ void main() {
       }
     }
   });
+
+  test('a gulp changes neither the pose nor the steps to come', () {
+    var isDone = false;
+    final body = InkBody(Ink.blot)
+      ..play((body) {
+        body
+          ..pose = InkPose.good
+          ..later(.3, () => isDone = true);
+      });
+    run(body, .1);
+    final edge = body.ring[0];
+    body.gulp(0, 10);
+    run(body, .05);
+    expect(body.ring[0], greaterThan(edge + 1), reason: 'towards the drop');
+    expect(body.scale, greaterThan(1));
+    expect(body.jump, lessThan(0));
+    expect(body.pose, InkPose.good);
+    run(body, 3);
+    expect(isDone, isTrue);
+    expect(body.scale, closeTo(1, .01));
+    expect(body.jump, closeTo(0, .2));
+  });
 }

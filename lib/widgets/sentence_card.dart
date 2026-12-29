@@ -18,7 +18,7 @@ class SentenceCard extends StatelessWidget {
     super.key,
     required this.paragraph,
     required this.isAnswered,
-    required this.inkLeaving,
+    required this.translationKey,
     required this.wordComing,
   });
 
@@ -29,8 +29,8 @@ class SentenceCard extends StatelessWidget {
 
   final bool isAnswered;
 
-  /// See [InkCover.leaving]. Null if there is no place for the translation before the answer.
-  final Animation<double>? inkLeaving;
+  /// Of the translation under ink. Null if there is no place for it before the answer.
+  final GlobalKey? translationKey;
 
   /// From 0, only ink, to 1, the word in its place after the answer. Null if the word is seen
   /// from the beginning.
@@ -167,12 +167,13 @@ class SentenceCard extends StatelessWidget {
             ),
           if (sentence.translation case final translation?
               when hasTranslation(context))
-            if (inkLeaving case final leaving?)
+            if (translationKey case final key?)
               InkCover(
                 translation,
                 languages[sentence.translationLanguage],
                 style: subStyle,
-                leaving: leaving,
+                paragraph: key,
+                isAnswered: isAnswered,
               )
             else if (isAnswered)
               LanguageText(
