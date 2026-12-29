@@ -65,6 +65,7 @@ void main() {
     await t.pump();
     expect(phone.calls.last.arguments, {
       'id': 1,
+      'isQuiet': false,
       'lines': ['aba'],
       'voice': 'xaxa',
     });
@@ -119,6 +120,55 @@ void main() {
       await t.pump();
       expect(results, [result]);
     }
+  });
+
+  testWidgets('only a word that begins by itself is quiet and gives way', (
+    t,
+  ) async {
+    final (phone, speech) = await ready(t);
+    final asked = say(speech, ['aba']);
+    speech
+      ..ask()
+      ..stopUnasked();
+    await t.pump();
+    expect(
+      [asked.single, phone.quiet, phone.count('stop')],
+      [
+        null,
+        [false],
+        0,
+      ],
+    );
+    SpeechResult? result;
+    speech.speak('ebe', isAsked: false).then((r) => result = r).ignore();
+    await t.pump();
+    expect(phone.quiet, [false, true]);
+    speech.stopUnasked();
+    await t.pump();
+    expect((result, phone.count('stop')), (SpeechResult.interrupted, 1));
+  });
+
+  testWidgets('asked for before the phone has begun: heard after all', (
+    t,
+  ) async {
+    final (phone, speech) = await ready(t);
+    SpeechResult? result;
+    speech.speak('aba', isAsked: false).then((r) => result = r).ignore();
+    speech.ask();
+    await t.pump();
+    expect(
+      [phone.words, phone.quiet],
+      [
+        ['aba', 'aba'],
+        [true, false],
+      ],
+    );
+    await phone.finished('interrupted', 1);
+    await t.pump();
+    expect(result, isNull);
+    await phone.finished('spoken');
+    await t.pump();
+    expect(result, SpeechResult.spoken);
   });
 
   testWidgets('stops only the word of its owner', (t) async {

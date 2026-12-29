@@ -102,11 +102,21 @@ class SystemVoice(private val context: Context, messenger: BinaryMessenger) {
             "voices" -> connect(call.arguments as String, result)
             "speak" -> {
                 result.success(null)
-                speak(call.argument("id")!!, call.argument("lines")!!, call.argument("voice")!!)
+                speak(
+                    call.argument("id")!!,
+                    call.argument("lines")!!,
+                    call.argument("voice")!!,
+                    call.argument("isQuiet")!!,
+                )
             }
             "play" -> {
                 result.success(null)
-                play(call.argument("id")!!, call.argument("path"), call.argument("data"))
+                play(
+                    call.argument("id")!!,
+                    call.argument("path"),
+                    call.argument("data"),
+                    call.argument("isQuiet")!!,
+                )
             }
             "prepareSounds" -> prepareSounds(call.arguments(), result)
             "playSound" -> {
@@ -167,8 +177,8 @@ class SystemVoice(private val context: Context, messenger: BinaryMessenger) {
         }
     }
 
-    private fun speak(id: Int, lines: List<String>, voice: String) {
-        if (!begin(id)) return
+    private fun speak(id: Int, lines: List<String>, voice: String, isQuiet: Boolean) {
+        if (!begin(id, isQuiet)) return
         val engine = engine
         val found = voices[voice]
         lineCount = lines.size
@@ -192,8 +202,8 @@ class SystemVoice(private val context: Context, messenger: BinaryMessenger) {
     }
 
     /** Plays a file, or [data] when there was no space for one. */
-    private fun play(id: Int, path: String?, data: ByteArray?) {
-        if (!begin(id)) return
+    private fun play(id: Int, path: String?, data: ByteArray?, isQuiet: Boolean) {
+        if (!begin(id, isQuiet)) return
         val new = MediaPlayer()
         player = new
         new.setAudioAttributes(sound)
@@ -245,11 +255,13 @@ class SystemVoice(private val context: Context, messenger: BinaryMessenger) {
         }
     }
 
+    /** The volume of media knows nothing of it. */
+    private fun isSilentMode() = audio.ringerMode != AudioManager.RINGER_MODE_NORMAL
+
     private fun playSound(asset: String) {
         val pool = pool ?: return
-        // The word is more important, and later the sound would be out of place. The volume of
-        // media knows nothing of the silent mode.
-        if (current != null || audio.ringerMode != AudioManager.RINGER_MODE_NORMAL) return
+        // The word is more important, and later the sound would be out of place.
+        if (current != null || isSilentMode()) return
         hush(40)
         ringing = pool.play(sounds[asset] ?: return, 1f, 1f, 0, 0, 1f)
     }
@@ -270,13 +282,21 @@ class SystemVoice(private val context: Context, messenger: BinaryMessenger) {
         }
     }
 
-    /** Interrupts the previous phrase and takes the sound. */
+    /**
+     * Interrupts the previous phrase and takes the sound. One that [isQuiet] does not begin in the
+     * silent mode.
+     */
     // The new way to ask for audio focus needs Android 8.
     @Suppress("DEPRECATION")
-    private fun begin(id: Int): Boolean {
+    private fun begin(id: Int, isQuiet: Boolean): Boolean {
         silence()
         hush(80)
         current = id
+        if (isQuiet && isSilentMode()) {
+            // Also gives up the focus of the previous phrase.
+            end("interrupted")
+            return false
+        }
         val focus = audio.requestAudioFocus(
             onFocus, AudioManager.STREAM_MUSIC, AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK
         )

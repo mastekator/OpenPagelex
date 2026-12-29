@@ -495,8 +495,12 @@ class Speech extends ChangeNotifier {
   /// If it never does, only the result comes.
   ///
   /// [onReply] is told which line of a dialogue begins, from 0 and in order.
+  ///
+  /// A word that begins by itself is not [isAsked] for by the user: it is silent in the silent mode
+  /// of the phone, see also [ask] and [stopUnasked].
   Future<SpeechResult> speak(
     String text, {
+    bool isAsked = true,
     Object? owner,
     int? itemId,
     ValueChanged<bool>? onWait,
@@ -507,10 +511,30 @@ class Speech extends ChangeNotifier {
         : _recordings.fileOf(itemId, text);
     if (recording == null && _voice == null) return SpeechResult.noVoice;
     return _begin(
-      _Phrase(text.trim().split(lineBreaks), owner, onWait, onReply),
+      _Phrase(text.trim().split(lineBreaks), owner, onWait, onReply)
+        ..isAsked = isAsked,
       recording,
       (phrase, file) => _fetchWord(phrase, file, text),
     );
+  }
+
+  /// The user asks for the word that has begun by itself, while it is still waited for.
+  void ask() {
+    final phrase = _phrase;
+    if (phrase == null || phrase.isAsked) return;
+    phrase.isAsked = true;
+    // The phone has already been told to keep it silent.
+    if (phrase.id == null) return;
+    if (phrase.recording case final file?) {
+      _start(phrase, 'play', {'path': file.path});
+    } else {
+      _speak(phrase);
+    }
+  }
+
+  /// Stops the word that has begun by itself, if it is the one being read.
+  void stopUnasked() {
+    if (_phrase?.isAsked == false) stop();
   }
 
   /// Reads a saved text, a story or a dialogue, and tells how it ended. [owner] is the route of the
@@ -731,7 +755,11 @@ class Speech extends ChangeNotifier {
       _fail(phrase);
     });
     try {
-      await _channel.invokeMethod<void>(method, {'id': id, ...arguments});
+      await _channel.invokeMethod<void>(method, {
+        'id': id,
+        'isQuiet': !phrase.isAsked,
+        ...arguments,
+      });
     } on Exception {
       if (phrase == _phrase && id == phrase.id) _fail(phrase);
     }
@@ -1161,6 +1189,9 @@ class _Phrase {
 
   /// Only of a text, see [Speech.speakText].
   final FutureOr<void> Function(CloudFailure failure)? onFailure;
+
+  /// Whether the user has asked for it. Otherwise it has begun by itself.
+  bool isAsked = true;
 
   /// Of the last attempt to read it. Null while the cloud voice is asked or the screen is told of a
   /// failure.

@@ -155,6 +155,9 @@ class _ReviewScreenState extends State<ReviewScreen>
 
   /// Reads the word of the answer.
   final _say = GlobalKey<SpeakButtonState>();
+
+  /// Reads the word of this question. Gone together with it.
+  late GlobalKey<SpeakButtonState> _ask;
   final _input = FocusNode();
   final _backdrop = GlobalKey();
   ReviewQueue? _queue;
@@ -314,7 +317,11 @@ class _ReviewScreenState extends State<ReviewScreen>
     _isFixed = false;
     _levelPlace = null;
     _slide = null;
+    final ask = _ask = GlobalKey();
     if (_card.direction == Direction.listen) _play();
+    if (_card.direction == Direction.recognize) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _sayItself(ask));
+    }
   }
 
   Future<void> _play() async {
@@ -493,7 +500,11 @@ class _ReviewScreenState extends State<ReviewScreen>
         pink: result == _Result.correct ? InkScene.goodAsker() : null,
       );
     });
-    final AppScopeData(:sounds, :haptics, :reduceMotion) = AppScope.of(context);
+    final AppScopeData(:speech, :sounds, :haptics, :reduceMotion) = AppScope.of(
+      context,
+    );
+    // Otherwise the sound of the answer would give way to it.
+    speech.stopUnasked();
     final moment = switch (result) {
       _Result.correct => Moment.correct,
       _Result.typo => Moment.typo,
@@ -503,7 +514,7 @@ class _ReviewScreenState extends State<ReviewScreen>
     sounds.play(
       moment,
       reduceMotion: reduceMotion,
-      then: _card.direction == Direction.recall ? _sayAnswer : null,
+      then: _card.direction == Direction.recall ? () => _sayItself(_say) : null,
     );
     haptics.play(
       moment,
@@ -513,10 +524,11 @@ class _ReviewScreenState extends State<ReviewScreen>
     _onAnswerShown();
   }
 
-  void _sayAnswer() {
-    // A screen reader is reading the answer.
+  /// The word sounds without a tap on its [button].
+  void _sayItself(GlobalKey<SpeakButtonState> button) {
+    // A screen reader is reading the question or the answer.
     if (!mounted || MediaQuery.accessibleNavigationOf(context)) return;
-    _say.currentState?.speak(isAsked: false);
+    button.currentState?.speak(isAsked: false);
   }
 
   void _next() {
@@ -958,6 +970,7 @@ class _ReviewScreenState extends State<ReviewScreen>
               _SentenceQuestion(
                 sentence,
                 textKey: _question,
+                askKey: _ask,
                 sentenceKey: _word,
                 cueKey: _cue,
                 cardKey: _bubble,
@@ -972,6 +985,7 @@ class _ReviewScreenState extends State<ReviewScreen>
             else
               _Question(
                 textKey: _question,
+                askKey: _ask,
                 wordKey: _word,
                 cardKey: _bubble,
                 levelTag: levelAt(_LevelPlace.card),
@@ -1229,6 +1243,7 @@ List<({String text, Language language})> _meaningsOf(
 class _Question extends StatelessWidget {
   const _Question({
     required this.textKey,
+    required this.askKey,
     required this.wordKey,
     required this.cardKey,
     required this.levelTag,
@@ -1245,6 +1260,9 @@ class _Question extends StatelessWidget {
   });
 
   final GlobalKey textKey, wordKey, cardKey;
+
+  /// See [_ReviewScreenState._ask].
+  final GlobalKey<SpeakButtonState> askKey;
 
   /// Stands on the edge of the card.
   final Widget? levelTag;
@@ -1377,7 +1395,7 @@ class _Question extends StatelessWidget {
               SpeakButton(
                 item.term,
                 // The answer ends the waiting that is seen, but the voice still comes.
-                key: ValueKey((item.id, result == null)),
+                key: result == null ? askKey : ValueKey(item.id),
                 itemId: item.id,
                 reasonUnder: context,
               ),
@@ -1457,6 +1475,7 @@ class _SentenceQuestion extends StatelessWidget {
   const _SentenceQuestion(
     this.sentence, {
     required this.textKey,
+    required this.askKey,
     required this.sentenceKey,
     required this.cueKey,
     required this.cardKey,
@@ -1471,6 +1490,9 @@ class _SentenceQuestion extends StatelessWidget {
 
   final AskedSentence sentence;
   final GlobalKey textKey, sentenceKey, cueKey, cardKey;
+
+  /// See [_ReviewScreenState._ask].
+  final GlobalKey<SpeakButtonState> askKey;
 
   /// Stands on the edge of the card.
   final Widget? levelTag;
@@ -1586,7 +1608,7 @@ class _SentenceQuestion extends StatelessWidget {
                         child: SpeakButton(
                           term,
                           // The answer ends the waiting that is seen, but the voice still comes.
-                          key: ValueKey((card.item.id, result == null)),
+                          key: result == null ? askKey : ValueKey(card.item.id),
                           itemId: card.item.id,
                           reasonUnder: context,
                         ),

@@ -154,7 +154,7 @@ void main() {
 
         // Nothing moves on by itself, also after the word is read.
         await t.pump(const Duration(seconds: 1));
-        expect(phone.words, [if (direction == Direction.recall) item.term]);
+        expect(phone.words, [item.term]);
         if (direction == Direction.recall) await phone.finished('spoken');
         await t.pump(const Duration(minutes: 1));
         expect(text('Correct!'), findsOneWidget);
@@ -678,7 +678,8 @@ void main() {
       expect(ring, findsNothing);
       await tapOn(t, text('Next'));
       await come(t, voiceAnswer());
-      expect(phone.played, isEmpty);
+      // Only the word of the new card, which sounds by itself.
+      expect(phone.played.single.path, contains('/${asked(t).id}-'));
     });
 
     testWidgets('no reason if it fails after the answer', (t) async {
@@ -739,9 +740,10 @@ void main() {
     await tapOn(t, text('I don’t know'));
     await tapOn(t, inSession(find.byType(SpeakButton)));
     await phone.started();
-    expect(phone.count('stop'), 0);
-    await tapOn(t, text('Next'));
+    // The word of the question has given way to the answer.
     expect(phone.count('stop'), 1);
+    await tapOn(t, text('Next'));
+    expect(phone.count('stop'), 2);
   });
 
   for (final (how, close) in <(String, Future<void> Function(WidgetTester))>[
