@@ -554,6 +554,14 @@ class InkBody {
     _squintEnd = _time + .16;
   }
 
+  /// A drop of the size [r] has come from outside at [angle]: a dent and a swell for a moment. Not a
+  /// scene, like [poke].
+  void gulp(double angle, double r) {
+    kick(angle, r * 16, .45);
+    _scaleV += .9;
+    hop(26);
+  }
+
   /// Pushes the outline out at [angle] (0 is up, clockwise); the area stays.
   void kick(double angle, double power, [double width = .7]) {
     final push = [for (final a in _angle) _bell(_turn(a - angle), width)];

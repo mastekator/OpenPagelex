@@ -72,6 +72,13 @@ class InkStageState extends State<InkStage>
     _wake();
   }
 
+  /// See [InkBody.gulp].
+  void gulp(Ink who, double angle, double r) {
+    if (_still) return;
+    body(who).gulp(angle, r);
+    _wake();
+  }
+
   void _poke(InkBody body, double angle) {
     if (_still) return;
     body.poke(angle);
