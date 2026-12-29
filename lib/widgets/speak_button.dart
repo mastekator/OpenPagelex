@@ -48,16 +48,20 @@ class SpeakButtonState extends State<SpeakButton> {
     speak(isAsked: true);
   }
 
-  /// The same as a tap, but if it is not [isAsked] for by the user, a failure is only silence.
+  /// The same as a tap, but if it is not [isAsked] for by the user, a failure is only silence, and
+  /// so is the word in the silent mode of the phone.
   Future<void> speak({required bool isAsked}) async {
+    final speech = AppScope.of(context).speech;
     // Otherwise the voice would get its 4 seconds again.
     if (_isWaiting) {
-      _isAsked |= isAsked;
-      return;
+      if (!isAsked) return;
+      _isAsked = true;
+      return speech.ask();
     }
     _isAsked = isAsked;
-    final result = await AppScope.of(context).speech.speak(
+    final result = await speech.speak(
       widget.text,
+      isAsked: isAsked,
       itemId: widget.itemId,
       owner: ModalRoute.of(context),
       onWait: (isWaiting) {

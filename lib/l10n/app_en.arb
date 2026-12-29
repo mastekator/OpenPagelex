@@ -1293,7 +1293,7 @@
       }
     }
   },
-  "soundsInSilentMode": "In silent mode there are no sounds, but words are still read aloud.",
+  "soundsInSilentMode": "In silent mode there are no sounds, and words are read aloud only when you tap or in listening tasks.",
   "vibration": "Vibration",
   "vibrationText": "After answers, when the blot changes and when a wait ends",
   "vibrationOnPhone": "Vibration works if it is on in the phone’s settings.",

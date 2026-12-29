@@ -46,12 +46,14 @@ class SystemVoice: NSObject, AVSpeechSynthesizerDelegate, AVAudioPlayerDelegate 
       }
     case "speak":
       guard let phrase = call.arguments as? [String: Any], let id = phrase["id"] as? Int,
-        let lines = phrase["lines"] as? [String], let voice = phrase["voice"] as? String
+        let lines = phrase["lines"] as? [String], let voice = phrase["voice"] as? String,
+        let isQuiet = phrase["isQuiet"] as? Bool
       else { return result(FlutterMethodNotImplemented) }
       result(nil)
-      speak(id, lines, voice)
+      speak(id, lines, voice, isQuiet)
     case "play":
-      guard let phrase = call.arguments as? [String: Any], let id = phrase["id"] as? Int
+      guard let phrase = call.arguments as? [String: Any], let id = phrase["id"] as? Int,
+        let isQuiet = phrase["isQuiet"] as? Bool
       else { return result(FlutterMethodNotImplemented) }
       let player: AVAudioPlayer?
       if let path = phrase["path"] as? String {
@@ -63,7 +65,7 @@ class SystemVoice: NSObject, AVSpeechSynthesizerDelegate, AVAudioPlayerDelegate 
         return result(FlutterMethodNotImplemented)
       }
       result(nil)
-      play(id, player)
+      play(id, player, isQuiet)
     case "prepareSounds":
       guard let assets = call.arguments as? [String] else { return result(FlutterMethodNotImplemented) }
       prepareSounds(assets, result)
@@ -83,10 +85,10 @@ class SystemVoice: NSObject, AVSpeechSynthesizerDelegate, AVAudioPlayerDelegate 
     }
   }
 
-  private func speak(_ id: Int, _ lines: [String], _ voice: String) {
+  private func speak(_ id: Int, _ lines: [String], _ voice: String, _ isQuiet: Bool) {
     let voice = AVSpeechSynthesisVoice(identifier: voice)
     let lines = lines.map { AVSpeechUtterance(string: $0) }
-    guard begin(id, lines) else { return }
+    guard begin(id, lines, isQuiet) else { return }
     // Without this check the default voice would read the word.
     guard voice != nil, !lines.isEmpty else { return end("failed") }
     for (i, line) in lines.enumerated() {
@@ -97,8 +99,8 @@ class SystemVoice: NSObject, AVSpeechSynthesizerDelegate, AVAudioPlayerDelegate 
     }
   }
 
-  private func play(_ id: Int, _ player: AVAudioPlayer?) {
-    guard begin(id, player.map { [$0] } ?? []) else { return }
+  private func play(_ id: Int, _ player: AVAudioPlayer?, _ isQuiet: Bool) {
+    guard begin(id, player.map { [$0] } ?? [], isQuiet) else { return }
     guard let player else { return end("damaged") }
     player.delegate = self
     guard player.play() else { return end("failed") }
@@ -151,15 +153,20 @@ class SystemVoice: NSObject, AVSpeechSynthesizerDelegate, AVAudioPlayerDelegate 
     }
   }
 
-  /// Interrupts the previous phrase and takes the sound.
-  private func begin(_ id: Int, _ sources: [AnyObject]) -> Bool {
+  /// Interrupts the previous phrase and takes the sound. One that [isQuiet] is not heard with the
+  /// ringer switched off, any other is. The music of other apps gets quieter meanwhile.
+  private func begin(_ id: Int, _ sources: [AnyObject], _ isQuiet: Bool) -> Bool {
     silence()
     soundQueue.async { self.hush(0.08) }
     current = (id, sources)
     let session = AVAudioSession.sharedInstance()
     do {
-      // Heard with the ringer switched off; the music of other apps gets quieter meanwhile.
-      try session.setCategory(.playback, mode: .spokenAudio, options: .duckOthers)
+      if !isQuiet {
+        try session.setCategory(.playback, mode: .spokenAudio, options: .duckOthers)
+      } else if (try? session.setCategory(.ambient, mode: .default, options: .duckOthers)) == nil {
+        // Apple names this option only for other categories: without it the music stays as loud.
+        try session.setCategory(.ambient, mode: .default)
+      }
       try session.setActive(true)
       return true
     } catch {

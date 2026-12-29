@@ -414,6 +414,10 @@ class FakePhoneVoice {
     _messenger.setMockMethodCallHandler(channel, (call) async {
       calls.add(call);
       if (call.method == 'prepareSounds') await loading;
+      if (call.arguments case {'id': final int id, 'isQuiet': true}) {
+        // Nobody has asked for this word, so a test need not wait for it.
+        scheduleMicrotask(() => started(id));
+      }
       if (call.method != 'voices') return null;
       await answer;
       return {'voices': voices, 'preferred': preferred};
@@ -466,6 +470,12 @@ class FakePhoneVoice {
     for (final call in calls)
       if (call.method == 'speak')
         ((call.arguments as Map)['lines'] as List).join('\n'),
+  ];
+
+  /// Whether the phone was told to keep each word or recording silent in the silent mode, in order.
+  List<bool> get quiet => [
+    for (final call in calls)
+      if (call.arguments case {'isQuiet': final bool isQuiet}) isQuiet,
   ];
 
   /// The sounds of answers the app asked to play, in order, such as `drops/typo`.

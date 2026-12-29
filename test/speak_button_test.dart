@@ -121,6 +121,40 @@ void main() {
     }
   });
 
+  for (final (ms, isWaiting) in [(100, false), (400, true)]) {
+    testWidgets('a tap $ms ms after the word has begun by itself: one request, '
+        'and it is heard in the silent mode', (t) async {
+      final answer = Completer<http.Response>();
+      var requests = 0;
+      final phone = await open(
+        t,
+        respond: (_) {
+          requests++;
+          return answer.future;
+        },
+      );
+      t.state<SpeakButtonState>(button).speak(isAsked: false).ignore();
+      await t.pump(Duration(milliseconds: ms));
+      expect(ring, isWaiting ? findsOneWidget : findsNothing);
+      await press(t);
+      expect(phone.quiet, isEmpty);
+      answer.complete(voiceAnswer());
+      for (var i = 0; i < 5; i++) {
+        await t.pump();
+      }
+      expect(
+        [requests, phone.quiet],
+        [
+          1,
+          [false],
+        ],
+      );
+      await phone.finished('spoken');
+      await t.pump();
+      expect(reason, findsNothing);
+    });
+  }
+
   testWidgets('an interrupted word has no reason', (t) async {
     final phone = await open(t, voice: true);
     await press(t);

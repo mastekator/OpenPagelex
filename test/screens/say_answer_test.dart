@@ -17,7 +17,8 @@ import 'package:sqlite3/sqlite3.dart' show Database, sqlite3;
 
 import '../helpers.dart';
 
-/// The word that is read by itself after an answer to "How do you say this?".
+/// The word that is read by itself: after an answer to "How do you say this?" and as soon as "What
+/// does this mean?" is asked.
 void main() {
   // All words are made up.
   const words = [
@@ -133,7 +134,9 @@ void main() {
       final phone = await open(t);
       final word = asked();
       await tap(t, word);
+      expect(phone.words, isEmpty);
       expect(await listen(t, phone), soundThen('correct-1', word));
+      expect(phone.quiet, [true]);
       await phone.finished('spoken');
       // Once, and the card stays.
       expect(await listen(t, phone), isEmpty);
@@ -465,7 +468,8 @@ void main() {
       testWidgets(direction.name, (t) async {
         keepOnly(direction);
         final phone = await open(t);
-        if (direction == Direction.listen) await phone.finished('spoken');
+        expect(phone.quiet, [direction == Direction.recognize]);
+        await phone.finished('spoken');
         await tap(t, 'I don’t know');
         expect(await listen(t, phone), [('drops/skip', 20)]);
       });
@@ -473,9 +477,267 @@ void main() {
 
     testWidgets('a dictation', (t) async {
       final phone = await openExercise(t, 'Dictation');
+      expect(phone.quiet, [false], reason: 'the word is the question');
       await phone.finished('spoken');
       await tap(t, 'I don’t know');
       expect(await listen(t, phone), [('drops/skip', 20)]);
+    });
+  });
+
+  group('"What does this mean?":', () {
+    /// The word that is asked.
+    String shown() =>
+        words.firstWhere((word) => text(word.term).evaluate().isNotEmpty).term;
+
+    /// Words, sounds of answers and stops in the order the phone was told.
+    List<String> order(FakePhoneVoice phone) => [
+      for (final call in phone.calls)
+        if (['speak', 'play', 'stop', 'playSound'].contains(call.method))
+          call.method,
+    ];
+
+    testWidgets('the word sounds once while its card is shown', (t) async {
+      keepOnly(Direction.recognize);
+      final phone = await open(t);
+      expect(
+        [phone.words, phone.quiet],
+        [
+          [shown()],
+          [true],
+        ],
+      );
+      await phone.finished('spoken');
+      t.platformDispatcher.platformBrightnessTestValue = Brightness.dark;
+      await t.pumpAndSettle();
+      await t.drag(session, const Offset(0, -200));
+      await t.pumpAndSettle();
+      hideApp(t);
+      await t.pump();
+      expect(await listen(t, phone), isEmpty);
+      expect(phone.words, hasLength(1));
+    });
+
+    testWidgets('the sounds are off: it still sounds', (t) async {
+      keepOnly(Direction.recognize);
+      store.setSetting(Setting.sounds, '0');
+      final phone = await open(t);
+      expect(phone.words, [shown()]);
+    });
+
+    for (final isKnown in [true, false]) {
+      testWidgets('${isKnown ? 'an answer' : '"I don’t know"'} stops it, '
+          'then comes the sound', (t) async {
+        keepOnly(Direction.recognize);
+        final phone = await open(t);
+        final word = words.firstWhere((word) => word.term == shown());
+        await tap(t, isKnown ? word.translations['yy']! : 'I don’t know');
+        await listen(t, phone);
+        expect(order(phone), ['speak', 'stop', 'playSound']);
+      });
+    }
+
+    testWidgets('an answer does not stop the word of a tap', (t) async {
+      keepOnly(Direction.recognize);
+      final phone = await open(t);
+      await t.tap(speaker);
+      await t.pump();
+      await phone.started();
+      await tap(t, 'I don’t know');
+      await listen(t, phone);
+      expect(order(phone), ['speak', 'speak', 'playSound']);
+      expect(phone.quiet, [true, false]);
+      await phone.finished('spoken');
+    });
+
+    testWidgets('quick answers: only the word of the card on the screen', (
+      t,
+    ) async {
+      keepOnly(Direction.recognize);
+      final phone = await open(t);
+      final asked = [shown()];
+      for (var i = 0; i < 3; i++) {
+        await tap(t, 'I don’t know');
+        await tap(t, 'Next');
+        asked.add(shown());
+      }
+      await listen(t, phone);
+      expect(phone.words, asked);
+      // The sounds had no time to begin, and every word has given way to the next.
+      expect(order(phone), [
+        for (var i = 0; i < 3; i++) ...['speak', 'stop'],
+        'speak',
+      ]);
+    });
+
+    testWidgets('it sounds again when the card is back after a mistake', (
+      t,
+    ) async {
+      keep(
+        (card) =>
+            card.direction == Direction.recognize && card.item.term == 'lumeta',
+      );
+      final phone = await open(t);
+      await tap(t, 'I don’t know');
+      await tapOn(t, text('Next'));
+      expect(phone.words, ['lumeta', 'lumeta']);
+    });
+
+    for (final (how, leave) in <(String, Future<void> Function(WidgetTester))>[
+      ('closing', (t) => t.tap(find.bySemanticsLabel('End session'))),
+      ('the background', (t) async => hideApp(t)),
+    ]) {
+      testWidgets('$how stops it', (t) async {
+        keepOnly(Direction.recognize);
+        final phone = await open(t);
+        await leave(t);
+        await listen(t, phone);
+        expect(order(phone), ['speak', 'stop']);
+      });
+    }
+
+    testWidgets('a screen reader is on: only the button reads the word', (
+      t,
+    ) async {
+      keepOnly(Direction.recognize);
+      final phone = FakePhoneVoice();
+      await pumpApp(t, store: store, voice: phone, width: 393, height: 852);
+      t.platformDispatcher.accessibilityFeaturesTestValue =
+          const FakeAccessibilityFeatures(accessibleNavigation: true);
+      await t.pump();
+      await tapOn(t, find.widgetWithText(AppButton, 'Review'));
+      expect(await listen(t, phone), isEmpty);
+      await t.tap(speaker);
+      await t.pump();
+      expect(
+        [phone.words, phone.quiet],
+        [
+          [shown()],
+          [false],
+        ],
+      );
+      await phone.finished('spoken');
+    });
+
+    group('with the cloud voice', () {
+      late Completer<http.Response> answer;
+      late int requests;
+      late Speech speech;
+
+      Future<FakePhoneVoice> openWaiting(
+        WidgetTester t, {
+        bool hasPhoneVoice = false,
+      }) async {
+        FlutterSecureStorage.setMockInitialValues({'voice': 'google key-1'});
+        keepOnly(Direction.recognize);
+        answer = Completer();
+        requests = 0;
+        final phone = FakePhoneVoice(
+          voices: [if (hasPhoneVoice) FakePhoneVoice.xaxa],
+        );
+        speech = testSpeech(
+          store,
+          respond: (_) {
+            requests++;
+            return answer.future;
+          },
+        );
+        await speech.setCloudOn(true);
+        await open(t, voice: phone, speech: speech);
+        await t.pump(const Duration(milliseconds: 300));
+        // Not the words of the next cards.
+        expect((requests, t.any(ring)), (1, true));
+        return phone;
+      }
+
+      Future<void> come(WidgetTester t, http.Response response) async {
+        answer.complete(response);
+        for (var i = 0; i < 5; i++) {
+          await t.pump();
+        }
+      }
+
+      testWidgets('it is played once and quietly', (t) async {
+        final phone = await openWaiting(t);
+        await come(t, voiceAnswer());
+        expect(
+          [phone.played.length, phone.quiet],
+          [
+            1,
+            [true],
+          ],
+        );
+        await t.pump();
+        expect(ring, findsNothing);
+        await phone.finished('spoken');
+        expect(requests, 1);
+      });
+
+      for (final (how, leave)
+          in <(String, Future<void> Function(WidgetTester))>[
+            ('an answer', (t) => tap(t, 'I don’t know')),
+            ('the background', (t) async => hideApp(t)),
+          ]) {
+        testWidgets('$how: the late voice is only saved', (t) async {
+          final phone = await openWaiting(t);
+          final word = shown();
+          await leave(t);
+          await come(t, voiceAnswer());
+          await listen(t, phone);
+          expect([phone.played, requests], [isEmpty, 1]);
+          final id = store
+              .terms()
+              .entries
+              .firstWhere((entry) => entry.value == word)
+              .key;
+          expect(speech.hasRecording(id, word), isTrue);
+        });
+      }
+
+      for (final (name, response) in [
+        ('the limit', http.Response('', 429)),
+        ('a wrong key', http.Response('', 403)),
+        ('no answer', null),
+      ]) {
+        testWidgets('$name: the phone reads quietly, without a message', (
+          t,
+        ) async {
+          final phone = await openWaiting(t, hasPhoneVoice: true);
+          if (response == null) {
+            await t.pump(const Duration(seconds: 4));
+            await t.pump();
+          } else {
+            await come(t, response);
+          }
+          expect(
+            [phone.words, phone.quiet],
+            [
+              [shown()],
+              [true],
+            ],
+          );
+          expect((t.any(ring), t.any(reason)), (false, false));
+          await phone.finished('spoken');
+          await t.pump(const Duration(seconds: 30));
+        });
+      }
+
+      testWidgets('no network and no voice: silence, a tap tells the reason', (
+        t,
+      ) async {
+        final phone = await openWaiting(t);
+        answer.completeError(http.ClientException(''));
+        for (var i = 0; i < 5; i++) {
+          await t.pump();
+        }
+        expect((t.any(ring), t.any(reason)), (false, false));
+        await t.tap(speaker);
+        for (var i = 0; i < 5; i++) {
+          await t.pump();
+        }
+        expect(find.text('No internet'), findsOneWidget);
+        expect(phone.quiet, isEmpty);
+        await t.pump(const Duration(seconds: 4));
+      });
     });
   });
 }

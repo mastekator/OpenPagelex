@@ -242,9 +242,24 @@ void main() {
       ['mirelo', 'mirelo'],
     );
     expect(painter.underline, lightColors.onMark);
+    // By itself, then after a tap.
+    expect(
+      [voice.words, voice.quiet],
+      [
+        ['mirelo'],
+        [true],
+      ],
+    );
+    await voice.finished('spoken');
     await t.tap(say);
     await t.pump();
-    expect(voice.words, ['mirelo']);
+    expect(
+      [voice.words, voice.quiet],
+      [
+        ['mirelo', 'mirelo'],
+        [true, false],
+      ],
+    );
     await voice.finished('spoken');
     await t.pumpAndSettle();
   });
@@ -474,9 +489,10 @@ void main() {
         hasLength(1),
       );
       final from = page(t).pixels;
+      final before = voice.words.length;
       await t.tap(say.last);
       await t.pump();
-      expect(voice.words, ['mirelo']);
+      expect(voice.words.skip(before), ['mirelo']);
       await voice.finished('spoken');
       await t.pumpAndSettle();
       expect(page(t).pixels, from);
