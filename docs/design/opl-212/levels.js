@@ -26,7 +26,7 @@ const Lv = (() => {
     const d = up.length > 1 && last > 0 ? 'M' + up.concat(low).map(p => n2(p[0]) + ' ' + n2(p[1])).join('L') + 'Z' : '', shine = c[0] > .01 && edge[0] > H * 1.3;
     el.innerHTML = `<svg width="${w}" height="${H}" viewBox="0 0 ${w} ${H}" aria-hidden="true">${d ? `<path class="ink" d="${d}"/>` : ''}<rect class="glass" x="1" y="1" width="${w - 2}" height="${H - 2}" rx="${r - 1}"/>${shine ? `<path class="gl" d="M${r} ${n2(H * .3)}H${n2(Math.max(r + 1, edge[0] - r * .9))}"/>` : ''}</svg>`;
   };
-  const parse = el => el.dataset.trail.split(',').map(Number), trail = el => draw(el, parse(el));
+  const parse = el => el.dataset.trail.split(',').map(Number), trail = el => V212 || draw(el, parse(el));
   return {art, mark, draw, parse, trail, at, SPRING:{k:180, c:11}, FLOW:{k:60, c:14}};
 })();
 const wn = n => T(`${n}\u00a0${n === 1 ? 'word' : 'words'}`, `${n}\u00a0${plural(n,'слово','слова','слов')}`), sum = c => c.reduce((a, b) => a + b, 0);
@@ -36,17 +36,17 @@ const progress = c => { const [l,,, n] = c, all = sum(c), s = begun(c); return !
 const SMALL = [2,6,5,4], MID = [7,20,15,78], ZERO = [0,0,0,120], EARLY = [0,4,17,99], BEGUN = [0,64,56,0], MOST = [60,48,12,0], DONE = [120,0,0,0];
 // which word has which level: the first words of the lesson were started first, their levels are mixed. Only for the picture
 const levelAt = (i, c) => { const s = begun(c); if (i >= s) return 0; const by = [5,7,11,13].find(v => s % v) || 1, j = (i * by + 2) % s; return j < c[0] ? 3 : j < c[0] + c[1] ? 2 : 1; };
-const trail = (c, k = '') => `<span class="trail ${k}" data-trail="${c}"></span>`;
+const trail = (c, k = '') => `<span class="trail ${k}" data-trail="${c}"${k ? ` data-key="big${sum(c)}"` : ''}></span>`;
 
 /* ---------- part 1: levels and the progress of a lesson ---------- */
 const P1 = T('Part 1. Levels and the progress of a lesson','Часть 1. Уровни и прогресс параграфа'), P2 = T('Part 2. Exercises in batches','Часть 2. Упражнения порциями'), P3 = T('Part 3. Words to fix','Часть 3. Доработка'), PARTS140 = [P1, P2, P3];
 const L5140 = T('Lesson 5. Visiting friends','Урок 5. В гостях');
 const aiMark = c => `<p class="tagline ai165 ${c||''}">${I('talk')}${T('Made by AI','Собрал ИИ')}</p>`; // OPL-165: a lesson the AI made
-const lcard = (name, c, rest, to, ai) => `<button class="les lc"${go(to)}><span class="g"><span class="hl" dir="auto">${name}</span>${ai ? aiMark().replace(/p(?=[ >])/g, 'span') : ''}${trail(c)}<span class="sub">${progress(c)}${rest ? ' · ' + rest : ''}</span></span>${c[0] === sum(c) ? Lv.mark(3, 'mid') : ''}${I('r')}</button>`;
+const lcard = (name, c, rest, to, ai) => `<button class="les lc"${go(to)}><span class="g"><span class="hl" dir="auto">${name}</span>${ai ? aiMark().replace(/p(?=[ >])/g, 'span') : ''}${trail(c)}<span class="sub">${V212 ? say212(c) : progress(c)}${rest ? (V212 && c[0] && c[0] < sum(c) ? '<br>' : ' · ') + rest : ''}</span></span>${c[0] === sum(c) ? Lv.mark(3, 'mid') : ''}${I('r')}</button>`;
 const tx = n => T(`${n}\u00a0${n === 1 ? 'text' : 'texts'}`, `${n}\u00a0${plural(n,'текст','текста','текстов')}`);
 const lessonCards = () => lcard(L5140, [0,0,0,34], wn(34), 'l4-zero') + lcard(L4, MID, '', 'l4') + lcard(L3, SMALL, tx(2), 'lesson') + lcard(L2, [9,8,6,0], '', 'l4-most') + lcard(L1, [15,0,0,0], `${wn(15)}, ${tx(1)}`, 'l4-done');
 const ORDER = [3,2,1,0]; // the same order as in the tube
-const lvCard = c => { const all = sum(c), learned = c[0] === all; return `<section class="lvc ${learned ? 'whole1' : ''}" aria-label="${T('Levels of words','Уровни слов')}">${learned ? `<div class="wn">${blob('blot','good','')}</div><div class="g">` : ''}${trail(c, 'big')}
+const lvCard = c => { if (V212 && c[0] !== sum(c)) return lvCard212(c); const all = sum(c), learned = c[0] === all; return `<section class="lvc ${learned ? 'whole1' : ''}" aria-label="${T('Levels of words','Уровни слов')}">${learned ? `<div class="wn">${blob('blot','good','')}</div><div class="g">` : ''}${trail(c, 'big')}
   ${learned ? `<p class="t">${T('All words learned','Все слова выучены')}</p><p class="sub">${T('They will still come back for review now and then.','Изредка они ещё будут возвращаться на повторение.')}</p></div>` : (begun(c) ? '' : `<p class="hl">${T('Not started yet','Ещё не начинали')}</p>`) + `<ul class="lvs" role="list">${ORDER.map((l, i) => `<li class="${c[i] ? '' : 'nil'}">${Lv.mark(l)}<b>${c[i]}</b><span>${LEVEL[l]}</span></li>`).join('')}</ul>`}</section>`; };
 const lessonTop = o => `${o.c ? lvCard(o.c) : ''}<div class="row2">${o.rest ? B('off',T('Review','Повторять')) : B('p',T('Review 14','Повторять 14'),o.go || 'lq-q')}${B('s',T('Exercises','Упражнения'),o.ex || 'exercises')}</div>${o.fix ? fixRow(o.fix) : ''}`;
 const VOC = [['stasiun',{RU:'вокзал',EN:'station'}],['tiket pulang pergi',{RU:'билет туда и обратно',EN:'return ticket'}],['jembatan',{RU:'мост',EN:'bridge'}],['belok kiri',{RU:'повернуть налево',EN:'to turn left'}],['peta',{RU:'карта',EN:'map'}],['tersesat',{RU:'заблудиться',EN:'to get lost'}],['koper',{RU:'чемодан',EN:'suitcase'}],['menyeberang',{RU:'переходить улицу',EN:'to cross the street'}],['perahu',{RU:'лодка',EN:'boat'}],['jauh',{RU:'далеко',EN:'far'}],['berhenti',{RU:'останавливаться',EN:'to stop'}],['lampu merah',{RU:'красный свет',EN:'red light'}],['kereta malam',{RU:'ночной поезд',EN:'night train'}],['sepeda',{RU:'велосипед',EN:'bicycle'}],['gunung',{RU:'гора',EN:'mountain'}],['pelabuhan',{RU:'порт',EN:'harbour'}],['antre',{RU:'стоять в очереди',EN:'to queue'}],['bensin',{RU:'бензин',EN:'petrol'}],['pagi-pagi',{RU:'рано утром',EN:'early in the morning'}],['jalan setapak',{RU:'тропинка',EN:'path'}],['menunggu',{RU:'ждать',EN:'to wait'}],['bertanya',{RU:'спрашивать',EN:'to ask'}],['lurus',{RU:'прямо',EN:'straight ahead'}],['penumpang',{RU:'пассажир',EN:'passenger'}]];
@@ -95,7 +95,7 @@ const growTag = phone => { const t = phone.querySelector('.lvt'); if (!t || Ink.
 const clampLv = x => Math.min(3.25, Math.max(-.02, x));
 // a tube that is on both screens flows from the old state to the new one
 const trailsOf = p => p ? [...p.querySelectorAll('.trail.big')].map(Lv.parse) : [];
-const flowTrails = (p, was) => { if (Ink.still) return; p.querySelectorAll('.trail.big').forEach((e, i) => { const a = was[i], b = Lv.parse(e); if (!a || a.join() === b.join()) return; const s = sum(b) / sum(a); Lv.draw(e, a.map(v => v * s)); spring1(0, 1, Lv.FLOW, k => e.isConnected && Lv.draw(e, b.map((v, j) => Math.max(0, a[j] * s + (v - a[j] * s) * k)))); }); };
+const flowTrails = (p, was) => { if (V212 || Ink.still) return; p.querySelectorAll('.trail.big').forEach((e, i) => { const a = was[i], b = Lv.parse(e); if (!a || a.join() === b.join()) return; const s = sum(b) / sum(a); Lv.draw(e, a.map(v => v * s)); spring1(0, 1, Lv.FLOW, k => e.isConnected && Lv.draw(e, b.map((v, j) => Math.max(0, a[j] * s + (v - a[j] * s) * k)))); }); };
 const G = {lq:[['koper',{RU:'чемодан',EN:'suitcase'}],['jembatan',{RU:'мост',EN:'bridge'}],['peta',{RU:'карта',EN:'map'}],['perahu',{RU:'лодка',EN:'boat'}]], lr:[['stasiun',{RU:'вокзал',EN:'station'}],['sepeda',{RU:'велосипед',EN:'bicycle'}],['gunung',{RU:'гора',EN:'mountain'}],['tiket',{RU:'билет',EN:'ticket'}]], ll:[['tersesat',{RU:'заблудиться',EN:'to get lost'}],['belok kiri',{RU:'повернуть налево',EN:'to turn left'}],['berhenti',{RU:'остановиться',EN:'to stop'}],['bertanya',{RU:'спросить',EN:'to ask'}]]};
 for (const [k, from, n, next, up, down] of [['lq','q',6,'lr-q',[1,2],[2,1]],['lr','recall',7,'ll-q',[2,3],[3,2]],['ll','listen',8,'lt-q',[0,1],[0,1]]]) {
   DIR[k] = {...DIR[from], n, next, right:0, wrong:[1,2,3], c121:1, grow:{good:up, bad:down, idk:down}};
@@ -213,7 +213,7 @@ const inside140 = () => { const ans = /^l[qrlf]-/.test(one.id), k = ans ? one.id
 
 // OPL-129: a question with a sentence after the answer
 PARTS140.push(SC);
-const inside = () => { if (P210.includes(one.g)) return inside210(); if (P206.includes(one.g)) return inside206(); if (P204.includes(one.g)) return inside204(); if (P180.includes(one.g)) return inside180(); if (one.g !== SC) return PARTS140.includes(one.g) ? inside140() : inside165(); const k = one.id.split('-')[0];
+const inside = () => { if (P212.includes(one.g)) return inside212(); if (P210.includes(one.g)) return inside210(); if (P206.includes(one.g)) return inside206(); if (P204.includes(one.g)) return inside204(); if (P180.includes(one.g)) return inside180(); if (one.g !== SC) return PARTS140.includes(one.g) ? inside140() : inside165(); const k = one.id.split('-')[0];
   return `<h2>${T('A sentence stays in sight','Предложение остаётся на экране')}</h2><p>${T('Press an answer on the phone, or jump to a state here. The panel shows only what has left the screen.','Нажмите ответ на телефоне или выберите состояние здесь. Панель показывает только то, что ушло с экрана.')}</p>`
     + choiceOf(T('State','Состояние'),'screen',[[k+'-q',T('Question','Вопрос')],[k+'-ok',T('Correct','Верно')],[k+'-bad',T('Mistake','Ошибка')],[k+'-idk',T('I don’t know','Не знаю')]])
     + choiceOf(T('Direction','Направление'),'screen',[[one.id.replace(/^s./,'sq'),T('Recognize','Узнавание')],[one.id.replace(/^s./,'sg'),T('Recall','Вспоминание')]])

@@ -249,7 +249,9 @@ const Ink = (() => {
   return {
     SPRING, IDLE, TILT, POSE, day,
     // how the phone is held, degrees as in DeviceOrientationEvent: beta 0 flat, 90 upright; gamma to the right. The first sample is the zero
-    hold(beta, gamma) { if (still || beta == null) return; const b = beta * Math.PI / 180, g = gamma * Math.PI / 180; held = [Math.cos(b) * Math.sin(g), Math.sin(b), -Math.cos(b) * Math.cos(g)]; if (!zero) { zero = [...held]; grav = [...held]; anchor = [...held]; calmFor = 0; } },
+    hold(beta, gamma) { if (still || beta == null) return; const b = beta * Math.PI / 180, g = gamma * Math.PI / 180; held = [Math.cos(b) * Math.sin(g), Math.sin(b), -Math.cos(b) * Math.cos(g)]; if (!zero) { zero = [...held]; grav = [...held]; anchor = [...held]; calmFor = 0; } Flow.wake(); },
+    // OPL-212: the tubes feel the same pull as the blots. When no blot is on the screen, their clock moves it
+    feel(dt) { if (!raf) pull(dt); }, get aim() { return aimX; }, get restless() { return !!held && (Math.hypot(...grav.map((g, i) => g - zero[i])) > TILT.dead || Math.hypot(...grav.map((g, i) => g - held[i])) > .004); },
     get held() { return !!held; }, letGo() { held = zero = null; },
     get rate() { return rate; }, set rate(v) { rate = v; },
     get still() { return still; }, set still(v) { still = v; live.forEach(b => { b.size = 1; b.set(poseOf(b.slot)); b.satellites(joyful(b.slot)); b.settle(); b.level(); }); held = zero = null; wake(); },

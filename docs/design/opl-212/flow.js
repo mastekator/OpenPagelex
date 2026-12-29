@@ -6,7 +6,7 @@ const Flow = (() => {
   /* ---------- numbers for development ---------- */
   // Waiting tube. h: height, pt. fill: how full. period: there and back, seconds. push: how strongly the tube is tilted to each side in turn.
   // drag: friction of the ink, higher is thicker. film: how much harder it is to leave the wall, this makes the thin tail. smooth: how much neighbours pull each other along, pt2/s, no ripples
-  const WAIT = {h:20, fill:.42, period:3.4, push:3.6, drag:3.5, film:.09, smooth:2500};
+  const WAIT = {h:20, fill:.42, period:3.4, push:3.6, lean:2.4, drag:3.5, film:.09, smooth:2500};
   // the shape of the waiting ink: under `from` of the height there is only a film, from `full` on it touches the top
   const LUMP = {from:.26, full:1.1};
   // front: the edge of a filling tube. reach: how far it stretches, share of its speed. swell: the portion of new ink that runs through the tube, pt; pace: pt per second. most: the farthest the edge stretches, share of the height
@@ -34,7 +34,7 @@ const Flow = (() => {
     recolor() { this.ink = color(this.el, 'link'); this.gloss = color(this.el, 'gloss'); }
     step(dt) {
       const {h, u, q, n, dx, o, w} = this, H = o.h, mean = H * o.fill, wave = 2 * w / o.period, g = wave * wave / mean; this.t += dt;
-      const a = o.push * Math.sin(this.t / o.period * TAU) * g * 2 * mean / w, p = i => h[i] + 6 * Math.max(0, h[i] - H * .97);
+      const a = (o.push * Math.sin(this.t / o.period * TAU) + WAIT.lean * Ink.aim) * g * 2 * mean / w, p = i => h[i] + 6 * Math.max(0, h[i] - H * .97);
       let left = p(0); for (let i = 1; i < n; i++) { const right = p(i), low = Math.max(.6, Math.min(h[i - 1], h[i])), k = u[i]; this.q[i] = k + (a - g * (right - left) / dx - o.drag * (1 + o.film * (mean / low) ** 2) * k - k * (k > 0 ? k - u[i - 1] : u[i + 1] - k) / dx + o.smooth * (u[i + 1] + u[i - 1] - 2 * k) / dx / dx) * dt; left = right; }
       for (let i = 1; i < n; i++) u[i] = clamp(q[i], -dx / dt * .4, dx / dt * .4);
       for (let i = 1; i < n; i++) q[i] = u[i] * h[u[i] > 0 ? i - 1 : i]; q[0] = q[n] = 0;
@@ -171,12 +171,12 @@ const Flow = (() => {
   const tick = now => {
     raf = 0; const t0 = performance.now(), dt = last ? Math.min(.05, (now - last) / 1000) : 1 / 120; last = now; acc += dt * Ink.rate; const n = Math.floor(acc / STEP); acc -= n * STEP;
     if (Ink.still) return wake();
-    let busy = 0; for (const i of items) if (i.busy) { for (let k = 0; k < n; k++) i.step(STEP); i.paint(); busy = 1; }
+    for (let k = 0; k < n; k++) Ink.feel(STEP); let busy = 0; for (const i of items) if (i.busy) { for (let k = 0; k < n; k++) i.step(STEP); i.paint(); busy = 1; }
     items = items.filter(i => !i.gone); if (busy) { cost.push(performance.now() - t0); if (cost.length > 600) cost.shift(); raf = requestAnimationFrame(tick); }
   };
   document.addEventListener('visibilitychange', wake);
   return {
-    WAIT, LUMP, FILL, RING, DROP, SPILL, SHEET, sim:Slosh, wake,
+    canvas, color, spring, WAIT, LUMP, FILL, RING, DROP, SPILL, SHEET, sim:Slosh, wake,
     get on() { return on; }, set on(v) { on = v; },
     touch(x, y) { at = {x, y}; }, // where the finger was last
     recolor() { items.forEach(i => { i.recolor(); i.paint(); }); },
@@ -186,7 +186,7 @@ const Flow = (() => {
     // still: a gallery, one picture of every control in the middle of its work
     enter(root, {still, fresh} = {}) {
       const mine = [], all = (s, f) => root.querySelectorAll(s).forEach(e => { if (e.offsetWidth || e.matches('.busy')) mine.push(f(e)); }), was = k => still || Ink.still ? null : mem[k];
-      all('.bar[data-wait]', e => new Slosh(e)); if (on) { all('.bar:not([data-wait]):not([data-old])', e => new Fill(e, was('tube' + (e.closest('[data-dl]') ? 1 : '')))); all('.busy,.spin i', e => new Ring(e)); all('.sw', e => new Switch(e));
+      all('.bar[data-wait]', e => new Slosh(e)); if (V212) all('.trail:not([data-bar="0"] *)', e => new Vessel(e, was(e.dataset.key))); if (on) { all('.bar:not([data-wait]):not([data-old])', e => new Fill(e, was('tube' + (e.closest('[data-dl]') ? 1 : '')))); all('.busy,.spin i', e => new Ring(e)); all('.sw', e => new Switch(e));
       all('.seg', e => new Drop(e, 'seg', spotOf(e, '.on', 22), () => color(e, 'pill'), was('seg'))); all('.tabs', e => new Drop(e, 'tabs', spotOf(e, '.on svg', 16), () => color(e, 'pri'), was('tabs'))); }
       if (still) { mine.forEach(i => { if (i instanceof Slosh) for (let k = 0; k < 900; k++) i.step(STEP); if (i instanceof Ring) i.a = 2; i.paint(); }); return; }
       items = mine; if (Ink.still) return wake();
