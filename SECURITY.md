@@ -42,6 +42,12 @@ the photos, words and texts you send for its own products.** The app says so too
 
 The screen before each request shows what will be sent.
 
+**Texts from the recommended Google models are made in the background.** Google keeps the request and
+the text until the app gets the text or you cancel, usually a few minutes. Then the app asks Google
+to delete them. If that fails, for example because there is no connection or the phone has closed the
+app, Google keeps them for as long as its plan says: one day on the free plan, 55 days by default on
+a paid one. There are no photos and no key in them.
+
 **The Google voice**, only if you have added a key for it and agreed:
 
 | Request | What is in it |
@@ -66,8 +72,8 @@ The system voice of the phone is used only if it works offline.
 - Keys are in the Keychain on iPhone and in storage protected by the Android Keystore on Android.
   On iPhone they stay on that device and are not synced.
 - A key is used only for its own provider, and requests do not follow redirects.
-- Errors inside the app carry only the kind of the failure, not the provider's answer, because an
-  answer can repeat the key.
+- Errors inside the app carry only the kind of the failure and the HTTP code, not the provider's
+  answer, because an answer can repeat the key.
 - Photos are drawn again before they are sent, so the place and time of the shot are not in them.
 - Backups have no keys, photos or voice recordings in them.
 - Before a backup replaces your data, the app checks its size, version, structure and integrity. If

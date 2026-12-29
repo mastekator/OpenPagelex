@@ -202,6 +202,7 @@ class SendWordsScreen extends StatelessWidget {
           : l10n.writingTextWait,
       noKeyText: l10n.noKeyForText,
       unfitModelText: l10n.unfitModelForText,
+      isText: true,
       closesAll: !isRewrite,
       writeStory: kind == TextKind.story
           ? null

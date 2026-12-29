@@ -34,6 +34,10 @@ const _hints = [(code: 'aa', name: 'Hintish'), (code: 'bb', name: 'Otherish')];
 
 String _keyOf(AiProvider provider) => 'key-of-${provider.name}';
 
+/// Does not write in the background, see background_answer_test.dart.
+String _plainModel(AiProvider provider) =>
+    provider == AiProvider.google ? 'gemini-made-up' : provider.models.last;
+
 String _completion(Object content) => jsonEncode({
   'choices': [
     {
@@ -228,7 +232,7 @@ doubt: if the word is hard to read or you are not sure about it or its translati
               const AiKeys(),
             ).writeText(
               provider: provider,
-              model: provider.models.last,
+              model: _plainModel(provider),
               items: const [
                 Item(
                   'mirelo',
@@ -258,7 +262,7 @@ doubt: if the word is hard to read or you are not sure about it or its translati
         expect('${request.url}', '${_urls[provider]}/chat/completions');
         expect(request.headers, headers(provider));
         expect(jsonDecode(request.body), {
-          'model': provider.models.last,
+          'model': _plainModel(provider),
           'messages': [
             {
               'role': 'system',
@@ -335,7 +339,7 @@ doubt: if the word is hard to read or you are not sure about it or its translati
               const AiKeys(),
             ).writeText(
               provider: provider,
-              model: provider.models.last,
+              model: _plainModel(provider),
               items: const [
                 Item(
                   'sota',
@@ -417,7 +421,7 @@ doubt: if the word is hard to read or you are not sure about it or its translati
           final answers = await AiClient(answering(body), const AiKeys())
               .writeText(
                 provider: provider,
-                model: provider.models.last,
+                model: _plainModel(provider),
                 items: const [sota],
                 other: [if (twoLists) mirelo],
                 learning: 'Learnish',
@@ -476,7 +480,7 @@ doubt: if the word is hard to read or you are not sure about it or its translati
           bool twoLists = false,
         }) => AiClient(answering(body), const AiKeys()).writeText(
           provider: provider,
-          model: provider.models.last,
+          model: _plainModel(provider),
           items: const [
             Item(
               'sota',
@@ -742,7 +746,7 @@ words: the numbers of the words from the list that are in this sentence in the g
           const AiKeys(),
         ).writeText(
           provider: AiProvider.google,
-          model: AiProvider.google.models.first,
+          model: _plainModel(AiProvider.google),
           items: const [],
           learning: 'Learnish',
           hint: _hints.first,
@@ -937,7 +941,7 @@ words: the numbers of the words from the list that are in this sentence in the g
           const Duration(minutes: 10),
           (client) => AiClient(client, const AiKeys()).writeText(
             provider: AiProvider.google,
-            model: AiProvider.google.models.first,
+            model: _plainModel(AiProvider.google),
             items: const [],
             learning: 'Learnish',
             hint: _hints.first,

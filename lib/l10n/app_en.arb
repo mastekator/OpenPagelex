@@ -1090,6 +1090,7 @@
   "showInFull": "Show in full",
   "showLess": "Show less",
   "providerTerms": "The data goes to the provider under its own terms. OpenPagelex has no server of its own.",
+  "googleKeepsText": "Google keeps the request and the answer until the app gets them. Then we ask Google to delete them.",
   "send": "Send",
   "beforeSending": "Before your first photo",
   "providerKeeps": "The provider will receive photos of your textbook pages and may keep them under its own rules.",
