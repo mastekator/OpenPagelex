@@ -35,6 +35,8 @@ class AppColors {
     required this.warnSoft,
     required this.mark,
     required this.onMark,
+    required this.key,
+    required this.keyDown,
     required this.talkMark,
     required this.talk1,
     required this.talk2,
@@ -95,6 +97,9 @@ class AppColors {
   /// Highlighted word in a text.
   final Color mark, onMark;
 
+  /// The outline and the lower edge of a word that can be pressed, and its face under a finger.
+  final Color key, keyDown;
+
   /// The same in a bubble of a dialogue; the bubbles of who talks first and of the other one.
   final Color talkMark, talk1, talk2;
 
@@ -149,6 +154,8 @@ const lightColors = AppColors(
   warnSoft: Color(0xFFFFE6BD),
   mark: Color(0xFFFFDF85),
   onMark: Color(0xFF2A1000),
+  key: Color(0xFFA86500),
+  keyDown: Color(0xFFF5B52E),
   talkMark: Color(0xFFFFDF85),
   talk1: Color(0xFFFFFFFF),
   talk2: Color(0xFFFFE8F1),
@@ -215,6 +222,8 @@ const darkColors = AppColors(
   warnSoft: Color(0xFF5A3A3E),
   mark: Color(0xFF57456E),
   onMark: Color(0xFFFFE3A8),
+  key: Color(0xFFE0B25E),
+  keyDown: Color(0xFF3A2D50),
   talkMark: Color(0xFF121A4A),
   talk1: Color(0xFF304099),
   talk2: Color(0xFF4B2F6E),
@@ -513,6 +522,10 @@ abstract final class Motion {
   static const found = Duration(milliseconds: 420);
   static const options = Duration(milliseconds: 360);
 
+  /// A word goes down under a finger and up again. If it is already down, it comes up for [keyAgain].
+  static const key = Duration(milliseconds: 80);
+  static const keyAgain = Duration(milliseconds: 90);
+
   /// The label of a question fades before the top bar cuts it. "More" comes and goes.
   static const cue = Duration(milliseconds: 200);
 
@@ -546,7 +559,11 @@ abstract final class Space {
 }
 
 abstract final class Sizes {
-  static const double touch = 44, button = 58, quietButton = 48, input = 50;
+  static const double touch = 44,
+      touchAndroid = 48,
+      button = 58,
+      quietButton = 48,
+      input = 50;
   static const double row = 56, card = 62, navBar = 44, menu = 56, alert = 310;
 
   /// Frame of a crop and the dot on its corner; a photo tile is 3 by 4.
@@ -608,6 +625,11 @@ abstract final class Sizes {
   /// of the word is a secret.
   static const double missing = 3.5, missingOver = 1.06, missingUnder = .36;
   static const double missingSide = .1;
+
+  /// A word that can be pressed: how far its key goes over the letters, the room to the next word,
+  /// the outline and the lower edge.
+  static const double keySide = 4, keyOver = 1, keyGap = 2;
+  static const double keyLine = 1.5, keyEdge = 3;
 
   /// An answer option: in two columns, in one, and with a long text. A typed answer.
   static const double option = 100, optionLow = 84, optionLong = 60;
@@ -749,6 +771,14 @@ abstract final class Radii {
     topRight: Radius.elliptical(32, 28),
     bottomRight: Radius.elliptical(30, 34),
     bottomLeft: Radius.elliptical(34, 28),
+  );
+
+  /// A word that can be pressed.
+  static const key = BorderRadius.only(
+    topLeft: Radius.elliptical(8, 7),
+    topRight: Radius.elliptical(7, 9),
+    bottomRight: Radius.elliptical(9, 7),
+    bottomLeft: Radius.elliptical(7, 8),
   );
 
   /// The mark on a page of a file.

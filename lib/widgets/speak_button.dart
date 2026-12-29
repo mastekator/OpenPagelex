@@ -42,24 +42,31 @@ class SpeakButtonState extends State<SpeakButton> {
   /// Whether the user asked for the word that is being read. Only then a failure is shown.
   bool _isAsked = false;
 
-  void _onTap() {
+  /// The word that is being read or waited for.
+  Future<void>? _reading;
+
+  /// Completes when the word is no longer read.
+  Future<void> tap() {
     // The word would start once more after the sound of the answer.
     AppScope.of(context).sounds.cancel();
-    speak(isAsked: true);
+    return speak(isAsked: true);
   }
 
   /// The same as a tap, but if it is not [isAsked] for by the user, a failure is only silence, and
   /// so is the word in the silent mode of the phone.
-  Future<void> speak({required bool isAsked}) async {
-    final speech = AppScope.of(context).speech;
+  Future<void> speak({required bool isAsked}) {
     // Otherwise the voice would get its 4 seconds again.
-    if (_isWaiting) {
-      if (!isAsked) return;
+    if (!_isWaiting) return _reading = _read(isAsked: isAsked);
+    if (isAsked) {
       _isAsked = true;
-      return speech.ask();
+      AppScope.of(context).speech.ask();
     }
+    return _reading!;
+  }
+
+  Future<void> _read({required bool isAsked}) async {
     _isAsked = isAsked;
-    final result = await speech.speak(
+    final result = await AppScope.of(context).speech.speak(
       widget.text,
       isAsked: isAsked,
       itemId: widget.itemId,
@@ -98,7 +105,7 @@ class SpeakButtonState extends State<SpeakButton> {
               : l10n.speakWord(widget.text),
           color: widget.color,
           isWaiting: _isWaiting,
-          onTap: _onTap,
+          onTap: tap,
         ),
         if (_reason case final reason?) Positioned.fill(child: reason),
       ],

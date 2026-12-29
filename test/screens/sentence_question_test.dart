@@ -235,13 +235,18 @@ void main() {
           find.descendant(of: card, matching: find.byType(CustomPaint)),
         )
         .map((paint) => paint.painter)
-        .whereType<MarkPainter>()
+        .whereType<WordKeyPainter>()
         .single;
     expect(
-      [for (final mark in painter.marks) mark.range.textInside(body)],
+      [
+        for (final mark in painter.marks)
+          mark.range.textInside(
+            sentence(t).text.toPlainText(includeSemanticsLabels: false),
+          ),
+      ],
       ['mirelo', 'mirelo'],
     );
-    expect(painter.underline, lightColors.onMark);
+    expect(painter.edge, lightColors.key);
     // By itself, then after a tap.
     expect(
       [voice.words, voice.quiet],
@@ -995,7 +1000,7 @@ void main() {
             find.descendant(of: card, matching: find.byType(CustomPaint)),
           )
           .map((paint) => paint.painter)
-          .whereType<MarkPainter>()
+          .whereType<WordKeyPainter>()
           .single
           .marks
           .single
