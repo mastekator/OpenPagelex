@@ -89,6 +89,10 @@ void main() {
       height: height,
       textScale: textScale,
       respond: (request) {
+        // The record of a background answer, see background_answer_test.dart.
+        if (request.method == 'DELETE') {
+          return Future.value(http.Response('{}', 200));
+        }
         sent.add(request);
         return request.method == 'GET'
             ? Future.value(http.Response('', 500))
