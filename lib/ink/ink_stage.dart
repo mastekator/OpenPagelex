@@ -4,13 +4,13 @@ import 'dart:math';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/widgets.dart';
-import 'package:sensors_plus/sensors_plus.dart';
 
 import '../app_scope.dart';
 import '../theme/theme.dart';
 import 'ink_body.dart';
 import 'ink_painter.dart';
 import 'ink_scene.dart';
+import 'ink_sway.dart';
 import 'ink_tilt.dart';
 
 /// Owns the three characters and their only clock. Sits above the screens, so
@@ -19,7 +19,8 @@ import 'ink_tilt.dart';
 /// While something moves, the clock runs at the full frame rate; at rest a timer
 /// redraws about 30 times a second. When no blot was drawn since the last step
 /// (scrolled away, hidden tab, covered screen, background), the clock stops, and
-/// the next drawing starts it again. The tilt of the phone is read only while the clock runs.
+/// the next drawing starts it again. The tilt of the phone is read only while this clock runs or a
+/// bar of a lesson is seen, see [bars].
 class InkStage extends StatefulWidget {
   const InkStage({super.key, required this.child});
 
@@ -32,15 +33,16 @@ class InkStage extends StatefulWidget {
   State<InkStage> createState() => InkStageState();
 }
 
-class InkStageState extends State<InkStage>
-    with SingleTickerProviderStateMixin {
+class InkStageState extends State<InkStage> with TickerProviderStateMixin {
   final _characters = {for (final who in Ink.values) who: _Character(who)};
   final _frame = _Frame();
   late final Ticker _ticker = createTicker(_tick);
   Timer? _rest;
-  final _tilt = InkTilt();
-  StreamSubscription<AccelerometerEvent>? _sensor;
-  Timer? _sensorEnd;
+  late final _sensor = TiltSensor(onRead: _onRead, onLetGo: _onLetGo);
+
+  /// The bars of the lessons feel the same tilt, but have their own clock: they need no frames at
+  /// rest.
+  late final bars = SwayClock(this, _sensor, () => _isRunning);
   late final AppLifecycleListener _lifecycle;
   final _obstacles = <_RenderObstacle>{};
   Duration _last = Duration.zero;
@@ -96,16 +98,16 @@ class InkStageState extends State<InkStage>
   /// A running Ticker would wait for a frame, which never comes in the background.
   void _onHide() {
     _stop();
-    _letGo();
+    _sensor.letGo();
   }
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    _still = AppScope.of(context).reduceMotion;
+    bars.isStill = _still = AppScope.of(context).reduceMotion;
     if (!_still) return;
     _stop();
-    _letGo();
+    _sensor.letGo();
     for (final c in _characters.values) {
       if (c.lead case final place?) c.body.settle(place.pose);
       c.lead = null;
@@ -115,7 +117,8 @@ class InkStageState extends State<InkStage>
   @override
   void dispose() {
     _lifecycle.dispose();
-    _letGo();
+    _sensor.letGo();
+    bars.dispose();
     _rest?.cancel();
     _ticker.dispose();
     _frame.dispose();
@@ -130,30 +133,26 @@ class InkStageState extends State<InkStage>
     _rest = null;
     _last = Duration.zero;
     unawaited(_ticker.start());
-    _sensorEnd?.cancel();
-    _sensorEnd = null;
-    // Without the sensor there is no tilt, and the rest goes on.
-    _sensor ??= accelerometerEventStream(samplingPeriod: Tilt.sample).listen(
-      (event) => _tilt.hold(event.x, event.y, event.z),
-      onError: (_) => _tilt.letGo(),
-    );
+    _sensor.need(this);
   }
 
   void _stop() {
     _ticker.stop();
     _rest?.cancel();
     _rest = null;
-    // One slow frame also stops the clock, and must not change the zero.
-    if (_sensor != null) _sensorEnd ??= Timer(Motion.unseen, _letGo);
+    _sensor.free(this);
   }
 
-  /// The next reading will be the zero.
-  void _letGo() {
-    _sensorEnd?.cancel();
-    _sensorEnd = null;
-    unawaited(_sensor?.cancel());
-    _sensor = null;
-    _tilt.letGo();
+  bool get _isRunning => _ticker.isActive || _rest != null;
+
+  /// The tilt goes on by the time of one clock. At rest that is the time of the readings.
+  void _onRead(Duration passed) {
+    if (!_isRunning && !bars.isRunning) _sensor.tilt.advance(passed);
+    bars.feel();
+  }
+
+  void _onLetGo() {
+    bars.letGo();
     for (final c in _characters.values) {
       c.body.lean = inkUpright;
     }
@@ -199,12 +198,12 @@ class InkStageState extends State<InkStage>
       c.follow(c.places.lastWhere((p) => p.drawn));
     }
     for (var i = 0; i < steps; i++) {
-      _tilt.step();
+      _sensor.tilt.step();
       for (final c in shown) {
         final share = c.lead!.tiltShare;
         c.body
-          ..pullX = _tilt.x * share
-          ..pullY = _tilt.y * share
+          ..pullX = _sensor.tilt.x * share
+          ..pullY = _sensor.tilt.y * share
           ..room = c.lead!.room
           ..step();
       }

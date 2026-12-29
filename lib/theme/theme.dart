@@ -300,6 +300,9 @@ abstract final class Springs {
   /// The mark of the level of a word: it grows, or flows calmly. The ink in the tube of a lesson.
   static const levelUp = (k: 180.0, c: 11.0), level = (k: 90.0, c: 19.0);
   static const trail = (k: 60.0, c: 14.0);
+
+  /// The ink in the tube of a lesson leans with the phone; its second, shorter wave.
+  static const lean = (k: 46.0, c: 5.4), wave = (k: 120.0, c: 9.0);
 }
 
 /// Thick ink in the bars. Lengths are in points, time in seconds.
@@ -340,9 +343,30 @@ abstract final class Trails {
   /// How round the edge is; the line between the two inks at its thickest.
   static const double bulge = .6, border = .055;
 
-  /// The bubbles in a full tube, how far one is from the other, and their rim.
-  static const bubbles = [(radius: .22, y: .38), (radius: .12, y: .3)];
+  /// The bubbles in a full tube with their springs, how far one is from the other, and their rim.
+  static const bubbles = [
+    (radius: .22, y: .38, k: 15.0, c: 5.2),
+    (radius: .12, y: .3, k: 8.0, c: 3.6),
+  ];
   static const double apart = .42, rim = .05;
+
+  /// The phone is tilted: how much deeper the ink gets at the lower end, how far its edge leans when
+  /// it runs forward and back, and the share of that for the edge between the two inks.
+  static const double rise = .18, ahead = 1.5, back = .35, inner = .45;
+
+  /// The shorter wave is that share of the speed of the first one; the strongest lean; the
+  /// surface of ink shorter than [leanFor] leans less.
+  static const double waveBy = .03, leanMost = 1.12, leanFor = 3;
+
+  /// The surface and the round edge never get closer than that to the glass, or lower than that.
+  static const double brim = .985, bed = .2;
+
+  /// The tilt at which the bubbles come to the end of the tube.
+  static const double far = .5;
+
+  /// The ink rests when it is so close to its place, and moves again when the tilt has changed by
+  /// [wake].
+  static const double calm = .001, wake = .01;
 
   /// The light: its place, how far it is under the surface, its thickness, the length of the ink
   /// that has it, and its own length in points.

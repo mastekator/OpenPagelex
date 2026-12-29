@@ -7,6 +7,7 @@ import 'package:openpagelex/ink/ink_level.dart';
 import 'package:openpagelex/ink/ink_stage.dart';
 import 'package:openpagelex/ink/ink_trail.dart';
 import 'package:openpagelex/screens/lesson.dart';
+import 'package:openpagelex/screens/lessons.dart';
 import 'package:openpagelex/study/exercise.dart';
 import 'package:openpagelex/study/schedule.dart';
 import 'package:openpagelex/study/word_level.dart';
@@ -132,26 +133,30 @@ void main() {
     for (final (counts, en, ru) in const [
       (
         [0, 0, 0, 34],
-        'Not started yet · 34\u00a0words',
-        'Ещё не начинали · 34\u00a0слова',
+        'Not started yet\u00a0· 34\u00a0words',
+        'Ещё не начинали\u00a0· 34\u00a0слова',
       ),
-      ([0, 9, 37, 74], 'Covered 46 of\u00a0120', 'Прошли 46 из\u00a0120'),
+      (
+        [0, 9, 37, 74],
+        'Covered\u00a046 of\u00a0120',
+        'Прошли\u00a046 из\u00a0120',
+      ),
       ([0, 64, 56, 0], 'Covered all\u00a0120', 'Прошли все\u00a0120'),
       (
         [20, 31, 34, 35],
-        'Covered 85 of\u00a0120, learned 20',
-        'Прошли 85 из\u00a0120, выучили 20',
+        'Covered\u00a085 of\u00a0120, learned\u00a020',
+        'Прошли\u00a085 из\u00a0120, выучили\u00a020',
       ),
       (
         [52, 40, 28, 0],
-        'Covered all\u00a0120, learned 52',
-        'Прошли все\u00a0120, выучили 52',
+        'Covered all\u00a0120, learned\u00a052',
+        'Прошли все\u00a0120, выучили\u00a052',
       ),
-      ([0, 0, 1, 0], 'Covered 1 of\u00a01', 'Прошли 1 из\u00a01'),
+      ([0, 0, 1, 0], 'Covered\u00a01 of\u00a01', 'Прошли\u00a01 из\u00a01'),
       (
         [21, 0, 0, 0],
-        'All words learned · 21\u00a0words',
-        'Все слова выучены · 21\u00a0слово',
+        'All words learned\u00a0· 21\u00a0words',
+        'Все слова выучены\u00a0· 21\u00a0слово',
       ),
       ([0, 0, 0, 0], 'No words', 'Нет слов'),
     ]) {
@@ -189,8 +194,8 @@ void main() {
       await pumpApp(t, store: store);
       await tapOn(t, find.text('Lessons').last);
       for (final card in [
-        'Lesson 1\nAll words learned · 2\u00a0words, 1\u00a0text',
-        'Lesson 2\nCovered all\u00a02, learned 1\n1\u00a0text',
+        'Lesson 1\nAll words learned\u00a0· 2\u00a0words, 1\u00a0text',
+        'Lesson 2\nCovered all\u00a02, learned\u00a01\n1\u00a0text',
       ]) {
         expect(find.bySemanticsLabel(card), findsOneWidget);
       }
@@ -201,9 +206,9 @@ void main() {
   group('a lesson', () {
     for (final (counts, line, colors) in const [
       ([0, 0, 0, 34], 'Not started yet', 0),
-      ([0, 9, 37, 74], 'Covered 46 of\u00a0120', 1),
-      ([20, 31, 34, 35], 'Covered 85 of\u00a0120, learned 20', 2),
-      ([52, 40, 28, 0], 'Covered all\u00a0120, learned 52', 2),
+      ([0, 9, 37, 74], 'Covered\u00a046 of\u00a0120', 1),
+      ([20, 31, 34, 35], 'Covered\u00a085 of\u00a0120, learned\u00a020', 2),
+      ([52, 40, 28, 0], 'Covered all\u00a0120, learned\u00a052', 2),
     ]) {
       testWidgets('says once: $line', (t) async {
         final semantics = t.ensureSemantics();
@@ -254,7 +259,7 @@ void main() {
             ),
           ),
         );
-        for (final word in ['Covered', 'learned']) {
+        for (final word in ['Covered\u00a085', 'learned\u00a020']) {
           final part = find.byWidgetPredicate(
             (w) =>
                 w is RichText &&
@@ -265,11 +270,75 @@ void main() {
       }
     });
 
+    for (final locale in ['en', 'ru']) {
+      testWidgets('no line is a number alone or begins with a dot: $locale', (
+        t,
+      ) async {
+        t.platformDispatcher.localesTestValue = [Locale(locale)];
+        for (final counts in [
+          [0, 0, 0, 34],
+          [0, 9, 37, 74],
+          [20, 31, 34, 35],
+          [310, 240, 200, 500],
+          [52, 40, 28, 0],
+          [21, 0, 0, 0],
+        ]) {
+          store.addText(addLesson(counts), testStory);
+        }
+        for (final scale in [1.0, 2.0, 3.0]) {
+          await t.pumpWidget(const SizedBox());
+          await pumpApp(
+            t,
+            store: store,
+            home: const LessonsScreen(),
+            textScale: scale,
+            height: 4000,
+          );
+          final all = find.byType(LessonProgress);
+          expect(all, findsNWidgets(6));
+          for (final progress in all.evaluate()) {
+            final width = progress.size!.width;
+            for (final element
+                in find
+                    .descendant(
+                      of: find.byWidget(progress.widget),
+                      matching: find.byType(RichText),
+                    )
+                    .evaluate()) {
+              final text = element.renderObject! as RenderParagraph;
+              final plain = text.text.toPlainText();
+              expect(text.size.width, lessThanOrEqualTo(width));
+              final lines = <double, String>{};
+              for (var i = 0; i < plain.length; i++) {
+                // A dot with its word is on some line whole.
+                if (plain[i] == '\uFFFC' || plain[i] == '\n') continue;
+                final [box, ...] = text.getBoxesForSelection(
+                  TextSelection(baseOffset: i, extentOffset: i + 1),
+                );
+                lines[box.top] = (lines[box.top] ?? '') + plain[i];
+              }
+              for (final line in lines.values) {
+                expect(
+                  line.trim(),
+                  isNot(matches(RegExp(r'^(·|[\d,]+$)'))),
+                  reason: '$scale: $plain',
+                );
+              }
+            }
+          }
+          expect(t.takeException(), isNull);
+        }
+      });
+    }
+
     testWidgets('has the number of words on every level', (t) async {
       await openLesson(t, addLesson([1, 2, 0, 3]));
       expect(numbers(t), ['1 Learned', '2 Growing', '0 Started', '3 New']);
-      expect(progress('Covered all\u00a03, learned 1'), findsNothing);
-      expect(progress('Covered 3 of\u00a06, learned 1'), findsOneWidget);
+      expect(progress('Covered all\u00a03, learned\u00a01'), findsNothing);
+      expect(
+        progress('Covered\u00a03 of\u00a06, learned\u00a01'),
+        findsOneWidget,
+      );
       expect(
         [
           for (final card in find.byType(AppCard).evaluate())

@@ -229,14 +229,18 @@ class LessonProgress extends StatelessWidget {
     ];
     final after = rest.isEmpty
         ? ''
-        : '${parts.length > 1 ? '\n' : ' · '}${rest.join(', ')}';
+        : '${parts.length > 1 ? '\n' : '\u00a0· '}${rest.join(', ')}';
     final size = style.fontSize!;
     final scaler = MediaQuery.textScalerOf(context);
     final scale = scaler.scale(size) / size;
     return MediaQuery.withClampedTextScaling(
       maxScaleFactor: FittingText.maxScale(
         context,
-        [for (final (_, text) in parts) (text, style), (after, style)],
+        // What comes after a part is on its line.
+        [
+          for (final (_, text) in parts)
+            ('$text${text == parts.last.$2 ? after : ','}', style),
+        ],
         size: size,
         // With room for the dot.
         width: width - Sizes.inkDotMax - size * scale * Sizes.inkDotGap,
@@ -253,7 +257,10 @@ class LessonProgress extends StatelessWidget {
                     TextSpan(text: text)
                   else ...[
                     _dotted(dot, text.split(' ').first, scale),
-                    TextSpan(text: text.substring(text.indexOf(' '))),
+                    // Nothing when a space that is not a break ties it all.
+                    TextSpan(
+                      text: text.substring(text.split(' ').first.length),
+                    ),
                   ],
                 ],
                 TextSpan(text: after),

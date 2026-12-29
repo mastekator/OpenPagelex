@@ -35,6 +35,8 @@ class InkClock extends ChangeNotifier {
   late final Ticker _ticker;
   Duration _last = Duration.zero;
 
+  bool get isRunning => _ticker.isActive;
+
   void start() {
     if (_ticker.isActive) return;
     _last = Duration.zero;
