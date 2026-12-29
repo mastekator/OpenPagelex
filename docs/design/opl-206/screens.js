@@ -1,6 +1,6 @@
 // The viewer panel writes these: ?screen=<id> &view=all (gallery) | new (gallery of OPL-95) | table (what flows and what does not) | motion (motion lab) &os=android|android3 (three buttons) &theme=light|dark &lang=en &scale=1.5|3.1 (Dynamic Type) &w=320 (narrow phone)
 // on a real phone the browser bars take a part of the height: the page gets wider until all 852 points of the drawn phone fit, otherwise the screen would show another layout
-if (innerWidth <= 440) document.querySelector('meta[name=viewport]').content = `width=${Math.max(innerWidth, Math.round(innerWidth * 868 / innerHeight))}`;
+if (innerWidth <= 440 && /view=|screen=/.test(location.search)) document.querySelector('meta[name=viewport]').content = `width=${Math.max(innerWidth, Math.round(innerWidth * 868 / innerHeight))}`;
 let q = new URLSearchParams(location.search); const ru = q.get('lang') !== 'en';
 const T = (en, r) => ru ? r : en;
 const OS = q.get('os') || '', DEV = (ios, android) => OS ? android : ios; // one design, only system words and system bars differ

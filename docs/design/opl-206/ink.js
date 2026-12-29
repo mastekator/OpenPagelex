@@ -277,6 +277,8 @@ const Ink = (() => {
     // gallery: one still picture per slot, only while it is near the viewport
     gallery(root) { const io = new IntersectionObserver(l => l.forEach(e => { const s = e.target; if (!e.isIntersecting) { stills.delete(s); return s.replaceChildren(); } const b = new Body(s.dataset.who); b.mount(s); b.set(poseOf(s)); b.satellites(joyful(s)); b.settle(); b.paint(); stills.set(s, b); }), {rootMargin:'200px'}); root.querySelectorAll('.char').forEach(s => io.observe(s)); },
     poke(slot, x, y) { const b = live.find(b => b.slot === slot); if (!b || still) return; const r = slot.getBoundingClientRect(), a = Math.atan2(x - r.left - r.width / 2, -(y - r.top - r.height / 2)); b.kick(a, -330, .6); b.hop(-60); const back = b.pose; if (back.lid > .5) { b.pose = {...back, lid:.45}; b.at(.16, () => { if (b.pose.lid === .45) b.pose = back; }); } wake(); },
+    // a drop comes in from (dx, dy): the edge gives way, the body swells for a moment
+    gulp(slot, dx, dy, r) { const b = live.find(b => b.slot === slot); if (!b || still) return; b.kick(Math.atan2(dx, -dy), r * 16, .45); b.sv += .9; b.hop(-26); wake(); },
     press(btn, x, y) { if (still) return; if (skin && skin.btn !== btn) { skin.end(); skin = null; } const r = btn.getBoundingClientRect(); if (!skin) skin = new Skin(btn); skin.press(x - r.left, y - r.top); wake(); },
     release() { skin && skin.release(); }
   };

@@ -2,9 +2,10 @@
    Both are drawn from the lines of the laid out text, so Flutter repeats them with textLines() and a CustomPainter. */
 
 /* ---------- the ink over the translation: one puddle for all lines ---------- */
+let V206 = +q.get('leave') || 1; // the way the ink leaves: 1 letters, 2 over the edge, 3 the character
 const Spill = (() => {
-  const OUT = 420, GO = 560, TAU = Math.PI * 2, clamp = (v, a, b) => Math.min(b, Math.max(a, v));
-  const inOut = t => t < .5 ? 4 * t ** 3 : 1 - (2 - 2 * t) ** 3 / 2, part = (t, a, b) => clamp((t - a) / (b - a), 0, 1);
+  const OUT = 420, TAU = Math.PI * 2, clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+  const part = (t, a, b) => clamp((t - a) / (b - a), 0, 1);
   // the edge is a row of round swells of different length and height, like the ink of a missing word. The same row every time, so the ink does not change when the card is drawn again. 0..1
   const LEN = [1.35, .8, 1.1, .7, 1.5, .95, .75, 1.25, .85, 1.6, .7, 1.05], TALL = [.75, 1, .55, .9, .7, 1, .5, .85, 1, .6, .95, .7];
   const swells = per => { const n = Math.max(6, Math.round(per / 46)), at = [0]; for (let i = 0; i < n; i++) at.push(at[i] + LEN[i % 12]); return at.map(v => v / at[n]); };
@@ -15,19 +16,20 @@ const Spill = (() => {
     for (let i = 0, turn = 2; i < 9; i++) { const [len, arc] = run[i], p = at[i]; if (d > len && i < 8) { d -= len; if (arc) turn++; continue; }
       if (arc) { const g = Math.PI * (1 + (turn - 2) / 2) + d / R, n = [Math.cos(g), Math.sin(g)]; return [p[0] + n[0] * R, p[1] + n[1] * R, ...n]; }
       return [p[0] + p[2] * d, p[1] + p[3] * d, p[3], -p[2]]; } };
-  // t: 0 covers all, 1 no ink. shake: 0 at rest, 0..1 a touch before the answer
-  const shape = (box, t, shake) => { const {l, r, top, b, n, room, one} = box, k = inOut(part(t, 0, .82)), small = 1 - part(t, .8, 1) ** 2, mid = (top + b) / 2, drop = Math.min(11, (b - top) / 2);
-    const cx = r - drop - 2, half = lerp((b - top) / 2, drop, part(k, .75, 1)), left = lerp(l, cx - drop, k), now = {l:lerp(cx, left, small), r:lerp(cx, lerp(r, cx + drop, k), small), t:mid - half * small, b:mid + half * small};
-    const jolt = shake && shake < 1 ? Math.sin(shake * TAU * 1.5) * Math.exp(-2.6 * shake) : 0, sy = 1 - .24 * jolt, push = 3 * jolt, wave = (now.r - now.l + now.b - now.t) / (r - l + b - top) * (1 + .9 * jolt), pts = [];
-    for (let i = 0; i < n; i++) { const [x, y, nx, ny] = edge(now, i / n), o = bump(i / n, box.row), lag = Math.max(0, -nx) * o * 34 * Math.sin(Math.PI * k) * Math.min(1, 2 * (1 - k)); // the front runs in fingers
-      const px = x + nx * o * 9 * wave * wave - lag, py = y + ny * o * (ny > 0 ? 9 : 5) * wave * wave; pts.push([px + push, mid + (py - mid) * sy]); }
-    let d = ''; for (let i = 0; i < n; i++) { const p = pts[i], q = pts[(i + 1) % n], m = [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2]; d += (i ? 'Q' + p.map(v => v.toFixed(1)) + ' ' : 'M') + m.map(v => v.toFixed(1)) + (i ? '' : ' '); }
-    { const p = pts[0], q = pts[1]; d += 'Q' + p.map(v => v.toFixed(1)) + ' ' + [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2].map(v => v.toFixed(1)) + 'Z'; }
-    const dot = (1 - part(t, 0, .45)), dots = (one ? [] : room ? [[r + 17, top + 5 - 3 * jolt, 3.4], [r + 25, top + 13 + 2 * jolt, 2]] : [[r + 7, top - 2 - 3 * jolt, 2.4]]).map(([x, y, q]) => `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${(q * dot).toFixed(2)}"/>`).join('');
-    const gl = now.l + Math.min(13, (now.r - now.l) * .3), gt = now.t + 5 * small, gw = Math.min(15, (now.r - now.l) * .3), light = 1 - part(t, .7, .9);
-    return {d, dots, shine:light ? `<path d="M${gl.toFixed(1)} ${(gt + 3).toFixed(1)}q${(gw * .45).toFixed(1)}-3.4 ${gw.toFixed(1)}-3.6" opacity="${light.toFixed(2)}"/><path d="M${(gl + gw + 6).toFixed(1)} ${gt.toFixed(1)}h.1" opacity="${light.toFixed(2)}"/>` : ''}; };
+  // shake: 0 at rest, 0..1 a touch before the answer. t: seconds after the answer, only the gloss and the loose drops need it here
+  const shape = (box, shake, t = 0) => { const {l, r, top, b, n, room, one} = box, mid = (top + b) / 2, jolt = shake && shake < 1 ? Math.sin(shake * TAU * 1.5) * Math.exp(-2.6 * shake) : 0, sy = 1 - .24 * jolt, push = 3 * jolt, wave = (1 + .9 * jolt) ** 2, pts = [];
+    for (let i = 0; i < n; i++) { const [x, y, nx, ny] = edge({l, r, t:top, b}, i / n), o = bump(i / n, box.row); pts.push([x + nx * o * 9 * wave + push, mid + (y + ny * o * (ny > 0 ? 9 : 5) * wave - mid) * sy]); }
+    let d = ''; for (let i = 0; i <= n; i++) { const p = pts[i % n], q = pts[(i + 1) % n], m = [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2].map(v => v.toFixed(1)); d += i ? 'Q' + p.map(v => v.toFixed(1)) + ' ' + m : 'M' + m; }
+    const dot = 1 - part(t, 0, .15), dots = dot ? (one ? [] : room ? [[r + 17, top + 5 - 3 * jolt, 3.4], [r + 25, top + 13 + 2 * jolt, 2]] : [[r + 7, top - 2 - 3 * jolt, 2.4]]).map(([x, y, q]) => `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${(q * dot).toFixed(2)}"/>`).join('') : '';
+    const gl = l + Math.min(13, (r - l) * .3), gt = top + 5, gw = Math.min(15, (r - l) * .3), light = 1 - part(t, 0, .1);
+    return {pts, d:d + 'Z', dots, shine:light ? `<path d="M${gl.toFixed(1)} ${(gt + 3).toFixed(1)}q${(gw * .45).toFixed(1)}-3.4 ${gw.toFixed(1)}-3.6" opacity="${light.toFixed(2)}"/><path d="M${(gl + gw + 6).toFixed(1)} ${gt.toFixed(1)}h.1" opacity="${light.toFixed(2)}"/>` : ''}; };
   let uid = 0; const live = new Map;
-  const draw = (svg, t, shake) => { const s = shape(svg.box, t, shake), id = svg.dataset.id; svg.innerHTML = `<clipPath id="${id}"><path d="${s.d}"/></clipPath><g class="lo"><path d="${s.d}"/></g><g class="hi">${s.dots}</g><g clip-path="url(#${id})"><path class="hi" transform="translate(0 -3)" d="${s.d}"/></g><g class="shine">${s.shine}</g>`; };
+  const draw = (svg, shake, t = 0) => { const s = shape(svg.box, shake, t), id = svg.dataset.id, w = t ? svg.way.draw(svg.o, t) : s; svg.style.setProperty('--far', `${Math.round((w.tint || 0) * 100)}%`);
+    const ink = `<clipPath id="${id}"><path d="${w.d}"/></clipPath><path class="lo" d="${w.d}"/><g clip-path="url(#${id})"><path class="hi" transform="translate(0 -3)" d="${w.d}"/></g><g class="shine">${s.shine}</g>`;
+    svg.innerHTML = (w.hole ? `<mask id="${id}h" maskUnits="userSpaceOnUse" x="-40" y="-40" width="600" height="900">${w.hole}</mask><g mask="url(#${id}h)">${ink}</g>` : ink) + `<g class="hi">${s.dots}</g>`; };
+  // everything that is measured, once, when the answer comes
+  const begin = (svg, v) => { svg.way = Leave.of(v, svg); svg.o = svg.way.start(svg, shape(svg.box, 0).pts); svg.closest('.ask').classList.toggle('over206', !!svg.way.over); };
+  const finish = svg => { svg.way.end && svg.way.end(svg); svg.closest('.ask').classList.remove('over206'); svg.remove(); };
   const measure = p => { const span = p.firstElementChild, g = document.createRange(); g.selectNodeContents(span); const P = p.getBoundingClientRect(), rs = [...g.getClientRects()].filter(r => r.width > 1); if (!rs.length) return null;
     const rtl = getComputedStyle(p).direction === 'rtl'; let l = Math.min(...rs.map(r => r.left)) - P.left, r = Math.max(...rs.map(r => r.right)) - P.left; if (rtl) [l, r] = [P.width - r, P.width - l]; // drawn from the start of the text; the picture is turned over for another direction
     r = Math.max(r, l + 84); r = Math.min(r, P.width - 5); const top = Math.min(...rs.map(r => r.top)) - P.top, b = Math.max(...rs.map(r => r.bottom)) - P.top, w = r - l + 8, h = b - top + 2, per = 2 * (w + h);
@@ -35,10 +37,11 @@ const Spill = (() => {
   const put = p => { const box = measure(p); if (!box) return; let svg = p.querySelector('svg.pud'); if (!svg) { p.insertAdjacentHTML('beforeend', `<svg class="pud" aria-hidden="true" data-id="sp${++uid}"></svg>`); svg = p.lastElementChild; } svg.box = box; svg.classList.toggle('turn', box.rtl); return svg; };
   const run = (svg, ms, f, end) => { cancelAnimationFrame(live.get(svg)); let t = 0, was = performance.now(); const step = now => { if (!svg.isConnected) return live.delete(svg); t += (now - was) * Ink.rate / ms; was = now; if (Ink.still || t >= 1) { live.delete(svg); return end(); } f(t); live.set(svg, requestAnimationFrame(step)); }; live.set(svg, requestAnimationFrame(step)); };
   return {shape,
-    place(root) { root.querySelectorAll('.cov.on').forEach(p => { const svg = put(p); if (svg && !live.has(svg)) draw(svg, 0, 0); }); },
-    leave(root) { if (Ink.still) return; root.querySelectorAll('.cov.out').forEach(p => { const svg = put(p); if (!svg) return; draw(svg, 0, 0); run(svg, GO, t => draw(svg, t, 0), () => svg.remove()); }); },
-    flinch(p) { const svg = p.querySelector('svg.pud'); if (!svg || Ink.still || live.has(svg)) return; run(svg, OUT, t => draw(svg, 0, t), () => draw(svg, 0, 0)); },
-    at(p, t, shake = 0) { const svg = put(p); if (svg) draw(svg, t, shake); }};
+    place(root) { root.querySelectorAll('.cov.on').forEach(p => { const svg = put(p); if (svg && !live.has(svg)) draw(svg, 0); }); },
+    leave(root) { if (Ink.still) return; root.querySelectorAll('.cov.out').forEach(p => { const svg = put(p); if (!svg) return; if (p.getBoundingClientRect().bottom < root.querySelector('.top').getBoundingClientRect().bottom + 4) return svg.remove(); /* the translation is under the top bar: nothing to show */ begin(svg, V206); svg.o.live = 1; draw(svg, 0, .001); run(svg, svg.way.s * 1000, t => draw(svg, 0, t * svg.way.s), () => { draw(svg, 0, svg.way.s); finish(svg); }); }); },
+    flinch(p) { const svg = p.querySelector('svg.pud'); if (!svg || Ink.still || live.has(svg)) return; run(svg, OUT, t => draw(svg, t), () => draw(svg, 0)); },
+    // any moment, for pictures: seconds after the answer, way 1..3
+    at(p, t, shake = 0, v = V206) { const old = p.querySelector('svg.pud'); if (old && old.way) finish(old); const svg = put(p); if (!svg) return; if (t) begin(svg, v); draw(svg, shake, t); return svg.way && svg.way.s; }};
 })();
 
 /* ---------- the word that can be pressed ---------- */
@@ -106,6 +109,7 @@ const open206 = (phone, how = {}) => { Key.up(); if (all) return; if (!how.cut) 
   else if (/^k[^t]-q$/.test(id) && k) Sound.speak(word206(k)); }; // the word sounds by itself (OPL-198), nothing on the screen shows it
 const rest206 = [['-q',T('Question','Вопрос')],['-ok',T('Correct','Верно')],['-bad',T('Mistake','Ошибка')],['-idk',T('“I don’t know”','«Не знаю»')]], row206 = id => rest206.map(([s, n]) => [id + s, n]);
 const inside206 = () => `<h2>${T('A sentence: ink and a word','Предложение: клякса и слово')}</h2><p>${T('Press the highlighted word, then the ink over the translation, then an answer. The phone is live: you can go through all the questions.','Нажмите на выделенное слово, потом на кляксу над переводом, потом на вариант ответа. Телефон живой: можно пройти все вопросы.')}</p>
+  <h3>${T('How the ink leaves','Как уходят чернила')}</h3><div class="seg121" role="group" aria-label="${T('How the ink leaves','Как уходят чернила')}">${[1,2,3].map(v => `<button data-way="${v}" aria-pressed="${v === V206}">${v}. ${WAY206[v][0]}</button>`).join('')}</div>
   ${listB(RECOG, row206('kq'))}${listB(RECALL, row206('kg'))}
   ${listB(T('Translation in one line','Перевод в одну строку'), [['ko-q',RECOG],['ko-ok',T('After the answer','После ответа')],['kr-q',RECALL],['kr-ok',T('After the answer','После ответа')]])}
   ${listB(P206[2], [['kt-rest',T('At rest','Обычное')],['kt-press',T('Pressed','Нажатие')],['kt-wait',T('Waiting','Ожидание')],['kt-read',T('Being read','Чтение')],['kt-fail',T('Failure','Не вышло')],['kt-none',T('No voice','Озвучить нечем')]])}
@@ -113,3 +117,29 @@ const inside206 = () => `<h2>${T('A sentence: ink and a word','Предложе�
   ${listB(P206[4], [['ke-q',T('Two letters','Две буквы')],['kd-q',T('Twice','Дважды')],['kp-q',T('Two lines','Две строки')],['kf-q',T('40 letters','40 букв')],['kj-q',T('Japanese','Японский')],['kb-q',T('Arabic','Арабский')]])}
   <div class="opts2 gapv"><button data-areas aria-pressed="${!!AREAS}">${T('Show touch areas','Показать зоны нажатия')}</button><button data-slow aria-pressed="${Ink.rate !== 1}">${T('4× slower','В 4 раза медленнее')}</button><button data-still aria-pressed="${Ink.still}">${T('Reduce Motion','Уменьшить движение')}</button></div>`;
 document.addEventListener('click', e => { const b = e.target.closest('[data-areas]'); if (!b) return; e.stopPropagation(); AREAS = !AREAS; b.setAttribute('aria-pressed', AREAS); areas206(); }, true);
+
+/* ---------- three ways side by side. Every phone is a page of its own, so each one has its own speed and is alive ---------- */
+const WAY206 = {1:[T('Into the letters','В буквы'), T('The letters drink the ink, stay blue for a moment and dry. The text can be read from the first moment.','Буквы впитывают чернила, на миг синеют и высыхают. Текст читается с первого мгновения.')],
+  2:[T('Over the edge','За край'), T('The ink runs down over the edge of the card, and the drops fall into the answer panel.','Чернила стекают за край карточки, капли падают в панель ответа.')],
+  3:[T('To the character','К персонажу'), T('The ink parts into drops, and the character gulps them down one by one.','Чернила разлетаются на капли, персонаж глотает их одну за другой.')]};
+const replay206 = (id, to) => script([() => nav({screen:id + '-q'}, {cut:1, script:1}), 650, () => nav({screen:id + '-' + to}, {script:1})]);
+const api206 = () => { Sound.scene = () => {}; Sound.speak = (w, end) => { if (end) setTimeout(end, 900); }; Object.assign(window, {play206:replay206, rest206:id => { ++run; nav({screen:id + '-q'}, {cut:1, script:1}); }, calm206:calm, rate206:v => { Ink.rate = v; anims.forEach(a => a.playbackRate = v); }}); }; // three phones at once stay silent
+let row = 'kq', ans = 'ok', turn206 = 0; const slow206 = {};
+const seg206 = (name, key, now, list) => `<div class="seg206" role="group" aria-label="${name}">${list.map(([v, t]) => `<button data-${key}="${v}" aria-pressed="${v === now}">${t}</button>`).join('')}</div>`;
+const compare206 = () => `<main class="cmp"><h1>${T('Where the ink goes after an answer','Куда уходят чернила после ответа')}</h1><p>${T('Three ways. The phones are live: you can answer in each one.','Три варианта. Телефоны живые: в каждом можно ответить самому.')}</p>
+  <div class="bar206"><button data-all206><span aria-hidden="true">▶\uFE0E </span>${T('Play one after another','Показать по очереди')}</button>${seg206(T('Translation','Перевод'),'row206',row,[['kq',T('Two lines','Две строки')],['kr',T('One line','Одна строка')]])}${seg206(T('Answer','Ответ'),'ans206',ans,[['ok',T('Correct','Верно')],['bad',T('Mistake','Ошибка')],['idk',T('“I don’t know”','«Не знаю»')]])}<button data-still206 aria-pressed="${Ink.still}">${T('Reduce Motion','Уменьшить движение')}</button></div>
+  <div class="seg206 to206" role="group" aria-label="${T('Show a way','Показать вариант')}">${[1,2,3].map(v => `<button data-again206="${v}">${v}. ${WAY206[v][0]}</button>`).join('')}</div>
+  <div class="row206">${[1,2,3].map(v => `<section class="cell206" data-cell="${v}" aria-label="${v}. ${WAY206[v][0]}"><h2>${v}. ${WAY206[v][0]}${v === 1 ? ` <em>${T('my pick','советую')}</em>` : ''}</h2><p>${WAY206[v][1]}</p><div class="bt206"><button data-again206="${v}" aria-label="${T('Again','Ещё раз')}: ${WAY206[v][0]}">${T('Again','Ещё раз')}</button><button data-slow206="${v}" aria-pressed="false" aria-label="${T('Slower','Медленнее')}: ${WAY206[v][0]}">${T('Slower','Медленнее')}</button></div><div class="fr206"><iframe title="${v}. ${WAY206[v][0]}" src="${url({view:'bare', screen:row + '-q', leave:'' + v})}"></iframe></div><a href="${url({view:'one', screen:row + '-q', leave:'' + v})}">${T('Open on the whole screen','Открыть на весь экран')}</a></section>`).join('')}</div></main>`;
+const frame206 = v => document.querySelector(`[data-cell="${v}"] iframe`).contentWindow;
+const start206 = () => { let ready = 0; const {w, h} = {'':{w:393, h:852}, 375:{w:375, h:667}, 320:{w:320, h:568}}[q.get('w') || ''], fit = () => { const W = document.querySelector('.cmp').clientWidth - 32; root.style.setProperty('--z', W < 760 ? Math.min(.68, W * .74 / w) : Math.min(1, (W - 48) / 3 / w)); }; root.style.setProperty('--fw', w); root.style.setProperty('--fh', h); fit(); addEventListener('resize', fit);
+  const poll = setInterval(() => { if (![1,2,3].every(v => frame206(v).play206)) return; clearInterval(poll); if (Ink.still) return; const eye = new IntersectionObserver(l => { if (l.some(e => e.isIntersecting)) { eye.disconnect(); setTimeout(() => turn206 || all206play(), 700); } }, {threshold:.6}); eye.observe(document.querySelector('.fr206')); }, 100); }; // begins when the first phone is in sight
+const show206 = v => { const c = document.querySelector(`[data-cell="${v}"]`), r = c.parentElement; if (r.scrollWidth > r.clientWidth + 4) r.scrollTo({left:c.offsetLeft - r.offsetLeft - 16, behavior:Ink.still ? 'auto' : 'smooth'}); frame206(v).play206(row, ans); };
+const all206play = async () => { const me = ++turn206; [1,2,3].forEach(v => frame206(v).rest206(row)); for (const v of [1,2,3]) { if (me !== turn206) return; show206(v); await new Promise(r => setTimeout(r, slow206[v] ? 5600 : 2300)); } };
+document.addEventListener('click', e => { if (!cmp) { const w = e.target.closest('[data-way]'); if (!w) return; e.stopImmediatePropagation(); V206 = +w.dataset.way; q.set('leave', V206); const id = /^k[^t]-/.test(one.id) ? one.id.split('-')[0] : 'kq', to = one.id.split('-')[1]; return void replay206(id, id === 'kq' && !/^k/.test(one.id) || to === 'q' || !/^(ok|bad|idk)$/.test(to) ? 'ok' : to); }
+  const b = e.target.closest('.cmp button'); if (!b) return; const d = b.dataset; e.stopImmediatePropagation();
+  if ('all206' in d) return void all206play();
+  if (d.again206) { ++turn206; return show206(d.again206); }
+  if (d.slow206) { ++turn206; const v = d.slow206, on = slow206[v] = !slow206[v]; b.setAttribute('aria-pressed', on); frame206(v).rate206(on ? .25 : 1); return show206(v); }
+  if ('still206' in d) { ++turn206; const on = !Ink.still; Ink.still = on; b.setAttribute('aria-pressed', on); sessionStorage.setItem('calm', on ? 1 : ''); [1,2,3].forEach(v => { frame206(v).calm206(on); frame206(v).play206(row, ans); }); return; }
+  if (d.row206) row = d.row206; if (d.ans206) ans = d.ans206; ++turn206; document.querySelectorAll('[data-row206],[data-ans206]').forEach(x => x.setAttribute('aria-pressed', (x.dataset.row206 || x.dataset.ans206) === (x.dataset.row206 ? row : ans))); [1,2,3].forEach(v => frame206(v).play206(row, ans));
+}, true);

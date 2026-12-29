@@ -1,13 +1,13 @@
 # OPL-206: ink over a translation, and a word to press
 
-A continuation of the OPL-204 prototype. The page opens on a question with a sentence: press the highlighted word, then the ink over the translation, then an answer. The panel beside the phone jumps to a state and can show the touch areas. "New ones" in the bar at the top shows all 62 screens of this task in five parts.
+A continuation of the OPL-204 prototype. The page opens on a comparison of three ways the ink leaves. "One screen" in the bar at the top is the question itself: press the highlighted word, then the ink over the translation, then an answer. The panel beside the phone jumps to a state and can show the touch areas. "New ones" in the bar at the top shows all 62 screens of this task in five parts.
 
 ## Files
 
 - `cover.js`: everything new. `Spill` is the ink, `Key` is the word, then states, edge data, the panel.
 - `screens.js`: `sentence` makes a key of the word, `senAsk` marks the place of the translation.
 - `sound.js`: `speak` tells when the word has been read.
-- `app.css`: the block "OPL-206" at the end. `tokens.css`: `spill`, `spill-lo`, `key`, `key-down` are new, `smear` is gone.
+- `app.css`: the block "OPL-206" at the end. `tokens.css`: `spill`, `spill-lo`, `key`, `key-down`, `wet` are new, `smear` is gone.
 
 ## The ink
 
@@ -22,9 +22,19 @@ One puddle for all lines, built from the boxes of the laid out lines. The text u
 | Drops | two at the end, r 3.4 and 2; one r 2.4 above the corner if there is no room; none with one line |
 | Right to left | the whole picture is turned over |
 
-Leaving, 560 ms, after any answer: the start of the puddle runs to the end of the lines in fingers and opens the text in the order of reading (ease in and out, over the first 82% of the time), it keeps its height until 75% of the way, then a drop of 22 shrinks to nothing. Nothing waits for it.
+### Leaving: three ways, the owner picks one
 
-A tap before the answer: 420 ms, one and a half swings that fade out, the swells grow and shrink by up to 0.9, the height by up to 0.24, sideways by 3. A tap during it is ignored. It starts on a finished tap, so scrolling from the ink does not shake it. Reduce Motion: no shake, and the ink is gone at once.
+The page opens on a comparison of three live phones (`leave.js`; in the address `leave=1|2|3`). The same after any answer. Nothing waits for the ink: "Next" and scrolling work at once. Each way is a function of the time only, measured once when the answer comes. Times are in seconds.
+
+| Way | What happens | Whole | Text is open |
+|---|---|---|---|
+| 1. Into the letters | The text stands over the ink from the first frame, in `ink`. The puddle parts into a bead for every word (0 to 0.24), the bead gets lower by 0.2 of the line at each side and pales (0.16 to 0.37), the letters turn `wet` (0.2 to 0.32), hold it, then dry to `ink2` (0.5 to 0.74). The last word starts 0.2 after the first one, in the order of reading | 0.94 | at once |
+| 2. Over the edge | The upper edge falls, the lower one comes to the edge of the card. 2 to 5 drips of different size hang and break off from 0.25 to 0.38; drops fall (start 90, then 2300 per second squared) behind the answers and under the panel | 1.0 | about 0.3 |
+| 3. To the character | The puddle parts into 2 to 6 drops, in several places at once, 0.04 apart. Each one flies for 0.5 to the blot and turns from `spill` to `blot`; the blot swells a little at every gulp. If the blot is out of sight, way 2 is used | 0.7 | about 0.35 |
+
+In the dark theme the ink of way 1 gets deeper in the first 0.1 (60% `blot`, 40% `blot-lo`), so the light letters over it keep 4.5:1. If the translation is under the top bar, the ink is gone at once. Reduce Motion: the ink is gone at once, in all three.
+
+A tap before the answer: 420 ms, one and a half swings that fade out, the swells grow and shrink by up to 0.9, the height by up to 0.24, sideways by 3. A tap during it is ignored. It starts on a finished tap, so scrolling from the ink does not shake it. Reduce Motion: no shake.
 
 ## The word
 

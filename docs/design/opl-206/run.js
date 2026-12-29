@@ -5,11 +5,11 @@ paint(); dark.onchange = () => { paint(); Ink.recolor(); Flow.recolor(); };
 root.lang = ru ? 'ru' : 'en';
 root.style.setProperty('--grow', +q.get('scale') || 1); root.style.fontSize = 17 * (+q.get('scale') || 1) + 'px';
 if (q.get('w')) root.dataset.w = q.get('w');
-const fresh = q.get('view') === 'new', all = fresh || q.get('view') === 'all', lab = q.get('view') === 'motion';
+const fresh = q.get('view') === 'new', all = fresh || q.get('view') === 'all', lab = q.get('view') === 'motion', bare = q.get('view') === 'bare', cmp = !q.get('view') && !q.get('screen'); // bare: only the phone, for the page that compares; cmp: that page
 const find = () => S.find(s => s.id === q.get('screen')) || S.find(s => s.id === 'kq-q');
 let one = find();
-const url = o => { const n = new URLSearchParams(q); n.delete('typed'); if (!('pick' in o) && 'screen' in o) n.delete('pick'); for (const k in o) o[k] ? n.set(k, o[k]) : n.delete(k); return '?' + n; };
-const pick = (label, key, opts) => `<div role="group" aria-label="${label}">${opts.map(([v, t]) => `<a href="${url({[key]:v})}" data-key="${key}" data-v="${v}"${(q.get(key) || '') === v ? ' aria-current="true"' : ''}>${t}</a>`).join('')}</div>`;
+const url = o => { if (!('view' in o) && cmp) o = {screen:'', ...o}; const n = new URLSearchParams(q); n.delete('typed'); if (!('pick' in o) && 'screen' in o) n.delete('pick'); for (const k in o) o[k] ? n.set(k, o[k]) : n.delete(k); return '?' + n; };
+const pick = (label, key, opts) => `<div role="group" aria-label="${label}">${opts.map(([v, t]) => `<a href="${url({[key]:v})}" data-key="${key}" data-v="${v}"${(key === 'view' && !cmp && !q.get('view') ? 'one' : q.get(key) || '') === v ? ' aria-current="true"' : ''}>${t}</a>`).join('')}</div>`;
 // every control that flows: a button opens its screen and plays it once, then the phone is free to press. [button, what to do by hand, screen, script]
 const LENS121 = [['one',T('One line','В одну строку')],['mix',T('A word, long translations','Слово и длинные переводы')],['','' + T('All in two lines','Все в две строки')],['note',T('Three lines, note, 3 languages','Три строки, заметка, 3 языка')],['edge',T('80 characters, 4 languages','80 знаков, 4 языка')],['rtl',T('Right to left','Справа налево')]];
 const DEMOS = [];
@@ -25,7 +25,7 @@ const LIST = fresh ? NEW.map(i => S.find(s => s.id === i)) : S;
 if (BIG) document.body.classList.add('big180');
 const steps = [['today',T('All ahead','Всё впереди')],['today-half',T('Half','Половина')],['today-few',T('Almost done','Почти всё')],['today-done',T('Done','Готово')]];
 const group = (label, list) => `<div role="group" aria-label="${label}">${list.map(([id, t]) => `<a href="${url({view:lab ? 'motion' : '', screen:id})}" data-step="${id}"${!all && one.id === id ? ' aria-current="true"' : ''}>${t}</a>`).join('')}</div>`;
-const viewer = () => `${pick(T('Screens','Экраны'),'view',[['',T('One screen','Один экран')],['new',T('New ones','Новые')],['all',T('All screens','Все экраны')],['motion',T('Motion','Анимации')]])}${pick(T('Theme','Тема'),'theme',[['','System'],['light','Light'],['dark','Dark']])}${pick(T('Language','Язык'),'lang',[['','RU'],['en','EN']])}${pick(T('Phone','Телефон'),'os',[['','iPhone'],['android','Android'],['android3',T('Android, 3 buttons','Android, 3 кнопки')]])}${all || !lab && one.g !== TD ? '' : `<div><button data-tilt></button></div>`}${pick(T('Text size','Размер шрифта'),'scale',[['',T('Regular text','Обычный шрифт')],['1.5',T('Large text','Крупный шрифт')],['3.1',T('Largest','Самый крупный')]])}${pick(T('Width','Ширина'),'w',[['','393 × 852'],['375','375 × 667'],['320','320 × 568']])}${lab || one.g === TD ? group(T('Blot on Today','Клякса на «Сегодня»'),steps) : ''}`;
+const viewer = () => `${pick(T('Screens','Экраны'),'view',[['',T('Compare','Сравнение')],['one',T('One screen','Один экран')],['new',T('New ones','Новые')],['all',T('All screens','Все экраны')],['motion',T('Motion','Анимации')]])}${pick(T('Theme','Тема'),'theme',[['','System'],['light','Light'],['dark','Dark']])}${pick(T('Language','Язык'),'lang',[['','RU'],['en','EN']])}${pick(T('Phone','Телефон'),'os',[['','iPhone'],['android','Android'],['android3',T('Android, 3 buttons','Android, 3 кнопки')]])}${cmp || all || !lab && one.g !== TD ? '' : `<div><button data-tilt></button></div>`}${pick(T('Text size','Размер шрифта'),'scale',[['',T('Regular text','Обычный шрифт')],['1.5',T('Large text','Крупный шрифт')],['3.1',T('Largest','Самый крупный')]])}${pick(T('Width','Ширина'),'w',[['','393 × 852'],['375','375 × 667'],['320','320 × 568']])}${lab || one.g === TD ? group(T('Blot on Today','Клякса на «Сегодня»'),steps) : ''}`;
 // a text: the same text stays where it was scrolled when only the voice changes; the card moves into the page when it would cover too much of it
 const DOCK_MAX = .45;
 const textOf = p => (p.querySelector('[data-text]') || {dataset:{}}).dataset.text;
@@ -135,7 +135,7 @@ const show = (o = {}) => {
   open_(phone, o.launch); aloud(phone, o); open206(phone, o);
   // focus: the result, or the start of the new screen; the viewer keeps its own button
   const spot = o.step ? document.querySelector(`[data-step="${o.step}"]`) : phone.querySelector('.res h2, [data-typed]') || phone.querySelector('h1, .wx, .bub p'); if (spot && !o.script) { if (!spot.matches('a,input')) spot.tabIndex = -1; spot.focus({preventScroll:true}); }
-  if (!all && !o.step && innerWidth <= 860) document.querySelector('.bench').scrollIntoView();
+  if (!all && !bare && !o.step && innerWidth <= 860) document.querySelector('.bench').scrollIntoView();
   if (o.launch || o.cut || Ink.still) return;
   // the old answer panel runs down behind the new question; the pressed button sinks after it. Nothing here takes touches
   if (tone && !phone.querySelector('.res')) { const g = document.createElement('div'); g.className = 'ghost'; g.setAttribute('aria-hidden', 'true'); g.style.cssText = `top:${tone.top}px;--rb:${tone.css}`; g.innerHTML = tone.wave; phone.prepend(g); const a = move(g, [{transform:'none'}, {transform:'translateY(100%)'}], 320, {easing:'cubic-bezier(.5,0,.8,.5)', fill:'forwards'}); a.finished.then(() => g.remove(), () => {}); }
@@ -148,7 +148,7 @@ const show = (o = {}) => {
 // before: the panel only slides up, as in the app today
 const marks = () => panel121();
 const panel121 = () => { const p = document.querySelector('.s121'); if (!p) return; const f = p.contains(document.activeElement) && document.activeElement, key = f && (f.dataset.set || 'before' in f.dataset && 'before') , v = f && (f.dataset.v ?? f.dataset.before); p.innerHTML = inside(); if (key) { const n = [...p.querySelectorAll('button')].find(b => key === 'before' ? b.dataset.before === v : b.dataset.set === key && b.getAttribute('aria-pressed') === 'true'); n && n.focus({preventScroll:true}); } };
-const nav = (o, how = {}) => { history[how.script ? 'replaceState' : 'pushState'](null, '', url({view:lab ? 'motion' : '', ...o})); q = new URLSearchParams(location.search); show(how); };
+const nav = (o, how = {}) => { history[how.script || bare ? 'replaceState' : 'pushState'](null, '', url({view:lab ? 'motion' : bare ? 'bare' : 'one', ...o})); q = new URLSearchParams(location.search); show(how); };
 
 /* ---------- motion lab ---------- */
 let run = 0; // a new button cancels the script of the previous one
@@ -210,20 +210,21 @@ Ink.still = less.matches || own(); less.onchange = () => calm(less.matches || ow
 const setBefore = v => { BEFORE = v; sessionStorage.setItem('before', v ? 1 : ''); document.querySelectorAll('[data-before]').forEach(b => b.setAttribute('aria-pressed', !!b.dataset.before === v)); };
 function calm(on) { anims.forEach(a => a.finish()); document.querySelectorAll('.num,.late1').forEach(n => n.style.opacity = ''); Ink.still = on; root.toggleAttribute('data-still', on); Flow.wake(); const b = document.querySelector('button[data-still]'); if (b) b.setAttribute('aria-pressed', on); tiltButton(); }
 root.toggleAttribute('data-still', Ink.still);
-document.body.innerHTML = `<nav class="viewer" aria-label="${T('Prototype viewer','Просмотр прототипа')}">${viewer()}</nav>` + (all ? `<div class="gal">${LIST.map((s,i)=>`${i&&LIST[i-1].g===s.g?'':`<h2>${s.g}</h2>`}<figure id="${s.id}"><figcaption><a href="${url({view:'',screen:s.id})}">${s.name}</a> <span>${s.id}</span></figcaption>${s.f()}</figure>`).join('')}</div>` : lab ? `<div class="bench">${render()}${labPanel()}</div>` : `<div class="bench">${render()}${statesPanel()}</div>`);
+document.body.innerHTML = `<nav class="viewer" aria-label="${T('Prototype viewer','Просмотр прототипа')}">${viewer()}</nav>` + (all ? `<div class="gal">${LIST.map((s,i)=>`${i&&LIST[i-1].g===s.g?'':`<h2>${s.g}</h2>`}<figure id="${s.id}"><figcaption><a href="${url({view:'',screen:s.id})}">${s.name}</a> <span>${s.id}</span></figcaption>${s.f()}</figure>`).join('')}</div>` : lab ? `<div class="bench">${render()}${labPanel()}</div>` : cmp ? compare206() : bare ? `<div class="bench bare">${render()}</div>` : `<div class="bench">${render()}${statesPanel()}</div>`);
 soundState();
 bars(document);
 if (all) { Ink.gallery(document); document.fonts.ready.then(() => document.querySelectorAll('.gal .phone').forEach(p => near.observe(p))); if (q.get('screen')) document.getElementById(one.id).scrollIntoView(); }
-else { Flow.enter(document.querySelector('.phone')); document.fonts.ready.then(() => { Flow.leave(); document.querySelectorAll('.phone canvas.flow').forEach(c => c.remove()); Flow.enter(document.querySelector('.phone')); }); // drops flow together when the app starts, not when the viewer panel reloads the page
+else if (cmp) start206();
+else { if (bare) api206(); Flow.enter(document.querySelector('.phone')); document.fonts.ready.then(() => { Flow.leave(); document.querySelectorAll('.phone canvas.flow').forEach(c => c.remove()); Flow.enter(document.querySelector('.phone')); }); // drops flow together when the app starts, not when the viewer panel reloads the page
   const quiet = sessionStorage.getItem('quiet'); sessionStorage.removeItem('quiet'); if (DAY[one.id]) shown = share(one.id);
   open_(document.querySelector('.phone'), DAY[one.id] && !quiet && !Ink.still);
   open204(document.querySelector('.phone')); open206(document.querySelector('.phone'));
   onpopstate = () => { ++run; q = new URLSearchParams(location.search); show({cut:1}); };
 }
-tiltButton(); if (!all) marks(); if (!all) { addEventListener('pointermove', overMouse); document.documentElement.addEventListener('pointerleave', () => { if (mouse && tilt === 'on' && demo !== run) Ink.hold(HOLD, 0); }); if (tilt && !mouse) tiltOn(); }
+tiltButton(); if (!all && !cmp) marks(); if (!all && !cmp) { addEventListener('pointermove', overMouse); document.documentElement.addEventListener('pointerleave', () => { if (mouse && tilt === 'on' && demo !== run) Ink.hold(HOLD, 0); }); if (tilt && !mouse) tiltOn(); }
 if (lab) setInterval(meter, 1000);
 // the card changes in place, so the list does not jump; only the end draws the whole screen, because of the blot
-if (!all) setInterval(() => {
+if (!all && !cmp) setInterval(() => {
   const slot = document.querySelector('.phone [data-dl]'); if (!job || job.end || one.id !== 'dl' || !slot) return;
   const s = jobAt(); if (s.n >= N4) return show({script:1, cut:1});
   const kind = s.left ? 'wait' : 'run'; if (slot.dataset.kind !== kind) { slot.dataset.kind = kind; slot.querySelector('[data-live]').innerHTML = s.left ? inWait(s.n, N4, s.left) : inRun(s.n, N4); Flow.leave(); Flow.enter(document.querySelector('.phone')); }
