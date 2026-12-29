@@ -706,7 +706,7 @@ doubt: if the word is hard to read or you are not sure about it or its translati
       twoLists: twoLists,
       parts: 4,
     );
-    // The same as `instruction(4, False)` in tool/text_check.py, which has been measured.
+    // The same as the first case in tool/text_check.py, which has been measured.
     expect(
       instruction(twoLists: false),
       '''
@@ -809,7 +809,7 @@ words: the numbers of the words from the lists that are in this sentence in the 
           twoLists: twoLists,
           parts: parts,
         );
-    // The same as `instruction(4, True)` in tool/text_check.py, which has been measured.
+    // The same as the third case in tool/text_check.py, which has been measured.
     expect(
       instruction(parts: 4),
       '''
