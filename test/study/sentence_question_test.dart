@@ -29,7 +29,7 @@ void main() {
   List<int?> picks(Direction direction, {int count = 3, int languages = 2}) => [
     for (var streak = 0; streak < 8 * count * languages; streak++)
       pick(
-        List.filled(count, 'Aba.'),
+        List.filled(count, 'Ebe aba.'),
         streak: streak,
         languages: languages,
         direction: direction,
@@ -70,15 +70,15 @@ void main() {
   });
 
   test('no sentence on the day of a mistake', () {
-    expect(pick(['Aba.'], lapsed: true, lastOn: today), isNull);
-    expect(pick(['Aba.'], lapsed: true, lastOn: today - 1), 0);
-    expect(pick(['Aba.'], lastOn: today), 0);
+    expect(pick(['Ebe aba.'], lapsed: true, lastOn: today), isNull);
+    expect(pick(['Ebe aba.'], lapsed: true, lastOn: today - 1), 0);
+    expect(pick(['Ebe aba.'], lastOn: today), 0);
   });
 
   test('no sentence for a heard word', () {
     for (var streak = 0; streak < 8; streak++) {
       expect(
-        pick(['Aba.'], streak: streak, direction: Direction.listen),
+        pick(['Ebe aba.'], streak: streak, direction: Direction.listen),
         isNull,
       );
     }
@@ -88,7 +88,7 @@ void main() {
     expect(pick([]), isNull);
     expect(pick(['Ebe.', 'Abanor.']), isNull);
     // Those that are not suitable do not count.
-    expect(pick(['Ebe.', 'Aba.', 'Ebe.', 'Aba nor.'], streak: 1), 3);
+    expect(pick(['Ebe.', 'Ebe aba.', 'Ebe.', 'Aba nor.'], streak: 1), 3);
   });
 
   test('the word is also inside a longer expression: "Recall" has no such '
@@ -97,7 +97,7 @@ void main() {
     for (final (sentence, isForRecall) in [
       ('Aba nor, aba.', false),
       ('Aba, ABA NOR.', false),
-      ('Aba, aba.', true),
+      ('Aba, aba ebe.', true),
       // Another word.
       ('Aba, abanor.', true),
     ]) {
@@ -142,19 +142,67 @@ void main() {
   );
 
   test('the longest sentence', () {
-    String filled(String char, int count) => 'aba ${char * count}';
-    expect(pick([filled('o', 86)]), 0);
-    expect(pick([filled('o', 87)]), isNull);
+    String filled(String char, int count) => 'aba e ${char * count}';
+    expect(pick([filled('o', 84)]), 0);
+    expect(pick([filled('o', 85)]), isNull);
     // One visible character of several code units.
-    expect(pick([filled('e\u0301', 86)]), 0);
+    expect(pick([filled('e\u0301', 84)]), 0);
     // Not wide.
-    expect(pick([filled('…', 86)]), 0);
+    expect(pick([filled('…', 84)]), 0);
     for (final char in ['水', 'か', 'カ', 'ー', '한', '。', '「', '！']) {
-      expect(pick([filled(char, 43)]), 0, reason: char);
-      expect(pick([filled(char, 44)]), isNull, reason: char);
+      expect(pick([filled(char, 42)]), 0, reason: char);
+      expect(pick([filled(char, 43)]), isNull, reason: char);
     }
-    expect(pick(['水' * 45], terms: ['水']), 0);
-    expect(pick(['水' * 46], terms: ['水']), isNull);
+    expect(pick(['${'水' * 44}か'], terms: ['水']), 0);
+    expect(pick(['${'水' * 44}かe'], terms: ['水']), isNull);
+  });
+
+  test('a sentence of nothing but the word is not suitable', () {
+    for (final (sentence, term, isSuitable) in [
+      ('Aba nor.', 'aba nor', false),
+      ('«Aba  nor»…', 'aba nor', false),
+      ('Aba nor! 🎉', 'aba nor', false),
+      // Their base is a digit or a letter.
+      ('1️⃣ Aba nor ℹ️', 'aba nor', false),
+      ('Aba nor, aba nor!', 'aba nor', false),
+      // A visible character of several code units.
+      ('🎉 E\u0301be.', 'e\u0301be', false),
+      ('水か。', '水か', false),
+      ('水か水か！', '水か', false),
+      ('Aba nor ebe.', 'aba nor', true),
+      ('🎉 Ebe, aba nor.', 'aba nor', true),
+      ('Aba nor 1.', 'aba nor', true),
+      ('Aba nor ٣.', 'aba nor', true),
+      ('水かカ。', '水か', true),
+    ]) {
+      for (final direction in [Direction.recognize, Direction.recall]) {
+        expect(
+          pick([sentence], terms: [term], direction: direction),
+          isSuitable ? 0 : isNull,
+          reason: '$sentence ${direction.name}',
+        );
+      }
+    }
+  });
+
+  test('another sentence is asked instead of nothing but the word', () {
+    for (final direction in [Direction.recognize, Direction.recall]) {
+      for (var streak = 0; streak < 12; streak++) {
+        expect(
+          pick(
+            ['Aba.', 'Ebe aba.', 'Aba!'],
+            streak: streak,
+            direction: direction,
+          ),
+          pick(
+            ['Ebe.', 'Ebe aba.', 'Ebe!'],
+            streak: streak,
+            direction: direction,
+          ),
+        );
+      }
+      expect(pick(['Aba.', 'Ebe aba.', 'Aba!'], direction: direction), 1);
+    }
   });
 
   test('all places of the word, but not inside a longer expression', () {
