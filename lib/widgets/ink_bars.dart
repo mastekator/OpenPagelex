@@ -2,12 +2,13 @@ import 'package:flutter/widgets.dart';
 
 import '../app_scope.dart';
 import '../ink/ink_motion.dart';
+import '../ink/ink_stage.dart';
 import '../ink/ink_tubes.dart';
 import '../theme/theme.dart';
 import 'waiting_ink.dart';
 
-/// Ink runs to and fro in it, because nobody knows how much is left. With reduced motion it lies in
-/// the middle and changes its brightness.
+/// Ink runs to and fro in it, because nobody knows how much is left, and is drawn to the lower end
+/// when the phone is tilted. With reduced motion it lies in the middle and changes its brightness.
 class WaitBar extends StatefulWidget {
   const WaitBar({super.key});
 
@@ -17,6 +18,8 @@ class WaitBar extends StatefulWidget {
 
 class _WaitBarState extends State<WaitBar>
     with TickerProviderStateMixin, WaitingInk {
+  late final _stage = InkStage.of(context);
+
   @override
   final Slosh ink = Slosh();
 
@@ -30,6 +33,7 @@ class _WaitBarState extends State<WaitBar>
       painter: _WaitPainter(
         ink,
         AppTheme.of(context),
+        tilt: () => _stage.tiltForDrawing(this),
         isStill: isStill,
         brightness: brightness,
         repaint: repaint,
@@ -151,6 +155,7 @@ class _WaitPainter extends CustomPainter {
   _WaitPainter(
     this.ink,
     this.c, {
+    required this.tilt,
     required this.isStill,
     required this.brightness,
     super.repaint,
@@ -158,6 +163,9 @@ class _WaitPainter extends CustomPainter {
 
   final Slosh ink;
   final AppColors c;
+
+  /// Asked only here: what is not seen is not drawn and needs no sensor.
+  final double Function() tilt;
   final bool isStill;
   final Animation<double> brightness;
 
@@ -165,7 +173,7 @@ class _WaitPainter extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     if (size.isEmpty) return;
     ink.fit(size.width);
-    if (isStill) ink.settle();
+    isStill ? ink.settle() : ink.pull = tilt();
     final tube = RRect.fromRectAndRadius(
       Offset.zero & size,
       Radius.circular(size.height / 2),
