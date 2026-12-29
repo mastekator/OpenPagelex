@@ -1485,20 +1485,20 @@ void main() {
         store.sentenceFor(card(term, direction))?.body;
 
     test('comes with its translation and all places of the word', () {
-      addText(['Blumo, blumo!']);
+      addText(['Blumo, blumo ebe!']);
       final sentence = store.sentenceFor(card('blumo', Direction.recognize))!;
-      expect(sentence.body, 'Blumo, blumo!');
+      expect(sentence.body, 'Blumo, blumo ebe!');
       expect(sentence.places, [(start: 0, length: 5), (start: 7, length: 5)]);
-      expect(sentence.translation, 'about Blumo, blumo!');
+      expect(sentence.translation, 'about Blumo, blumo ebe!');
       expect(sentence.translationLanguage, 'aa');
       expect(store.sentenceFor(card('blumo', Direction.listen)), isNull);
     });
 
     test('has no translation if its language was removed', () {
-      addText(['Blumo.'], language: 'bb');
+      addText(['Blumo ebe.'], language: 'bb');
       store.removeHintLanguage('bb');
       final sentence = store.sentenceFor(card('blumo', Direction.recognize))!;
-      expect(sentence.body, 'Blumo.');
+      expect(sentence.body, 'Blumo ebe.');
       expect(sentence.translation, isNull);
       expect(sentence.translationLanguage, 'bb');
     });
@@ -1526,7 +1526,7 @@ void main() {
     test(
       'is only one where this word is marked and is not in a longer one',
       () {
-        addText(['Arfa.'], marked: [0]);
+        addText(['Arfa ebe.'], marked: [0]);
         expect(ask('arfa'), isNull, reason: 'not marked');
         expect(ask('blumo'), isNull, reason: 'marked but not there');
         addText(['Ebe arfa nor.'], marked: [1, 2]);
@@ -1585,21 +1585,21 @@ void main() {
       store.addItems(lesson, const [
         ItemInput('blumo', translations: {'aa': 'a5'}),
       ]);
-      addText(['Blumo.'], marked: [3]);
+      addText(['Blumo ebe.'], marked: [3]);
       final cards = today().where(
         (card) =>
             card.item.term == 'blumo' && card.direction == Direction.recognize,
       );
       expect(
         [for (final card in cards) store.sentenceFor(card)?.body],
-        [null, 'Blumo.'],
+        [null, 'Blumo ebe.'],
       );
     });
 
     test('goes away with its text, the cards stay', () {
       final before = names(today());
-      final id = addText(['Blumo.']);
-      expect(ask('blumo'), 'Blumo.');
+      final id = addText(['Blumo ebe.']);
+      expect(ask('blumo'), 'Blumo ebe.');
       expect(names(today()), before);
       final other = addText(['Ebe blumo.']);
       store.deleteText(id);
@@ -1617,19 +1617,19 @@ void main() {
         ..addHintLanguage('bb');
       store = first;
       lesson = store.createLesson('One', words(3, prefix: 'blumo'));
-      addText(['Blumo0.']);
+      addText(['Blumo0 ebe.']);
       final again = answer(
         card('blumo0', Direction.recognize),
         correct: false,
       )!;
       expect(store.sentenceFor(again), isNull);
       expect(ask('blumo0'), isNull);
-      expect(ask('blumo0', Direction.recall), 'Blumo0.');
+      expect(ask('blumo0', Direction.recall), 'Blumo0 ebe.');
       first.dispose();
 
       nextDay();
       store = open(sqlite3.open(path));
-      expect(ask('blumo0'), 'Blumo0.');
+      expect(ask('blumo0'), 'Blumo0 ebe.');
     });
   });
 }
