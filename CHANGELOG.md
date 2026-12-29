@@ -35,6 +35,8 @@ The first version, for iPhone and Android. You build and install it yourself.
   each sentence.
 - Or a dialogue between a woman and a man, with a translation inside every line.
 - Tap a word in a text to see its translation.
+- When the chosen model is not a recommended one, the app says that a text may make less sense and
+  leads to the choice of a model.
 
 ### Voice
 

@@ -2,6 +2,7 @@ import 'package:flutter/widgets.dart';
 
 import '../ai/ai_answer.dart';
 import '../ai/ai_client.dart';
+import '../ai/providers.dart';
 import '../app_scope.dart';
 import '../data/models.dart';
 import '../l10n/app_localizations.dart';
@@ -18,6 +19,7 @@ import '../widgets/part_summary.dart';
 import '../widgets/row_group.dart';
 import 'ai_request.dart';
 import 'lesson_text.dart';
+import 'model_hint.dart';
 
 /// The user chooses the kind of the new text and how long it will be.
 class NewTextScreen extends StatefulWidget {
@@ -66,7 +68,7 @@ class _NewTextScreenState extends State<NewTextScreen> {
         ),
       ),
       children: [
-        Text(l10n.newTextIntro, style: AppText.body),
+        ModelHint(otherwise: Text(l10n.newTextIntro, style: AppText.body)),
         GroupTitle(l10n.textKind),
         ChoiceTiles([
           for (final kind in TextKind.values)
@@ -144,7 +146,7 @@ class SendWordsScreen extends StatelessWidget {
     final hint = languages[store.hintLanguages.first];
     final isSeries = parts > 1;
     final terms = [for (final item in items) item.term];
-    return AiRequestScreen<List<TextAnswer>>(
+    return AiRequestScreen<({List<TextAnswer> texts, AiChoice author})>(
       data: [
         GroupTitle(
           other.isNotEmpty
@@ -216,38 +218,42 @@ class SendWordsScreen extends StatelessWidget {
                 ),
               ),
             ),
-      request: (provider, model, cancel) => ai.writeText(
-        provider: provider,
-        model: model,
-        items: main,
-        other: other,
-        learning: learning.englishName,
-        hint: (code: hint.code, name: hint.englishName),
-        kind: kind,
-        length: length,
-        parts: parts,
-        cancel: cancel,
+      request: (provider, model, cancel) async => (
+        author: (provider: provider, model: model),
+        texts: await ai.writeText(
+          provider: provider,
+          model: model,
+          items: main,
+          other: other,
+          learning: learning.englishName,
+          hint: (code: hint.code, name: hint.englishName),
+          kind: kind,
+          length: length,
+          parts: parts,
+          cancel: cancel,
+        ),
       ),
-      next: (answers) => LessonTextScreen(lessonId, askedParts: parts, [
-        for (final answer in answers)
-          LessonText(
-            title: answer.title,
-            body: answer.text,
-            translation: answer.translation,
-            translationLanguage: hint.code,
-            length: length,
-            used: usedWords([
-              findWords(
-                answer.text,
-                terms,
-                names: [?answer.dialogue?.woman, ?answer.dialogue?.man],
+      next: (answer) =>
+          LessonTextScreen(lessonId, askedParts: parts, author: answer.author, [
+            for (final answer in answer.texts)
+              LessonText(
+                title: answer.title,
+                body: answer.text,
+                translation: answer.translation,
+                translationLanguage: hint.code,
+                length: length,
+                used: usedWords([
+                  findWords(
+                    answer.text,
+                    terms,
+                    names: [?answer.dialogue?.woman, ?answer.dialogue?.man],
+                  ),
+                ]),
+                total: items.length,
+                dialogue: answer.dialogue,
+                sentences: answer.sentences,
               ),
-            ]),
-            total: items.length,
-            dialogue: answer.dialogue,
-            sentences: answer.sentences,
-          ),
-      ]),
+          ]),
     );
   }
 }
