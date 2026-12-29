@@ -19,14 +19,17 @@ import urllib.error
 import urllib.request
 from concurrent.futures import ThreadPoolExecutor
 from typing import NamedTuple
+from unittest import mock
 
 from voice_check import Refused, opener
 
 URL = 'https://generativelanguage.googleapis.com/v1beta/openai/chat/completions'
+BACKGROUND_URL = 'https://generativelanguage.googleapis.com/v1beta/interactions'
 HINT = 'English'
 LONGEST = 90  # characters, a longer sentence does not fit on the screen of a question
 STEP = 15  # s between the starts of requests, four a minute; the answers are waited for together
 TIME_LIMIT = 300  # s
+POLL = 5  # s between the questions whether a background answer is ready
 ANSWERS = 'text-check'
 
 
@@ -39,6 +42,7 @@ class Case(NamedTuple):
     effort: str = ''  # how much the model reasons, empty leaves its default
     is_draft: bool = False  # asks for the plot first and for lines that answer each other
     stream: str = ''  # 'answer' comes in pieces, 'thoughts' too, empty sends it whole at the end
+    is_background: bool = False  # the answer is made without a connection and fetched by its id
 
 
 LITE = 'gemini-3.5-flash-lite'  # reasons next to nothing by default, unlike the recommended ones
@@ -61,6 +65,7 @@ CASES = [
     # How long the connection is silent: a silent one may be closed on the way to a phone.
     Case('gemini-helium', 47, 2, True, 'Spanish', stream='answer'),
     Case('gemini-helium', 47, 2, True, 'Spanish', stream='thoughts'),
+    Case('gemini-helium', 47, 2, True, 'Spanish', is_background=True),
 ]
 
 # "tahu" is there twice on purpose: only the meaning tells the two apart.
@@ -351,8 +356,66 @@ def send(key, body):
         raise Refused(f'no answer ({type(error).__name__})') from None
 
 
+def call(key, method, url, body=None):
+    """One short request about a background answer."""
+    request = urllib.request.Request(url, body and json.dumps(body).encode(), {
+        'content-type': 'application/json', 'x-goog-api-key': key}, method=method)
+    try:
+        with opener.open(request, timeout=30) as answer:
+            return json.loads(answer.read() or b'{}')
+    except urllib.error.HTTPError as error:
+        raise Refused(f'HTTP {error.code}: {explain(error.read(), key)}') from None
+    except (OSError, http.client.HTTPException, ValueError) as error:
+        raise Refused(f'no answer ({type(error).__name__})') from None
+
+
+def usual(interaction):
+    """A finished background answer in the form of the usual response."""
+    text = ''.join(item.get('text') or '' for step in interaction.get('steps') or []
+                   if step.get('type') == 'model_output'
+                   for item in step.get('content') or [] if item.get('type') == 'text')
+    return {'choices': [{'finish_reason': interaction['status'], 'message': {'content': text}}],
+            'usage': interaction.get('usage')}
+
+
+def fetch_in_background(key, body):
+    """Starts an answer, asks for it by its id until it is ready and deletes it at Google."""
+    start = time.monotonic()
+    interaction = call(key, 'POST', BACKGROUND_URL, {**body, 'background': True})
+    started = time.monotonic() - start
+    url = f"{BACKGROUND_URL}/{interaction['id']}"
+    lost = 0
+    try:
+        while interaction['status'] == 'in_progress' and time.monotonic() - start < TIME_LIMIT:
+            time.sleep(POLL)
+            try:
+                interaction = call(key, 'GET', url)
+            except Refused as error:
+                if str(error).startswith('HTTP'):
+                    raise
+                lost += 1  # the answer waits at Google, the next question may get through
+        response = usual(interaction)
+    finally:
+        try:
+            call(key, 'DELETE', url)
+            deleted = 'deleted'
+        except Refused as error:
+            deleted = f'not deleted: {error}'
+    errors = explain(json.dumps(interaction.get('errors')).encode(), key)
+    return {**response, 'timing': f'id after {started:.0f} s, {lost} questions lost, {deleted}, '
+                                  f'errors: {errors}'}
+
+
 def ask(key, case, words):
     """The same request as in lib/ai/ai_client.dart, unless the case changes something in it."""
+    if case.is_background:
+        return fetch_in_background(key, {
+            'model': case.model,
+            'system_instruction': instruction(case),
+            'input': numbered(words),
+            'response_format': {
+                'type': 'text', 'mime_type': 'application/json', 'schema': schema(case)},
+        })
     return send(key, {
         'model': case.model,
         **({'reasoning_effort': case.effort} if case.effort else {}),
@@ -361,12 +424,15 @@ def ask(key, case, words):
            if case.stream == 'thoughts' else {}),
         'messages': [
             {'role': 'system', 'content': instruction(case)},
-            {'role': 'user', 'content': json.dumps(
-                [{'number': i, 'word': word, 'translation': meaning}
-                 for i, (word, meaning) in enumerate(words, 1)])}],
+            {'role': 'user', 'content': numbered(words)}],
         'response_format': {'type': 'json_schema', 'json_schema': {
             'name': 'answer', 'strict': True, 'schema': schema(case)}},
     })
+
+
+def numbered(words):
+    return json.dumps([{'number': i, 'word': word, 'translation': meaning}
+                       for i, (word, meaning) in enumerate(words, 1)])
 
 
 def found(text, words):
@@ -479,6 +545,17 @@ def self_test():
         b'data: [DONE]\n'], lambda: next(times))
     assert joined['choices'] == [{'finish_reason': 'stop', 'message': {'content': '{}'}}], joined
     assert joined['timing'].startswith('first byte after 40 s') and '59 s, 2' in joined['timing']
+    ready = usual({'status': 'completed', 'steps': [
+        {'type': 'thought', 'content': [{'type': 'text', 'text': 'Hm'}]},
+        {'type': 'model_output', 'content': [{'type': 'text', 'text': '{}'}]}]})
+    assert ready['choices'] == [{'finish_reason': 'completed', 'message': {'content': '{}'}}], ready
+    turns = [{'id': 'abc', 'status': 'in_progress'}, Refused('no answer (TimeoutError)'),
+             {'status': 'completed', 'steps': []}, {}]
+    with (mock.patch(f'{__name__}.call', side_effect=turns) as called,
+          mock.patch(f'{__name__}.POLL', 0)):
+        fetched = fetch_in_background('SECRET', {})
+    assert [turn.args[1] for turn in called.call_args_list] == ['POST', 'GET', 'GET', 'DELETE']
+    assert '1 questions lost, deleted' in fetched['timing'], fetched
     assert explain(b'Key SECRET of project 123456789', 'SECRET') == 'Key # of project #'
     print('The counting rules work')
 
