@@ -14,8 +14,8 @@ concurrency:
   group: codeql-native-${{ github.ref }}
   cancel-in-progress: false
 
-# Both jobs build everything before CodeQL starts, then only our own files again under it.
-# This keeps packages and generated files out of the results.
+# Under CodeQL only our own files are compiled, which keeps packages and generated files out of the results.
+# The Kotlin job has to build everything once before that.
 jobs:
   kotlin:
     runs-on: ubuntu-latest
@@ -54,10 +54,6 @@ jobs:
       security-events: write
     env:
       DEVELOPER_DIR: /Applications/Xcode_26.6.app
-      BUILD: >-
-        xcodebuild build -quiet -workspace ios/Runner.xcworkspace -scheme Runner -configuration Debug
-        -destination generic/platform=iOS -derivedDataPath build/codeql
-        CODE_SIGNING_ALLOWED=NO ASSETCATALOG_COMPILER_GENERATE_ASSET_SYMBOLS=NO
     steps:
       - uses: actions/checkout@v7
       - uses: subosito/flutter-action@v2
@@ -67,12 +63,17 @@ jobs:
           cache: true
       - run: flutter pub get
       - run: flutter build ios --config-only --no-codesign --debug
-      - run: $BUILD
       - uses: github/codeql-action/init@v4
         with:
           languages: swift
           build-mode: manual
-      - run: touch ios/Runner/*.swift && $BUILD
+      # Not xcodebuild: under CodeQL it builds all packages again. Our files need only Flutter and the SDK.
+      # CodeQL cannot read a precompiled bridging header.
+      - run: >-
+          xcrun --sdk iphoneos swiftc -c -module-name Runner -target arm64-apple-ios15.0
+          -F "$FLUTTER_ROOT/bin/cache/artifacts/engine/ios/Flutter.xcframework/ios-arm64"
+          -import-objc-header ios/Runner/Runner-Bridging-Header.h -disable-bridging-pch
+          ios/Runner/*.swift
       - uses: github/codeql-action/analyze@v4
         with:
           category: /language:swift
