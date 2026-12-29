@@ -17,37 +17,18 @@ Map<WordLevel, int> _words(int learned, int growing, int started, int fresh) =>
       WordLevel.fresh: fresh,
     };
 
-/// How deep the ink is at every point of the tube.
-/// Counting the points is slow, so a test of many frames takes larger steps.
-List<double> _depths(
-  Trail trail,
-  Size size, {
-  double across = 1,
-  double down = .2,
-}) {
-  final (ink, _) = trail.draw(size);
-  return [
-    for (var x = .5; x < size.width; x += across)
-      ink == null ? 0 : _depth(ink, x, size.height, down),
-  ];
-}
+Rect _all(TrailInk ink) =>
+    (ink.covered ?? ink.learned)?.getBounds() ?? Rect.zero;
 
-double _depth(Path ink, double x, double height, double step) {
-  var points = 0;
-  for (var y = step / 2; y < height; y += step) {
-    if (ink.contains(Offset(x, y))) points++;
-  }
-  return points * step;
-}
-
-double _length(Trail trail, Size size) =>
-    trail.draw(size).$1?.getBounds().right ?? 0;
+Rect _learned(TrailInk ink) => ink.learned?.getBounds() ?? Rect.zero;
 
 void main() {
   const sizes = [
     Size(320, Sizes.trail),
     Size(320, Sizes.trailLarge),
     Size(240, Sizes.trail),
+    // Beside the blot of a learned lesson on a narrow phone.
+    Size(150, Sizes.trailLarge),
   ];
 
   test('no words and only new words are empty glass', () {
@@ -58,137 +39,229 @@ void main() {
     ]) {
       final trail = Trail(counts);
       expect(trail.busy, isFalse);
-      expect(trail.draw(sizes.first), (null, null));
+      expect(trail.full, 0);
+      final ink = trail.draw(sizes.first);
+      expect(
+        (ink.covered, ink.learned, ink.border, ink.gloss),
+        (null, null, null, null),
+      );
+      expect(ink.bubbles, isEmpty);
     }
   });
 
-  test('one word of 120 is seen on every level', () {
+  test('the length is the share of the covered words', () {
+    for (final size in sizes.take(3)) {
+      final some = Trail(_words(0, 9, 37, 74)).draw(size);
+      expect(some.length, closeTo(size.width * 46 / 120, .01));
+      expect(some.learned, isNull);
+      expect(some.border, isNull);
+      // The middle of the learned part is at its share, the round edge goes a little further.
+      final both = Trail(_words(20, 31, 34, 35)).draw(size);
+      expect(both.length, closeTo(size.width * 85 / 120, .01));
+      expect(
+        _learned(both).right,
+        closeTo(size.width / 6 + size.height * .12, .1),
+      );
+      expect(both.border, isNotNull);
+    }
+  });
+
+  test('while a word is left there is empty glass at the right and above', () {
     for (final size in sizes) {
       for (final counts in [
-        _words(1, 0, 0, 119),
-        _words(0, 1, 0, 119),
-        _words(0, 0, 1, 119),
+        _words(0, 9, 37, 74),
+        _words(20, 31, 34, 35),
+        _words(90, 20, 9, 1),
+        _words(119, 0, 0, 1),
+        _words(400, 400, 449, 1),
+        _words(0, 0, 1249, 1),
       ]) {
-        final trail = Trail(counts);
-        expect(_length(trail, size), closeTo(size.height * .9, .01));
-        final (ink, gloss) = trail.draw(size);
-        final Rect(:left, :top, :bottom) = ink!.getBounds();
-        expect(left, 0);
-        expect(top, greaterThanOrEqualTo(0));
-        expect(bottom, lessThanOrEqualTo(size.height));
-        expect(gloss, isNull);
+        final trail = Trail(counts), ink = trail.draw(size);
+        final all = _all(ink);
+        expect(trail.full, 0);
+        expect(ink.bubbles, isEmpty);
+        expect(size.width - all.right, greaterThan(size.height * .37));
+        expect(all.top, closeTo(size.height * .26, .01));
+        expect(all.left, 0);
+        expect(all.bottom, lessThanOrEqualTo(size.height));
       }
     }
   });
 
-  test('all words on one level fill the tube to its depth', () {
+  test('all covered words fill the tube up to the brim, with two bubbles', () {
     for (final size in sizes) {
-      for (final (counts, deep) in [
-        (_words(120, 0, 0, 0), 1.0),
-        (_words(0, 120, 0, 0), .62),
-        (_words(0, 0, 120, 0), .3),
+      for (final counts in [
+        _words(0, 64, 56, 0),
+        _words(1, 60, 59, 0),
+        _words(52, 40, 28, 0),
+        _words(60, 60, 0, 0),
+        _words(61, 59, 0, 0),
+        _words(119, 1, 0, 0),
+        _words(120, 0, 0, 0),
+        _words(1, 0, 0, 0),
       ]) {
-        final trail = Trail(counts);
-        expect(_length(trail, size), size.width);
-        final depths = _depths(trail, size);
-        for (final x in [size.width ~/ 4, size.width ~/ 2, size.width ~/ 1.2]) {
-          expect(depths[x], closeTo(size.height * deep, .3));
+        final trail = Trail(counts), ink = trail.draw(size);
+        final Size(:width, :height) = size;
+        expect(trail.full, 1);
+        final body = (ink.covered ?? ink.learned)!;
+        expect(body.getBounds(), Offset.zero & size);
+        for (final (x, y) in [
+          (.2, height / 2),
+          (width - .2, height / 2),
+          (width / 2, .2),
+          (width / 2, height - .2),
+        ]) {
+          expect(body.contains(Offset(x, y)), isTrue);
+        }
+        final [big, small] = ink.bubbles;
+        expect(big.radius, closeTo(height * .22, .01));
+        expect(small.radius, closeTo(height * .12, .01));
+        expect(
+          (small.at - big.at).distance,
+          greaterThan(big.radius + small.radius),
+        );
+        final border = ink.border?.getBounds();
+        for (final (:at, :radius) in ink.bubbles) {
+          final bubble = Rect.fromCircle(center: at, radius: radius);
+          expect(bubble.top, greaterThan(0));
+          expect(bubble.left, greaterThan(height / 2));
+          expect(bubble.right, lessThan(width - height / 2));
+          if (border != null) expect(bubble.overlaps(border), isFalse);
+          if (ink.gloss case final gloss?) {
+            expect(gloss.to.dx + gloss.width / 2, lessThan(bubble.left));
+          }
         }
       }
     }
   });
 
-  test('levels go down from the left, then the glass is empty', () {
+  test('one word is seen, covered or learned or the only one left', () {
     for (final size in sizes) {
-      final trail = Trail(_words(30, 30, 30, 30)), h = size.height;
-      final depths = _depths(trail, size), part = size.width / 4;
-      expect(depths[(part * .5).round()], closeTo(h, .3));
-      expect(depths[(part * 1.5).round()], closeTo(h * .62, .3));
-      expect(depths[(part * 2.5).round()], closeTo(h * .3, .3));
-      expect(depths[(part * 3.1).round()], 0);
-      expect(_length(trail, size), closeTo(part * 3, .01));
-      // A soft slope and no step.
-      for (var x = h.round(); x < part * 3 - h; x++) {
-        expect((depths[x + 1] - depths[x]).abs(), lessThan(h * .08));
+      final least = size.height * .9;
+      final covered = Trail(_words(0, 0, 1, 119)).draw(size);
+      expect(covered.length, closeTo(least, .01));
+      expect(covered.learned, isNull);
+      expect(covered.gloss, isNull);
+      final learned = Trail(_words(1, 0, 0, 119)).draw(size);
+      expect(_learned(learned).right, greaterThan(least));
+      expect(learned.covered, isNull);
+      final first = Trail(_words(1, 60, 59, 0)).draw(size);
+      expect(_learned(first).right, greaterThan(least));
+      final last = Trail(_words(119, 1, 0, 0)).draw(size);
+      expect(last.covered, isNotNull);
+      expect(size.width - _learned(last).right, greaterThan(size.height * .45));
+    }
+  });
+
+  test('a thin line is between the inks and thins out to its ends', () {
+    for (final size in sizes) {
+      for (final counts in [
+        _words(20, 31, 34, 35),
+        _words(52, 40, 28, 0),
+        _words(119, 1, 0, 0),
+        _words(1, 0, 1, 1),
+        _words(1, 1, 0, 1248),
+      ]) {
+        final ink = Trail(counts).draw(size), border = ink.border!;
+        final bounds = border.getBounds();
+        expect(bounds.right, lessThan(_all(ink).right));
+        double thick(double share) {
+          final y = bounds.top + bounds.height * share;
+          var points = 0;
+          for (var x = bounds.left; x < bounds.right; x += .02) {
+            if (border.contains(Offset(x, y))) points++;
+          }
+          return points * .02;
+        }
+
+        expect(thick(.5), closeTo(size.height * .055, .1));
+        expect(thick(.01), lessThan(size.height * .03));
       }
-      expect(trail.draw(size).$2!.opacity, 1);
     }
   });
 
   test('the ink never jumps, whatever changes', () {
-    const size = Size(320, Sizes.trailLarge);
-    List<double> depths(Trail trail) =>
-        _depths(trail, size, across: 8, down: .5);
     final all = [
+      _words(0, 0, 0, 0),
       _words(0, 0, 0, 120),
       _words(0, 0, 1, 119),
       _words(1, 0, 0, 119),
-      _words(7, 20, 15, 78),
-      _words(7, 0, 35, 78),
+      _words(20, 31, 34, 35),
+      _words(85, 0, 0, 35),
+      _words(90, 20, 9, 1),
       _words(0, 64, 56, 0),
+      _words(52, 40, 28, 0),
+      _words(70, 30, 20, 0),
+      _words(119, 1, 0, 0),
       _words(120, 0, 0, 0),
-      _words(2, 6, 5, 4),
-      _words(0, 0, 0, 0),
     ];
-    for (final from in all) {
-      for (final to in all) {
-        final trail = Trail(from);
-        var before = depths(trail), bounds = _bounds(trail, size);
-        trail.go(to);
-        expect(depths(trail), before);
-        for (var frame = 0; trail.busy; frame++) {
-          trail.advance(_frame);
-          final boundsNow = _bounds(trail, size);
-          expect((boundsNow.right - bounds.right).abs(), lessThan(10));
-          expect((boundsNow.height - bounds.height).abs(), lessThan(4));
-          bounds = boundsNow;
-          // Pairs of frames in a row, not all of them.
-          if (frame % 6 > 1) continue;
-          final now = depths(trail);
-          if (frame % 6 == 1) {
-            var moved = 0.0;
-            for (var x = 0; x < now.length; x++) {
-              moved += (now[x] - before[x]).abs() * 8;
-            }
-            expect(moved, lessThan(320 * 24 * .045));
-          }
-          before = now;
-        }
-        expect(depths(trail), depths(Trail(to)));
-      }
-    }
-  });
+    for (final size in [sizes[1], sizes[3]]) {
+      for (final from in all) {
+        for (final to in all) {
+          final trail = Trail(from);
+          var was = trail.draw(size), full = trail.full;
+          trail.go(to);
+          expect(_all(trail.draw(size)), _all(was));
+          while (trail.busy) {
+            trail.advance(_frame);
+            final now = trail.draw(size);
+            final reason = '$from $to';
+            void near(double a, double b, double most) =>
+                expect((a - b).abs(), lessThan(most), reason: reason);
 
-  test('the light comes and goes with the length of the learned part', () {
-    // One word is one point long.
-    for (final Size(:height) in sizes) {
-      double light(int words) =>
-          _light(Trail(_words(words, 0, 0, 320 - words)), Size(320, height));
-      for (var words = 1; words < 320; words++) {
-        final change = light(words) - light(words - 1);
-        expect(change, inInclusiveRange(0, 1 / (height * .3) + .001));
-        if (words <= height * 1.3) expect(light(words), 0);
-        if (words >= height * 1.6) expect(light(words), 1);
+            near(_all(now).right, _all(was).right, size.width * .05);
+            // The first drop at the round end of the tube grows quicker.
+            final isDrop = _all(was).right < size.height;
+            near(_all(now).height, _all(was).height, isDrop ? 10 : 2);
+            near(_learned(now).right, _learned(was).right, size.width * .05);
+            near(trail.full, full, .04);
+            // The light comes with the length.
+            final grown = (now.length - was.length).abs() / size.height;
+            near(
+              now.gloss?.opacity ?? 0,
+              was.gloss?.opacity ?? 0,
+              grown / .3 + .3,
+            );
+            if ((now.gloss, was.gloss) case (final a?, final b?)) {
+              near(a.to.dx, b.to.dx, 4);
+              near(a.to.dy, b.to.dy, 1);
+            }
+            if (now.bubbles.length != was.bubbles.length) {
+              final some = [...now.bubbles, ...was.bubbles];
+              expect(some.first.radius, lessThan(.4), reason: reason);
+            } else {
+              for (final (i, one) in now.bubbles.indexed) {
+                near(one.at.dx, was.bubbles[i].at.dx, size.width * .03);
+                near(one.radius, was.bubbles[i].radius, .4);
+              }
+            }
+            was = now;
+            full = trail.full;
+          }
+          expect(_all(was), _all(Trail(to).draw(size)));
+          expect(was.bubbles, Trail(to).draw(size).bubbles);
+        }
       }
     }
   });
 
   test('new counts in the middle of the way go on from there', () {
     const size = Size(320, Sizes.trail);
+    double length(Trail trail, [Size at = size]) => trail.draw(at).length;
     final trail = Trail(_words(0, 0, 20, 100))..go(_words(0, 0, 100, 20));
     for (var i = 0; i < 20; i++) {
       trail.advance(_frame);
     }
-    final middle = _length(trail, size);
+    final middle = length(trail);
     expect(middle, inExclusiveRange(60, 260));
     trail.go(_words(0, 0, 10, 110));
-    expect(_length(trail, size), middle);
+    expect(length(trail), middle);
     trail.advance(_frame);
-    expect(_length(trail, size), inExclusiveRange(middle, middle + 12));
+    expect(length(trail), inExclusiveRange(middle, middle + 12));
     // Another width is only drawn anew.
     expect(
-      _length(trail, const Size(160, Sizes.trail)),
-      closeTo(_length(trail, size) / 2, .01),
+      length(trail, const Size(160, Sizes.trail)),
+      closeTo(length(trail) / 2, .01),
     );
   });
 
@@ -227,17 +300,43 @@ void main() {
           final c = AppTheme.of(t.element(tube));
           expect(t.getSize(tube), Size(320, height));
           expect(tube, isNot(paints..path()));
-          expect(tube, paints..rrect(color: c.line, strokeWidth: 1.5));
-          counts.value = _words(60, 48, 12, 0);
+          expect(
+            tube,
+            paints
+              ..rrect(color: c.hollow)
+              ..rrect(color: c.line, strokeWidth: 1.5),
+          );
+          counts.value = _words(20, 31, 34, 35);
+          await t.pump();
+          expect(t.binding.hasScheduledFrame, isFalse);
+          expect(tube, isNot(paints..circle()));
+          expect(
+            tube,
+            paints
+              ..rrect(color: c.hollow)
+              ..path(color: c.inkCovered)
+              ..path(color: c.inkLearned)
+              ..path(color: c.hollow)
+              ..line(color: c.gloss)
+              ..rrect(color: c.line),
+          );
+          // A full tube has bubbles and no outline.
+          counts.value = _words(120, 0, 0, 0);
           await t.pump();
           expect(t.binding.hasScheduledFrame, isFalse);
           expect(
             tube,
             paints
-              ..path(color: c.spark)
-              ..rrect(color: c.line)
-              ..line(color: c.gloss, strokeWidth: height == 14 ? 2 : 3),
+              ..path(color: c.inkLearned)
+              ..line(color: c.gloss)
+              ..circle(color: c.gloss, radius: height * .22)
+              ..circle(color: c.air)
+              ..circle(color: c.glint)
+              ..circle(color: c.gloss, radius: height * .12)
+              ..circle(color: c.air),
           );
+          expect(tube, isNot(paints..rrect(color: c.line)));
+          expect(tube, isNot(paints..path(color: c.inkCovered)));
         }
       }
     });
@@ -262,9 +361,10 @@ void main() {
         return right;
       }
 
-      expect(length(), inExclusiveRange(1, size.width / 2 - 10));
+      expect(length(), inExclusiveRange(1, size.width / 2 - 8));
       await t.pumpAndSettle();
-      expect(length(), closeTo(size.width / 2, .01));
+      // With the round edge.
+      expect(length(), closeTo(size.width / 2 + size.height * .12, .1));
       counts.value = _words(0, 0, 120, 0);
       await t.pump();
       await t.pump(const Duration(milliseconds: 100));
@@ -287,8 +387,3 @@ void main() {
     });
   });
 }
-
-Rect _bounds(Trail trail, Size size) =>
-    trail.draw(size).$1?.getBounds() ?? Rect.zero;
-
-double _light(Trail trail, Size size) => trail.draw(size).$2?.opacity ?? 0;

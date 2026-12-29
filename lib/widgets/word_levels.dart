@@ -94,16 +94,13 @@ class LessonLevels extends StatelessWidget {
                         width: constraints.maxWidth,
                       ),
                     ] else ...[
+                      const SizedBox(height: Space.s8),
+                      LessonProgress(
+                        counts,
+                        style: AppText.headline,
+                        width: constraints.maxWidth,
+                      ),
                       const SizedBox(height: Space.s12),
-                      if (counts[WordLevel.fresh] == total)
-                        Padding(
-                          padding: const EdgeInsets.only(bottom: Space.s12),
-                          child: FittingText(
-                            l10n.notStartedYet,
-                            style: AppText.headline,
-                            width: constraints.maxWidth,
-                          ),
-                        ),
                       _numbers(context, constraints.maxWidth),
                     ],
                   ],
@@ -184,6 +181,119 @@ class LessonLevels extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [number, name],
             ),
+    );
+  }
+}
+
+/// How far a lesson is, in words: what its tube shows. A dot of the ink is before each number. Not
+/// for a lesson without words.
+class LessonProgress extends StatelessWidget {
+  const LessonProgress(
+    this.counts, {
+    super.key,
+    this.rest = const [],
+    required this.style,
+    required this.width,
+  });
+
+  final Map<WordLevel, int> counts;
+
+  /// What else the lesson has, after the progress.
+  final List<String> rest;
+  final TextStyle style;
+
+  /// The words get smaller to stay whole in it, see [FittingText].
+  final double width;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final c = AppTheme.of(context);
+    final total = counts.values.reduce((a, b) => a + b);
+    final learned = counts[WordLevel.learned]!;
+    final covered = total - counts[WordLevel.fresh]!;
+    final parts = [
+      if (covered == 0)
+        (null, l10n.notStartedYet)
+      else if (learned == total)
+        (c.inkLearned, l10n.allWordsLearned)
+      else ...[
+        (
+          c.inkCovered,
+          covered == total && total > 1
+              ? l10n.coveredAll(total)
+              : l10n.coveredOf(covered, total),
+        ),
+        if (learned > 0) (c.inkLearned, l10n.andLearned(learned)),
+      ],
+    ];
+    final after = rest.isEmpty
+        ? ''
+        : '${parts.length > 1 ? '\n' : ' · '}${rest.join(', ')}';
+    final size = style.fontSize!;
+    final scaler = MediaQuery.textScalerOf(context);
+    final scale = scaler.scale(size) / size;
+    return MediaQuery.withClampedTextScaling(
+      maxScaleFactor: FittingText.maxScale(
+        context,
+        [for (final (_, text) in parts) (text, style), (after, style)],
+        size: size,
+        // With room for the dot.
+        width: width - Sizes.inkDotMax - size * scale * Sizes.inkDotGap,
+      ),
+      child: Builder(
+        builder: (context) {
+          final scale = MediaQuery.textScalerOf(context).scale(size) / size;
+          return Text.rich(
+            TextSpan(
+              children: [
+                for (final (i, (dot, text)) in parts.indexed) ...[
+                  if (i > 0) const TextSpan(text: ', '),
+                  if (dot == null)
+                    TextSpan(text: text)
+                  else ...[
+                    _dotted(dot, text.split(' ').first, scale),
+                    TextSpan(text: text.substring(text.indexOf(' '))),
+                  ],
+                ],
+                TextSpan(text: after),
+              ],
+            ),
+            semanticsLabel: '${parts.map((part) => part.$2).join(', ')}$after',
+            style: style,
+          );
+        },
+      ),
+    );
+  }
+
+  /// The [word] with its dot in one piece, so that no line ends between them.
+  InlineSpan _dotted(Color color, String word, double scale) {
+    final size = style.fontSize!;
+    return WidgetSpan(
+      alignment: PlaceholderAlignment.baseline,
+      baseline: TextBaseline.alphabetic,
+      child: Text.rich(
+        TextSpan(
+          children: [
+            WidgetSpan(
+              alignment: PlaceholderAlignment.aboveBaseline,
+              baseline: TextBaseline.alphabetic,
+              child: Container(
+                width: min(size * Sizes.inkDot, Sizes.inkDotMax / scale),
+                height: min(size * Sizes.inkDot, Sizes.inkDotMax / scale),
+                margin: EdgeInsetsDirectional.only(end: size * Sizes.inkDotGap),
+                decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+              ),
+            ),
+            TextSpan(text: word),
+          ],
+        ),
+        style: style,
+        softWrap: false,
+        // The text around it makes it larger.
+        textScaler: TextScaler.noScaling,
+      ),
     );
   }
 }
