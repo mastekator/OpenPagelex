@@ -25,6 +25,7 @@ class AppColors {
     required this.link,
     required this.onLink,
     required this.linkSoft,
+    required this.hint,
     required this.good,
     required this.onGood,
     required this.bad,
@@ -74,6 +75,9 @@ class AppColors {
   /// Main button, its text and its lower lip.
   final Color pri, onPri, lip;
   final Color link, onLink, linkSoft;
+
+  /// Plate of a hint with a button.
+  final Color hint;
   final Color good, onGood, bad, onBad;
 
   /// Deletion and field errors.
@@ -125,6 +129,7 @@ const lightColors = AppColors(
   link: Color(0xFF1E4AC9),
   onLink: Color(0xFFFFFFFF),
   linkSoft: Color(0xFFDFE9FF),
+  hint: Color(0xFFDFE9FF),
   good: Color(0xFFA9EFC0),
   onGood: Color(0xFF14204F),
   bad: Color(0xFFFFBFD2),
@@ -184,6 +189,7 @@ const darkColors = AppColors(
   link: Color(0xFFB4C6FF),
   onLink: Color(0xFF121A4A),
   linkSoft: Color(0xFF3D4FB4),
+  hint: Color(0xFF25327F),
   good: Color(0xFF14695A),
   onGood: Color(0xFFFFFFFF),
   bad: Color(0xFF8F2B60),

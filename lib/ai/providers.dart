@@ -76,12 +76,14 @@ enum AiProvider {
   final Map<String, String> headers;
 }
 
+typedef AiChoice = ({AiProvider provider, String model});
+
 /// What the user has chosen. A provider this version does not know, for example from a backup,
 /// gives the first provider and its first model.
 ///
 /// Any name of a model is a choice of the user, except one recommended for another provider: older
 /// versions kept the model when the provider was changed.
-({AiProvider provider, String model}) chosenAi(Store store) {
+AiChoice chosenAi(Store store) {
   final name = store.setting(Setting.provider) ?? AiProvider.initial.name;
   final known = AiProvider.values.asNameMap()[name];
   final provider = known ?? AiProvider.initial;
