@@ -6,7 +6,7 @@ root.lang = ru ? 'ru' : 'en';
 root.style.setProperty('--grow', +q.get('scale') || 1); root.style.fontSize = 17 * (+q.get('scale') || 1) + 'px';
 if (q.get('w')) root.dataset.w = q.get('w');
 const fresh = q.get('view') === 'new', all = fresh || q.get('view') === 'all', lab = q.get('view') === 'motion';
-const find = () => S.find(s => s.id === q.get('screen')) || S.find(s => s.id === 'fl-on');
+const find = () => S.find(s => s.id === q.get('screen')) || S.find(s => s.id === 'kq-q');
 let one = find();
 const url = o => { const n = new URLSearchParams(q); n.delete('typed'); if (!('pick' in o) && 'screen' in o) n.delete('pick'); for (const k in o) o[k] ? n.set(k, o[k]) : n.delete(k); return '?' + n; };
 const pick = (label, key, opts) => `<div role="group" aria-label="${label}">${opts.map(([v, t]) => `<a href="${url({[key]:v})}" data-key="${key}" data-v="${v}"${(q.get(key) || '') === v ? ' aria-current="true"' : ''}>${t}</a>`).join('')}</div>`;
@@ -20,7 +20,7 @@ const flick = () => { const b = document.querySelector('.phone [data-calm]'); b.
 const choose = b => { const was = b.parentElement.querySelector('.sel'); if (was === b) return; was.classList.remove('sel'); was.setAttribute('aria-checked', false); const tick = was.querySelector('.ti'); tick.classList.add('ti'); b.append(tick); b.classList.add('sel'); b.setAttribute('aria-checked', true); b.classList.toggle('ink0', Flow.on); Flow.spill(b); };
 const pickOpt = i => () => { const b = document.querySelectorAll('.phone [data-opt]')[i], r = b.getBoundingClientRect(); Flow.touch(r.left + r.width * .3, r.top + r.height / 2); choose(b); };
 const statesPanel = () => `<aside class="lab states s121">${inside()}</aside>`;
-const NEW = P204.flatMap(g => S.filter(s => s.g === g)).map(s => s.id);
+const NEW = P206.flatMap(g => S.filter(s => s.g === g)).map(s => s.id);
 const LIST = fresh ? NEW.map(i => S.find(s => s.id === i)) : S;
 if (BIG) document.body.classList.add('big180');
 const steps = [['today',T('All ahead','Всё впереди')],['today-half',T('Half','Половина')],['today-few',T('Almost done','Почти всё')],['today-done',T('Done','Готово')]];
@@ -64,7 +64,7 @@ const restAt = (c, res) => {
 // a question with a sentence is taller. First the blot behind the button leaves, then the options get lower. The same before and after the answer
 const PEEK = 84;
 const fitSen = c => { const o = c.querySelector('.sen ~ .opts,.opts.col:not(.was)'); if (!o) return; const need = () => o.getBoundingClientRect().bottom - c.getBoundingClientRect().top + c.scrollTop + 8, room = c.clientHeight - c.querySelector('.dock').offsetHeight; c.classList.toggle('nopeek', need() + PEEK > room); c.classList.toggle('tight', !!c.querySelector('.sen') && need() > room); };
-const bars = root => root.querySelectorAll('.scroll').forEach(c => { c.querySelectorAll('[data-trail]').forEach(e => Lv.trail(e)); fitCard(c.closest('.phone')); fitSen(c); chatAt(c); Follow.place(c);
+const bars = root => root.querySelectorAll('.scroll').forEach(c => { c.querySelectorAll('[data-trail]').forEach(e => Lv.trail(e)); fitCard(c.closest('.phone')); fitSen(c); chatAt(c); Follow.place(c); Spill.place(c);
   c.onscroll = () => { c.classList.toggle('scrolled', c.scrollTop > 4); c.classList.toggle('more', c.scrollTop + c.clientHeight < c.scrollHeight - 4); }; c.onscroll();
   const spot = c.querySelector('[data-spot]'); if (spot) c.scrollTop = spot.offsetTop - c.clientHeight * .4; // the state this screen is about
   const res = c.querySelector('.res'); if (res && res.matches('.slim') || res && c.querySelector('.ask.sen .stn') && c.querySelector('.opts')) {
@@ -132,7 +132,7 @@ const show = (o = {}) => {
   const t = document.createElement('template'); t.innerHTML = render(); const phone = t.content.firstElementChild, kept = textOf(old) && textOf(old) === textOf(phone) ? old.querySelector('.scroll').scrollTop : 0; const inks = trailsOf(old); old.replaceWith(phone); bars(phone); flowTrails(phone, inks); if (kept && !phone.querySelector('[data-away],[data-now]:not([data-now="0"])')) { phone.querySelector('.scroll').scrollTop = kept; } const openWord = old.querySelector('.ov[data-live]'); if (openWord && textOf(old) === textOf(phone)) { const w = old.querySelector('mark.on'), i = [...old.querySelectorAll('mark')].indexOf(w); phone.querySelectorAll('mark')[i].classList.add('on'); phone.append(openWord); }
   const play = !phone.matches('.work'), same = was.id.split('-')[0] === one.id.split('-')[0];
   Flow.enter(phone, {fresh:o.cut ? 0 : had ? 'same' : 1}); if (o.launch || one.id === was.id) Flow.wake();
-  open_(phone, o.launch); aloud(phone, o);
+  open_(phone, o.launch); aloud(phone, o); open206(phone, o);
   // focus: the result, or the start of the new screen; the viewer keeps its own button
   const spot = o.step ? document.querySelector(`[data-step="${o.step}"]`) : phone.querySelector('.res h2, [data-typed]') || phone.querySelector('h1, .wx, .bub p'); if (spot && !o.script) { if (!spot.matches('a,input')) spot.tabIndex = -1; spot.focus({preventScroll:true}); }
   if (!all && !o.step && innerWidth <= 860) document.querySelector('.bench').scrollIntoView();
@@ -217,7 +217,7 @@ if (all) { Ink.gallery(document); document.fonts.ready.then(() => document.query
 else { Flow.enter(document.querySelector('.phone')); document.fonts.ready.then(() => { Flow.leave(); document.querySelectorAll('.phone canvas.flow').forEach(c => c.remove()); Flow.enter(document.querySelector('.phone')); }); // drops flow together when the app starts, not when the viewer panel reloads the page
   const quiet = sessionStorage.getItem('quiet'); sessionStorage.removeItem('quiet'); if (DAY[one.id]) shown = share(one.id);
   open_(document.querySelector('.phone'), DAY[one.id] && !quiet && !Ink.still);
-  open204(document.querySelector('.phone'));
+  open204(document.querySelector('.phone')); open206(document.querySelector('.phone'));
   onpopstate = () => { ++run; q = new URLSearchParams(location.search); show({cut:1}); };
 }
 tiltButton(); if (!all) marks(); if (!all) { addEventListener('pointermove', overMouse); document.documentElement.addEventListener('pointerleave', () => { if (mouse && tilt === 'on' && demo !== run) Ink.hold(HOLD, 0); }); if (tilt && !mouse) tiltOn(); }

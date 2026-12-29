@@ -47,10 +47,10 @@ const Sound = (() => {
       for (const {t, pitch} of parts) { await new Promise(r => { const u = talk = new SpeechSynthesisUtterance(t); u.lang = 'id-ID'; u.voice = v; u.pitch = pitch; u.onend = r; u.onerror = r; speechSynthesis.speak(u); }); if (me !== turnR) return; await new Promise(r => setTimeout(r, 350)); if (me !== turnR) return; }
       talk = null; end();
     },
-    speak(word) {
-      if (!touched || !window.speechSynthesis) return; hush(DUCK); speechSynthesis.cancel();
+    speak(word, end) { // end: the word has been read; a browser with no voice takes as long as a voice would
+      const late = 500 + word.length * 60; if (!touched || !window.speechSynthesis || !speechSynthesis.getVoices().length) return void (end && setTimeout(end, late / Ink.rate)); hush(DUCK); speechSynthesis.cancel();
       const u = talk = new SpeechSynthesisUtterance(word); u.lang = 'id-ID'; u.voice = speechSynthesis.getVoices().find(v => /^id/.test(v.lang)) || null;
-      u.onend = u.onerror = () => { if (talk === u) talk = null; }; speechSynthesis.speak(u);
+      u.onend = u.onerror = () => { if (talk === u) talk = null; if (end) end(); }; speechSynthesis.speak(u);
     }
   };
 })();

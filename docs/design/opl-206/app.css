@@ -337,11 +337,10 @@ canvas.flow{position:absolute;pointer-events:none}
 .spot{font-weight:700;background:var(--mark);color:var(--on-mark);border-radius:var(--r-mark);padding:1px 4px;text-decoration:underline;text-decoration-thickness:3px;text-underline-offset:.2em;text-decoration-skip-ink:none;box-decoration-break:clone;-webkit-box-decoration-break:clone}
 .gapw{display:inline-block;width:3.5em;height:1.42em;vertical-align:-.36em;margin:0 .1em}.gapw svg{width:100%;height:100%;display:block;overflow:visible}.gapw .blot{fill:var(--blot)}.gapw .base{fill:none;stroke:var(--ink);stroke-width:3;stroke-linecap:round}[data-theme=dark] .gapw .blot{fill:var(--spark)}
 .str{font:var(--sub);color:var(--ink2);margin-top:var(--s2);overflow-wrap:anywhere}
-/* the place of the translation is there before the answer, under ink, so nothing below moves after it */
-.wet0,.dry{border-radius:9px 12px 8px 11px;box-decoration-break:clone;-webkit-box-decoration-break:clone}.wet0{color:transparent;background:var(--smear);user-select:none;-webkit-user-select:none}
-@keyframes dry{from{background-size:100% 100%;color:transparent}60%{color:transparent}to{background-size:0 100%;color:var(--ink2)}}
+/* the place of the translation is there before the answer, under ink, so nothing below moves after it (see OPL-206) */
+.wet0{visibility:hidden}
 @keyframes found{from{background-color:var(--blot);color:transparent;border-radius:14px}to{background-color:var(--mark);color:var(--on-mark)}}
-@media (prefers-reduced-motion:no-preference){html:not([data-still]) .bench .dry{background:linear-gradient(var(--smear),var(--smear)) 100% 0/0 100% no-repeat;animation:dry .5s var(--ease) backwards}html:not([data-still]) .bench .found{animation:found .42s var(--ease) backwards}}
+@media (prefers-reduced-motion:no-preference){html:not([data-still]) .bench .found{animation:found .42s var(--ease) backwards}}
 .res p.gap2{margin-top:var(--s2)}
 /* a series: the number of a part stands in a drop */
 .nd{position:relative;flex:none;width:min(1.9rem,44px);aspect-ratio:34/38;display:grid;place-items:center}.nd svg{position:absolute;inset:0;width:100%;height:100%;fill:var(--blot)}.nd b{position:relative;margin-top:16%;font:800 min(.95rem,22px)/1 var(--disp);color:var(--on-blot)}
@@ -564,3 +563,13 @@ canvas.flow{position:absolute;pointer-events:none}
 [data-w="320"] .cur{font-size:min(1rem,20px);padding-inline:var(--s3) var(--s4)}.cur:active{background:color-mix(in srgb,var(--link) 86%,var(--ink))}
 [data-still] .dock.has204::before{transition:none}[data-still] :is(.rep,.rep .drop,.fc,.cur,.cur svg){transition:none!important}[data-still] .now :is(.drop,.mo){animation:none}
 @media (prefers-reduced-motion:reduce){.dock.has204::before,:is(.rep,.rep .drop,.fc,.cur,.cur svg){transition:none!important}.now :is(.drop,.mo){animation:none!important}}
+
+/* ---------- OPL-206: ink over the translation, a word to press ---------- */
+.cov{position:relative}.cov.on{user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}.pud{position:absolute;inset:0;width:100%;height:100%;overflow:visible;pointer-events:none}.cov.on .pud{pointer-events:auto}.pud.turn{transform:scaleX(-1)}
+.pud .hi{fill:var(--spill)}.pud .lo{fill:var(--spill-lo)}.pud .shine{fill:none;stroke:var(--shine);stroke-width:3;stroke-linecap:round}
+/* a key: the lower edge of the answers in small. 4 over the letters on each side and 2 more to the next word */
+.spot{margin:0 2px} /* with a voice or without it the lines break at the same places */
+.spot.tap{position:relative;text-decoration:none;border-radius:8px 7px 9px 7px/7px 9px 7px 8px;box-shadow:inset 0 0 0 1.5px var(--key),0 3px 0 var(--key);cursor:pointer;transition:top .08s,box-shadow .08s;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}
+.spot.tap.down{top:3px;box-shadow:inset 0 0 0 1.5px var(--key);background:var(--key-down)}
+[data-still] .spot.tap{transition:none}
+.area206{position:absolute;z-index:3;border:1.5px dashed #D9006C;background:rgb(217 0 108/.12);border-radius:6px;pointer-events:none}

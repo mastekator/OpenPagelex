@@ -1,4 +1,49 @@
-# OPL-204: the line of a dialogue that sounds, and the way back to it
+# OPL-206: ink over a translation, and a word to press
+
+A continuation of the OPL-204 prototype. The page opens on a question with a sentence: press the highlighted word, then the ink over the translation, then an answer. The panel beside the phone jumps to a state and can show the touch areas. "New ones" in the bar at the top shows all 62 screens of this task in five parts.
+
+## Files
+
+- `cover.js`: everything new. `Spill` is the ink, `Key` is the word, then states, edge data, the panel.
+- `screens.js`: `sentence` makes a key of the word, `senAsk` marks the place of the translation.
+- `sound.js`: `speak` tells when the word has been read.
+- `app.css`: the block "OPL-206" at the end. `tokens.css`: `spill`, `spill-lo`, `key`, `key-down` are new, `smear` is gone.
+
+## The ink
+
+One puddle for all lines, built from the boxes of the laid out lines. The text under it is not drawn before the answer.
+
+| Element | Value |
+|---|---|
+| Base | the box of all lines, 3 wider at both sides, at least 84 wide, never closer than 5 to the end of the text room; corners 0.86 of half the smaller side |
+| Swells | a fixed row of 12 lengths and heights, about 46 along the edge each; out by up to 9 at the sides and below, 5 above |
+| Outline | a point every 7 along the edge, joined with quadratic curves through the middles, like the other ink |
+| Colours | body `spill`, the same shape 3 lower `spill-lo`, gloss `shine` 3 thick at the start of the text |
+| Drops | two at the end, r 3.4 and 2; one r 2.4 above the corner if there is no room; none with one line |
+| Right to left | the whole picture is turned over |
+
+Leaving, 560 ms, after any answer: the start of the puddle runs to the end of the lines in fingers and opens the text in the order of reading (ease in and out, over the first 82% of the time), it keeps its height until 75% of the way, then a drop of 22 shrinks to nothing. Nothing waits for it.
+
+A tap before the answer: 420 ms, one and a half swings that fade out, the swells grow and shrink by up to 0.9, the height by up to 0.24, sideways by 3. A tap during it is ignored. It starts on a finished tap, so scrolling from the ink does not shake it. Reduce Motion: no shake, and the ink is gone at once.
+
+## The word
+
+| State | Look |
+|---|---|
+| At rest | a key: fill `mark`, line 1.5 `key`, lower edge 3 `key`, corners 8 / 7 / 9 / 7; 4 over the letters at the sides, 2 more to the next word |
+| Finger, waiting, being read | the key is down: 3 lower, no lower edge, fill `key-down` |
+| Read, or failed | up again; the reason of a failure stands at the speaker, as now |
+| Nothing can read it | the flat mark with a line under the letters, as now |
+
+Up and down take 80 ms, at once with Reduce Motion. A second tap: up for 90 ms, down again, the word starts over. The ring of waiting is only on the speaker. When the word sounds by itself or by the speaker, the key does not move.
+
+Touch area: every line of every highlighted place, at least 44 x 44 (48 x 48 on Android), centred on it; the nearest one wins. It does not move with the key. The line height is not changed.
+
+All sentences are written for the prototype, not taken from a textbook.
+
+---
+
+# Earlier: OPL-204: the line of a dialogue that sounds, and the way back to it
 
 A continuation of the OPL-180 prototype. The page opens on a saved dialogue that has a recording: press the speaker and listen, then scroll away. The panel beside the phone jumps to a state. "New ones" in the bar at the top shows all 22 screens of this task in five parts.
 

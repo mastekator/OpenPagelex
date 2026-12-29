@@ -25,7 +25,7 @@ const IB = (ic, label, to) => `<button class="ib" aria-label="${label}"${go(to)}
 // VO: what the voice is doing on this screen. {w: the word, st: 'wait' or the reason of a failure}; null = the voice just works
 let VO = null; const withVO = (v, f) => () => { VO = v; try { return f(); } finally { VO = null; } };
 const WHY = {net:T('No internet','Нет сети'), limit:T('Gemini limit reached','Лимит Gemini исчерпан'), key:T('Voice key rejected','Неверный ключ голоса'), none:T('Gemini did not answer','Gemini не ответил'), model:T('This voice model doesn’t work','Модель голоса не подходит')};
-const SAY = w => { const st = VO && VO.w() === w && VO.st;
+const SAY = w => { if (VO && VO.off) return ''; const st = VO && VO.w() === w && VO.st;
   return st === 'wait' ? `<button class="ib busy" aria-busy="true" aria-label="${T('Loading the voice: ','Голос загружается: ')}${w}">${I('say')}</button>`
     : st ? `<span class="sayw">${IB('say', T('Play: ','Озвучить: ') + w)}<span class="pop" role="status">${WHY[st]}</span></span>` : IB('say', T('Play: ','Озвучить: ') + w).replace('<button', `<button data-say="${w}"`); };
 const playBtn = w => VO && VO.st === 'wait' ? `<button class="say gap2" aria-busy="true"><span class="busy">${I('say')}</span><span class="hl">${T('Loading the voice','Загружаем голос')}</span></button>` : `<button data-say="${w}" class="say gap2" aria-label="${T('Play again','Послушать ещё раз')}">${I('say')}</button>`;
@@ -212,7 +212,7 @@ const big = (s, html) => `<p class="wx${steady && s.length > 24 ? ' l' : fit(s)}
 const WAVE = `<svg class="wave" viewBox="0 0 786 26" preserveAspectRatio="none" aria-hidden="true"><path d="M0 27V8C30 0 60 0 95 12S165 26 205 12 290 2 320 12 370 20 393 8C423 0 453 0 488 12S558 26 598 12 683 2 713 12 763 20 786 8V27Z"/></svg>`;
 let GROW = null, FIXED = 0; // OPL-140: [level before, level now] of the word that was just answered; the word has left the list "To fix"
 const bubble = (mood, hint, body, end = '') => `<div class="ask">${blob('pink', mood)}<div class="bub"><div><p class="sub">${hint}</p>${body}</div>${end}${GROW ? lvTag(GROW, mood !== 'good') : ''}</div></div>`;
-const NOTES = on => !on && NOTE === NOTE0 ? '' : `<p class="sub">${T('Note: ','Заметка: ')}${NOTE}</p>`;
+const NOTES = on => !NOTE || !on && NOTE === NOTE0 ? '' : `<p class="sub">${T('Note: ','Заметка: ')}${NOTE}</p>`;
 const nextB = to => B('p',T('Next','Дальше'),to);
 // the panel under every answer. r: good | bad | idk
 const panel_ = (r, title, body, calm) => FIXED || GROW ? panel0(r, title + (FIXED ? ' ' + FXD : ''), news(1) + body, calm) : panel0(r, title, body, calm);
@@ -226,10 +226,11 @@ const TITLES = {good:T('Correct!','Верно!'), bad:T('Incorrect','Невер�
 /* a word inside a sentence (OPL-90). '#' in t marks every place of the word. Ink covers what is not known yet: the word itself or the translation */
 const SENMAX = 90, TRPANEL = 1.3; // the longest sentence, a wide letter counts as two; from this text size the translation moves into the panel, no ink is drawn
 const GAPINK = `<svg viewBox="0 0 74 30" aria-hidden="true"><path class="base" d="M2 27.5H72"/><path class="blot" d="M14 24C5 23 4 13 12 11 12 3 22 1 27 6 32 0 42 0 45 6 52 1 63 5 60 12 67 15 63 24 55 23 50 26 44 22 38 24 31 27 22 26 14 24z"/><circle class="blot" cx="69.5" cy="8" r="2.6"/></svg>`;
-const sentence = (s, w, how, r) => s.t.split('#').map(x => `<span>${esc(x)}</span>`).join(how === 'gap' && !r ? `<span class="gapw" role="img" lang="${ru ? 'ru' : 'en'}" aria-label="${T('missing word','пропуск')}">${GAPINK}</span>` : `<strong class="spot${how === 'gap' ? ' found' : ''}"><span class="vh" lang="${ru ? 'ru' : 'en'}">${T('highlighted: ','выделено: ')}</span>${w[0]}</strong>`);
+const sentence = (s, w, how, r) => s.t.split('#').map(x => `<span>${esc(x)}</span>`).reduce((a, x, i) => a + (i ? place5(w, how, r, i) : '') + x, '');
+const place5 = (w, how, r, i) => (how === 'gap' && !r ? `<span class="gapw" role="img" lang="${ru ? 'ru' : 'en'}" aria-label="${T('missing word','пропуск')}">${GAPINK}</span>` : `<strong class="spot${how === 'gap' ? ' found' : ''}${VO && VO.off ? '' : ' tap' + (VO && VO.down === i ? ' down' : '')}"><span class="vh" lang="${ru ? 'ru' : 'en'}">${T('highlighted: ','выделено: ')}</span><span class="kt">${w[0]}</span></strong>`);
 const SENTR = T('Sentence translation: ','Перевод предложения: ');
 const senAsk = (mood, D, w, r, opts) => { const s = D.s, big_ = SCALE > TRPANEL, gap = D.how === 'gap';
-  return `<div class="ask sen">${blob('pink', mood)}<div class="cue"><p class="${gap ? 'sub' : 'hl'}">${D.hint}</p>${gap ? `<p class="wx${fit(w[1].RU)}" dir="auto">${w[1].RU}</p><p class="sub">${Object.values(w[1]).slice(1).map(v => `<span dir="auto">${v}</span>`).join('<br>')}</p>` : ''}</div>${gap ? '' : SAY(w[0])}<div class="bub"><div><p class="stn" dir="auto" lang="id">${sentence(s, w, D.how, r)}</p>${!s.tr || big_ || !r && !opts ? '' : r ? `<p class="str" dir="auto"><span${opts ? ' class="dry"' : ''}>${s.tr}</span></p>` : `<p class="str" dir="auto" aria-hidden="true"><span class="wet0">${s.tr}</span></p>`}</div></div></div>`; };
+  return `<div class="ask sen">${blob('pink', mood)}<div class="cue"><p class="${gap ? 'sub' : 'hl'}">${D.hint}</p>${gap ? `<p class="wx${fit(w[1].RU)}" dir="auto">${w[1].RU}</p><p class="sub">${Object.values(w[1]).slice(1).map(v => `<span dir="auto">${v}</span>`).join('<br>')}</p>` : ''}</div>${gap ? '' : SAY(w[0])}<div class="bub"><div><p class="stn" dir="auto" lang="id">${sentence(s, w, D.how, r)}</p>${!s.tr || big_ || !r && !opts ? '' : r ? `<p class="str${opts ? ' cov out' : ''}" dir="auto"><span>${s.tr}</span></p>` : `<p class="str cov on" dir="auto" aria-hidden="true"><span class="wet0">${s.tr}</span></p>`}</div></div></div>`; };
 const senTr = s => s && s.tr && SCALE > TRPANEL ? `<p class="gap2">${SENTR}<span dir="auto">${s.tr}</span></p>` : '';
 const wordLine = (w, html) => `<div class="ans">${big(w[0], html)}${SAY(w[0])}</div>`;
 
@@ -543,7 +544,7 @@ const HS = w => /\s/.test(w[0].trim()) ? T('What does the highlighted phrase mea
 const HG = T('What’s missing?','Что пропущено?');
 const SEN = {hide:{t:'Kucing itu # di balik antena.', tr:'Кошка прячется за антенной.'}, roof:{t:'Seekor kucing duduk di atas # dan tidak bisa turun.', tr:'Кошка сидит на крыше и не может спуститься.'}, bucket:{t:'Pelan-pelan ia masuk ke dalam #.', tr:'Потихоньку она залезает в ведро.'},
   twice:{t:'Pak Budi membawa #, tetapi # itu terlalu pendek.', tr:'Пак Буди приносит лестницу, но она слишком короткая.'}, long:{t:'Mereka menurunkan # dengan hati-hati supaya kucing yang lapar itu tidak jatuh lagi.', tr:'Они осторожно опускают ведро, чтобы эта голодная кошка снова не упала.'}};
-const g129 = id => /^s[qg]$/.test(id);
+const g129 = id => /^(s[qg]|k\w)$/.test(id);
 const ask5 = (id, how, s, right, wrong, n, next, words = W5, count = 4) => { const w = words[right]; DIR[id] = {n, m:20, right, wrong, next, how, s, lens:g129(id), hint:how === 'gap' ? HG : HS(w), show:how === 'gap', opt:how === 'gap' ? x => x[0] : x => Object.values(x[1])[0]}; return r => withW(words, () => choice(id, r, count))(); };
 const four = (g, id, name, f) => [['q','','the question'],['ok','good','correct'],['bad','bad','mistake'],['idk','idk','I don’t know']].forEach(([k, r, n]) => add(g, `${id}-${k}`, `${name}: ${n}`, () => f(r)));
 four(SQ,'sen','Recognize', ask5('sen','word',SEN.hide,SEMBUNYI,[PANGGIL,JATUH,BERANI],1,'gap-q'));
