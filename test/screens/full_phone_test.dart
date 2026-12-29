@@ -282,6 +282,34 @@ void main() {
     expect(store.drafts(), isEmpty);
   });
 
+  testWidgets('a swiped text or part comes back', (t) async {
+    LessonText text(String title) => LessonText(
+      title: title,
+      body: 'Aba.',
+      translation: 'It rains.',
+      translationLanguage: 'yy',
+      length: TextLength.short,
+      used: 1,
+      total: 1,
+    );
+    final id = store.createLesson('Lesson 1', words);
+    store
+      ..addText(id, text('Rain'))
+      ..addSeries(id, [text('One'), text('Two')]);
+    await open(t, 'Lessons');
+    await tapOn(t, find.text('Lesson 1'));
+    await tapOn(t, find.text('Texts · 3'));
+    for (final row in ['Rain', 'One']) {
+      await scrollTo(t, find.text(row));
+      await failAndRepeat(t, () async {
+        expect(find.text(row).hitTestable(), findsOneWidget);
+        await swipe(t, row, 'Delete');
+      });
+      expect(find.text(row), findsNothing);
+    }
+    expect(store.texts(id).single.title, 'Two');
+  });
+
   group('a lesson entered by hand', () {
     Future<void> openNew(WidgetTester t) async {
       await open(t);

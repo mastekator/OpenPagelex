@@ -1855,6 +1855,15 @@ void main() {
       Finder cardOf(String title) =>
           find.ancestor(of: find.text(title), matching: find.byType(AppCard));
 
+      Future<void> swipe(
+        WidgetTester t,
+        String title, [
+        double by = -300,
+      ]) async {
+        await t.drag(find.text(title), Offset(by, 0));
+        await t.pumpAndSettle();
+      }
+
       final screen = find.byType(LessonTextScreen);
       final isNext = find.textContaining('Next: ');
 
@@ -1931,6 +1940,12 @@ void main() {
         store.addText(lessonId(), part('Alone'));
         await t.pumpAndSettle();
         Future<void> check(String title, String question, String text) async {
+          await scrollTo(t, find.text(title));
+          await swipe(t, title);
+          expect(find.text(question), findsOneWidget);
+          expect(find.text(text), findsOneWidget);
+          await tapOn(t, find.text('Cancel'));
+
           await tapOn(t, find.text(title));
           await tapOn(t, find.text('Delete'));
           expect(find.text(question), findsOneWidget);
@@ -1955,6 +1970,174 @@ void main() {
         await t.pumpAndSettle();
         await check('Two', 'Delete part 2?', words);
       });
+
+      testWidgets('a text is deleted by a swipe, after a question', (t) async {
+        await open(t, text: saved);
+        t.view.physicalSize = const Size(320, 1400);
+        // Two texts may have one name.
+        store.addText(lessonId(), saved);
+        await t.pumpAndSettle();
+        final [first, second] = [for (final text in texts()) text.id];
+        final rows = find.text('Old title');
+        Future<void> swipeFirst() async {
+          await t.drag(rows.first, const Offset(-300, 0));
+          await t.pumpAndSettle();
+        }
+
+        await swipeFirst();
+        expect(find.text('Delete this text?'), findsOneWidget);
+        await tapOn(t, find.text('Cancel'));
+        await swipeFirst();
+        // No alert closes with a tap outside of it.
+        await t.tapAt(const Offset(5, 5));
+        await t.pumpAndSettle();
+        expect(find.text('Delete this text?'), findsOneWidget);
+        await t.binding.handlePopRoute();
+        await t.pumpAndSettle();
+        expect(find.text('Delete this text?'), findsNothing);
+        expect(rows.hitTestable(), findsNWidgets(2));
+        expect(texts(), hasLength(2));
+
+        await swipeFirst();
+        await tapOn(t, find.text('Delete'));
+        expect(texts().single.id, second);
+        expect(first, isNot(second));
+        expect(rows, findsOneWidget);
+        expect(find.text('Texts · 1'), findsOneWidget);
+        expect(store.items(lessonId()), hasLength(words.length));
+
+        await swipeFirst();
+        await tapOn(t, find.text('Delete'));
+        expect(rows, findsNothing);
+        expect(find.text('Texts · 0'), findsOneWidget);
+        expect(find.text('New text'), findsOneWidget);
+      });
+
+      testWidgets('parts are deleted one by one, their card stays', (t) async {
+        final db = sqlite3.openInMemory();
+        await open(
+          t,
+          into: readyStore(db: db, hints: ['yy', 'zz-Aaaa']),
+          text: saved,
+        );
+        // The same number as of the series.
+        db.execute('UPDATE lesson_text SET id = 1');
+        t.view.physicalSize = const Size(320, 1400);
+        await add(t, ['One', 'Two', 'Three', 'Four']);
+        expect(texts().first.id, texts().last.part!.series);
+        final card = t.element(cardOf('Two'));
+
+        for (final (title, number, left) in [
+          ('One', 1, ['Two', 'Three', 'Four']),
+          ('Three', 3, ['Two', 'Four']),
+          ('Four', 4, ['Two']),
+        ]) {
+          await swipe(t, title);
+          expect(find.text('Delete part $number?'), findsOneWidget);
+          await tapOn(t, find.text('Cancel'));
+          expect(find.text(title).hitTestable(), findsOneWidget);
+          await swipe(t, title);
+          await tapOn(t, find.text('Delete'));
+          expect([for (final text in texts().skip(1)) text.title], left);
+          expect(t.element(cardOf('Two')), card);
+        }
+        expect(find.textContaining('part 2 of 4'), findsOneWidget);
+        await swipe(t, 'Two');
+        await tapOn(t, find.text('Delete'));
+        expect(find.byType(NumberDrop), findsNothing);
+        expect(texts().single.title, 'Old title');
+        expect(find.text('Texts · 1'), findsOneWidget);
+      });
+
+      testWidgets('a part is as wide as its card', (t) async {
+        await open(t);
+        await add(t, ['One', 'Two']);
+        final card = t.getRect(cardOf('Two'));
+        final y = t.getCenter(find.text('Two')).dy;
+        await t.dragFrom(Offset(card.right - 4, y), const Offset(-250, 0));
+        await t.pumpAndSettle();
+        expect(find.text('Delete part 2?'), findsOneWidget);
+        await tapOn(t, find.text('Cancel'));
+        await t.tapAt(Offset(card.left + 4, y));
+        await t.pumpAndSettle();
+        expect(screen, findsOneWidget);
+      });
+
+      testWidgets('only a finished swipe to the left asks', (t) async {
+        await open(t);
+        await add(t, ['One', 'Two']);
+        await swipe(t, 'One', 300);
+        await t.drag(find.text('One'), const Offset(-10, -60));
+        await t.pumpAndSettle();
+        expect(find.text('Cancel'), findsNothing);
+
+        // "Back" from the edge of an Android screen takes a fast swipe over.
+        final finger = await t.startGesture(t.getCenter(find.text('One')));
+        for (var i = 1; i <= 5; i++) {
+          await finger.moveBy(
+            const Offset(-40, 0),
+            timeStamp: Duration(milliseconds: 8 * i),
+          );
+        }
+        await finger.cancel(timeStamp: const Duration(milliseconds: 41));
+        await t.pumpAndSettle();
+        expect(find.text('Cancel'), findsNothing);
+        expect(find.text('One').hitTestable(), findsOneWidget);
+        expect(texts(), hasLength(2));
+
+        await swipe(t, 'One');
+        expect(find.text('Delete part 1?'), findsOneWidget);
+      });
+
+      testWidgets('a screen reader deletes a text and a part', (t) async {
+        final semantics = t.ensureSemantics();
+        await open(t, text: saved);
+        await add(t, ['One', 'Two']);
+        for (final (title, question) in [
+          ('Old title', 'Delete this text?'),
+          ('Two', 'Delete part 2?'),
+        ]) {
+          await scrollTo(t, find.text(title));
+          t.semantics.customAction(
+            find.semantics.byPredicate(
+              (node) =>
+                  node.mergeAllDescendantsIntoThisNode &&
+                  node.getSemanticsData().label.contains(title),
+            ),
+            const CustomSemanticsAction(label: 'Delete'),
+          );
+          await t.pumpAndSettle();
+          expect(find.text(question), findsOneWidget);
+          await tapOn(t, find.text('Delete'));
+        }
+        expect(texts().single.title, 'One');
+        semantics.dispose();
+      });
+
+      for (final scale in [1.0, 3.0]) {
+        for (final long in [longPhrase, longWord]) {
+          testWidgets('swiped with ${long.length} characters, x$scale', (
+            t,
+          ) async {
+            await open(t, textScale: scale);
+            store.addText(lessonId(), part(long));
+            await add(t, ['$long 1', '$long 2']);
+            for (final (title, question) in [
+              (long, 'Delete this text?'),
+              ('$long 1', 'Delete part 1?'),
+              ('$long 2', 'Delete part 2?'),
+            ]) {
+              await scrollTo(t, find.text(title));
+              await swipe(t, title);
+              expect(find.text(question), findsOneWidget);
+              await tapOn(t, find.text('Delete').last);
+              expect(find.text(title), findsNothing);
+            }
+            expect(texts(), isEmpty);
+            expect(t.takeException(), isNull);
+          });
+        }
+      }
 
       testWidgets('a tap on the next part only closes the panel', (t) async {
         await open(t);

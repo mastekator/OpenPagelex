@@ -59,6 +59,30 @@ typedef _Translated = ({RenderBox text, double translation});
 RenderBox _boxOf(GlobalKey key) =>
     key.currentContext!.findRenderObject()! as RenderBox;
 
+/// [hasOthers] tells whether the series of [text] has more parts.
+Future<bool> confirmDeleteText(
+  BuildContext context,
+  LessonText text, {
+  required bool hasOthers,
+}) {
+  final l10n = AppLocalizations.of(context);
+  final AppScopeData(:store, :speech) = AppScope.of(context);
+  final part = text.part;
+  return confirmDelete(
+    context,
+    title: part == null
+        ? l10n.deleteTextQuestion
+        : l10n.deletePartQuestion(part.number),
+    text: [
+      if (store.isInReview(text.id!))
+        part == null ? l10n.textLeavesReview : l10n.partLeavesReview,
+      if (speech.hasTextRecording(text.id!)) l10n.recordingDeletedToo,
+      hasOthers ? l10n.otherPartsStay : l10n.deleteTextText,
+    ].join(' '),
+    action: l10n.delete,
+  );
+}
+
 /// A text of the AI to read, saved or not saved yet, or a series that is not saved. What is not
 /// saved lives only here.
 class LessonTextScreen extends StatefulWidget {
@@ -685,8 +709,7 @@ class _LessonTextScreenState extends State<LessonTextScreen> {
   }
 
   Future<void> _delete() async {
-    final l10n = AppLocalizations.of(context);
-    final AppScopeData(:store, :speech) = AppScope.of(context);
+    final store = AppScope.of(context).store;
     final part = _text.part;
     final hasOthers = part != null && _partsOf(part, store).length > 1;
     if (_isPreparing) {
@@ -700,20 +723,10 @@ class _LessonTextScreenState extends State<LessonTextScreen> {
       await WidgetsBinding.instance.endOfFrame;
       if (!mounted) return;
     }
-    final confirmed = await confirmDelete(
-      context,
-      title: part == null
-          ? l10n.deleteTextQuestion
-          : l10n.deletePartQuestion(part.number),
-      text: [
-        if (store.isInReview(_text.id!))
-          part == null ? l10n.textLeavesReview : l10n.partLeavesReview,
-        if (speech.hasTextRecording(_text.id!)) l10n.recordingDeletedToo,
-        hasOthers ? l10n.otherPartsStay : l10n.deleteTextText,
-      ].join(' '),
-      action: l10n.delete,
-    );
-    if (!confirmed || !mounted) return;
+    if (!await confirmDeleteText(context, _text, hasOthers: hasOthers) ||
+        !mounted) {
+      return;
+    }
     if (trySave(context, () => store.deleteText(_text.id!))) {
       Navigator.pop(context);
     }
