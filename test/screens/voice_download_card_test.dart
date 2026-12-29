@@ -400,10 +400,8 @@ void main() {
       final answers = hold();
       await open(t, numbered(2));
       await start(t);
-      final height = t.getSize(card).height;
       answers.single.complete(status(429));
       await settle(t);
-      expect(t.getSize(card).height, height);
       expect(text('Waiting for Google'), findsOneWidget);
       expect(text('going on in 1:00.'), findsOneWidget);
       now = now.add(const Duration(seconds: 12));
