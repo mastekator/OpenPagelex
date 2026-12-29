@@ -1,24 +1,23 @@
 # OPL-212: the bar of a lesson, clear at first glance, and ink that feels the tilt
 
-A continuation of the OPL-210 prototype. The page opens on a comparison: three variants, five states, one tilt for all. "Try it in the app" opens the same variants on a live phone.
+A continuation of the OPL-210 prototype. The owner chose two inks and asked for two changes: a full bar must look full, the border between the inks must be soft. The page opens on "before" and "after" side by side, one tilt for all. "Try it in the app" opens the chosen bar on a live phone.
 
 ## Files
 
-- `vessel.js`: everything new. The numbers for development are in `TANK`, then the drawing, the words under the bar, the screens, the comparison page.
+- `vessel.js`: everything new. The numbers for development are in `TANK`, then the drawing, the words under the bar, the screens, the comparison page. Everything under `old` or `kind === 1` is the first round, kept only to compare: do not port it.
 - `app.css`: the block "OPL-212" at the end. Three new tokens: `--ink-learned`, `--ink-started`, `--hollow` (the empty glass).
 - `ink.js`, `flow.js`: the tubes read the same pull as the blots (`Ink.aim`), and so does the waiting bar (`WAIT.lean`).
 
 ## The rule
 
-One bar, one meaning: the length of the ink is the share of the words, the empty glass is what is left. The depth means nothing any more, it is the same everywhere.
+One bar, one meaning: the length of the ink is the share of the words, the empty glass is what is left. The dark ink on the left is what is learned, the lighter ink after it is the rest of the covered words.
 
-| Variant | Ink |
-|---|---|
-| 1. One ink | covered words |
-| 2. Two inks | learned words, then the rest of the covered ones |
-| 3. Ten drops | each drop is a tenth of the words, the same two inks |
+- **All words covered or learned:** the ink fills the whole tube, no air at the top or at the right end, at any tilt. A full tube has no surface to move, only the border between the inks leans.
+- **Words left, even one:** the ink is 74% of the height deep and stops at least half a height before the right end.
+- **The border:** no outline. The whole ink is one shape with one linear gradient, `TANK.soft` heights wide, across the leaning edge. Its middle stays where the share is, at any tilt.
+- The last word fills the tube smoothly, with the same spring as the length.
 
-The line under the bar is the same in the list and on the lesson screen. In variants 2 and 3 each number has a dot of its ink, so the line explains the bar. It says "Covered 85 of 120, learned 20": "started" is the name of one level below, with another number.
+The line under the bar is the same in the list and on the lesson screen. Each number has a dot of its ink, so the line explains the bar.
 
 ## Tilt
 

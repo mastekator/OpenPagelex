@@ -10,7 +10,7 @@
   --good:#A9EFC0; --on-good:#14204F; --bad:#FFBFD2; --on-bad:#14204F;
   --danger:#B0103F; --warn:#7A4300; --warn-soft:#FFE6BD; --mark:#FFDF85; --on-mark:#2A1000;
   --blot:#2F66F6; --blot-lo:#1B45BE; --on-blot:#FFFFFF; --pink:#FF7FB2; --pink-lo:#D9508A; --amber:#FFB52E; --amber-lo:#DE8B00;
-  --spark:#2F66F6; --ink-learned:#1A3CA6; --ink-started:#6089F0; --hollow:#EAF6FD; --talk1:#FFFFFF; --talk2:#FFE8F1; --talk-now:#1E4AC9; --spill:#7099FA; --spill-lo:#4F78E2; --hint:#DFE9FF; --key:#A86500; --key-down:#F5B52E;
+  --spark:#2F66F6; --ink-learned:#173798; --ink-started:#6089F0; --hollow:#EAF6FD; --talk1:#FFFFFF; --talk2:#FFE8F1; --talk-now:#1E4AC9; --spill:#7099FA; --spill-lo:#4F78E2; --hint:#DFE9FF; --key:#A86500; --key-down:#F5B52E;
   --glass:rgb(255 255 255/.48); --scrim:rgb(12 20 60/.46); --shadow:0 8px 24px rgb(20 32 79/.22); --shadow-btn:0 8px 16px -6px rgb(20 32 79/.4);
 }
 /* Dark: the inside of an ink bottle. Cards are lighter than the page and outlined, never just "less black" */
