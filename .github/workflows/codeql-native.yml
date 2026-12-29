@@ -14,7 +14,8 @@ concurrency:
   group: codeql-native-${{ github.ref }}
   cancel-in-progress: false
 
-# Only our own files are compiled under CodeQL, which keeps packages and generated files out of the results.
+# Under CodeQL only our own files are compiled, which keeps packages and generated files out of the results.
+# The Kotlin job has to build everything once before that.
 jobs:
   kotlin:
     runs-on: ubuntu-latest
@@ -42,7 +43,6 @@ jobs:
         working-directory: android
       - uses: github/codeql-action/analyze@v4
         with:
-          upload: never
           category: /language:java-kotlin
 
   swift:
@@ -67,7 +67,6 @@ jobs:
         with:
           languages: swift
           build-mode: manual
-          debug: true
       # Not xcodebuild: under CodeQL it builds all packages again. Our files need only Flutter and the SDK.
       # CodeQL cannot read a precompiled bridging header.
       - run: >-
@@ -77,5 +76,4 @@ jobs:
           ios/Runner/*.swift
       - uses: github/codeql-action/analyze@v4
         with:
-          upload: never
           category: /language:swift
