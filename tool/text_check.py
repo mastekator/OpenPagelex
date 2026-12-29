@@ -8,6 +8,7 @@ Runs in GitHub Actions (.github/workflows/text-check.yml), where everybody can r
 the answers: the words are common ones, never from a textbook, and the key is never printed.
 It only measures: fails if the model gave no usable answer at all.
 """
+import http.client
 import json
 import os
 import re
@@ -37,6 +38,7 @@ class Case(NamedTuple):
     language: str = 'Indonesian'  # or Spanish
     effort: str = ''  # how much the model reasons, empty leaves its default
     is_draft: bool = False  # asks for the plot first and for lines that answer each other
+    stream: str = ''  # 'answer' comes in pieces, 'thoughts' too, empty sends it whole at the end
 
 
 LITE = 'gemini-3.5-flash-lite'  # reasons next to nothing by default, unlike the recommended ones
@@ -56,6 +58,9 @@ CASES = [
     Case(LITE, 47, 2, True, 'Spanish', effort='high'),
     Case(LITE, 47, 2, True, 'Spanish', is_draft=True),
     Case(LITE, 47, 2, True, 'Spanish', effort='high', is_draft=True),
+    # How long the connection is silent: a silent one may be closed on the way to a phone.
+    Case('gemini-helium', 47, 2, True, 'Spanish', stream='answer'),
+    Case('gemini-helium', 47, 2, True, 'Spanish', stream='thoughts'),
 ]
 
 # "tahu" is there twice on purpose: only the meaning tells the two apart.
@@ -299,24 +304,61 @@ def schema(case):
                parts=many(obj(title=text, lines=many(obj(speaker=speaker, sentences=sentences)))))
 
 
+def read_pieces(lines, clock=time.monotonic):
+    """Joins an answer that comes in pieces into the usual response and tells when they came."""
+    start = last = clock()
+    first, silence, text, response, pieces = None, 0, '', {}, []
+    for line in lines:
+        now = clock()
+        first = now - start if first is None else first
+        silence, last = max(silence, now - last), now
+        data = line.decode().strip().removeprefix('data:').strip()
+        if not data.startswith('{'):
+            continue  # an empty line, a comment or [DONE]
+        piece = json.loads(data)
+        pieces.append({'at': round(now - start, 1), **piece})
+        response['usage'] = piece.get('usage') or response.get('usage')
+        for choice in piece.get('choices') or []:
+            delta = choice.get('delta') or {}
+            if not (delta.get('extra_content') or {}).get('google', {}).get('thought'):
+                text += delta.get('content') or ''
+            response['finish'] = choice.get('finish_reason') or response.get('finish')
+    return {
+        'choices': [{'finish_reason': response.get('finish'), 'message': {'content': text}}],
+        'usage': response.get('usage'),
+        'timing': f'first byte after {first or 0:.0f} s, longest silence after the headers '
+                  f'{silence:.0f} s, {len(pieces)} pieces',
+        'pieces': pieces,
+    }
+
+
 def send(key, body):
     """The whole response to the request."""
+    start = time.monotonic()
     request = urllib.request.Request(URL, json.dumps(body).encode(), {
         'content-type': 'application/json', 'authorization': f'Bearer {key}'})
     try:
         with opener.open(request, timeout=TIME_LIMIT) as answer:
-            return json.load(answer)
+            if not body.get('stream'):
+                return json.load(answer)
+            headers = time.monotonic() - start
+            response = read_pieces(answer)
+            response['timing'] = f"headers after {headers:.0f} s, then {response['timing']}"
+            return response
     except urllib.error.HTTPError as error:
         raise Refused(f'HTTP {error.code}: {explain(error.read(), key)}') from None
-    except (OSError, ValueError) as error:
+    except (OSError, http.client.HTTPException, ValueError) as error:
         raise Refused(f'no answer ({type(error).__name__})') from None
 
 
 def ask(key, case, words):
-    """The same request as in lib/ai/ai_client.dart, unless the case has an effort or a draft."""
+    """The same request as in lib/ai/ai_client.dart, unless the case changes something in it."""
     return send(key, {
         'model': case.model,
         **({'reasoning_effort': case.effort} if case.effort else {}),
+        **({'stream': True} if case.stream else {}),
+        **({'extra_body': {'google': {'thinking_config': {'include_thoughts': True}}}}
+           if case.stream == 'thoughts' else {}),
         'messages': [
             {'role': 'system', 'content': instruction(case)},
             {'role': 'user', 'content': json.dumps(
@@ -383,6 +425,7 @@ def check(turn, number, key, stop):
         lines.append(f'{time.monotonic() - start:.0f} s')
         with open(os.path.join(ANSWERS, f'{number + 1}.json'), 'w') as file:
             json.dump(response, file, ensure_ascii=False, indent=1)
+        lines.extend(filter(None, [response.get('timing')]))
         choice = response['choices'][0]
         lines.append(f"finish: {choice.get('finish_reason')}, tokens: {response.get('usage')}")
         result = measure(json.loads(choice['message']['content']), words)
@@ -428,6 +471,14 @@ def self_test():
     assert result['marks of words that are not there'] == 1, result
     assert result['words there without a mark'] == 1, result
     assert result['sentences without a translation'] == 1, result
+    times = iter([0, 40, 41, 100, 101])
+    joined = read_pieces([
+        b'data: {"choices": [{"delta": {"content": "Hm", "extra_content": '
+        b'{"google": {"thought": true}}}}]}\n', b'\n',
+        b'data: {"choices": [{"delta": {"content": "{}"}, "finish_reason": "stop"}]}\n',
+        b'data: [DONE]\n'], lambda: next(times))
+    assert joined['choices'] == [{'finish_reason': 'stop', 'message': {'content': '{}'}}], joined
+    assert joined['timing'].startswith('first byte after 40 s') and '59 s, 2' in joined['timing']
     assert explain(b'Key SECRET of project 123456789', 'SECRET') == 'Key # of project #'
     print('The counting rules work')
 
