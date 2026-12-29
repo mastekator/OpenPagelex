@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
     inputs:
       cases:
-        description: Numbers of the cases to ask for, like "3 7". Empty for all, 7 requests.
+        description: Numbers of the cases to ask for, like "3 7". Empty for all, 13 requests.
 
 permissions:
   contents: read

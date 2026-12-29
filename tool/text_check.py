@@ -17,25 +17,45 @@ import time
 import urllib.error
 import urllib.request
 from concurrent.futures import ThreadPoolExecutor
+from typing import NamedTuple
 
 from voice_check import Refused, opener
 
 URL = 'https://generativelanguage.googleapis.com/v1beta/openai/chat/completions'
-LANGUAGE, HINT = 'Indonesian', 'English'
+HINT = 'English'
 LONGEST = 90  # characters, a longer sentence does not fit on the screen of a question
 STEP = 15  # s between the starts of requests, four a minute; the answers are waited for together
 TIME_LIMIT = 300  # s
 ANSWERS = 'text-check'
 
-# Model, words of the lesson, parts, is it a dialogue. CHECK_CASES="3 7" asks for these two only.
+
+class Case(NamedTuple):
+    model: str
+    words: int
+    parts: int
+    is_dialogue: bool
+    language: str = 'Indonesian'  # or Spanish
+    effort: str = ''  # how much the model reasons, empty leaves its default
+    is_draft: bool = False  # asks for the plot first and for lines that answer each other
+
+
+LITE = 'gemini-3.5-flash-lite'  # reasons next to nothing by default, unlike the recommended ones
+
+# CHECK_CASES="3 7" asks for these two only.
 CASES = [
-    ('gemini-helium', 120, 4, False),
-    ('gemini-helium', 120, 4, False),
-    ('gemini-helium', 120, 4, True),
-    ('gemini-helium', 60, 2, False),
-    ('gemini-helium', 30, 1, False),
-    ('gemini-3.8-flash', 120, 4, False),
-    ('gemini-helium', 30, 1, True),
+    Case('gemini-helium', 120, 4, False),
+    Case('gemini-helium', 120, 4, False),
+    Case('gemini-helium', 120, 4, True),
+    Case('gemini-helium', 60, 2, False),
+    Case('gemini-helium', 30, 1, False),
+    Case('gemini-3.8-flash', 120, 4, False),
+    Case('gemini-helium', 30, 1, True),
+    Case(LITE, 47, 2, True, 'Spanish'),
+    Case('gemini-helium', 47, 2, True, 'Spanish'),
+    Case(LITE, 47, 2, True, 'Spanish', effort='medium'),
+    Case(LITE, 47, 2, True, 'Spanish', effort='high'),
+    Case(LITE, 47, 2, True, 'Spanish', is_draft=True),
+    Case(LITE, 47, 2, True, 'Spanish', effort='high', is_draft=True),
 ]
 
 # "tahu" is there twice on purpose: only the meaning tells the two apart.
@@ -162,6 +182,61 @@ takut = afraid
 selamat jalan = goodbye
 '''.strip().splitlines()]
 
+# People meet: many set phrases, which a weak model just puts one after another.
+SPANISH = [line.split(' = ') for line in '''
+hola = hello
+buenos días = good morning
+buenas noches = good night
+adiós = goodbye
+hasta mañana = see you tomorrow
+gracias = thank you
+por favor = please
+perdón = sorry
+sí = yes
+no = no
+¿cómo estás? = how are you?
+muy bien = very well
+mal = badly
+¿y tú? = and you?
+me llamo = my name is
+mucho gusto = nice to meet you
+¿de dónde eres? = where are you from?
+soy de = I am from
+vivo en = I live in
+hablo = I speak
+un poco = a little
+español = Spanish
+inglés = English
+amigo = friend
+amiga = friend (a woman)
+hermano = brother
+hermana = sister
+madre = mother
+padre = father
+familia = family
+casa = house
+ciudad = city
+país = country
+calle = street
+trabajo = work
+estudiante = student
+profesora = teacher (a woman)
+médico = doctor
+libro = book
+café = coffee
+agua = water
+pan = bread
+grande = big
+pequeño = small
+nuevo = new
+cansado = tired
+contento = glad
+'''.strip().splitlines()]
+
+
+def words_of(case):
+    return (SPANISH if case.language == 'Spanish' else WORDS)[:case.words]
+
 
 def explain(body, key):
     """What Google says about a refusal, without the key and the number of the project."""
@@ -169,16 +244,27 @@ def explain(body, key):
     return re.sub(r'\d{6,}', '#', ' '.join(text.split()))[:1000]
 
 
-def instruction(parts, is_dialogue):
+PLAN = """\
+Every line answers the one before it: a question gets its answer, news gets a reaction. Never put \
+words from the list one after another just to use them.
+
+plot: one or two sentences in English, written first: a situation where most of these words have a \
+place, what the people want, and what happens in each part.
+"""
+
+
+def instruction(case):
+    language, parts, is_dialogue = case.language, case.parts, case.is_dialogue
     kind = 'dialogue' if is_dialogue else 'story'
-    task = (f'Write a {kind} in {LANGUAGE} for a learner to read, about 80 words long.'
+    task = (f'Write a {kind} in {language} for a learner to read, about 80 words long.'
             if parts == 1 else
-            f'Write a {kind} in {LANGUAGE} for a learner to read, in {parts} parts of about '
+            f'Write a {kind} in {language} for a learner to read, in {parts} parts of about '
             '80 words each. The parts have one plot and the same people, and each part continues '
             'the one before it.')
     lines = ('names: the names of the two people who talk, a woman and a man, usual for '
-             f'{LANGUAGE}.\nlines: what they say in turn, speaker is who says it. Never put a '
+             f'{language}.\nlines: what they say in turn, speaker is who says it. Never put a '
              'name or a dash before the text.' if is_dialogue else 'lines: the paragraphs.')
+    plan = PLAN if case.is_draft else ''
     return f'''
 {task}
 
@@ -186,7 +272,7 @@ The message is a numbered list of words the learner is studying, with translatio
 
 Use as many of these words as fit naturally{'' if parts == 1 else ', different ones in each part'}, in the given form where grammar allows and in the given meaning. Never force a word into the text. Keep the other words and the grammar simple. Write short sentences, no longer than 80 characters, that are clear on their own.
 
-title: a short title of the part in {LANGUAGE}.
+{plan}title: a short title of the part in {language}.
 {lines}
 sentences: every sentence apart, in order, without formatting.
 translation: the translation of this sentence into {HINT}.
@@ -202,13 +288,14 @@ def many(items):
     return {'type': 'array', 'items': items}
 
 
-def schema(is_dialogue):
+def schema(case):
     text = {'type': 'string'}
+    plan = {'plot': text} if case.is_draft else {}
     sentences = many(obj(text=text, translation=text, words=many({'type': 'integer'})))
-    if not is_dialogue:
-        return obj(parts=many(obj(title=text, lines=many(obj(sentences=sentences)))))
+    if not case.is_dialogue:
+        return obj(**plan, parts=many(obj(title=text, lines=many(obj(sentences=sentences)))))
     speaker = {'type': 'string', 'enum': ['woman', 'man']}
-    return obj(names=obj(woman=text, man=text),
+    return obj(**plan, names=obj(woman=text, man=text),
                parts=many(obj(title=text, lines=many(obj(speaker=speaker, sentences=sentences)))))
 
 
@@ -225,17 +312,18 @@ def send(key, body):
         raise Refused(f'no answer ({type(error).__name__})') from None
 
 
-def ask(key, model, words, parts, is_dialogue):
-    """The same request as in lib/ai/ai_client.dart."""
+def ask(key, case, words):
+    """The same request as in lib/ai/ai_client.dart, unless the case has an effort or a draft."""
     return send(key, {
-        'model': model,
+        'model': case.model,
+        **({'reasoning_effort': case.effort} if case.effort else {}),
         'messages': [
-            {'role': 'system', 'content': instruction(parts, is_dialogue)},
+            {'role': 'system', 'content': instruction(case)},
             {'role': 'user', 'content': json.dumps(
                 [{'number': i, 'word': word, 'translation': meaning}
                  for i, (word, meaning) in enumerate(words, 1)])}],
         'response_format': {'type': 'json_schema', 'json_schema': {
-            'name': 'answer', 'strict': True, 'schema': schema(is_dialogue)}},
+            'name': 'answer', 'strict': True, 'schema': schema(case)}},
     })
 
 
@@ -284,15 +372,14 @@ def measure(answer, words):
 
 def check(turn, number, key, stop):
     """Asks for one case and tells how it went. The second value is True if it is measured."""
-    model, count, parts, is_dialogue = CASES[number]
-    words = WORDS[:count]
-    lines = [f'{number + 1}. {model}, {count} words, {parts} parts, '
-             f'{"dialogue" if is_dialogue else "story"}']
+    case = CASES[number]
+    words = words_of(case)
+    lines = [f'{number + 1}. {case}']
     if stop.wait(turn * STEP):
         return [*lines, 'not sent: the limit is over'], False
     start = time.monotonic()
     try:
-        response = ask(key, model, words, parts, is_dialogue)
+        response = ask(key, case, words)
         lines.append(f'{time.monotonic() - start:.0f} s')
         with open(os.path.join(ANSWERS, f'{number + 1}.json'), 'w') as file:
             json.dump(response, file, ensure_ascii=False, indent=1)
@@ -327,7 +414,9 @@ def main():
 
 
 def self_test():
-    assert len(WORDS) == 120, len(WORDS)
+    for case in CASES:
+        assert len(words_of(case)) == case.words, case
+    assert found('Hola, ¿y tú?', SPANISH) == {0, 13}
     words = [['sakit', 'ill'], ['rumah sakit', 'hospital'], ['tahu', 'tofu'], ['tahu', 'to know']]
     assert found('Dia di Rumah sakit.', words) == {1}
     assert found('Saya tahu. Dia kesakitan.', words) == {2, 3}
