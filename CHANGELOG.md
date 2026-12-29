@@ -37,6 +37,8 @@ The first version, for iPhone and Android. You build and install it yourself.
 - Texts from the recommended Google models are made in the background: a lost connection or a hidden
   app does not lose them.
 - Tap a word in a text to see its translation.
+- When the chosen model is not a recommended one, the app says that a text may make less sense and
+  leads to the choice of a model.
 
 ### Voice
 

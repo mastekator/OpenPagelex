@@ -1713,6 +1713,36 @@
   "createTexts": "Create texts",
   "notNow": "Not now",
   "newTextIntro": "The AI will write a text using the words from this lesson.",
+  "modelMayWriteWorse": "With *{model}*, the text may make less sense. We recommend *{best}*, but it can take a few minutes.",
+  "@modelMayWriteWorse": {
+    "placeholders": {
+      "model": {
+        "type": "String"
+      },
+      "best": {
+        "type": "String"
+      }
+    }
+  },
+  "modelWroteText": "This text was written by *{model}*. It may make more sense with *{best}*, but that can take a few minutes.",
+  "@modelWroteText": {
+    "placeholders": {
+      "model": {
+        "type": "String"
+      },
+      "best": {
+        "type": "String"
+      }
+    }
+  },
+  "modelChosenNow": "*{model}* is chosen now. Press “Rewrite” and it will write a new text instead of this one.",
+  "@modelChosenNow": {
+    "placeholders": {
+      "model": {
+        "type": "String"
+      }
+    }
+  },
   "textKind": "Kind",
   "story": "Story",
   "oneNarrator": "One narrator",

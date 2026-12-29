@@ -6,6 +6,7 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/widgets.dart';
 
+import '../ai/providers.dart';
 import '../app_scope.dart';
 import '../data/disk_full.dart';
 import '../data/languages.dart';
@@ -30,6 +31,7 @@ import '../widgets/part_summary.dart';
 import '../widgets/speak_button.dart';
 import '../widgets/talk_drop.dart';
 import '../widgets/try_save.dart';
+import 'model_hint.dart';
 import 'new_text.dart';
 import 'text_voice_card.dart';
 import 'texts_consent.dart';
@@ -91,6 +93,7 @@ class LessonTextScreen extends StatefulWidget {
     this.texts, {
     super.key,
     this.askedParts = 1,
+    this.author,
   });
 
   final int lessonId;
@@ -100,6 +103,9 @@ class LessonTextScreen extends StatefulWidget {
 
   /// How many parts the AI was asked for: it may have written another number.
   final int askedParts;
+
+  /// Who has written the text. Null if it is a saved one: this is not kept.
+  final AiChoice? author;
 
   @override
   State<LessonTextScreen> createState() => _LessonTextScreenState();
@@ -133,7 +139,13 @@ class _LessonTextScreenState extends State<LessonTextScreen> {
 
   /// Between the title and the text.
   final _aboveText = GlobalKey();
-  final _hint = GlobalKey();
+
+  /// What only a text that is not saved has there.
+  final _hints = GlobalKey();
+
+  /// The choice of the model when a panel opened last. Its hint has been read aloud by then, and
+  /// would be again whenever a panel closes.
+  AiChoice? _heard;
 
   /// Null as soon as the panel starts to leave.
   _OpenPanel? _open;
@@ -491,7 +503,10 @@ class _LessonTextScreenState extends State<LessonTextScreen> {
       return _showAbovePanel(open);
     }
     final open = (key: GlobalKey(), place: ValueNotifier(place));
-    setState(() => _open = open);
+    setState(() {
+      _open = open;
+      _heard = chosenAi(AppScope.of(context).store);
+    });
     final isPreparing = _isPreparing;
     final placed = _placed;
     ModalRoute<void>? panel;
@@ -652,7 +667,7 @@ class _LessonTextScreenState extends State<LessonTextScreen> {
         } else {
           final id = store.addText(widget.lessonId, _text);
           setState(() => _texts[0] = _text.withId(id));
-          _keepText(-(_hint.currentContext?.size?.height ?? 0));
+          _keepText(-(_hints.currentContext?.size?.height ?? 0));
         }
         return true;
       } on Exception catch (error, stack) {
@@ -895,10 +910,28 @@ class _LessonTextScreenState extends State<LessonTextScreen> {
               key: _aboveText,
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                if (!isSaved && hasCloudVoice && speech.readsTexts == true)
-                  _SaveHint(
-                    _isSeries ? l10n.saveSeriesForGoogle : l10n.saveForGoogle,
-                    key: _hint,
+                if (!isSaved)
+                  Column(
+                    key: _hints,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      if (widget.author case final author?)
+                        // See the card of the next part.
+                        IgnorePointer(
+                          ignoring: _open != null,
+                          child: ModelHint.draft(author, heard: _heard),
+                        ),
+                      if (hasCloudVoice && speech.readsTexts == true)
+                        // Read in its place, after the hint above.
+                        Semantics(
+                          container: true,
+                          child: _SaveHint(
+                            _isSeries
+                                ? l10n.saveSeriesForGoogle
+                                : l10n.saveForGoogle,
+                          ),
+                        ),
+                    ],
                   ),
                 const SizedBox(height: Space.s16),
                 if (placed != null && placed.isUnderTitle)
@@ -983,7 +1016,7 @@ class _LessonTextScreenState extends State<LessonTextScreen> {
 
 /// How to have the text read by the cloud voice.
 class _SaveHint extends StatelessWidget {
-  const _SaveHint(this.text, {super.key});
+  const _SaveHint(this.text);
 
   final String text;
 
