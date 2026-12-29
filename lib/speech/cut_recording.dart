@@ -7,7 +7,7 @@ import 'package:flutter/foundation.dart';
 // The rules for a recording of any provider. tool/voice_check.py holds a copy for the live voice.
 
 /// Loudness is measured, and time is counted, in steps of 1/100 s.
-const _stepsInSecond = 100;
+const stepsInSecond = 100;
 
 /// The shortest silence between two words, and what is left of it around a word so that its quiet
 /// consonants stay whole. In steps.
@@ -27,21 +27,13 @@ List<Uint8List>? _cut((Uint8List, List<String>) recording) {
   final sound = _read(wav);
   if (sound == null) return null;
   final (:samples, :rate) = sound;
-  final step = rate ~/ _stepsInSecond;
+  final step = rate ~/ stepsInSecond;
   if (step == 0) return null;
-
-  // Squares of the loudness: 1/100 of the loudest step is 1/10000 here.
-  final loudness = [
-    for (var from = 0; from + step <= samples.length; from += step)
-      _power(Int16List.sublistView(samples, from, from + step)),
-  ];
-  final silence = loudness.fold(0, max) / 10000;
 
   final pieces = <({int start, int end})>[];
   int? shortestBetween;
   var longestInside = 0;
-  for (final (i, power) in loudness.indexed) {
-    if (power <= silence) continue;
+  for (final i in _heardSteps(sound)) {
     if (pieces.isEmpty) {
       pieces.add((start: i, end: i + 1));
       continue;
@@ -77,6 +69,29 @@ List<Uint8List>? _cut((Uint8List, List<String>) recording) {
         ),
         rate,
       ),
+  ];
+}
+
+/// The steps of a recording with something to hear in them, in order. None if it cannot be read.
+Iterable<int> heardSteps(Uint8List wav) {
+  final sound = _read(wav);
+  return sound == null || sound.rate < stepsInSecond
+      ? const []
+      : _heardSteps(sound);
+}
+
+Iterable<int> _heardSteps(({Int16List samples, int rate}) sound) {
+  final (:samples, :rate) = sound;
+  final step = rate ~/ stepsInSecond;
+  // Squares of the loudness: 1/100 of the loudest step is 1/10000 here.
+  final loudness = [
+    for (var from = 0; from + step <= samples.length; from += step)
+      _power(Int16List.sublistView(samples, from, from + step)),
+  ];
+  final silence = loudness.fold(0, max) / 10000;
+  return [
+    for (final (i, power) in loudness.indexed)
+      if (power > silence) i,
   ];
 }
 

@@ -461,10 +461,11 @@ class FakePhoneVoice {
       if (call.method == 'play') ?(call.arguments as Map)['data'],
   ];
 
-  /// The words the app asked to read, in order.
+  /// The words the app asked to read, in order. The lines of a text make one.
   List<Object?> get words => [
     for (final call in calls)
-      if (call.method == 'speak') (call.arguments as Map)['text'],
+      if (call.method == 'speak')
+        ((call.arguments as Map)['lines'] as List).join('\n'),
   ];
 
   /// The sounds of answers the app asked to play, in order, such as `drops/typo`.
@@ -477,6 +478,8 @@ class FakePhoneVoice {
   ];
 
   Future<void> started([int? id]) => _send('started', [id ?? this.id]);
+  Future<void> line(int number, [int? id]) =>
+      _send('line', [id ?? this.id, number]);
   Future<void> finished(String result, [int? id]) =>
       _send('finished', [id ?? this.id, result]);
 

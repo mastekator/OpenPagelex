@@ -2,7 +2,7 @@ import AVFoundation
 import Flutter
 
 /// Reads words aloud with the voices of the iPhone and plays recorded ones. Every phrase has a
-/// number, and the app gets "started" and "finished" with it.
+/// number, and the app gets "started" and "finished" with it, and "line" for each line of a text.
 ///
 /// Also plays the short sounds of answers. They give way to words, and nobody waits for their end.
 class SystemVoice: NSObject, AVSpeechSynthesizerDelegate, AVAudioPlayerDelegate {
@@ -46,10 +46,10 @@ class SystemVoice: NSObject, AVSpeechSynthesizerDelegate, AVAudioPlayerDelegate 
       }
     case "speak":
       guard let phrase = call.arguments as? [String: Any], let id = phrase["id"] as? Int,
-        let text = phrase["text"] as? String, let voice = phrase["voice"] as? String
+        let lines = phrase["lines"] as? [String], let voice = phrase["voice"] as? String
       else { return result(FlutterMethodNotImplemented) }
       result(nil)
-      speak(id, text, voice)
+      speak(id, lines, voice)
     case "play":
       guard let phrase = call.arguments as? [String: Any], let id = phrase["id"] as? Int
       else { return result(FlutterMethodNotImplemented) }
@@ -83,17 +83,15 @@ class SystemVoice: NSObject, AVSpeechSynthesizerDelegate, AVAudioPlayerDelegate 
     }
   }
 
-  private func speak(_ id: Int, _ text: String, _ voice: String) {
+  private func speak(_ id: Int, _ lines: [String], _ voice: String) {
     let voice = AVSpeechSynthesisVoice(identifier: voice)
-    // A line break alone makes no pause, and lines of different people would sound as one.
-    let lines = text.split(whereSeparator: \.isNewline)
-      .filter { !$0.allSatisfy(\.isWhitespace) }
-      .map { AVSpeechUtterance(string: String($0)) }
+    let lines = lines.map { AVSpeechUtterance(string: $0) }
     guard begin(id, lines) else { return }
     // Without this check the default voice would read the word.
     guard voice != nil, !lines.isEmpty else { return end("failed") }
     for (i, line) in lines.enumerated() {
       line.voice = voice
+      // Lines of different people would sound as one.
       if i > 0 { line.preUtteranceDelay = 0.5 }
       synthesizer.speak(line)
     }
@@ -198,8 +196,13 @@ class SystemVoice: NSObject, AVSpeechSynthesizerDelegate, AVAudioPlayerDelegate 
 
   func speechSynthesizer(_: AVSpeechSynthesizer, didStart utterance: AVSpeechUtterance) {
     DispatchQueue.main.async {
-      guard let current = self.current, current.sources.first === utterance else { return }
-      self.channel.invokeMethod("started", arguments: [current.id])
+      guard let line = self.current?.sources.firstIndex(where: { $0 === utterance }) else { return }
+      if line == 0 { self.channel.invokeMethod("started", arguments: [self.current!.id]) }
+      // The system tells about the start before the pause.
+      DispatchQueue.main.asyncAfter(deadline: .now() + utterance.preUtteranceDelay) {
+        guard let current = self.current, current.sources.contains(where: { $0 === utterance }) else { return }
+        self.channel.invokeMethod("line", arguments: [current.id, line])
+      }
     }
   }
 

@@ -9,6 +9,7 @@ import 'package:http/testing.dart';
 import 'package:openpagelex/ai/ai_keys.dart';
 import 'package:openpagelex/data/models.dart';
 import 'package:openpagelex/data/store.dart';
+import 'package:openpagelex/speech/find_replies.dart';
 import 'package:openpagelex/speech/speech.dart';
 
 import '../helpers.dart';
@@ -99,13 +100,17 @@ void main() {
   }
 
   /// Checking and writing a recording need real time.
-  Future<void> until(WidgetTester t, bool Function() isTrue) async {
+  Future<void> until(
+    WidgetTester t,
+    bool Function() isTrue, [
+    Duration? step,
+  ]) async {
     for (var i = 0; !isTrue(); i++) {
       expect(i, lessThan(5000), reason: 'it never happens');
       await t.runAsync(
         () => Future<void>.delayed(const Duration(milliseconds: 1)),
       );
-      await t.pump();
+      await t.pump(step);
     }
   }
 
@@ -690,5 +695,220 @@ void main() {
     answer.complete(voiceAnswer(wav));
     await until(t, () => changes > 0);
     expect((file().existsSync(), speech.hasTextRecording(id)), (false, false));
+  });
+
+  group('replies:', () {
+    const dialogue = <TextLine>[
+      (speaker: Speaker.woman, text: 'Aba ebe aba ebe.'),
+      (speaker: Speaker.man, text: 'Ebe!'),
+      (speaker: Speaker.woman, text: 'Aba ebe aba, ebe aba.'),
+    ];
+    // They begin at 0, 1.6 and 2.5 s.
+    final sure = wavOf(
+      record([0, 100, 60, 30, 60, 75, 30, 55], rate: 100),
+      rate: 100,
+    );
+    // Of two replies with one mark inside each, the second may be the second piece or the third.
+    final unsure = wavOf(record([0, 60, 40, 60, 40, 60], rate: 100), rate: 100);
+
+    late List<int> replies;
+    setUp(() => replies = []);
+
+    Future<SpeechResult> sayDialogue([List<TextLine> lines = dialogue]) =>
+        speech.speakText(id, lines, onReply: replies.add);
+
+    /// Finding them needs real time, telling about them needs that of the test.
+    Future<void> untilTold(WidgetTester t, int count) =>
+        until(t, () => replies.length == count, Duration.zero);
+
+    /// Long enough to read the file and to find the replies.
+    Future<void> search(WidgetTester t) async {
+      final texts = [for (final line in dialogue) line.text];
+      for (var i = 0; i < 10; i++) {
+        await t.runAsync(() => findReplies(sure, texts));
+        await t.pump(Duration.zero);
+      }
+    }
+
+    testText('of a recording that was saved before', (t) async {
+      await on(t);
+      file().writeAsBytesSync(sure);
+      sayDialogue().ignore();
+      await t.pump();
+      expect(phone.played, hasLength(1), reason: 'the sound does not wait');
+      await phone.started();
+      expect(replies, isEmpty);
+      await untilTold(t, 1);
+      await t.pump(const Duration(milliseconds: 1590));
+      expect(replies, [0]);
+      await t.pump(const Duration(milliseconds: 10));
+      expect(replies, [0, 1]);
+      await t.pump(const Duration(milliseconds: 890));
+      expect(replies, [0, 1]);
+      await t.pump(const Duration(milliseconds: 10));
+      expect(replies, [0, 1, 2]);
+      expect(sent, isEmpty);
+    });
+
+    testText('found before the sound begins: wait for it', (t) async {
+      await on(t);
+      file().writeAsBytesSync(sure);
+      sayDialogue().ignore();
+      await search(t);
+      await t.pump(const Duration(seconds: 3));
+      expect(replies, isEmpty);
+      await phone.started();
+      await untilTold(t, 1);
+      await t.pump(const Duration(milliseconds: 1600));
+      expect(replies, [0, 1]);
+    });
+
+    testText('found late: those that have passed come at once', (t) async {
+      await on(t);
+      file().writeAsBytesSync(sure);
+      sayDialogue().ignore();
+      await t.pump();
+      await phone.started();
+      now = now.add(const Duration(seconds: 2));
+      await untilTold(t, 2);
+      await t.pump(const Duration(milliseconds: 490));
+      expect(replies, [0, 1]);
+      await t.pump(const Duration(milliseconds: 10));
+      expect(replies, [0, 1, 2]);
+    });
+
+    testText('a doubt: none, and the recording plays on', (t) async {
+      await on(t);
+      file().writeAsBytesSync(unsure);
+      SpeechResult? result;
+      sayDialogue(const [
+        (speaker: Speaker.woman, text: 'Aba. Ebe.'),
+        (speaker: Speaker.man, text: 'Aba. Ebe.'),
+      ]).then((r) => result = r).ignore();
+      await t.pump();
+      await phone.started();
+      await search(t);
+      await t.pump(const Duration(seconds: 5));
+      expect((replies.length, phone.count('stop'), result), (0, 0, null));
+      await phone.finished('spoken');
+      await t.pump();
+      expect(result, SpeechResult.spoken);
+    });
+
+    testText('a stop while they are being found', (t) async {
+      await on(t);
+      file().writeAsBytesSync(sure);
+      sayDialogue().ignore();
+      await t.pump();
+      await phone.started();
+      speech.stop();
+      await search(t);
+      await t.pump(const Duration(seconds: 5));
+      expect(replies, isEmpty);
+    });
+
+    testText('a stop between them', (t) async {
+      await on(t);
+      file().writeAsBytesSync(sure);
+      sayDialogue().ignore();
+      await t.pump();
+      await phone.started();
+      await untilTold(t, 1);
+      speech.stop();
+      await t.pump(const Duration(seconds: 5));
+      expect(replies, [0]);
+    });
+
+    testText('the phone reads after a damaged recording: from 0 again', (
+      t,
+    ) async {
+      await on(t);
+      file().writeAsBytesSync(sure);
+      final pause = Completer<void>();
+      speech
+          .speakText(
+            id,
+            dialogue,
+            onReply: replies.add,
+            onFailure: (_) => pause.future,
+          )
+          .ignore();
+      await t.pump();
+      await phone.started();
+      await untilTold(t, 1);
+      await phone.finished('damaged');
+      await t.pump(const Duration(seconds: 5));
+      expect(replies, [0], reason: 'the screen is still telling about it');
+      pause.complete();
+      await t.pump();
+      expect(phone.words, hasLength(1));
+      await phone.started();
+      for (var i = 0; i < 3; i++) {
+        await phone.line(i);
+      }
+      expect(replies, [0, 0, 1, 2]);
+    });
+
+    testText('of a recording the phone has no space for', (t) async {
+      respond = (_) async => voiceAnswer(sure);
+      await on(t);
+      fillDisk();
+      sayDialogue().ignore();
+      await until(t, () => phone.playedFromMemory.isNotEmpty);
+      await phone.started();
+      await untilTold(t, 1);
+      await t.pump(const Duration(seconds: 3));
+      expect(replies, [0, 1, 2]);
+    });
+
+    testText('the voice of the phone: a reply may take several lines', (
+      t,
+    ) async {
+      await on(t, voice: true, texts: false);
+      sayDialogue(const [
+        (speaker: Speaker.woman, text: 'Aba.\n\nEbe.'),
+        (speaker: Speaker.man, text: 'Aba.'),
+      ]).ignore();
+      await t.pump();
+      expect(phone.words, ['Aba.\nEbe.\nAba.']);
+      await phone.started();
+      expect(replies, isEmpty);
+      await phone.line(0);
+      await phone.line(1);
+      expect(replies, [0]);
+      await phone.line(2);
+      expect(replies, [0, 1]);
+      speech.stop();
+      await phone.line(2);
+      expect(replies, [0, 1]);
+    });
+
+    testText('the voice of the phone instead of waiting', (t) async {
+      await on(t);
+      speech.speak('Aba.\nEbe.\n', onReply: replies.add).ignore();
+      await t.pump();
+      expect(phone.words, ['Aba.\nEbe.']);
+      await phone.line(0);
+      await phone.line(1);
+      expect(replies, [0, 1]);
+    });
+
+    testText('none of a story', (t) async {
+      await on(t);
+      file().writeAsBytesSync(sure);
+      final story = [
+        for (final line in dialogue) (speaker: null, text: line.text),
+      ];
+      sayDialogue(story).ignore();
+      await t.pump();
+      await phone.started();
+      await search(t);
+      await t.pump(const Duration(seconds: 5));
+      await phone.finished('failed');
+      await t.pump();
+      expect(phone.words, hasLength(1));
+      await phone.line(0);
+      expect(replies, isEmpty);
+    });
   });
 }

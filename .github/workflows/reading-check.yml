@@ -1,6 +1,7 @@
 name: Reading check
 
-# Whole texts read by the live Google voice, measured for the ADR of OPL-115. Not a required check.
+# Whole dialogues read by the live Google voice, measured for the ADRs of OPL-115 and OPL-203: whether
+# the app finds where each reply begins. Not a required check.
 # Every run spends 4 requests of the small free limit, so it runs only by hand.
 on:
   workflow_dispatch:
@@ -34,6 +35,14 @@ jobs:
           name: reading-check
           path: reading-check/
           if-no-files-found: ignore
+      # The code of the app needs Flutter. No key is here.
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: 3.47.9
+          cache: true
+      - run: flutter pub get
+      - run: flutter test tool/reply_starts.dart
       # A speech model on this machine, not at Google: the limit is not spent and no key is here.
       - run: |
           python3 -m venv /tmp/listen

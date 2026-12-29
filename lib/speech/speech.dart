@@ -9,11 +9,12 @@ import '../ai/ai_client.dart' show AiException, AiFailure;
 import '../ai/ai_keys.dart';
 import '../ai/model_list.dart';
 import '../data/languages.dart';
-import '../data/models.dart' show Setting, TextLine;
+import '../data/models.dart' show Setting, TextLine, lineBreaks;
 import '../data/store.dart';
 import '../keep_screen_on.dart';
 import 'choose_voice.dart';
 import 'cut_recording.dart';
+import 'find_replies.dart';
 import 'recordings.dart';
 import 'haptics.dart';
 import 'sounds.dart';
@@ -492,17 +493,24 @@ class Speech extends ChangeNotifier {
   ///
   /// [onWait] is told that the cloud voice keeps the user waiting, and then that the word sounds.
   /// If it never does, only the result comes.
+  ///
+  /// [onReply] is told which line of a dialogue begins, from 0 and in order.
   Future<SpeechResult> speak(
     String text, {
     Object? owner,
     int? itemId,
     ValueChanged<bool>? onWait,
+    ValueChanged<int>? onReply,
   }) async {
     final recording = itemId == null || _hasCloudVoice != true
         ? null
         : _recordings.fileOf(itemId, text);
     if (recording == null && _voice == null) return SpeechResult.noVoice;
-    return _begin(_Phrase(text, owner, onWait), recording, _fetchWord);
+    return _begin(
+      _Phrase(text.trim().split(lineBreaks), owner, onWait, onReply),
+      recording,
+      (phrase, file) => _fetchWord(phrase, file, text),
+    );
   }
 
   /// Reads a saved text, a story or a dialogue, and tells how it ended. [owner] is the route of the
@@ -517,12 +525,17 @@ class Speech extends ChangeNotifier {
   /// After [SpeechResult.noSpace] it is still the cloud voice that reads, once and from memory. If
   /// that recording does not play, [onFailure] is told again, now [SpeechResult.noAnswer], and the
   /// phone reads.
+  ///
+  /// [onReply] is told which of the [lines] of a dialogue begins, from 0 and in order, and from 0
+  /// again if the phone reads after a recording. Never for a story, and never if it is not sure
+  /// where the replies are in a recording.
   Future<SpeechResult> speakText(
     int textId,
     List<TextLine> lines, {
     Object? owner,
     ValueChanged<bool>? onWait,
     FutureOr<void> Function(CloudFailure failure)? onFailure,
+    ValueChanged<int>? onReply,
   }) async {
     final recording = _hasCloudVoice == true && readsTexts == true
         ? _recordings.fileOfText(textId)
@@ -530,9 +543,10 @@ class Speech extends ChangeNotifier {
     if (recording == null && _voice == null) return SpeechResult.noVoice;
     return _begin(
       _Phrase(
-        [for (final line in lines) line.text].join('\n'),
+        [for (final line in lines) line.text],
         owner,
         onWait,
+        lines.first.speaker == null ? null : onReply,
         onFailure,
       ),
       recording,
@@ -568,7 +582,16 @@ class Speech extends ChangeNotifier {
     phrase
       ..recording = null
       ..isUnsaved = false;
-    _start(phrase, 'speak', {'text': phrase.text, 'voice': voice});
+    final lines = [
+      for (final (i, reply) in phrase.replies.indexed)
+        for (final line in reply.split(lineBreaks))
+          if (line.trim().isNotEmpty) (reply: i, text: line),
+    ];
+    phrase.replyOfLine = [for (final line in lines) line.reply];
+    _start(phrase, 'speak', {
+      'lines': [for (final line in lines) line.text],
+      'voice': voice,
+    });
   }
 
   /// Tells the screen about the [failure] and waits for it. Returns whether to read on.
@@ -578,6 +601,7 @@ class Speech extends ChangeNotifier {
       phrase.silence?.cancel();
       // The end of a recording that has just been stopped is not the end of the phrase.
       phrase.id = null;
+      phrase.forgetReplies();
       await tell(failure);
     }
     return phrase == _phrase;
@@ -599,7 +623,9 @@ class Speech extends ChangeNotifier {
     final failure = (reason: SpeechResult.noSpace, at: _now());
     if (!await _tell(phrase, failure)) return;
     phrase.isUnsaved = true;
-    return _start(phrase, 'play', {'data': recording});
+    final played = _start(phrase, 'play', {'data': recording});
+    unawaited(_findReplies(phrase, () => recording));
+    return played;
   }
 
   Future<void> _play(
@@ -636,16 +662,48 @@ class Speech extends ChangeNotifier {
       }
     }
     phrase.recording = recording;
-    return _start(phrase, 'play', {'path': recording.path});
+    final played = _start(phrase, 'play', {'path': recording.path});
+    unawaited(_findReplies(phrase, recording.readAsBytes));
+    return played;
+  }
+
+  /// Finds the replies of the recording that has just begun to play, for [_Phrase.onReply].
+  Future<void> _findReplies(
+    _Phrase phrase,
+    FutureOr<Uint8List> Function() read,
+  ) async {
+    if (phrase.onReply == null) return;
+    final id = phrase.id;
+    final List<Duration>? starts;
+    try {
+      starts = await findReplies(await read(), phrase.replies);
+    } on Exception {
+      // The file has been deleted meanwhile.
+      return;
+    }
+    if (phrase != _phrase || id != phrase.id) return;
+    phrase.starts = starts;
+    _tellReplies(phrase);
+  }
+
+  /// As soon as both the sound has begun and the replies are found, in any order.
+  void _tellReplies(_Phrase phrase) {
+    final _Phrase(:starts, :startedAt) = phrase;
+    if (starts == null || startedAt == null) return;
+    final passed = _now().difference(startedAt);
+    phrase.replyTimers = [
+      for (final (i, start) in starts.indexed)
+        Timer(start - passed, () => phrase.tellReply(i)),
+    ];
   }
 
   /// [_fetch] for a word that is waited for: nobody waits long.
-  Future<_Answer> _fetchWord(_Phrase phrase, File file) {
+  Future<_Answer> _fetchWord(_Phrase phrase, File file, String word) {
     final pending = _requests[file.path];
     final asked = pending?.asked ?? _asked;
     return _fetch(
       file,
-      () => _request({file: phrase.text}),
+      () => _request({file: word}),
       // Not after the phone has read it instead.
       isNeeded: () => phrase == _phrase && phrase.id == null,
     ).timeout(
@@ -666,6 +724,7 @@ class Speech extends ChangeNotifier {
     Map<String, Object> arguments,
   ) async {
     final id = phrase.id = ++_lastId;
+    phrase.forgetReplies();
     phrase.silence?.cancel();
     phrase.silence = Timer(const Duration(seconds: 4), () {
       _channel.invokeMethod<void>('stop').ignore();
@@ -1050,7 +1109,12 @@ class Speech extends ChangeNotifier {
     if (call.method == 'started') {
       phrase.silence?.cancel();
       phrase.stopWaiting();
-      return;
+      phrase.startedAt = _now();
+      return _tellReplies(phrase);
+    }
+    // Only the voice of the phone tells about lines.
+    if (call.method == 'line') {
+      return phrase.tellReply(phrase.replyOfLine[rest.single! as int]);
     }
     switch (rest.single! as String) {
       case 'damaged':
@@ -1073,6 +1137,7 @@ class Speech extends ChangeNotifier {
     _phrase = null;
     phrase.silence?.cancel();
     phrase.wait?.cancel();
+    phrase.forgetReplies();
     phrase.result.complete(result);
     // Also connects to the speech engine of Android again.
     if (result == SpeechResult.failed) _refresh();
@@ -1080,11 +1145,19 @@ class Speech extends ChangeNotifier {
 }
 
 class _Phrase {
-  _Phrase(this.text, this.owner, this.onWait, [this.onFailure]);
+  _Phrase(
+    this.replies,
+    this.owner,
+    this.onWait,
+    this.onReply, [
+    this.onFailure,
+  ]);
 
-  final String text;
+  /// Or the paragraphs of a story, or a word.
+  final List<String> replies;
   final Object? owner;
   final ValueChanged<bool>? onWait;
+  final ValueChanged<int>? onReply;
 
   /// Only of a text, see [Speech.speakText].
   final FutureOr<void> Function(CloudFailure failure)? onFailure;
@@ -1100,6 +1173,31 @@ class _Phrase {
   bool isUnsaved = false;
   final result = Completer<SpeechResult>();
   Timer? silence, wait;
+
+  /// The reply each line belongs to that the voice of the phone reads.
+  List<int> replyOfLine = const [];
+
+  /// Of the recording that is being played: where its replies are and when its sound has begun.
+  List<Duration>? starts;
+  DateTime? startedAt;
+  List<Timer> replyTimers = const [];
+
+  /// The last reply [onReply] was told about.
+  int? lastReply;
+
+  /// A reply may take several lines.
+  void tellReply(int reply) {
+    if (reply != lastReply) onReply?.call(lastReply = reply);
+  }
+
+  /// Before another attempt to read the phrase and at its end.
+  void forgetReplies() {
+    for (final timer in replyTimers) {
+      timer.cancel();
+    }
+    replyTimers = const [];
+    starts = startedAt = lastReply = null;
+  }
 
   /// A shorter wait is not worth showing.
   void startWaiting() =>

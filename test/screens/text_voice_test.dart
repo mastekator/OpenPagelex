@@ -290,7 +290,7 @@ void main() {
       await open(t, isSaved: false);
       expect(find.text(hint), findsOne);
       await tap(t, say());
-      expect(phone.words, [story.body]);
+      expect(phone.words, ['Aba nor ebe.\nNor aba!']);
       expect(stop, findsOne);
       expect(screen, [true]);
       await phone.started();
@@ -493,7 +493,7 @@ void main() {
       await tap(t, say());
       await tap(t, find.text('Use the phone’s voice'));
       expect([stop, card], [findsOne, findsNothing]);
-      expect(phone.words, [story.body]);
+      expect(phone.words, ['Aba nor ebe.\nNor aba!']);
       await phone.started();
       expect(speech.readsTexts, isTrue, reason: 'only this time');
       answer.complete(voiceAnswer(wav));
