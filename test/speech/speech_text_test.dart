@@ -709,7 +709,10 @@ void main() {
       rate: 100,
     );
     // Of two replies with one mark inside each, the second may be the second piece or the third.
-    final unsure = wavOf(record([0, 60, 40, 60, 40, 60], rate: 100), rate: 100);
+    final unsure = wavOf(
+      record([0, 100, 60, 100, 60, 100], rate: 100),
+      rate: 100,
+    );
 
     late List<int> replies;
     setUp(() => replies = []);
