@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/widgets.dart';
 
 import '../app_scope.dart';
@@ -136,7 +138,9 @@ class ExerciseResultScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    return _total == 0 ? _nothingPlayed(context, l10n) : _score(context, l10n);
+    return _SecondTapGuard(
+      _total == 0 ? _nothingPlayed(context, l10n) : _score(context, l10n),
+    );
   }
 
   /// How many of the right words are fixed for good and how many are checked on another day.
@@ -436,6 +440,42 @@ class ExerciseResultScreen extends StatelessWidget {
       children: const [],
     );
   }
+}
+
+/// Takes no touches at first: a second tap on the button of the last question must not press what
+/// has come to its place.
+class _SecondTapGuard extends StatefulWidget {
+  const _SecondTapGuard(this.child);
+
+  final Widget child;
+
+  @override
+  State<_SecondTapGuard> createState() => _SecondTapGuardState();
+}
+
+class _SecondTapGuardState extends State<_SecondTapGuard> {
+  bool _isNew = true;
+  Timer? _timer;
+
+  @override
+  void initState() {
+    super.initState();
+    // Not from now: the first frame is slow, and until then the old button is on the screen.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      _timer = Timer(Motion.secondTap, () => setState(() => _isNew = false));
+    });
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) =>
+      AbsorbPointer(absorbing: _isNew, child: widget.child);
 }
 
 /// In the middle of a page, between its bar and its buttons.

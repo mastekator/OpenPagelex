@@ -56,13 +56,19 @@ void main() {
     String Function(int)? term,
   }) {
     now = DateTime(2030, 1, 10, 12);
-    store = readyStore(now: () => now);
+    store = readyStore(
+      hints: ['yy', if (withoutTranslation.isNotEmpty) 'zz-Aaaa'],
+      now: () => now,
+    );
     lesson = store.createLesson('Lesson 1', [
       for (var i = 1; i <= count; i++)
         ItemInput(
           (term ?? word)(i),
           translations: {
-            if (withoutTranslation.contains(i)) 'zz': 'z$i' else 'yy': 'tr$i',
+            if (withoutTranslation.contains(i))
+              'zz-Aaaa': 'z$i'
+            else
+              'yy': 'tr$i',
           },
         ),
     ]);
@@ -418,6 +424,32 @@ void main() {
       store.deleteItem(item(3).id);
       await t.pumpAndSettle();
       expect(find.text(addOrReview), findsNWidgets(2));
+    });
+
+    testWidgets('the review helps only with a translation it can ask by', (
+      t,
+    ) async {
+      create(3);
+      const add = 'No Yoyish translation: add it';
+      store
+        ..addHintLanguage('zz-Aaaa')
+        ..updateItem(item(1).id, ItemInput(word(1)))
+        ..updateItem(item(2).id, ItemInput(word(2)))
+        ..updateItem(
+          item(3).id,
+          ItemInput(word(3), translations: const {'zz-Aaaa': 'z3'}),
+        );
+      wrongInReview(1, Direction.recognize);
+      // By ear it was right today, so only the other mistake is left to ask about.
+      wrongInReview(2, Direction.recognize);
+      answered(2, dictation);
+      answered(2, dictation, correct: true, daysAgo: 0);
+      wrongInReview(3, Direction.recognize);
+      await openList(t);
+      expect(marks(t)[word(1)]!.last, add);
+      expect(marks(t)[word(2)]!.last, add);
+      expect(marks(t)[word(3)]!.last, '$add or answer in review');
+      expect(buttons(t), isEmpty);
     });
 
     testWidgets('different reasons: the voice comes first', (t) async {
