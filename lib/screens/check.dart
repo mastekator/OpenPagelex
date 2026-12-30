@@ -175,7 +175,9 @@ class _CheckScreenState extends State<CheckScreen> {
     showWordEditor(context, onSave: _add);
   }
 
-  Future<bool> _edit(_Row row, {({String title, String button})? step}) {
+  Future<bool> _edit(_Row row, {({String title, String button})? step}) async {
+    // While the last panel was closing, the words could be saved or another panel opened.
+    if (!ModalRoute.of(context)!.isCurrent) return false;
     _hideKeyboard();
     final l10n = AppLocalizations.of(context);
     final word = row.word;

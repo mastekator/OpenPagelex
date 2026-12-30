@@ -401,6 +401,23 @@ void main() {
       expect(find.text('No lessons yet'), findsOneWidget);
     });
 
+    testWidgets('two taps on "Done" in one frame close only the panel', (
+      t,
+    ) async {
+      final store = storeWith(const [word]);
+      await open(t, store, lesson: 'Lesson 1');
+      await tapOn(t, find.bySemanticsLabel('Lesson actions'));
+      await tapOn(t, find.text('Rename'));
+      await type(t, 'Lesson name', 'Lesson 9');
+      // By a screen reader: the navigator itself drops only touches until the next frame.
+      t.semantics.tap(find.semantics.byLabel('Done'));
+      t.semantics.tap(find.semantics.byLabel('Done'));
+      await t.pumpAndSettle();
+      expect(find.text('Done'), findsNothing);
+      expect(find.byType(LessonScreen), findsOneWidget);
+      expect(store.lessons().single.title, 'Lesson 9');
+    });
+
     testWidgets('are renamed and deleted from the menu', (t) async {
       final store = storeWith(const [word]);
       await open(t, store, lesson: 'Lesson 1');

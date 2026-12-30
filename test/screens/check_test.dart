@@ -9,6 +9,7 @@ import 'package:openpagelex/theme/theme.dart';
 import 'package:openpagelex/widgets/app_button.dart';
 import 'package:openpagelex/widgets/app_field.dart';
 import 'package:openpagelex/widgets/app_icon.dart';
+import 'package:openpagelex/widgets/dialogs.dart';
 import 'package:openpagelex/widgets/nav_bar.dart';
 import 'package:openpagelex/widgets/word_row.dart';
 
@@ -191,6 +192,16 @@ void main() {
     expect(store.lessons().single.itemCount, 1);
   });
 
+  testWidgets('two taps on a word in one frame open one panel', (t) async {
+    await open(t, [found('aba')]);
+    // By a screen reader: the navigator itself drops only touches until the next frame.
+    final row = find.semantics.byLabel(RegExp('^aba'));
+    t.semantics.tap(row);
+    t.semantics.tap(row);
+    await t.pumpAndSettle();
+    expect(find.byType(AppSheet), findsOneWidget);
+  });
+
   group('doubtful words', () {
     testWidgets('are marked with the reason and led through', (t) async {
       store.createLesson('Lesson 1', [const ItemInput('ibi')]);
@@ -262,6 +273,44 @@ void main() {
       expect(find.textContaining('y'), findsWidgets);
       await tapInPanel(t, 'Done');
       expect(savedTerms(), ['ebe']);
+    });
+
+    /// Two of them, the panel of the first one is on its way out.
+    Future<void> leaveFirst(WidgetTester t) async {
+      await open(t, [found('aba', doubt: 'x'), found('ebe', doubt: 'y')]);
+      await tapOn(t, find.text('2 to check'));
+      await t.ensureVisible(find.text('Next'));
+      await t.pumpAndSettle();
+      reduceMotion(t, false);
+      await t.pump();
+      await t.tap(find.text('Next'));
+      await t.pump();
+      await t.pump(const Duration(milliseconds: 100));
+      expect(find.text('1 of 2 to check'), findsOneWidget);
+    }
+
+    testWidgets('saving while a panel leaves ends the way', (t) async {
+      await leaveFirst(t);
+      await t.tap(find.text('Save 2 words'));
+      reduceMotion(t, true);
+      await t.pumpAndSettle();
+      expect(find.byType(CheckScreen), findsNothing);
+      expect(find.byType(LessonScreen), findsOneWidget);
+      expect(find.byType(AppSheet), findsNothing);
+      expect(store.lessons().single.itemCount, 2);
+    });
+
+    testWidgets('a word opened while a panel leaves ends the way', (t) async {
+      await leaveFirst(t);
+      // Its row, the panel does not cover it any more.
+      await t.tap(find.text('aba').hitTestable());
+      reduceMotion(t, true);
+      await t.pumpAndSettle();
+      expect(find.byType(AppSheet), findsOneWidget);
+      expect(find.text('2 of 2 to check'), findsNothing);
+      await back(t);
+      expect(find.byType(AppSheet), findsNothing);
+      expect(find.byType(CheckScreen), findsOneWidget);
     });
 
     testWidgets('a word changed into a known one waits for the next time', (
