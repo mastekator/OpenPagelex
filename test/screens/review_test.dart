@@ -382,6 +382,7 @@ void main() {
       final word = phone.words.single! as String;
       await phone.finished('failed');
       await t.pumpAndSettle();
+      await t.pump(Motion.secondTap);
       expect(text('Let’s keep it for later'), findsOneWidget);
       expect(phone.sounds, isEmpty);
       expect(motor.touches, isEmpty);
@@ -409,6 +410,7 @@ void main() {
       phone.voices = [];
       await phone.finished('failed');
       await t.pumpAndSettle();
+      await t.pump(Motion.secondTap);
       await tapOn(t, text('Next'));
       expect(text('3 cards for later'), findsOneWidget);
       expect(text('No voice on the phone'), findsOneWidget);
