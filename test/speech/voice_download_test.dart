@@ -504,6 +504,16 @@ void main() {
     });
   });
 
+  testWidgets('a word with a silent file is not recorded', (t) async {
+    final speech = await on(t, numbered(3));
+    respond = (request) async =>
+        sent.length == 2 ? voiceAnswer(wavOf(record([50]))) : good(request);
+    speech.downloadLesson(lesson);
+    await t.pump();
+    expect(speech.failedWords, ['aba 2']);
+    expect(speech.recordingsOf(lesson).recorded, 2);
+  });
+
   testWidgets('words that failed leave the list when they are not missing', (
     t,
   ) async {

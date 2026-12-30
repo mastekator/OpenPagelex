@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:math';
+import 'dart:typed_data' show Endian;
 
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/rendering.dart';
@@ -371,10 +372,25 @@ MockClient testClient([MockClientHandler? respond]) =>
 AiClient testAi([MockClientHandler? respond]) =>
     AiClient(testClient(respond), const AiKeys());
 
-/// The start of a WAV file and [length] bytes in total.
-Uint8List testWav([int length = 60]) => Uint8List(length)
-  ..setAll(0, ascii.encode('RIFF'))
-  ..setAll(8, ascii.encode('WAVE'));
+/// A WAV file of [length] bytes in total. After the header of 44 bytes there is something to hear.
+Uint8List testWav([int length = 60]) {
+  final wav = Uint8List(length)
+    ..setAll(0, ascii.encode('RIFF'))
+    ..setAll(8, ascii.encode('WAVEfmt '))
+    ..setAll(36, ascii.encode('data'))
+    ..fillRange(44, length, 1);
+  ByteData.sublistView(wav)
+    ..setUint32(4, length - 8, Endian.little)
+    ..setUint32(16, 16, Endian.little)
+    ..setUint16(20, 1, Endian.little)
+    ..setUint16(22, 1, Endian.little)
+    ..setUint32(24, 24000, Endian.little)
+    ..setUint32(28, 48000, Endian.little)
+    ..setUint16(32, 2, Endian.little)
+    ..setUint16(34, 16, Endian.little)
+    ..setUint32(40, length - 44, Endian.little);
+  return wav;
+}
 
 /// A made-up story. Its paragraphs are divided as in an answer of the AI.
 const testStory = LessonText(
