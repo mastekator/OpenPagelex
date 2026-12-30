@@ -118,7 +118,9 @@ void main() {
     AppLocalizations l10n,
     List<String> words,
   ) {
-    final language = l10n.sentLanguage(testLanguages['xx'].label);
+    final language = l10n.sentLanguage(
+      testLanguages['xx'].nameIn(l10n.localeName),
+    );
     final example =
         '${l10n.sentWord}: ${testLanguages['xx'].isolate(words[0])}';
     return switch (place) {
@@ -242,7 +244,7 @@ void main() {
     testWidgets('names of languages are not split, $width pt', (t) async {
       final names = Languages.parse(
         File('assets/languages.json').readAsStringSync(),
-      ).all.map((l) => l.label);
+      ).all.map((l) => l.nameIn('ru'));
       expect(names, isNotEmpty);
       for (final name in [...names, longWord]) {
         final line = l10nOf('ru').sentLanguage(name);

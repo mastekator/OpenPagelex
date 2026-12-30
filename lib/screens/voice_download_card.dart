@@ -672,7 +672,7 @@ class _ConfirmationState extends State<_Confirmation> {
               l10n.sentWord
             else
               l10n.sentWords(count, voiceBatchSize),
-            l10n.sentLanguage(learning.label),
+            l10n.sentLanguage(learning.nameIn(l10n.localeName)),
             l10n.sentInstructionShort,
           ],
         ),

@@ -119,7 +119,9 @@ class VoiceScreen extends StatelessWidget {
                       subtitle: hasSystemVoice ?? true
                           ? l10n.systemVoiceText
                           : l10n.noSystemVoice(
-                              languages[store.learningLanguage!].label,
+                              languages[store.learningLanguage!].nameIn(
+                                l10n.localeName,
+                              ),
                             ),
                       selected: !isCloudOn,
                       // Also when it is chosen: the phone may have failed to save that.
@@ -405,7 +407,7 @@ class _ConsentScreenState extends State<_ConsentScreen> {
             example: word == null ? null : (word: word, language: learning),
             [
               l10n.sentWord,
-              l10n.sentLanguage(learning.label),
+              l10n.sentLanguage(learning.nameIn(l10n.localeName)),
               l10n.sentInstruction,
             ],
           ),
