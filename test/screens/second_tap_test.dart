@@ -2,6 +2,7 @@ import 'package:flutter/cupertino.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:openpagelex/data/models.dart';
 import 'package:openpagelex/data/store.dart';
+import 'package:openpagelex/screens/exercise_result.dart';
 import 'package:openpagelex/screens/review.dart';
 import 'package:openpagelex/theme/theme.dart';
 import 'package:openpagelex/widgets/app_button.dart';
@@ -133,6 +134,42 @@ void main() {
           expect(find.byType(ReviewScreen), findsNothing);
         });
       }
+    }
+  }
+
+  for (final isReduced in [false, true]) {
+    for (final ms in [100, 200]) {
+      testWidgets('the result of an exercise stays, '
+          '${isReduced ? 'reduced ' : ''}motion, $ms ms', (t) async {
+        await pumpApp(t, store: store, width: 393, height: 852, now: () => now);
+        await ways['exercise']!(t);
+        reduceMotion(t, isReduced);
+        await t.pumpAndSettle();
+        for (final word in words) {
+          await tapOn(t, dontKnow);
+          await t.pump(Motion.secondTap);
+          if (word == words.last) break;
+          await tapOn(t, next);
+          await t.pump(Motion.secondTap);
+        }
+        final before = saved();
+        final place = t.getCenter(next);
+        await t.tapAt(place);
+        await t.pump();
+        await t.pump(Duration(milliseconds: ms));
+        await t.tapAt(place);
+        await t.pumpAndSettle();
+        final result = find.byType(ExerciseResultScreen);
+        expect(result, findsOneWidget);
+        expect(find.byType(ReviewScreen), findsNothing);
+        expect(saved(), before);
+
+        // After a pause the first tap is enough.
+        await t.pump(Motion.secondTap);
+        await t.tap(find.widgetWithText(AppButton, 'Finish'));
+        await t.pumpAndSettle();
+        expect(result, findsNothing);
+      });
     }
   }
 }

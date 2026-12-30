@@ -8,6 +8,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:openpagelex/ai/ai_keys.dart';
 import 'package:openpagelex/ai/providers.dart';
 import 'package:openpagelex/data/backup.dart';
+import 'package:openpagelex/data/disk_full.dart';
 import 'package:openpagelex/data/models.dart';
 import 'package:openpagelex/data/schema.dart';
 import 'package:openpagelex/data/store.dart';
@@ -535,6 +536,14 @@ void main() {
       expect(reopened(), before);
       store = fill('${folder.path}/other.db');
     });
+  });
+
+  test('an old backup without space for its journal is not damaged', () {
+    final path = '${newFolder().path}/a';
+    File('test/data/backups/v1.openpagelex').copySync(path);
+    // The database cannot make a file with this name, as on a full phone.
+    Link('$path-journal').createSync('${newFolder().path}/none/a');
+    expect(() => checkBackup(path), throwsA(predicate(isDiskFull)));
   });
 
   test('backups of every released version open', () async {

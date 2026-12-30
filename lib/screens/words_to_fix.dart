@@ -60,33 +60,13 @@ class WordsToFix {
 
   /// Why nothing can be asked, when it is not for the day.
   String _reason(BuildContext context) {
-    final l10n = AppLocalizations.of(context);
     if (_waitsForVoice) return whyNoVoice(context, Exercise.dictation)!;
-    return _needsTranslation(
-      context,
-      l10n,
-      canReview: words
-          .where((it) => portion.waits[it.item.id] == FixWait.translation)
-          .every(_canReview),
-    );
+    return needsTranslation(context, [
+      for (final word in words)
+        if (portion.waits[word.item.id] == FixWait.translation)
+          (word.item, word.mistakes.keys),
+    ]);
   }
-}
-
-/// Whether the review can make up for the mistakes of a word without a translation into the main
-/// language.
-bool _canReview(WordToFix word) =>
-    !word.mistakes.keys.any((it) => it.needsMain);
-
-String _needsTranslation(
-  BuildContext context,
-  AppLocalizations l10n, {
-  required bool canReview,
-}) {
-  final AppScopeData(:store, :languages) = AppScope.of(context);
-  final language = languages[store.hintLanguages.first].nameIn(l10n.localeName);
-  return canReview
-      ? l10n.needsTranslationOrReview(language)
-      : l10n.needsTranslation(language);
 }
 
 /// How many words of a lesson need work, with the button that starts it. A tap on the text opens
@@ -275,11 +255,9 @@ class WordsToFixScreen extends StatelessWidget {
                     FixWait.anotherDay => WordMark.checked(l10n.checkLater),
                     FixWait.voice => WordMark.noVoice(l10n.waitsForVoice),
                     FixWait.translation => WordMark.noTranslation(
-                      _needsTranslation(
-                        context,
-                        l10n,
-                        canReview: _canReview(word),
-                      ),
+                      needsTranslation(context, [
+                        (word.item, word.mistakes.keys),
+                      ]),
                     ),
                   },
                 ],

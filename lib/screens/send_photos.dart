@@ -29,20 +29,21 @@ class SendPhotosScreen extends StatelessWidget {
         .drafts()
         .firstWhere((draft) => draft.id == draftId)
         .lesson;
-    var isSaved = false;
+    int? savedTo;
     if (lesson == null) {
-      isSaved = await createLessonByHand(context) != null;
+      savedTo = await createLessonByHand(context);
     } else {
       await showWordEditor(
         context,
         onSave: (word) {
           store.addItems(lesson.id, [word]);
-          isSaved = true;
+          savedTo = lesson.id;
         },
       );
     }
-    if (isSaved && context.mounted) {
+    if (savedTo case final id? when context.mounted) {
       Navigator.popUntil(context, (route) => route.isFirst);
+      onSaved?.call(id);
     }
   }
 

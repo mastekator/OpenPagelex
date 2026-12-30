@@ -116,6 +116,8 @@ void main() {
       await phone.finished('failed');
       await t.pumpAndSettle();
     }
+    // The result takes no touches at first.
+    await t.pump(Motion.secondTap);
   }
 
   /// The word whose translation is asked.
