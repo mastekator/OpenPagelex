@@ -1423,24 +1423,14 @@ class _Question extends StatelessWidget {
       return isColumn ? _Cue((_) => cue) : cue;
     }
 
-    // Large system text makes the word smaller while that keeps it whole and not below its usual
-    // size. A word that is split anyway is not smaller than the hint above it.
-    Widget word(String text, Language language) {
-      final style = wordStyle(text);
-      final size = style.fontSize!;
-      final usual = AppText.word(text).fontSize!;
-      final scaler = MediaQuery.textScalerOf(context);
-      final fit =
-          scaler.scale(size) *
-          (width - 1) /
-          measureText(context, text, style).word;
-      return MediaQuery.withClampedTextScaling(
-        maxScaleFactor:
-            (fit < usual ? max(usual, scaler.scale(sub.fontSize!)) : fit) /
-            size,
-        child: LanguageText(text, language, key: wordKey, style: style),
-      );
-    }
+    Widget word(String text, Language language) => _WholeWord(
+      text,
+      language,
+      key: wordKey,
+      style: wordStyle(text),
+      usual: AppText.word(text).fontSize!,
+      width: width,
+    );
 
     Widget text(_Result? result) => Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -2004,6 +1994,42 @@ class _TailPainter extends CustomPainter {
   bool shouldRepaint(_TailPainter old) => color != old.color;
 }
 
+/// Large system text makes it smaller while that keeps its longest word whole and not below the
+/// [usual] size. A word that is split anyway is not smaller than the hint above the question.
+class _WholeWord extends StatelessWidget {
+  const _WholeWord(
+    this.text,
+    this.language, {
+    super.key,
+    required this.style,
+    required this.usual,
+    required this.width,
+  });
+
+  final String text;
+  final Language language;
+  final TextStyle style;
+  final double usual, width;
+
+  @override
+  Widget build(BuildContext context) {
+    final size = style.fontSize!;
+    final scaler = MediaQuery.textScalerOf(context);
+    final fit =
+        scaler.scale(size) *
+        (width - 1) /
+        measureText(context, text, style).word;
+    return MediaQuery.withClampedTextScaling(
+      maxScaleFactor:
+          (fit < usual
+              ? max(usual, scaler.scale(AppText.sub.fontSize!))
+              : fit) /
+          size,
+      child: LanguageText(text, language, style: style),
+    );
+  }
+}
+
 class _Options extends StatelessWidget {
   const _Options(
     this.items, {
@@ -2078,7 +2104,15 @@ class _Options extends StatelessWidget {
     final options = [
       for (final (i, item) in items.indexed)
         _Option(
-          LanguageText(_textOf(item, card), language, style: AppText.answer),
+          _WholeWord(
+            _textOf(item, card),
+            language,
+            style: AppText.answer,
+            usual: AppText.answer.fontSize!,
+            width: isColumn
+                ? _Option._columnRoomOf(context)
+                : _Option._gridRoomOf(context),
+          ),
           measureKey: switch (lookOf(item)) {
             _OptionLook.right => rightKey,
             _OptionLook.wrong => wrongKey,
@@ -2142,7 +2176,7 @@ class _Option extends StatelessWidget {
     required this.onTap,
   });
 
-  final LanguageText text;
+  final Widget text;
 
   /// Appears together with the answer. It is under [SoftEdge], which has to go on moving.
   final GlobalKey? measureKey;
@@ -2163,6 +2197,13 @@ class _Option extends StatelessWidget {
     horizontal: Space.s16,
     vertical: Space.s12,
   );
+
+  /// Width of the text in one column.
+  static double _columnRoomOf(BuildContext context) =>
+      MediaQuery.widthOf(context) -
+      2 * Space.s16 -
+      _padding.horizontal -
+      2 * answerSide;
 
   /// Width of the text in the grid.
   static double _gridRoomOf(BuildContext context) =>

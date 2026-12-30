@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
@@ -220,6 +222,107 @@ void main() {
         await scrollTo(t, text('Incorrect'));
         await tapOn(t, text('Next'));
         expect(text('Incorrect'), findsNothing);
+      });
+    }
+  }
+
+  /// The mark of an option. On a narrow phone its words are only read aloud.
+  Finder tag(String mark) => find.descendant(
+    of: session,
+    matching: find.byWidgetPredicate(
+      (widget) => widget is Semantics && widget.properties.label == mark,
+    ),
+  );
+
+  double fontSize(WidgetTester t, String option) {
+    final shown = paragraph(t, option);
+    return shown.textScaler.scale(shown.text.style!.fontSize!);
+  }
+
+  int lines(WidgetTester t, String option) => {
+    for (final box in paragraph(t, option).getBoxesForSelection(
+      TextSelection(baseOffset: 0, extentOffset: option.length),
+    ))
+      box.top,
+  }.length;
+
+  final usual = AppText.answer.fontSize!;
+
+  for (final width in [320.0, 393.0]) {
+    for (final scale in [2.0, 3.12]) {
+      final phone = '$width, x$scale';
+      final hint = AppText.sub.fontSize! * scale;
+
+      testWidgets('$phone: a word gets smaller to stay whole', (t) async {
+        const options = ['фонарик', 'лестница', 'путешественник', 'дом'];
+        await open(t, options, width: width, height: 2000, scale: scale);
+        expect(columns(t, options), 1);
+        for (final option in options) {
+          if (lines(t, option) == 1) {
+            expect(fontSize(t, option), greaterThanOrEqualTo(usual));
+          } else {
+            // Only the longest one may not fit, and only on the narrow phone.
+            expect((option, width), ('путешественник', 320.0));
+            expect(fontSize(t, option), max(usual, hint));
+          }
+        }
+        // Each has its own size.
+        expect(fontSize(t, 'дом'), usual * scale);
+      });
+
+      testWidgets('$phone: a word that does not fit', (t) async {
+        final options = [longWord, 'достопримечательность' * 2, 'дом', 'лес'];
+        await open(t, options, width: width, height: 2000, scale: scale);
+        for (final option in options.take(2)) {
+          expect(lines(t, option), greaterThan(1));
+          expect(fontSize(t, option), max(usual, hint));
+          final (word, button) = (
+            t.getRect(text(option)),
+            t.getRect(plate(option)),
+          );
+          expect(button.expandToInclude(word), button);
+        }
+      });
+
+      for (final answer in ['фонарик', 'лестница', 'I don’t know']) {
+        testWidgets('$phone, $answer: the answer moves no word', (t) async {
+          final options = ['фонарик', 'лестница', longWord, 'дом'];
+          await open(t, options, width: width, height: 2000, scale: scale);
+          List<(double, Rect)> looks() => [
+            for (final option in options)
+              (
+                fontSize(t, option),
+                t
+                    .getRect(text(option).first)
+                    .shift(-t.getTopLeft(plate(options.first))),
+              ),
+          ];
+          final before = looks();
+          await tapOn(t, text(answer));
+          expect(looks(), before);
+          for (final (mark, option) in [
+            if (answer != 'фонарик') ('Correct answer', 'фонарик'),
+            if (answer == 'лестница') ('Your answer', 'лестница'),
+          ]) {
+            expect(
+              t.getRect(tag(mark)).overlaps(t.getRect(text(option).first)),
+              isFalse,
+            );
+          }
+        });
+      }
+    }
+
+    for (final options in [
+      short,
+      [longWord, ...short.skip(1)],
+    ]) {
+      testWidgets('$width, x1, ${options.first}: the usual size', (t) async {
+        await open(t, options, width: width);
+        expect(columns(t, options), options == short ? 2 : 1);
+        for (final option in options) {
+          expect(fontSize(t, option), usual);
+        }
       });
     }
   }
