@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:math';
+import 'dart:ui' show lerpDouble;
 
 import 'package:flutter/foundation.dart' show clampDouble;
 import 'package:flutter/gestures.dart';
@@ -119,6 +120,9 @@ class _LessonTextScreenState extends State<LessonTextScreen> {
   bool _isTranslated = false;
 
   _Voice _voice = _Voice.quiet;
+
+  /// The line of a dialogue that sounds, also in the pause after it. Null if nobody knows it.
+  ({int part, int line})? _sounding;
 
   /// The number of the last reading: an older one may end later.
   int _lastReading = 0;
@@ -281,10 +285,16 @@ class _LessonTextScreenState extends State<LessonTextScreen> {
   Future<void> _readByPhone() {
     final speech = AppScope.of(context).speech;
     final owner = ModalRoute.of(context);
-    return _follow(_Voice.reading, (_) async {
+    return _follow(_Voice.reading, (change) async {
       // One part at a time: the voice of Android takes no more than 4000 characters.
-      for (final text in _texts) {
-        final result = await speech.speak(text.body, owner: owner);
+      for (final (part, text) in _texts.indexed) {
+        final result = await speech.speak(
+          text.body,
+          owner: owner,
+          onReply: _isDialogue
+              ? (line) => change(() => _sounding = (part: part, line: line))
+              : null,
+        );
         if (result != SpeechResult.spoken) break;
       }
     });
@@ -318,6 +328,7 @@ class _LessonTextScreenState extends State<LessonTextScreen> {
               failure.reason == SpeechResult.noSpace;
           change(() {
             _failure = failure;
+            _sounding = null;
             _voice = isRead ? _Voice.reading : _Voice.quiet;
           });
           // Otherwise the voice of the text and the screen reader would talk at once.
@@ -325,6 +336,7 @@ class _LessonTextScreenState extends State<LessonTextScreen> {
               ? Future<void>.delayed(timeToAnnounce(context, failure))
               : null;
         },
+        onReply: (line) => change(() => _sounding = (part: 0, line: line)),
       ),
     );
   }
@@ -343,6 +355,7 @@ class _LessonTextScreenState extends State<LessonTextScreen> {
     change(() {
       _voice = voice;
       _failure = null;
+      _sounding = null;
     });
     keepScreenOn(true);
     try {
@@ -351,7 +364,10 @@ class _LessonTextScreenState extends State<LessonTextScreen> {
       // Also after the screen has been closed.
       keepScreenOn(false);
     }
-    change(() => _voice = _Voice.quiet);
+    change(() {
+      _voice = _Voice.quiet;
+      _sounding = null;
+    });
   }
 
   void _stop() =>
@@ -962,6 +978,7 @@ class _LessonTextScreenState extends State<LessonTextScreen> {
                     text,
                     learning,
                     isTranslated: _isTranslated,
+                    sounding: _sounding?.part == i ? _sounding!.line : null,
                     places: places[i],
                     open: open?.part == i ? open!.found : null,
                     onTap: (found) =>
@@ -1105,6 +1122,7 @@ class _Body extends StatefulWidget {
     this.language, {
     super.key,
     required this.isTranslated,
+    required this.sounding,
     required this.places,
     required this.open,
     required this.onTap,
@@ -1115,6 +1133,9 @@ class _Body extends StatefulWidget {
 
   /// Only for a dialogue.
   final bool isTranslated;
+
+  /// The line of a dialogue that sounds.
+  final int? sounding;
   final List<FoundWords> places;
   final FoundWords? open;
   final ValueChanged<FoundWords> onTap;
@@ -1280,6 +1301,7 @@ class _BodyState extends State<_Body> {
             style: AppText.replyTranslation.copyWith(color: c.ink2),
           ),
           isTranslated: widget.isTranslated,
+          isSounding: i == widget.sounding,
         ),
       );
       start += line.length + 1;
@@ -1301,12 +1323,13 @@ class _Reply extends StatelessWidget {
     required this.text,
     required this.translation,
     required this.isTranslated,
+    required this.isSounding,
   });
 
   /// 0 or 1.
   final int speaker;
   final Widget name, text, translation;
-  final bool isTranslated;
+  final bool isTranslated, isSounding;
 
   @override
   Widget build(BuildContext context) {
@@ -1316,6 +1339,7 @@ class _Reply extends StatelessWidget {
         MediaQuery.widthOf(context) <=
         Sizes.talkNarrow * scaler.scale(AppText.body.fontSize!);
     final side = isNarrow ? Space.s12 : Space.s16;
+    final radius = speaker == 0 ? Radii.talk1 : Radii.talk2;
     return LayoutBuilder(
       builder: (context, page) {
         final width = page.maxWidth;
@@ -1332,51 +1356,68 @@ class _Reply extends StatelessWidget {
             ),
             decoration: BoxDecoration(
               color: speaker == 0 ? c.talk1 : c.talk2,
-              borderRadius: speaker == 0 ? Radii.talk1 : Radii.talk2,
+              borderRadius: radius,
             ),
-            foregroundDecoration: BoxDecoration(
-              border: Border.all(color: c.edge, width: Sizes.talkEdge),
-              borderRadius: speaker == 0 ? Radii.talk1 : Radii.talk2,
-            ),
-            padding: EdgeInsets.fromLTRB(side, Space.s8, side, Space.s12),
-            // As wide as its longest line, and each text starts at its own side.
-            child: IntrinsicWidth(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    spacing: Space.s8,
+            // The outline is under the drop, which grows over it, and takes no room.
+            child: TweenAnimationBuilder(
+              tween: Tween(end: isSounding ? 1.0 : 0.0),
+              duration: AppScope.of(context).reduceMotion
+                  ? Duration.zero
+                  : Motion.talkEdge,
+              builder: (_, now, child) => DecoratedBox(
+                decoration: BoxDecoration(
+                  border: Border.all(
+                    color: Color.lerp(c.edge, c.talkNow, now)!,
+                    width: lerpDouble(Sizes.talkEdge, Sizes.talkNowEdge, now)!,
+                  ),
+                  borderRadius: radius,
+                ),
+                child: child,
+              ),
+              child: Padding(
+                padding: EdgeInsets.fromLTRB(side, Space.s8, side, Space.s12),
+                // As wide as its longest line, and each text starts at its own side.
+                child: IntrinsicWidth(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      Padding(
-                        padding: EdgeInsets.only(
-                          top:
-                              scaler.scale(AppText.speaker.fontSize!) *
-                              Sizes.talkDropTop,
-                        ),
-                        child: TalkDrop(speaker),
+                      Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        spacing: Space.s8,
+                        children: [
+                          Padding(
+                            padding: EdgeInsets.only(
+                              top:
+                                  scaler.scale(AppText.speaker.fontSize!) *
+                                  Sizes.talkDropTop,
+                            ),
+                            child: TalkDrop(speaker, isSounding: isSounding),
+                          ),
+                          Flexible(
+                            child: Semantics(container: true, child: name),
+                          ),
+                        ],
                       ),
-                      Flexible(child: Semantics(container: true, child: name)),
+                      text,
+                      if (isTranslated)
+                        Padding(
+                          padding: const EdgeInsets.only(top: Space.s4),
+                          child: Semantics(container: true, child: translation),
+                        )
+                      else
+                        // Laid out as if it were shown, see _toggleTranslations: the bubble may be
+                        // too narrow for it now.
+                        Offstage(
+                          child: OverflowBox(
+                            minWidth: 0,
+                            maxWidth: most - 2 * side,
+                            fit: OverflowBoxFit.deferToChild,
+                            child: translation,
+                          ),
+                        ),
                     ],
                   ),
-                  text,
-                  if (isTranslated)
-                    Padding(
-                      padding: const EdgeInsets.only(top: Space.s4),
-                      child: Semantics(container: true, child: translation),
-                    )
-                  else
-                    // Laid out as if it were shown, see _toggleTranslations: the bubble may be
-                    // too narrow for it now.
-                    Offstage(
-                      child: OverflowBox(
-                        minWidth: 0,
-                        maxWidth: most - 2 * side,
-                        fit: OverflowBoxFit.deferToChild,
-                        child: translation,
-                      ),
-                    ),
-                ],
+                ),
               ),
             ),
           ),

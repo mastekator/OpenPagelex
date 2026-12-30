@@ -40,6 +40,7 @@ class AppColors {
     required this.talkMark,
     required this.talk1,
     required this.talk2,
+    required this.talkNow,
     required this.spill,
     required this.spillLo,
     required this.spark,
@@ -103,6 +104,9 @@ class AppColors {
   /// The same in a bubble of a dialogue; the bubbles of who talks first and of the other one.
   final Color talkMark, talk1, talk2;
 
+  /// The outline of the bubble that sounds.
+  final Color talkNow;
+
   /// Ink over a text that is not to be seen yet, and its lower edge.
   final Color spill, spillLo;
 
@@ -159,6 +163,7 @@ const lightColors = AppColors(
   talkMark: Color(0xFFFFDF85),
   talk1: Color(0xFFFFFFFF),
   talk2: Color(0xFFFFE8F1),
+  talkNow: Color(0xFF1E4AC9),
   spill: Color(0xFF7099FA),
   spillLo: Color(0xFF4F78E2),
   spark: Color(0xFF2F66F6),
@@ -227,6 +232,7 @@ const darkColors = AppColors(
   talkMark: Color(0xFF121A4A),
   talk1: Color(0xFF304099),
   talk2: Color(0xFF4B2F6E),
+  talkNow: Color(0xFFF3F6FF),
   spill: Color(0xFF6B86EE),
   spillLo: Color(0xFF4A63CC),
   spark: Color(0xFF8FB0FF),
@@ -548,6 +554,14 @@ abstract final class Motion {
   static const double talkMove = .2, talkHop = 5;
   static const talkUp = Size(.94, 1.08), talkDown = Size(1.08, .92);
 
+  /// The line of a dialogue that sounds: its outline changes, its drop grows and gets a face. The
+  /// mouth opens or closes, and is never less open than that.
+  static const talkEdge = Duration(milliseconds: 200);
+  static const talkGrow = Duration(milliseconds: 300);
+  static const talkFace = Duration(milliseconds: 200);
+  static const mouth = Duration(milliseconds: 440);
+  static const double mouthLeast = .35;
+
   /// Where they come from.
   static const riseFrom = Offset(0, 56);
   static const cardFrom = Offset(18, 0), optionsFrom = Offset(0, 22);
@@ -705,6 +719,9 @@ abstract final class Sizes {
   /// The drop before the name, at the usual text size, and how much lower than the name it starts,
   /// as a share of the text size.
   static const double talkDrop = 15.75, talkDropTop = .16;
+
+  /// The line that sounds: its outline, how much bigger its drop is, and how much of that is below.
+  static const double talkNowEdge = 3, talkDropGrowth = 9, talkDropSink = 3;
 
   /// The highest bottom buttons with a card over them, as a share of the screen.
   static const double footerShare = .45;
