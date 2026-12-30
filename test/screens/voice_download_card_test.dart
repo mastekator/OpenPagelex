@@ -271,7 +271,7 @@ void main() {
         text('Words without a recording: 21, up to 15 at a time'),
         findsOneWidget,
       );
-      expect(text('Xaxa'), findsWidgets);
+      expect(text('The language: Xaxish'), findsOneWidget);
       expect(text('about 1\u00a0MB'), findsOneWidget);
       expect(text('Google processes the data'), findsOneWidget);
       expect(text('Words that already have'), findsNothing);
