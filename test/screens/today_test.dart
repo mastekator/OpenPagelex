@@ -291,37 +291,60 @@ void main() {
     await tapOn(t, find.widgetWithText(AppButton, 'Open lesson'));
     expect(t.widget<LessonScreen>(find.byType(LessonScreen)).id, lesson);
 
-    for (final (index, item) in store.items(lesson).take(2).indexed) {
+    Future<void> translateAndGoBack(int index) async {
+      final item = store.items(lesson)[index];
       store.updateItem(
         item.id,
         ItemInput(item.term, translations: {'zz': 'to $index'}),
       );
+      await t.pumpAndSettle();
+      await tapOn(t, find.bySemanticsLabel('Today').hitTestable().first);
+      expect(find.byType(LessonScreen), findsNothing);
     }
-    await t.pumpAndSettle();
-    await tapOn(t, find.bySemanticsLabel('Today').hitTestable().first);
-    expect(find.byType(LessonScreen), findsNothing);
+
+    await translateAndGoBack(0);
+    expect(find.text('Translate one more word'), findsOneWidget);
+    expect(find.text('Add at least one more word'), findsNothing);
+    await tapOn(t, find.widgetWithText(AppButton, 'Open lesson'));
+    expect(t.widget<LessonScreen>(find.byType(LessonScreen)).id, lesson);
+
+    await translateAndGoBack(1);
     expect(review, findsOneWidget);
   });
 
+  testWidgets('one more translation: skips a translated lesson', (t) async {
+    final store = readyStore();
+    final lesson = store.createLesson('Lesson 1', const [ItemInput('aba')]);
+    store.createLesson('Lesson 2', words(1));
+    await pumpApp(t, store: store);
+    expect(find.text('Translate one more word'), findsOneWidget);
+    await tapOn(t, find.widgetWithText(AppButton, 'Open lesson'));
+    expect(t.widget<LessonScreen>(find.byType(LessonScreen)).id, lesson);
+  });
+
   for (final locale in ['en', 'ru']) {
-    testWidgets('no translations: fits a large text, $locale', (t) async {
-      t.platformDispatcher.localesTestValue = [Locale(locale)];
-      final l10n = lookupAppLocalizations(Locale(locale));
-      final store = readyStore()
-        ..createLesson('$longPhrase $longWord', [ItemInput(longWord)]);
-      await pumpApp(t, store: store, width: 320, textScale: 3);
-      for (final text in [
-        l10n.wordsNotTranslated,
-        l10n.noTranslations,
-        l10n.openLesson,
-      ]) {
-        await scrollTo(t, find.text(text));
-        expect(find.text(text).hitTestable(), findsOneWidget);
-      }
-      await tapOn(t, find.text(l10n.openLesson));
-      expect(find.byType(LessonScreen), findsOneWidget);
-      expect(t.takeException(), isNull);
-    });
+    final l10n = lookupAppLocalizations(Locale(locale));
+    for (final (translated, title, text) in [
+      (0, l10n.wordsNotTranslated, l10n.noTranslations),
+      (1, l10n.oneMoreTranslation, l10n.oneMoreWordText),
+    ]) {
+      testWidgets('$title: fits a large text', (t) async {
+        t.platformDispatcher.localesTestValue = [Locale(locale)];
+        final store = readyStore()
+          ..createLesson('$longPhrase $longWord', [
+            ItemInput(longWord),
+            ...words(translated),
+          ]);
+        await pumpApp(t, store: store, width: 320, textScale: 3);
+        for (final line in [title, text, l10n.openLesson]) {
+          await scrollTo(t, find.text(line));
+          expect(find.text(line).hitTestable(), findsOneWidget);
+        }
+        await tapOn(t, find.text(l10n.openLesson));
+        expect(find.byType(LessonScreen), findsOneWidget);
+        expect(t.takeException(), isNull);
+      });
+    }
   }
 
   testWidgets('shows one number, how much is left in all', (t) async {

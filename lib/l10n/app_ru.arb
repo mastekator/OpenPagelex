@@ -337,6 +337,7 @@
   "oneMoreWord": "Добавьте ещё хотя бы одно слово",
   "oneMoreWordText": "Чтобы получились варианты ответа, нужны хотя бы два слова с разным переводом.",
   "wordsNotTranslated": "У слов нет перевода",
+  "oneMoreTranslation": "Добавьте перевод ещё одному слову",
   "openLesson": "Открыть параграф",
   "endSession": "Закончить",
   "sessionProgress": "{number} из {total}",
