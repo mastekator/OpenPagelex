@@ -10,7 +10,8 @@ import 'pressable.dart';
 import 'wait_ring.dart';
 
 /// A line [Sizes.navBar] high, so its text grows only up to 1.5 times. A title that is
-/// [readAloud] and does not fit between the buttons goes under them.
+/// [readAloud] and does not fit between the buttons goes under them. A back button whose label does
+/// not fit says only "Back".
 class NavBar extends StatelessWidget {
   const NavBar({
     super.key,
@@ -37,24 +38,27 @@ class NavBar extends StatelessWidget {
       builder: (context, box) {
         final width = box.maxWidth - 2 * Space.s8;
         final limit = box.maxWidth * .4;
+        NavButton? fitting(NavButton? button, double room) =>
+            button != null && button._back && button.width(context) > room
+            ? NavButton.back(AppLocalizations.of(context).back)
+            : button;
         double taken(NavButton? button) =>
-            button == null ? 0 : min(limit, button.width(context));
+            min(limit, fitting(button, limit)?.width(context) ?? 0);
         final isBelow =
             readAloud &&
             measureText(context, title, AppText.headline).line + 2 * Space.s8 >
                 width - taken(leading) - taken(trailing);
+        // Without a title between them the buttons share the whole line.
+        final room = !isBelow
+            ? limit
+            : leading == null || trailing == null
+            ? width
+            : width / 2;
         Widget? side(NavButton? button) => button == null
             ? null
             : ConstrainedBox(
-                constraints: BoxConstraints(
-                  // Without a title between them the buttons share the whole line.
-                  maxWidth: !isBelow
-                      ? limit
-                      : leading == null || trailing == null
-                      ? width
-                      : width / 2,
-                ),
-                child: button,
+                constraints: BoxConstraints(maxWidth: room),
+                child: fitting(button, room),
               );
         final heading = ExcludeSemantics(
           excluding: !readAloud,

@@ -300,7 +300,7 @@ void main() {
     expect((text.title, text.body), ('Ebe', 'Aba, ebe obo! Nor aba.'));
     expect((text.translation, text.translationLanguage), ('It rains.', 'yy'));
     expect(sent, hasLength(1));
-    await tapOn(t, find.bySemanticsLabel('Lessons').first);
+    await tapOn(t, find.text('Back').hitTestable());
   });
 
   testWidgets('shows everything, sends exactly that after a tap', (t) async {

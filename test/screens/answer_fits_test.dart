@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:openpagelex/data/models.dart';
 import 'package:openpagelex/l10n/app_localizations.dart';
 import 'package:openpagelex/screens/review.dart';
+import 'package:openpagelex/theme/theme.dart';
 import 'package:openpagelex/widgets/app_button.dart';
 
 import '../helpers.dart';
@@ -121,6 +122,7 @@ void main() {
           voice.voices = [];
           await voice.finished('failed');
           await t.pumpAndSettle();
+          await t.pump(Motion.secondTap);
           expectWhole(t, l10n.postponed);
           await tapOn(t, text(l10n.next));
           expectWhole(t, title);

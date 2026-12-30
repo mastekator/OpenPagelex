@@ -728,10 +728,11 @@ void main() {
           if (was == 50) break;
         }
         was = width;
-        await t.tap(text('I don’t know'));
-        await t.pumpAndSettle();
-        await t.tap(next);
-        await t.pumpAndSettle();
+        for (final button in [text('I don’t know'), next]) {
+          await t.tap(button);
+          await t.pumpAndSettle();
+          await t.pump(Motion.secondTap);
+        }
       }
     });
 
