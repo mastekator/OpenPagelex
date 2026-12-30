@@ -392,24 +392,30 @@ void main() {
     });
 
     testWidgets('a word without a translation', (t) async {
-      create(3, withoutTranslation: {1, 2});
+      create(4, withoutTranslation: {1, 2, 4});
       answered(1, spelling);
-      wrongInReview(2, Direction.recall);
+      wrongInReview(2, Direction.recognize);
       answered(3, spelling);
+      wrongInReview(4, Direction.recall);
       await openList(t);
       const add = 'No Yoyish translation: add it';
       const addOrReview = '$add or answer in review';
       expect(marks(t)[word(1)]!.last, add);
       expect(marks(t)[word(2)]!.last, addOrReview);
       expect(marks(t)[word(3)], hasLength(1));
+      // The review asks Recall in the main language only.
+      expect(marks(t)[word(4)]!.last, add);
       expect(buttons(t), [('Fix 1\u00a0word', primary)]);
 
       // Only those are left: the text has to be true for all of them.
       answered(3, spelling, correct: true, daysAgo: 0);
       await t.pumpAndSettle();
       expect(buttons(t), isEmpty);
-      expect(find.text(add), findsNWidgets(2));
+      expect(find.text(add), findsNWidgets(3));
       store.deleteItem(item(1).id);
+      await t.pumpAndSettle();
+      expect(find.text(add), findsNWidgets(2));
+      store.deleteItem(item(3).id);
       await t.pumpAndSettle();
       expect(find.text(addOrReview), findsNWidgets(2));
     });

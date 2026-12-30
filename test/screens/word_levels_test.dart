@@ -657,6 +657,30 @@ void main() {
       });
     }
 
+    const add = 'No Yoyish translation: add it.';
+    for (final (places, text) in const [
+      ([recall], 'Mistake in: “Recall”. $add'),
+      ([spelling], 'Mistake in: “Spelling”. $add'),
+      ([recall, listen], 'Mistakes in: “Recall”, “Listen”. $add'),
+      ([recognize], 'Mistake in: “Recognize”. $one in review or in Spelling.'),
+      (
+        [listen],
+        'Mistake in: “Listen”. $one in a Listen card or in Dictation.',
+      ),
+    ]) {
+      testWidgets('to fix without a main translation: $text', (t) async {
+        final id = store.createLesson('Lesson 1', const [
+          ItemInput('aba', translations: {'zz': 'one'}),
+        ]);
+        for (final place in places) {
+          addMistake(store.items(id).single.id, place);
+        }
+        await openLesson(t, id);
+        await tapOn(t, find.text('aba').last);
+        expect(t.widget<Note>(find.byType(Note)).text, text);
+      });
+    }
+
     testWidgets('without mistakes has no note', (t) async {
       await openWord(t, const [growing, growing, growing]);
       expect(find.byType(WordLevels), findsOneWidget);

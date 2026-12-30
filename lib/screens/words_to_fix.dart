@@ -72,10 +72,10 @@ class WordsToFix {
   }
 }
 
-/// Whether the review can make up for the mistakes of a word without a translation. It does not for
-/// those in spelling.
+/// Whether the review can make up for the mistakes of a word without a translation into the main
+/// language.
 bool _canReview(WordToFix word) =>
-    !word.mistakes.containsKey(AnswerPlace.spelling);
+    !word.mistakes.keys.any((it) => it.needsMain);
 
 String _needsTranslation(
   BuildContext context,
