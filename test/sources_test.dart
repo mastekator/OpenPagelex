@@ -28,4 +28,14 @@ void main() {
     };
     expect(keys('ru'), keys('en'));
   });
+
+  test('no line of a Russian text can start with a dash', () {
+    final texts = jsonDecode(
+      File('lib/l10n/app_ru.arb').readAsStringSync(),
+    ) as Map<String, Object?>;
+    expect([
+      for (final MapEntry(:key, :value) in texts.entries)
+        if ('$value'.contains(RegExp('[^\u00a0]—'))) key,
+    ], isEmpty);
+  });
 }
