@@ -399,6 +399,18 @@ void main() {
       expect(page(t).pixels, place);
     });
 
+    testFollow('taps the button when the voice has just ended', (t) async {
+      await open(t);
+      await read(t);
+      await scroll(t, page(t).maxScrollExtent);
+      final place = page(t).pixels;
+      await phone.finished('spoken');
+      await t.tap(button);
+      await settle(t);
+      expect(page(t).pixels, place);
+      expect(button, findsNothing);
+    });
+
     testFollow('sees 24 points of the line, or less', (t) async {
       await open(t);
       await read(t);
@@ -684,7 +696,22 @@ void main() {
     await t.pump(const Duration(milliseconds: 2700));
     await settle(t);
     expectWhole(t, 2);
-    await phone.finished('spoken');
+
+    // It breaks off after a small move that has not left the line: the page follows the phone.
+    await slide(t, 40);
+    expect(bubble(t, 0).top, lessThan(free(t).$1));
+    await phone.finished('failed');
+    for (var i = 0; phone.words.isEmpty; i++) {
+      expect(i, lessThan(1000), reason: 'the phone does not read');
+      await t.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 1)),
+      );
+      await t.pump();
+    }
+    await phone.started();
+    await begin(t, 0);
+    expectWhole(t, 0);
+    expect(button, findsNothing);
   });
 
   group('for everyone', () {

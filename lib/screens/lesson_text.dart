@@ -425,6 +425,8 @@ class _LessonTextScreenState extends State<LessonTextScreen> {
 
   /// The button: the page goes to the voice and follows it again.
   Future<void> _goBackToLine() async {
+    // The voice may end while the button is still there.
+    if (_sounding == null) return;
     _pull = _Pull.no;
     await _goToLine();
     final sounding = _sounding;
