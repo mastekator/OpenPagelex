@@ -1210,12 +1210,12 @@ class Store extends ChangeNotifier {
     return left;
   }
 
-  /// Cards that were new until [day].
   /// How many new cards the limit still allows on [day].
   int _newLeft(int day) =>
       // Deleted words may leave fewer started cards than there were before the set.
       newPerDay - max(0, _startedOn(day) - _newBefore(day));
 
+  /// Cards that were new until [day].
   int _startedOn(int day) =>
       _int('SELECT count(*) FROM card WHERE introduced_on = ?', [day]);
 
