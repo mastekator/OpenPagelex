@@ -62,6 +62,11 @@ class SystemVoice(private val context: Context, messenger: BinaryMessenger) {
     private val main = Handler(Looper.getMainLooper())
     private val audio = context.getSystemService(Context.AUDIO_SERVICE) as AudioManager
     private var engine: TextToSpeech? = null
+
+    /** Takes the place of [engine] when the current phrase ends. */
+    private var nextEngine: TextToSpeech? = null
+
+    /** Of the newest engine: every phrase begins with it. */
     private var voices = emptyMap<String, Voice>()
     private var current: Int? = null
 
@@ -76,6 +81,9 @@ class SystemVoice(private val context: Context, messenger: BinaryMessenger) {
     /** Null when the app wants no sounds of answers. */
     private var pool: SoundPool? = null
     private var sounds = emptyMap<String, Int>()
+
+    /** Who waits for the sounds of [pool] to load. */
+    private var preparing: MethodChannel.Result? = null
 
     /** The stream of the last sound. */
     private var ringing = 0
@@ -150,15 +158,15 @@ class SystemVoice(private val context: Context, messenger: BinaryMessenger) {
                     new.shutdown()
                     return@post result.error("no_engine", null, null)
                 }
-                // A recording does not depend on the engine.
-                if (player == null) end("interrupted")
-                engine?.shutdown()
-                engine = new
                 new.setAudioAttributes(sound)
                 new.setOnUtteranceProgressListener(Progress())
                 voices = new.voices.orEmpty().filterNotNull().associateBy { it.name }
                 // Only asks which voice the engine would take: speak() always sets its own.
                 new.setLanguage(Locale.forLanguageTag(language))
+                nextEngine?.shutdown()
+                nextEngine = new
+                // A recording does not depend on the engine.
+                if (current == null || player != null) changeEngine()
                 result.success(
                     mapOf(
                         "voices" to voices.values.map {
@@ -175,6 +183,13 @@ class SystemVoice(private val context: Context, messenger: BinaryMessenger) {
                 )
             }
         }
+    }
+
+    private fun changeEngine() {
+        val new = nextEngine ?: return
+        nextEngine = null
+        engine?.shutdown()
+        engine = new
     }
 
     private fun speak(id: Int, lines: List<String>, voice: String, isQuiet: Boolean) {
@@ -230,6 +245,8 @@ class SystemVoice(private val context: Context, messenger: BinaryMessenger) {
         hush(40)
         pool?.let { old -> main.postDelayed({ old.release() }, 50) }
         pool = null
+        // A released pool never tells that it has loaded.
+        prepared()
         if (assets.isNullOrEmpty()) return result.success(null)
         // The second stream is for the sound that is fading out.
         val new = SoundPool.Builder()
@@ -242,17 +259,23 @@ class SystemVoice(private val context: Context, messenger: BinaryMessenger) {
             )
             .build()
         var left = assets.size
-        new.setOnLoadCompleteListener { _, _, _ -> if (--left == 0) result.success(null) }
+        new.setOnLoadCompleteListener { loaded, _, _ -> if (--left == 0 && loaded == pool) prepared() }
         val loader = FlutterInjector.instance().flutterLoader()
         try {
             sounds = assets.associateWith {
                 context.assets.openFd(loader.getLookupKeyForAsset(it)).use { file -> new.load(file, 1) }
             }
             pool = new
+            preparing = result
         } catch (e: IOException) {
             new.release()
             result.error("no_sounds", e.message, null)
         }
+    }
+
+    private fun prepared() {
+        preparing?.success(null)
+        preparing = null
     }
 
     /** The volume of media knows nothing of it. */
@@ -307,6 +330,7 @@ class SystemVoice(private val context: Context, messenger: BinaryMessenger) {
 
     private fun silence() {
         engine?.stop()
+        changeEngine()
         player?.release()
         player = null
     }
