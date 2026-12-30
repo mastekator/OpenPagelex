@@ -803,7 +803,7 @@ class Speech extends ChangeNotifier {
     return _share(
       words.keys,
       _ask(
-        (key, model) => _send(words, language, key, model, isAgain),
+        (key, model) => _send(words, language, key, model),
         isBatch: words.length > 1,
         download: download,
         isAgain: isAgain,
@@ -943,7 +943,6 @@ class Speech extends ChangeNotifier {
     Language language,
     String key,
     String model,
-    bool isAgain,
   ) async {
     final List<Uint8List> recordings;
     if (words.length == 1) {
@@ -956,8 +955,8 @@ class Speech extends ChangeNotifier {
           language: language.englishName,
         ),
       ];
-      // It would take the place of a good one.
-      if (isAgain && !hasSound(recordings.single)) {
+      // The word would stay silent: a saved recording is not asked for again.
+      if (!hasSound(recordings.single)) {
         throw const AiException(AiFailure.noAnswer);
       }
     } else {
