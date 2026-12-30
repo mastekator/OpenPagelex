@@ -24,6 +24,7 @@ import '../widgets/row_group.dart';
 import '../widgets/store_builder.dart';
 import '../widgets/try_save.dart';
 import 'exercises.dart';
+import 'lesson.dart';
 import 'lesson_manual.dart';
 import 'photos.dart';
 import 'review.dart';
@@ -246,9 +247,8 @@ class _TodayScreenState extends State<TodayScreen>
     // Without the voice known the number and the saved share would be wrong.
     if (hasVoice == null) return const [];
 
-    final (:cards, :byLesson, :done, :minLeft, :isFinished) = store.overview(
-      canSpeak: hasVoice,
-    );
+    final (:cards, :byLesson, :done, :minLeft, :isFinished, :needsMoreWords) =
+        store.overview(canSpeak: hasVoice);
     final sub = AppText.sub.copyWith(color: AppTheme.of(context).ink2);
     if (isFinished) {
       final more = store.moreCards(canSpeak: hasVoice);
@@ -323,6 +323,23 @@ class _TodayScreenState extends State<TodayScreen>
     }
     if (cards.isEmpty) {
       InkStage.of(context).takeLaunch();
+      final untranslated = needsMoreWords
+          ? null
+          : lessons.where((lesson) => lesson.itemCount > 0).lastOrNull;
+      if (untranslated != null) {
+        return [
+          EmptyState(l10n.wordsNotTranslated, l10n.noTranslations),
+          AppButton(
+            l10n.openLesson,
+            onTap: () => Navigator.push(
+              context,
+              AppPageRoute<void>(
+                builder: (_) => LessonScreen(untranslated.id, from: l10n.today),
+              ),
+            ),
+          ),
+        ];
+      }
       return [
         EmptyState(l10n.oneMoreWord, l10n.oneMoreWordText),
         AppButton(

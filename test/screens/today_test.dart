@@ -260,7 +260,6 @@ void main() {
   for (final (name, items) in [
     ('one word', words(1)),
     ('an empty lesson', <ItemInput>[]),
-    ('words without translations', const [ItemInput('aba'), ItemInput('ebe')]),
   ]) {
     testWidgets('$name is not a finished day', (t) async {
       final store = readyStore();
@@ -275,6 +274,53 @@ void main() {
       await t.pumpAndSettle();
       await tapOn(t, find.text('Done'));
       expect(store.items(lesson).last.term, 'new');
+    });
+  }
+
+  testWidgets('words without translations lead to their lesson', (t) async {
+    final store = readyStore();
+    final lesson = store.createLesson('Lesson 1', words(3));
+    store
+      ..createLesson('Lesson 2', const [])
+      ..addHintLanguage('zz')
+      ..removeHintLanguage('yy');
+    await pumpApp(t, store: store);
+    expect(find.text('Your words have no translation'), findsOneWidget);
+    expect(find.text('Add at least one more word'), findsNothing);
+    expect(find.text('All done for today'), findsNothing);
+    await tapOn(t, find.widgetWithText(AppButton, 'Open lesson'));
+    expect(t.widget<LessonScreen>(find.byType(LessonScreen)).id, lesson);
+
+    for (final (index, item) in store.items(lesson).take(2).indexed) {
+      store.updateItem(
+        item.id,
+        ItemInput(item.term, translations: {'zz': 'to $index'}),
+      );
+    }
+    await t.pumpAndSettle();
+    await tapOn(t, find.bySemanticsLabel('Today').hitTestable().first);
+    expect(find.byType(LessonScreen), findsNothing);
+    expect(review, findsOneWidget);
+  });
+
+  for (final locale in ['en', 'ru']) {
+    testWidgets('no translations: fits a large text, $locale', (t) async {
+      t.platformDispatcher.localesTestValue = [Locale(locale)];
+      final l10n = lookupAppLocalizations(Locale(locale));
+      final store = readyStore()
+        ..createLesson('$longPhrase $longWord', [ItemInput(longWord)]);
+      await pumpApp(t, store: store, width: 320, textScale: 3);
+      for (final text in [
+        l10n.wordsNotTranslated,
+        l10n.noTranslations,
+        l10n.openLesson,
+      ]) {
+        await scrollTo(t, find.text(text));
+        expect(find.text(text).hitTestable(), findsOneWidget);
+      }
+      await tapOn(t, find.text(l10n.openLesson));
+      expect(find.byType(LessonScreen), findsOneWidget);
+      expect(t.takeException(), isNull);
     });
   }
 

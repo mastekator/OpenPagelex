@@ -682,6 +682,7 @@ class Store extends ChangeNotifier {
     int done,
     double minLeft,
     bool isFinished,
+    bool needsMoreWords,
   })
   overview({required bool canSpeak}) {
     final day = dayNumber(_now());
@@ -711,6 +712,7 @@ class Store extends ChangeNotifier {
       done: _doneOn(day),
       minLeft: _updateMinLeft(day, words, today, isRequired: false),
       isFinished: _isFinished(words, today),
+      needsMoreWords: today.needsMoreWords,
     );
   }
 

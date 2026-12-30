@@ -58,9 +58,12 @@ Future<bool> confirmDeleteLesson(BuildContext context, Lesson lesson) {
 }
 
 class LessonScreen extends StatefulWidget {
-  const LessonScreen(this.id, {super.key});
+  const LessonScreen(this.id, {super.key, this.from});
 
   final int id;
+
+  /// Where "back" leads, if not to the list of lessons.
+  final String? from;
 
   @override
   State<LessonScreen> createState() => _LessonScreenState();
@@ -418,7 +421,7 @@ class _LessonScreenState extends State<LessonScreen> {
       final review = count == 0 ? l10n.startReview : l10n.reviewCount(count);
       return AppPage(
         title: lesson.title,
-        leading: NavButton.back(l10n.lessons),
+        leading: NavButton.back(widget.from ?? l10n.lessons),
         trailing: NavButton.icon(
           'more',
           l10n.lessonActions,
@@ -489,10 +492,12 @@ class _LessonScreenState extends State<LessonScreen> {
             widget.id,
             // Before the tabs there is as much room as after the card.
             gapInstead: isOffered ? Space.s20 - Space.s8 : 0,
-            // In place of this lesson: "back" leads to the list of them.
+            // In place of this lesson: "back" leads to the same place.
             onOpenLesson: (id) => Navigator.pushReplacement(
               context,
-              AppPageRoute<void>(builder: (_) => LessonScreen(id)),
+              AppPageRoute<void>(
+                builder: (_) => LessonScreen(id, from: widget.from),
+              ),
             ),
           ),
           Segments(

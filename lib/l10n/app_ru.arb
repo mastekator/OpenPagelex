@@ -336,6 +336,8 @@
   "addPages": "Добавить страницы",
   "oneMoreWord": "Добавьте ещё хотя бы одно слово",
   "oneMoreWordText": "Чтобы получились варианты ответа, нужны хотя бы два слова с разным переводом.",
+  "wordsNotTranslated": "У слов нет перевода",
+  "openLesson": "Открыть параграф",
   "endSession": "Закончить",
   "sessionProgress": "{number} из {total}",
   "whatDoesItMean": "Что это значит?",

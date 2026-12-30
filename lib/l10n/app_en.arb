@@ -900,6 +900,8 @@
   "addPages": "Add pages",
   "oneMoreWord": "Add at least one more word",
   "oneMoreWordText": "Answer options need at least two words with different translations.",
+  "wordsNotTranslated": "Your words have no translation",
+  "openLesson": "Open lesson",
   "endSession": "End session",
   "sessionProgress": "{number} of {total}",
   "@sessionProgress": {
