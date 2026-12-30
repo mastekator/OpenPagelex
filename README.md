@@ -59,6 +59,7 @@ Anthropic or OpenAI works too. The free plan has a limit; when it runs out, try 
 the words in.
 
 **Save a backup before you reinstall.** If you delete the app, your words are deleted with it.
+A backup has no drafts in it, so save them as lessons first.
 
 ## Why it’s different
 
@@ -116,7 +117,7 @@ leaves it only when you use AI, and it goes straight to the provider you chose.
 | **Page photos** | Until you save the lesson, then they are deleted | The cropped photos, without the place and time they were taken, each time you tap Send |
 | **Words and translations** | Yes | For a new text: the words of that lesson with one translation each, after you tap Send. For the Gemini voice: see “Voice” below |
 | **Texts** | Yes, the ones you save | The AI writes them, so its provider has them too. Google can keep a new text for a while, see below |
-| **Voice** | Yes, recordings are kept for offline use | With your phone’s voice, nothing. With the Gemini voice, a word that has no recording yet when you play it, or up to 15 words per request when you download a lesson. A whole text only if you agreed to that separately, when you tap its speaker and it has no recording yet |
+| **Voice** | Yes, recordings are kept for offline use | With your phone’s voice, nothing. With the Gemini voice, a word without a recording when you play it, or up to 15 words per request when you download a lesson. A whole text only after a separate consent, when you tap its speaker |
 | **Notes and progress** | Yes | Never |
 | **AI keys** | In Keychain or Keystore | Each key only to its own provider. Never in a backup |
 | **Backup file** | Wherever you save it | Only if you share it yourself |
