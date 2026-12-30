@@ -676,6 +676,7 @@ void main() {
       await t.tap(text('I don’t know'));
       await t.pump();
       expect(ring, findsNothing);
+      await t.pump(Motion.secondTap);
       await tapOn(t, text('Next'));
       await come(t, voiceAnswer());
       // Only the word of the new card, which sounds by itself.

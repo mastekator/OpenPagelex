@@ -486,6 +486,9 @@ abstract final class Motion {
   static const foundPage = Duration(milliseconds: 1500);
   static const double foundHold = .35;
 
+  /// A tap that comes so soon after a button has changed was meant for the one before it.
+  static const secondTap = Duration(milliseconds: 300);
+
   /// How long it is written at a button why its word is not heard.
   static const reason = Duration(seconds: 4);
 

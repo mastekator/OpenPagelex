@@ -105,6 +105,7 @@ void main() {
     await t.pump();
     await t.tap(find.widgetWithText(AppButton, 'Check'));
     await t.pumpAndSettle();
+    await t.pump(Motion.secondTap);
   }
 
   Future<void> next(WidgetTester t) => tapOn(t, find.text('Next'));
@@ -225,6 +226,7 @@ void main() {
     await t.tap(dontKnow);
     await t.tap(dontKnow);
     await t.pumpAndSettle();
+    await t.pump(Motion.secondTap);
     await next(t);
     await t.enterText(field, 'some');
     await close(t);

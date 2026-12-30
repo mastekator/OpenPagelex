@@ -177,6 +177,10 @@ class _ReviewScreenState extends State<ReviewScreen>
   InkScene? _blueScene, _pinkScene;
   _LeavingPanel? _leaving;
 
+  /// Whether the button at the bottom has just changed, so that a tap was meant for the one before.
+  bool _isFooterNew = false;
+  Timer? _footerTimer;
+
   /// Cards of the session without the postponed ones.
   int _total = 0;
 
@@ -255,6 +259,7 @@ class _ReviewScreenState extends State<ReviewScreen>
 
   @override
   void dispose() {
+    _footerTimer?.cancel();
     _clock.dispose();
     _field.dispose();
     _input.dispose();
@@ -292,7 +297,19 @@ class _ReviewScreenState extends State<ReviewScreen>
     );
   }
 
+  void _renewFooter() {
+    _isFooterNew = true;
+    _footerTimer?.cancel();
+    // Not from now: the first frame is slow, and until then the old button is on the screen.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      _footerTimer?.cancel();
+      _footerTimer = Timer(Motion.secondTap, () => _isFooterNew = false);
+    });
+  }
+
   void _show() {
+    _renewFooter();
     _card = _queue!.current!;
     _options = _card.isTyped
         ? const []
@@ -606,6 +623,7 @@ class _ReviewScreenState extends State<ReviewScreen>
   }
 
   void _onAnswerShown() {
+    _renewFooter();
     moveReaderFocus(_title);
     void scroll(Duration _) {
       final panel = _panel.currentContext;
@@ -904,7 +922,10 @@ class _ReviewScreenState extends State<ReviewScreen>
     final sentence = _sentence;
     final isShort = isColumn || sentence != null && !_card.isTyped;
     final isPeekHidden = isShort && (isNarrow || _isPeekHidden);
-    void dontKnow() => _answer(_Result.unknown);
+    void dontKnow() {
+      if (!_isFooterNew) _answer(_Result.unknown);
+    }
+
     final level = _level;
     Widget? levelAt(_LevelPlace place) => level == null || place != _levelPlace
         ? null
@@ -933,7 +954,9 @@ class _ReviewScreenState extends State<ReviewScreen>
                 AppButton(
                   l10n.next,
                   colors: (face: colors.text, text: colors.face),
-                  onTap: _next,
+                  onTap: () {
+                    if (!_isFooterNew) _next();
+                  },
                 ),
                 if (levelAt(_LevelPlace.footer) case final tag?)
                   Positioned(

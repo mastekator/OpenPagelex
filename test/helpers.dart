@@ -781,6 +781,8 @@ Future<void> tapOn(WidgetTester t, Finder finder) async {
   await scrollTo(t, finder);
   await t.tap(finder.hitTestable());
   await t.pumpAndSettle();
+  // Sooner a new button at the bottom of a review takes no tap.
+  await t.pump(Motion.secondTap);
 }
 
 /// "More" over the button, only while it is seen. With a large text it has no word.

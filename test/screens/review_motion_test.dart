@@ -158,7 +158,7 @@ void main() {
   testWidgets('"Next" in the middle of a mistake drops the rest', (t) async {
     await open(t);
     await t.tap(option(t, right: false));
-    await play(t, 200);
+    await play(t, 320);
     await t.tap(next);
     await play(t, 100);
     expect(text('Incorrect'), findsNothing);
@@ -198,16 +198,18 @@ void main() {
     expect(opacity(t), 1);
   });
 
-  testWidgets('everything can be tapped from the first frame', (t) async {
+  testWidgets('everything is in its place from the first frame', (t) async {
     await open(t);
     for (var i = 0; i < 3; i++) {
       await t.tap(i == 2 ? dontKnow : option(t, right: true));
       await t.pump();
       expect(next.hitTestable(), findsOneWidget);
+      await t.pump(Motion.secondTap);
       await t.tap(next);
       await t.pump();
       expect(text(i == 2 ? '3 of 4' : '${i + 2} of 4'), findsOneWidget);
       expect(dontKnow.hitTestable(), findsOneWidget);
+      await t.pump(Motion.secondTap);
     }
   });
 
@@ -226,6 +228,7 @@ void main() {
     reduceMotion(t, false);
     await t.pump();
     expect(top(t, 'Incorrect'), still);
+    await t.pump(Motion.secondTap);
     await t.tap(next);
     await play(t, 80);
     expect(opacity(t), lessThan(1));
