@@ -1406,6 +1406,7 @@ class _Question extends StatelessWidget {
             (text, i == 0 ? wordStyle(text) : sub),
           if (meanings.isEmpty) (item.term, wordStyle(item.term)),
         ].any((text) => measureText(context, text.$1, text.$2).word > room);
+    final width = isBelow ? room + Sizes.askBlot + Space.s16 : room;
     final blot = Blot(
       Ink.pink,
       pose: result == _Result.correct ? InkPose.good : InkPose.calm,
@@ -1418,12 +1419,20 @@ class _Question extends StatelessWidget {
         card.direction == Direction.listen &&
         (result == null || result == _Result.postponed);
     Widget cue(String label) {
-      final cue = FittingText(
-        label,
-        style: sub,
-        width: isBelow ? room + Sizes.askBlot + Space.s16 : room,
-      );
+      final cue = FittingText(label, style: sub, width: width);
       return isColumn ? _Cue((_) => cue) : cue;
+    }
+
+    // Large system text makes the word smaller before it is split, but not below its usual size.
+    Widget word(String text, Language language) {
+      final style = wordStyle(text);
+      final size = style.fontSize!;
+      final full = MediaQuery.textScalerOf(context).scale(size);
+      final fit = full * (width - 1) / measureText(context, text, style).word;
+      return MediaQuery.withClampedTextScaling(
+        maxScaleFactor: max(AppText.word(text).fontSize!, fit) / size,
+        child: LanguageText(text, language, key: wordKey, style: style),
+      );
     }
 
     Widget text(_Result? result) => Column(
@@ -1440,19 +1449,11 @@ class _Question extends StatelessWidget {
         }),
         if (!isSecret(result)) ...[
           for (final (i, (:text, :language)) in meanings.indexed)
-            LanguageText(
-              text,
-              language,
-              key: i == 0 ? wordKey : null,
-              style: i == 0 ? wordStyle(text) : sub,
-            ),
+            i == 0
+                ? word(text, language)
+                : LanguageText(text, language, style: sub),
           if (meanings.isEmpty)
-            LanguageText(
-              item.term,
-              languages[store.learningLanguage!],
-              key: wordKey,
-              style: wordStyle(item.term),
-            ),
+            word(item.term, languages[store.learningLanguage!]),
         ] else if (result == _Result.postponed)
           Row(
             spacing: Space.s8,

@@ -170,7 +170,7 @@ void main() {
     t.platformDispatcher.localesTestValue = [const Locale('ru')];
     await open(t, voice: false);
     expect(
-      find.text('На телефоне нет голоса. Язык — ксакский'),
+      find.text('На телефоне нет голоса. Язык\u00a0— ксакский'),
       findsOneWidget,
     );
     await tapOn(t, gemini);

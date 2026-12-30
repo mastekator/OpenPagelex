@@ -385,7 +385,10 @@ void main() {
           home: const NoVoiceScreen(),
           height: 2000,
         );
-        expect(find.textContaining('Изучаемый язык — ксакский.'), findsOne);
+        expect(
+          find.textContaining('Изучаемый язык\u00a0— ксакский.'),
+          findsOne,
+        );
         expect(find.textContaining('затем ксакский'), findsOne);
         expect(find.textContaining('Xaxa'), findsNothing);
       },
