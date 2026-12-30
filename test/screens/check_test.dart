@@ -11,6 +11,7 @@ import 'package:openpagelex/widgets/app_field.dart';
 import 'package:openpagelex/widgets/app_icon.dart';
 import 'package:openpagelex/widgets/dialogs.dart';
 import 'package:openpagelex/widgets/nav_bar.dart';
+import 'package:openpagelex/widgets/row_group.dart';
 import 'package:openpagelex/widgets/word_row.dart';
 
 import '../helpers.dart';
@@ -557,6 +558,76 @@ void main() {
         expect(t.getSize(button).height, Sizes.touch);
       });
     }
+
+    for (final count in [1, 12]) {
+      testWidgets('$count to check: in the line of the title if it fits, '
+          '$language', (t) async {
+        final words = [
+          for (var i = 0; i < 12; i++)
+            found('word $i', doubt: i < count ? 'x' : null),
+        ];
+        final title = find.text(isRussian ? '12 слов' : '12 words');
+        final label = find.text(
+          isRussian ? 'Проверить $count' : '$count to check',
+        );
+        final list = find.ancestor(
+          of: find.byType(WordRow).first,
+          matching: find.byType(RowGroup),
+        );
+        final button = find.ancestor(
+          of: label,
+          matching: find.byType(NavButton),
+        );
+
+        await openScreen(t, words, width: 390, textScale: 1);
+        expect(
+          t.getCenter(label).dy,
+          moreOrLessEquals(t.getCenter(title).dy, epsilon: 2),
+        );
+        expect(t.getRect(label).right, moreOrLessEquals(t.getRect(list).right));
+        expect(t.getTopLeft(title).dx, t.getRect(list).left);
+        expect(t.getSize(button).height, greaterThanOrEqualTo(Sizes.touch));
+        expect(t.getSize(button).width, greaterThanOrEqualTo(Sizes.touch));
+        await t.tapAt(t.getRect(label).centerRight - const Offset(1, 0));
+        await t.pumpAndSettle();
+        expect(find.byType(WordRow).hitTestable(), findsNothing);
+        await t.binding.handlePopRoute();
+        await t.pumpAndSettle();
+
+        await openScreen(t, words);
+        await scrollTo(t, label);
+        expect(
+          t.getTopLeft(label).dy,
+          greaterThanOrEqualTo(t.getBottomLeft(title).dy),
+        );
+        expect(
+          t.getTopLeft(label).dx,
+          moreOrLessEquals(t.getTopLeft(title).dx),
+        );
+        expect(t.getSize(button).height, greaterThanOrEqualTo(Sizes.touch));
+        final text = t.renderObject<RenderParagraph>(
+          find.descendant(of: label, matching: find.byType(RichText)),
+        );
+        expect(
+          text.getMinIntrinsicWidth(double.infinity),
+          lessThanOrEqualTo(text.size.width),
+          reason: 'no word is split',
+        );
+      });
+    }
+
+    testWidgets('nothing to check: only the title, $language', (t) async {
+      final title = find.text(isRussian ? '1 слово' : '1 word');
+      await openScreen(t, [found('aba', doubt: 'x')], width: 390, textScale: 1);
+      final place = t.getTopLeft(title).dx;
+      await t.pumpWidget(const SizedBox());
+      await openScreen(t, [found('aba')], width: 390, textScale: 1);
+      expect(t.getTopLeft(title).dx, place);
+      expect(
+        find.textContaining(isRussian ? 'Проверить' : 'to check'),
+        findsNothing,
+      );
+    });
 
     for (final long in [longPhrase, longWord]) {
       testWidgets('the question about ${long.length} characters fits, '

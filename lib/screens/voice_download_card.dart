@@ -457,8 +457,10 @@ class _VoiceDownloadCardState extends State<VoiceDownloadCard> {
               ]),
             ),
             if (needsSettings)
-              OutlinedAppButton(
+              AppButton(
                 l10n.openVoiceScreen,
+                kind: AppButtonKind.secondary,
+                isSmall: true,
                 onTap: () => Navigator.of(context, rootNavigator: true).push(
                   AppPageRoute<void>(
                     builder: (_) => VoiceScreen(back: l10n.lesson),
@@ -472,8 +474,10 @@ class _VoiceDownloadCardState extends State<VoiceDownloadCard> {
                 onTap: _ask,
               )
             else
-              OutlinedAppButton(
+              AppButton(
                 reason == null ? l10n.downloadRest : l10n.continueDownload,
+                kind: AppButtonKind.secondary,
+                isSmall: true,
                 onTap: _ask,
               ),
             ?_stats(),

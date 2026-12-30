@@ -10,6 +10,7 @@ import '../widgets/app_field.dart';
 import '../widgets/app_page.dart';
 import '../widgets/app_switch.dart';
 import '../widgets/dialogs.dart';
+import '../widgets/measure_text.dart';
 import '../widgets/nav_bar.dart';
 import '../widgets/note.dart';
 import '../widgets/pressable.dart';
@@ -366,19 +367,16 @@ class _CheckScreenState extends State<CheckScreen> {
               controller: _title,
               placeholder: l10n.lessonNameExample,
             ),
-          Wrap(
-            alignment: WrapAlignment.spaceBetween,
-            crossAxisAlignment: WrapCrossAlignment.end,
-            children: [
-              GroupTitle(l10n.wordCount(_rows.length)),
-              if (toCheck > 0)
-                NavButton(
-                  l10n.checkCount(toCheck),
-                  strong: true,
-                  wraps: true,
-                  onTap: _checkDoubtful,
-                ),
-            ],
+          _ListTitle(
+            l10n.wordCount(_rows.length),
+            button: toCheck == 0
+                ? null
+                : NavButton(
+                    l10n.checkCount(toCheck),
+                    strong: true,
+                    wraps: true,
+                    onTap: _checkDoubtful,
+                  ),
           ),
           if (_rows.isNotEmpty)
             RowGroup(
@@ -394,6 +392,61 @@ class _CheckScreenState extends State<CheckScreen> {
           ),
         ],
       ),
+    );
+  }
+}
+
+/// [button] is in the line of the title, or below when both do not fit there. Its text is in line
+/// with the edge of the list, without the margin of the button.
+class _ListTitle extends StatelessWidget {
+  const _ListTitle(this.text, {required this.button});
+
+  final String text;
+  final NavButton? button;
+
+  @override
+  Widget build(BuildContext context) {
+    final title = GroupTitle(text);
+    final button = this.button;
+    if (button == null) return title;
+    return LayoutBuilder(
+      builder: (context, box) {
+        final width =
+            measureText(context, text, title.style).line +
+            button.width(context);
+        if (width + 1 > box.maxWidth) {
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              title,
+              Transform.translate(
+                offset: const Offset(-Space.s8, 0),
+                // No word is split.
+                child: MediaQuery.withClampedTextScaling(
+                  maxScaleFactor: FittingText.maxScale(
+                    context,
+                    [(button.label, button.style)],
+                    size: button.style.fontSize!,
+                    width: box.maxWidth - 2 * Space.s8,
+                  ),
+                  child: button,
+                ),
+              ),
+            ],
+          );
+        }
+        return Row(
+          crossAxisAlignment: CrossAxisAlignment.baseline,
+          textBaseline: TextBaseline.alphabetic,
+          children: [
+            Expanded(child: title),
+            Transform.translate(
+              offset: const Offset(Space.s8, 0),
+              child: button,
+            ),
+          ],
+        );
+      },
     );
   }
 }

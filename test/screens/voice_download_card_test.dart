@@ -83,6 +83,13 @@ void main() {
   final card = find.byType(VoiceDownloadCard);
   final send = button('Send and download');
 
+  /// As the button of the words to fix, not the flat one.
+  void expectRaised(WidgetTester t, String label) {
+    final AppButton(:kind, :isSmall) = t.widget(button(label));
+    expect((kind, isSmall), (AppButtonKind.secondary, true), reason: label);
+    expect(find.widgetWithText(OutlinedAppButton, label), findsNothing);
+  }
+
   Future<void> tap(WidgetTester t, Finder finder) async {
     if (finder.hitTestable().evaluate().isEmpty) {
       await t.ensureVisible(finder);
@@ -475,7 +482,15 @@ void main() {
         expect(text('Words one at a time: 1.'), findsOneWidget);
         expect(button('Continue'), findsOneWidget);
         final settings = button('Open voice settings');
-        if (code != 403 && code != 404) return expect(settings, findsNothing);
+        if (code != 403 && code != 404) {
+          expectRaised(t, 'Continue');
+          return expect(settings, findsNothing);
+        }
+        expectRaised(t, 'Open voice settings');
+        expect(
+          t.widget<AppButton>(button('Continue')).kind,
+          AppButtonKind.quiet,
+        );
 
         expect(
           t.getTopLeft(settings).dy,
@@ -541,6 +556,7 @@ void main() {
       expect(text('Some audio is missing'), findsOneWidget);
       expect(text('5\u00a0of\u00a010'), findsOneWidget);
       expect(text('aba 5\u2069 and 2 more.'), findsOneWidget);
+      expectRaised(t, 'Download the rest');
 
       // Heard one by one, they need no download.
       respond = (request) async => good(request);

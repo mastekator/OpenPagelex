@@ -16,6 +16,7 @@ import 'package:openpagelex/screens/lesson_text.dart';
 import 'package:openpagelex/screens/text_voice_card.dart';
 import 'package:openpagelex/screens/voice.dart';
 import 'package:openpagelex/speech/speech.dart';
+import 'package:openpagelex/widgets/app_button.dart';
 import 'package:openpagelex/widgets/app_page.dart';
 import 'package:openpagelex/widgets/app_page_route.dart';
 import 'package:openpagelex/widgets/dialogs.dart';
@@ -373,6 +374,8 @@ void main() {
       expect(find.bySemanticsLabel('Preparing the recording'), findsWidgets);
       expect(find.text('The old translation.'), findsOne);
       expect(screen, [true]);
+      // Quieter than the buttons of the page: the card leaves by itself.
+      expect(find.byType(OutlinedAppButton), findsNWidgets(2));
       // The button does nothing meanwhile.
       await tap(t, ring);
       expect(waiting, findsOne);
@@ -779,6 +782,10 @@ void main() {
           final isFixedThere = name == 'the key' || name == 'the model';
           expect(settings, isFixedThere ? findsOne : findsNothing);
           if (isFixedThere) {
+            expect(
+              t.widget<Text>(settings).style!.decoration,
+              TextDecoration.underline,
+            );
             await tap(t, settings);
             expect(find.byType(VoiceScreen), findsOne);
             await back(t);

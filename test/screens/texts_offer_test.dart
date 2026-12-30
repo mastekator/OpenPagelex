@@ -12,6 +12,7 @@ import 'package:openpagelex/screens/lesson_text.dart';
 import 'package:openpagelex/screens/new_text.dart';
 import 'package:openpagelex/screens/texts_offer.dart';
 import 'package:openpagelex/screens/voice_download_card.dart';
+import 'package:openpagelex/widgets/app_button.dart';
 import 'package:openpagelex/widgets/segments.dart';
 import 'package:sqlite3/sqlite3.dart';
 
@@ -110,6 +111,16 @@ void main() {
     await tapOn(t, find.text('Create texts'));
     expect(find.byType(NewTextScreen), findsOne);
     expect(sent, isEmpty);
+  });
+
+  testWidgets('its button looks like the one of the words to fix', (t) async {
+    await open(t);
+    final [create, decline] = [
+      for (final label in ['Create texts', 'Not now'])
+        t.widget<AppButton>(find.widgetWithText(AppButton, label)),
+    ];
+    expect((create.kind, create.isSmall), (AppButtonKind.secondary, true));
+    expect(decline.kind, AppButtonKind.quiet);
   });
 
   testWidgets('"Not now" removes it from this lesson only', (t) async {

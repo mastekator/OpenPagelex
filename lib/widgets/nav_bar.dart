@@ -162,13 +162,15 @@ class NavButton extends StatelessWidget {
   final bool _back;
 
   bool get _iconOnly => icon != null && !_back;
-  TextStyle get _style => AppText.body.copyWith(
+
+  /// Of the [label], without a color.
+  TextStyle get style => AppText.body.copyWith(
     fontWeight: strong ? FontWeight.w700 : FontWeight.w500,
   );
 
   /// The width it takes when nothing limits it.
   double width(BuildContext context) {
-    final text = _iconOnly ? 0.0 : measureText(context, label, _style).line;
+    final text = _iconOnly ? 0.0 : measureText(context, label, style).line;
     final rest = icon == null ? 2 * Space.s8 : AppIcon.sizeOf(context);
     return max(Sizes.touch, text + rest);
   }
@@ -212,7 +214,7 @@ class NavButton extends StatelessWidget {
                   label,
                   maxLines: wraps ? null : 1,
                   overflow: wraps ? null : TextOverflow.ellipsis,
-                  style: _style.copyWith(color: color),
+                  style: style.copyWith(color: color),
                 ),
               ),
           ],
