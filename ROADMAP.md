@@ -5,8 +5,7 @@ There are no dates here, and the order can change. What is already done is in th
 
 ## Still to come in 0.1
 
-- **A series of texts as one item** in the list, with a way to go to the next part.
-- Fixes for large text, and checks on real phones.
+- Checks on real phones, and fixes for what they find.
 
 ## Ideas for later
 
