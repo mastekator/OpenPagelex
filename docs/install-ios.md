@@ -10,7 +10,7 @@ Settings, then under Backup tap Save a copy → Save to files. Save the file som
 phone, for example in iCloud Drive.
 
 To bring the data back after a new install, tap Restore from a file in the same place. The backup
-has no AI keys, photos or voice recordings in it.
+has no drafts, AI keys, photos or voice recordings in it, so save your drafts as lessons first.
 
 These things erase the database or leave you with an empty one:
 

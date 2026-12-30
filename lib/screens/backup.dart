@@ -219,6 +219,7 @@ Future<bool?> _showExport(BuildContext context) {
           l10n.inFileSettings,
         ]),
         ContentsList(l10n.notInFile, included: false, [
+          l10n.notInFileDrafts,
           l10n.notInFileKeys,
           l10n.notInFilePhotos,
         ]),
