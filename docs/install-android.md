@@ -14,11 +14,15 @@ it, so save your drafts as lessons first.
 The database lives only on the phone: Android's
 automatic backup and phone-to-phone transfer are turned off for this app.
 
-Two things erase the database, and only an exported backup brings it back:
+Three things erase the database, and only an exported backup brings it back:
 
 - **Uninstalling the app.**
 - **Losing the signing key or its password.** Android accepts an update only if it is signed with
   the same key, so with a new key you have to uninstall the app first.
+- **Installing with Flutter commands.** `flutter install` deletes the installed app together with
+  the database, then installs the new one, even when the key is right. `flutter run --release` does
+  the same when the update fails, for example because the keys do not match. To install and to
+  update, use only `adb install -r`, as in step 3.
 
 If the phone has the early trial build with the ink blobs, uninstall it before the first install.
 It is signed with a different key and has no data to keep.
@@ -64,9 +68,8 @@ adb install -r build/app/outputs/flutter-apk/app-release.apk
 `-r` installs over the existing app and keeps its data. If the keys do not match, it refuses and
 changes nothing.
 
-Do not use `flutter run --release` on a phone with your data: when the keys do not match, it
-uninstalls the app together with the database. Plain `flutter run` is safe: the debug build is a
-separate app, installed next to the real one.
+Do not use `flutter install` or `flutter run --release` instead: they can erase the database. Plain
+`flutter run` is safe: the debug build is a separate app, installed next to the real one.
 
 ## Update
 
