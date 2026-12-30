@@ -20,6 +20,7 @@ import 'screens/data_error.dart';
 import 'speech/haptics.dart';
 import 'speech/sounds.dart';
 import 'speech/speech.dart';
+import 'widgets/app_icon.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -33,6 +34,10 @@ Future<void> main() async {
       getApplicationSupportDirectory,
       getTemporaryDirectory,
     ),
+  );
+  await WidgetsBinding.instance.waitUntilFirstFrameRasterized;
+  await loadIcons(
+    (error, stack) => _report(error, stack, 'while reading an icon'),
   );
 }
 

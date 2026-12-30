@@ -56,10 +56,16 @@ class TextsOffer extends StatelessWidget {
           const SizedBox(height: Space.s12),
           ButtonPair(
             labels: [l10n.createTexts, l10n.notNow],
-            style: AppText.headline,
+            style: AppText.buttonSmall,
             canStack: true,
+            shares: const [17, 12],
             children: [
-              OutlinedAppButton(l10n.createTexts, onTap: onCreate),
+              AppButton(
+                l10n.createTexts,
+                kind: AppButtonKind.secondary,
+                isSmall: true,
+                onTap: onCreate,
+              ),
               AppButton(
                 l10n.notNow,
                 kind: AppButtonKind.quiet,

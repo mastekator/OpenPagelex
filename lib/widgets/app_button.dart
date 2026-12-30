@@ -46,7 +46,8 @@ class AppButton extends StatelessWidget {
   /// that never waits: the others keep the place for the ring, so that the label stays put.
   final bool? busy;
 
-  /// Instead of the usual ones, on a colored panel.
+  /// Instead of the usual ones, on a colored panel. A quiet button is underlined there: its color is
+  /// that of the text around it.
   final ({Color face, Color text})? colors;
 
   /// Read aloud instead of a [label] that is short for the lack of room.
@@ -106,7 +107,12 @@ class AppButton extends StatelessWidget {
                           : isSmall
                           ? AppText.buttonSmall
                           : AppText.button)
-                      .copyWith(color: color),
+                      .copyWith(
+                        color: color,
+                        decoration: !raised && colors != null
+                            ? TextDecoration.underline
+                            : null,
+                      ),
             ),
           ),
           if (busy != null) const SizedBox(width: Sizes.ringSmall),
