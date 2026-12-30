@@ -1,5 +1,9 @@
+import 'dart:io';
+
 import 'package:flutter/cupertino.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:openpagelex/data/languages.dart';
 import 'package:openpagelex/data/models.dart';
 import 'package:openpagelex/data/store.dart';
 import 'package:openpagelex/ink/ink_body.dart';
@@ -26,11 +30,15 @@ void main() {
   late Store store;
 
   /// The first of [items] is learned and is the only one left for today.
-  void learn(List<ItemInput> items, {List<String> hints = const ['yy']}) {
+  void learn(
+    List<ItemInput> items, {
+    String learning = 'xx',
+    List<String> hints = const ['yy'],
+  }) {
     now = DateTime(2030, 1, 1, 12);
     db = sqlite3.openInMemory();
     store = Store(db, now: () => now)
-      ..setUpLanguages(learning: 'xx', hints: hints);
+      ..setUpLanguages(learning: learning, hints: hints);
     addTearDown(store.dispose);
     final first = store.items(store.createLesson('Lesson 1', items)).first.id;
     // Only with a wrong option a word can be learned.
@@ -131,6 +139,64 @@ void main() {
 
   final typedText = find.byType(TypedText);
   final rightWord = find.byType(HighlightedText).last;
+
+  group('the cue names the language in the language of the app', () {
+    final languages = Languages.parse(
+      File('assets/languages.json').readAsStringSync(),
+    );
+
+    Future<void> openIn(
+      WidgetTester t,
+      String locale, {
+      required String learning,
+      double textScale = 1,
+    }) {
+      learn(words, learning: learning);
+      store.setSetting(Setting.interfaceLanguage, locale);
+      reduceMotion(t, true);
+      return pumpApp(
+        t,
+        home: const ReviewScreen(),
+        store: store,
+        languages: languages,
+        now: () => now,
+        textScale: textScale,
+      );
+    }
+
+    for (final (locale, learning, cue) in [
+      ('ru', 'es', 'Введите слово: испанский'),
+      ('en', 'es', 'Type it in Spanish'),
+      ('ru', 'ar', 'Введите слово: арабский'),
+      ('en', 'ar', 'Type it in Arabic'),
+    ]) {
+      testWidgets('$learning, $locale', (t) async {
+        await openIn(t, locale, learning: learning);
+        expect(text(cue), findsOneWidget);
+      });
+    }
+
+    testWidgets('and does not split the longest name', (t) async {
+      final longest = languages.all.reduce(
+        (a, b) => b.nameIn('ru').length > a.nameIn('ru').length ? b : a,
+      );
+      await openIn(t, 'ru', learning: longest.code, textScale: 3.12);
+      final p = t.renderObject<RenderParagraph>(
+        inSession(
+          find.byWidgetPredicate(
+            (w) =>
+                w is RichText &&
+                w.text.toPlainText() ==
+                    'Введите слово: ${longest.nameIn('ru')}',
+          ),
+        ),
+      );
+      expect(
+        p.getMinIntrinsicWidth(double.infinity),
+        lessThanOrEqualTo(p.constraints.maxWidth),
+      );
+    });
+  });
 
   testWidgets('a right answer', (t) async {
     await open(t);

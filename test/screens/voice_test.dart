@@ -166,6 +166,20 @@ void main() {
     await t.pumpAndSettle();
   }
 
+  testWidgets('Russian phrases name the language in Russian', (t) async {
+    t.platformDispatcher.localesTestValue = [const Locale('ru')];
+    await open(t, voice: false);
+    expect(
+      find.text('На телефоне нет голоса. Язык — ксакский'),
+      findsOneWidget,
+    );
+    await tapOn(t, gemini);
+    await enter(t, _key);
+    await tapOn(t, button('Проверить и продолжить'));
+    await scrollTo(t, find.text('Язык: ксакский'));
+    expect(find.text('Язык: ксакский'), findsOneWidget);
+  });
+
   group('turning on', () {
     testWidgets('takes a key and a consent', (t) async {
       await open(t, stored: {'google': _other});
