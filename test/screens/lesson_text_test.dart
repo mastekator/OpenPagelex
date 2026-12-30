@@ -2113,6 +2113,21 @@ void main() {
         expect(find.text('New text'), findsOneWidget);
       });
 
+      testWidgets('a text is deleted when the lesson closes at once', (
+        t,
+      ) async {
+        await open(t, text: saved);
+        await scrollTo(t, find.text('Old title'));
+        await t.drag(find.text('Old title'), const Offset(-300, 0));
+        await t.pumpAndSettle();
+        await t.tap(find.text('Delete'));
+        await t.pump(const Duration(milliseconds: 100));
+        await t.binding.handlePopRoute();
+        await t.pumpAndSettle();
+        expect(find.byType(LessonScreen), findsNothing);
+        expect(texts(), isEmpty);
+      });
+
       testWidgets('parts are deleted one by one, their card stays', (t) async {
         final db = sqlite3.openInMemory();
         await open(
