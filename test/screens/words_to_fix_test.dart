@@ -213,6 +213,9 @@ void main() {
       if (byTranslation == null) {
         final isSilent = silent.contains(question);
         await phone.finished(isSilent ? 'failed' : 'spoken');
+        // The next word is already being read. Without a sign from the phone it would be skipped too, if
+        // the blots move for long.
+        if (phone.words.last != question.$1) await phone.started();
         await t.pumpAndSettle();
         if (isSilent) continue;
       }
