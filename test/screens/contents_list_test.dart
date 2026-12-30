@@ -160,6 +160,7 @@ void main() {
         l10n.inFileLessons,
         l10n.inFileProgress,
         l10n.inFileSettings,
+        l10n.notInFileDrafts,
         l10n.notInFileKeys,
         l10n.notInFilePhotos,
       ],

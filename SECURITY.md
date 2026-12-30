@@ -75,7 +75,7 @@ The system voice of the phone is used only if it works offline.
 - Errors inside the app carry only the kind of the failure and the HTTP code, not the provider's
   answer, because an answer can repeat the key.
 - Photos are drawn again before they are sent, so the place and time of the shot are not in them.
-- Backups have no keys, photos or voice recordings in them.
+- Backups have no drafts, keys, photos or voice recordings in them.
 - Before a backup replaces your data, the app checks its size, version, structure and integrity. If
   the replacement fails, the old data comes back.
 - On Android, the system backup and phone-to-phone transfer are turned off for the app.
@@ -84,7 +84,8 @@ The system voice of the phone is used only if it works offline.
 
 - The database and the backup file are not encrypted by the app. Anyone who has the file can read
   your words.
-- On iPhone, the database can get into the iCloud or computer backup of the phone.
+- On iPhone, the database, the voice recordings and the photos of drafts can get into the iCloud or
+  computer backup of the phone.
 - On iPhone, a key can stay in the Keychain after you delete the app. Delete the key in the app's
   settings first.
 - The key is visible on the screen while you enter it.

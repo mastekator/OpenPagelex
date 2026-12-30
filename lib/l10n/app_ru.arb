@@ -481,6 +481,7 @@
   "inFileProgress": "Прогресс повторения",
   "inFileSettings": "Языки и настройки",
   "notInFile": "Не входит",
+  "notInFileDrafts": "Черновики. Сначала сохраните их как параграфы",
   "notInFileKeys": "Ключи ИИ. На другом телефоне введите их заново",
   "notInFilePhotos": "Фото и записи голоса",
   "fileOpensOnBoth": "Файл открывается и на iPhone, и на Android.",

@@ -1320,6 +1320,7 @@
   "inFileProgress": "Review progress",
   "inFileSettings": "Languages and settings",
   "notInFile": "Not in the file",
+  "notInFileDrafts": "Drafts. Save them as lessons first",
   "notInFileKeys": "AI keys. Enter them again on another phone",
   "notInFilePhotos": "Photos and voice recordings",
   "fileOpensOnBoth": "The file opens on both iPhone and Android.",
