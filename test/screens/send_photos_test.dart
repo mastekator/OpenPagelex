@@ -843,7 +843,7 @@ void main() {
       expect(find.byType(LessonScreen), findsOneWidget);
       expect(find.text('Lesson 7'), findsWidgets);
       expectPhotosKept();
-      await tapOn(t, find.bySemanticsLabel('Lessons').first);
+      await tapOn(t, find.text('Back').hitTestable());
       expect(find.byType(LessonScreen), findsNothing);
       expect(find.byType(LessonsScreen), findsOneWidget);
       expectPhotosKept();
