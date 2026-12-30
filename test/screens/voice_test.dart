@@ -212,7 +212,7 @@ void main() {
       expect(isMarked(), isTrue);
       expect(sent.map((r) => r.method), ['GET'], reason: 'no word was asked');
 
-      await tapOn(t, find.text('Settings').hitTestable().first);
+      await tapOn(t, find.text('Back').hitTestable());
       expect(t.widget<AppRow>(row('Voice')).value, 'Google Gemini');
     });
 

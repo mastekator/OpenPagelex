@@ -586,6 +586,7 @@ void main() {
           );
           expect(text.didExceedMaxLines, isTrue);
           expect(text.textScaler.scale(10), 15);
+          expect(find.text('Back'), findsOne);
         }
       });
     }
@@ -631,6 +632,7 @@ void main() {
     final semantics = t.ensureSemantics();
     await pumpApp(
       t,
+      width: 393,
       home: const AppPage(
         title: 'Page',
         leading: NavButton.back('Lessons'),
@@ -672,6 +674,7 @@ void main() {
       Widget? footer,
     }) => pumpApp(
       t,
+      width: 393,
       home: AppPage(
         title: 'Page',
         leading: leading,
@@ -810,7 +813,7 @@ void main() {
         .opacity;
     List<bool> shown(WidgetTester t) => [
       for (final glass in t.widgetList<Glass>(find.byType(Glass)))
-        glass.visible,
+        glass.strength == null ? glass.visible : glass.strength!.value == 1,
     ];
 
     testWidgets('show up only over content', (t) async {
@@ -830,6 +833,110 @@ void main() {
         t.getBottomLeft(find.text('Row 29')).dy,
         lessThan(t.getTopLeft(find.byType(AppButton)).dy),
       );
+    });
+
+    for (final reduce in [false, true]) {
+      testWidgets('at the top follow the page in the same frame, '
+          'less transparency: $reduce', (t) async {
+        t.binding.defaultBinaryMessenger.setMockStreamHandler(
+          const EventChannel('openpagelex/reduce_transparency'),
+          MockStreamHandler.inline(onListen: (_, sink) => sink.success(reduce)),
+        );
+        var builds = 0;
+        await pumpApp(
+          t,
+          home: AppPage(
+            title: 'Page',
+            children: [
+              Builder(
+                builder: (_) {
+                  builds++;
+                  return const SizedBox(height: 3000);
+                },
+              ),
+            ],
+          ),
+        );
+        final top = find.byWidgetPredicate((w) => w is Glass && !w.softTop);
+
+        /// Of the panel itself, without its soft edge.
+        ({String filter, double alpha})? look() {
+          final fill = find.descendant(
+            of: top,
+            matching: find.byType(ColoredBox),
+          );
+          if (fill.evaluate().isEmpty) return null;
+          final blur = find.ancestor(
+            of: fill,
+            matching: find.byType(BackdropFilter),
+          );
+          return (
+            filter: blur.evaluate().isEmpty
+                ? ''
+                : '${t.widget<BackdropFilter>(blur).filter}',
+            alpha: t.widget<ColoredBox>(fill).color.a,
+          );
+        }
+
+        final scroll = t.state<ScrollableState>(find.byType(Scrollable));
+        final full = reduce ? 1 : .8;
+        expect(look(), isNull);
+        final before = builds;
+        for (final (offset, part) in [
+          (6.0, .5),
+          (12.0, 1.0),
+          (0.0, 0.0),
+          (400.0, 1.0),
+          (6.0, .5),
+        ]) {
+          scroll.position.jumpTo(offset);
+          await t.pump();
+          final sigma = (Sizes.blur * part).toStringAsFixed(1);
+          expect(
+            look(),
+            part == 0
+                ? isNull
+                : isA<({String filter, double alpha})>()
+                      .having(
+                        (look) => look.alpha,
+                        'alpha',
+                        moreOrLessEquals(full * part, epsilon: .001),
+                      )
+                      .having(
+                        (look) => look.filter,
+                        'filter',
+                        reduce ? '' : contains('blur($sigma, $sigma'),
+                      ),
+            reason: '$offset pt',
+          );
+        }
+        expect(builds, before);
+      }, variant: TargetPlatformVariant.only(TargetPlatform.iOS));
+    }
+
+    testWidgets('at the bottom come and go by themselves', (t) async {
+      await pumpApp(
+        t,
+        home: AppPage(
+          title: 'Page',
+          footer: AppButton('Save', onTap: () {}),
+          children: const [SizedBox(height: 3000)],
+        ),
+      );
+      final fill = find.descendant(
+        of: find.byWidgetPredicate((w) => w is Glass && w.softTop),
+        matching: find.byType(ColoredBox),
+      );
+      double alpha() => t.widget<ColoredBox>(fill).color.a;
+      expect(alpha(), moreOrLessEquals(.8, epsilon: .001));
+      final scroll = t.state<ScrollableState>(find.byType(Scrollable));
+      scroll.position.jumpTo(scroll.position.maxScrollExtent);
+      await t.pump();
+      expect(alpha(), moreOrLessEquals(.8, epsilon: .001));
+      await t.pump(const Duration(milliseconds: 100));
+      expect(alpha(), moreOrLessEquals(.4, epsilon: .001));
+      await t.pump(const Duration(milliseconds: 100));
+      expect(fill, findsNothing);
     });
 
     testWidgets('stay clear over a short page', (t) async {

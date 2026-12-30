@@ -750,6 +750,9 @@ abstract final class Sizes {
 
   /// Soft edge and blur of the translucent panels.
   static const double softEdge = 12, blur = 10;
+
+  /// How far a page scrolls until the panel over its top is there in full.
+  static const double topFade = 12;
 }
 
 abstract final class Radii {

@@ -154,6 +154,79 @@ void main() {
     });
   }
 
+  for (final locale in AppLocalizations.supportedLocales) {
+    testWidgets('a back button is always whole, $locale', (t) async {
+      t.platformDispatcher.localesTestValue = [locale];
+      final l10n = lookupAppLocalizations(locale);
+      final semantics = t.ensureSemantics();
+
+      /// Returns what the button says.
+      Future<String> pumpBack(
+        String label,
+        double scale, {
+        String title = 'Page',
+        bool readAloud = false,
+        double width = 320,
+      }) async {
+        await pumpApp(
+          t,
+          width: width,
+          textScale: scale,
+          home: Align(
+            alignment: Alignment.topCenter,
+            child: NavBar(
+              leading: NavButton.back(label),
+              title: title,
+              showTitle: true,
+              readAloud: readAloud,
+            ),
+          ),
+        );
+        final text = find.descendant(
+          of: find.byType(NavButton),
+          matching: find.byType(RichText),
+        );
+        final paragraph = t.renderObject<RenderParagraph>(text.last);
+        final shown = paragraph.text.toPlainText();
+        expect(paragraph.didExceedMaxLines, isFalse, reason: shown);
+        expect(
+          t.getSemantics(find.text(shown)),
+          isSemantics(
+            label: shown,
+            hint: shown == l10n.back ? '' : l10n.back,
+            isButton: true,
+          ),
+        );
+        return shown;
+      }
+
+      for (final isBold in [false, true]) {
+        useBoldText(t, isBold);
+        for (final scale in [1.0, 1.5, 3.1]) {
+          for (final long in [longPhrase, longWord]) {
+            expect(await pumpBack(long, scale), l10n.back);
+          }
+          // It fits at every size.
+          expect(await pumpBack('Abc', scale), 'Abc');
+        }
+        expect(await pumpBack(l10n.exercises, 1, width: 393), l10n.exercises);
+        expect(await pumpBack(l10n.exercises, 3.1), l10n.back);
+      }
+
+      // The title takes the room that the short button leaves: it stays in the line.
+      useBoldText(t, false);
+      const title = 'Page 3 of 12';
+      await pumpBack(longPhrase, 1.4, title: title, readAloud: true);
+      expect(t.getSize(find.byType(NavBar)).height, Sizes.navBar);
+      // Without a title in the line there is more room for the button.
+      expect(
+        await pumpBack(l10n.exercises, 3.1, title: longPhrase, readAloud: true),
+        l10n.exercises,
+      );
+      semantics.dispose();
+    });
+  }
+
   testWidgets('bold text of the system is measured as it is shown', (t) async {
     final widths = <double>[];
     for (final isBold in [false, true]) {

@@ -81,6 +81,9 @@ class AppPage extends StatefulWidget {
 
 class _AppPageState extends State<AppPage> with WidgetsBindingObserver {
   bool _above = false;
+
+  /// Of the panel at the top. Apart from the state: the page is not built again as it scrolls.
+  final _topGlass = ValueNotifier<double>(0);
   bool _below = false;
   double _barHeight = Sizes.navBar;
 
@@ -100,6 +103,7 @@ class _AppPageState extends State<AppPage> with WidgetsBindingObserver {
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    _topGlass.dispose();
     super.dispose();
   }
 
@@ -135,6 +139,7 @@ class _AppPageState extends State<AppPage> with WidgetsBindingObserver {
 
   bool _onMetrics(ScrollMetrics metrics) {
     if (metrics.axis != Axis.vertical) return false;
+    _topGlass.value = min(1, metrics.extentBefore / Sizes.topFade);
     final above = metrics.extentBefore > 0;
     // A smooth scroll may end a part of a point before the end.
     final below = metrics.extentAfter > 1;
@@ -318,7 +323,7 @@ class _AppPageState extends State<AppPage> with WidgetsBindingObserver {
               right: 0,
               height: top + Sizes.softEdge,
               child: Glass(
-                visible: _above,
+                strength: _topGlass,
                 softTop: false,
                 tint: page.withValues(alpha: .8),
                 solid: page,
