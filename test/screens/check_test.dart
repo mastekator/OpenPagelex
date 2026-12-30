@@ -605,6 +605,14 @@ void main() {
           moreOrLessEquals(t.getTopLeft(title).dx),
         );
         expect(t.getSize(button).height, greaterThanOrEqualTo(Sizes.touch));
+        final text = t.renderObject<RenderParagraph>(
+          find.descendant(of: label, matching: find.byType(RichText)),
+        );
+        expect(
+          text.getMinIntrinsicWidth(double.infinity),
+          lessThanOrEqualTo(text.size.width),
+          reason: 'no word is split',
+        );
       });
     }
 

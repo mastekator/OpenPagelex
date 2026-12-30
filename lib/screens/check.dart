@@ -421,7 +421,16 @@ class _ListTitle extends StatelessWidget {
               title,
               Transform.translate(
                 offset: const Offset(-Space.s8, 0),
-                child: button,
+                // No word is split.
+                child: MediaQuery.withClampedTextScaling(
+                  maxScaleFactor: FittingText.maxScale(
+                    context,
+                    [(button.label, button.style)],
+                    size: button.style.fontSize!,
+                    width: box.maxWidth - 2 * Space.s8,
+                  ),
+                  child: button,
+                ),
               ),
             ],
           );
