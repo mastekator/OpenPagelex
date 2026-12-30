@@ -611,6 +611,8 @@ class _RenameFormState extends State<_RenameForm> {
   }
 
   void _save() {
+    // A second tap while the panel is closing must not close the screen under it.
+    if (!ModalRoute.of(context)!.isCurrent) return;
     if (trySave(context, () => widget.onSave(_title.text))) {
       Navigator.pop(context);
     }
