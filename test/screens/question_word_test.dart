@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -133,7 +135,13 @@ void main() {
             scale: scale,
           );
           expect(lines(t, longWord), greaterThan(1));
-          expect(fontSize(t, longWord), AppText.word(longWord).fontSize);
+          expect(
+            fontSize(t, longWord),
+            max(
+              AppText.word(longWord).fontSize!,
+              AppText.sub.fontSize! * scale,
+            ),
+          );
           expect(t.getRect(text(longWord)).right, lessThan(width - Space.s16));
         });
       }
@@ -152,5 +160,20 @@ void main() {
         });
       }
     }
+
+    testWidgets('$name: a split word is not smaller than the hint', (t) async {
+      const long = 'достопримечательность';
+      await open(
+        t,
+        long,
+        direction: direction,
+        isTyped: isTyped,
+        width: 320,
+        scale: 3.12,
+      );
+      expect(lines(t, long), greaterThan(1));
+      expect(fontSize(t, long), AppText.sub.fontSize! * 3.12);
+      expect(t.getRect(text(long)).right, lessThan(320 - Space.s16));
+    });
   }
 }

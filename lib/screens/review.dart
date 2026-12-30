@@ -1423,14 +1423,21 @@ class _Question extends StatelessWidget {
       return isColumn ? _Cue((_) => cue) : cue;
     }
 
-    // Large system text makes the word smaller before it is split, but not below its usual size.
+    // Large system text makes the word smaller while that keeps it whole and not below its usual
+    // size. A word that is split anyway is not smaller than the hint above it.
     Widget word(String text, Language language) {
       final style = wordStyle(text);
       final size = style.fontSize!;
-      final full = MediaQuery.textScalerOf(context).scale(size);
-      final fit = full * (width - 1) / measureText(context, text, style).word;
+      final usual = AppText.word(text).fontSize!;
+      final scaler = MediaQuery.textScalerOf(context);
+      final fit =
+          scaler.scale(size) *
+          (width - 1) /
+          measureText(context, text, style).word;
       return MediaQuery.withClampedTextScaling(
-        maxScaleFactor: max(AppText.word(text).fontSize!, fit) / size,
+        maxScaleFactor:
+            (fit < usual ? max(usual, scaler.scale(sub.fontSize!)) : fit) /
+            size,
         child: LanguageText(text, language, key: wordKey, style: style),
       );
     }
