@@ -1,3 +1,6 @@
+import 'dart:math';
+import 'dart:ui' show lerpDouble;
+
 import 'package:flutter/rendering.dart';
 import 'package:flutter/widgets.dart';
 
@@ -21,12 +24,14 @@ class AppPage extends StatefulWidget {
     this.footer,
     this.footerColor,
     this.more,
+    this.over,
     required this.children,
     this.sliver,
     this.bottom,
     this.backdrop,
   }) : assert(title != null || bar != null),
-       assert(sliver == null || bottom == null);
+       assert(sliver == null || bottom == null),
+       assert(over == null || footer != null);
 
   /// Null on a screen with its own [bar].
   final String? title;
@@ -53,6 +58,10 @@ class AppPage extends StatefulWidget {
   /// While the page goes on under the [footer]: its text fades over this height, and the tag stands
   /// there on the right. Not read aloud.
   final ({double fade, Widget tag})? more;
+
+  /// A button in the middle over the [footer], which comes and goes. The soft edge of the footer
+  /// goes up behind it. Read aloud after the page.
+  final ({bool isShown, Widget button})? over;
   final List<Widget> children;
 
   /// Goes on after the [children], for a long list that is not built whole.
@@ -78,6 +87,9 @@ class _AppPageState extends State<AppPage> with WidgetsBindingObserver {
   /// Without the room for the system under it: a height is told one frame late, and when the
   /// keyboard leaves, the list would spring back to an end that is too high.
   double _footerHeight = 0;
+
+  /// Of the button in [AppPage.over].
+  double _overHeight = Sizes.touch;
 
   @override
   void initState() {
@@ -135,6 +147,48 @@ class _AppPageState extends State<AppPage> with WidgetsBindingObserver {
     return false;
   }
 
+  /// The [button] of [AppPage.over] and the soft [edge] behind it, on the way from 0 to 1.
+  Widget _over(
+    Widget button,
+    double t,
+    double bottom,
+    Widget Function(double over, {bool isShown}) edge,
+  ) {
+    final way = Curves.easeOutCubic.transform(t);
+    final top = Space.s8 + _overHeight + Sizes.lineButtonFade;
+    return Stack(
+      children: [
+        edge(lerpDouble(Sizes.softEdge, top, way)!, isShown: t > 0),
+        if (t > 0)
+          Positioned(
+            bottom: bottom + Space.s8 - Sizes.lineButtonRise * (1 - way),
+            left: Space.s16,
+            right: Space.s16,
+            child: IgnorePointer(
+              ignoring: !widget.over!.isShown,
+              child: inOrder(
+                1.5,
+                Opacity(
+                  opacity: min(
+                    1,
+                    t * Motion.comes.inMilliseconds / Motion.cue.inMilliseconds,
+                  ),
+                  child: ExcludeSemantics(
+                    excluding: !widget.over!.isShown,
+                    child: _ReportHeight(
+                      onChange: (height) =>
+                          setState(() => _overHeight = height),
+                      child: Center(heightFactor: 1, child: button),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+      ],
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final c = AppTheme.of(context);
@@ -158,6 +212,18 @@ class _AppPageState extends State<AppPage> with WidgetsBindingObserver {
         widget.bar != null || widget.leading != null || widget.trailing != null;
     final top = media.padding.top + (bar == null ? 0 : _barHeight);
     final bottom = media.padding.bottom + (footer == null ? 0 : _footerHeight);
+    Widget edge(double over, {bool isShown = false}) => Positioned(
+      bottom: 0,
+      left: 0,
+      right: 0,
+      height: bottom + over,
+      child: Glass(
+        visible: _below || isShown,
+        softTop: true,
+        tint: footerColor.withValues(alpha: .8),
+        solid: footerColor,
+      ),
+    );
     return ColoredBox(
       color: page,
       child: Padding(
@@ -273,18 +339,18 @@ class _AppPageState extends State<AppPage> with WidgetsBindingObserver {
                 ),
               ),
             if (footer != null) ...[
-              Positioned(
-                bottom: 0,
-                left: 0,
-                right: 0,
-                height: bottom + Sizes.softEdge,
-                child: Glass(
-                  visible: _below,
-                  softTop: true,
-                  tint: footerColor.withValues(alpha: .8),
-                  solid: footerColor,
-                ),
-              ),
+              if (widget.over case final over?)
+                Positioned.fill(
+                  child: TweenAnimationBuilder<double>(
+                    tween: Tween(begin: 0, end: over.isShown ? 1 : 0),
+                    duration: AppScope.of(context).reduceMotion
+                        ? Duration.zero
+                        : Motion.comes,
+                    builder: (_, t, _) => _over(over.button, t, bottom, edge),
+                  ),
+                )
+              else
+                edge(Sizes.softEdge),
               if (widget.more case final more?)
                 Positioned(
                   bottom: bottom,

@@ -628,6 +628,7 @@
   "rewrite": "Заново",
   "readText": "Озвучить текст",
   "stopReading": "Стоп",
+  "toCurrentLine": "К звучащей реплике",
   "preparingRecording": "Готовим запись",
   "preparingRecordingText": "Текст пока можно читать. Можно и уйти: готовая запись сохранится.",
   "textNotRead": "{reason, select, noNetwork{Нет сети.} limit{Лимит Google исчерпан.} wrongKey{Google не принял ключ голоса.} unfitModel{Модель голоса не подошла.} noSpace{На телефоне нет места.} other{Google не ответил.}}",

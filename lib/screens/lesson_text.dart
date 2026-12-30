@@ -25,13 +25,16 @@ import '../widgets/app_page.dart';
 import '../widgets/app_page_route.dart';
 import '../widgets/dialogs.dart';
 import '../widgets/language_text.dart';
+import '../widgets/line_button.dart';
 import '../widgets/mark_painter.dart';
 import '../widgets/nav_bar.dart';
 import '../widgets/number_drop.dart';
 import '../widgets/part_summary.dart';
+import '../widgets/reader_focus.dart';
 import '../widgets/speak_button.dart';
 import '../widgets/talk_drop.dart';
 import '../widgets/try_save.dart';
+import 'line_place.dart';
 import 'model_hint.dart';
 import 'new_text.dart';
 import 'text_voice_card.dart';
@@ -58,6 +61,14 @@ typedef _PlacedCard = ({_Card card, bool isUnderTitle, double height});
 /// What is read, and how much its translation adds to the height of the page. A hidden translation
 /// has its height too.
 typedef _Translated = ({RenderBox text, double translation});
+
+/// Whether the page has still to go to the line that sounds: only if it is seen, or anyway.
+enum _Pull { no, ifSeen, yes }
+
+Span _spanOf(RenderBox box) {
+  final top = box.localToGlobal(Offset.zero).dy;
+  return (top: top, bottom: top + box.size.height);
+}
 
 RenderBox _boxOf(GlobalKey key) =>
     key.currentContext!.findRenderObject()! as RenderBox;
@@ -124,6 +135,35 @@ class _LessonTextScreenState extends State<LessonTextScreen> {
   /// The line of a dialogue that sounds, also in the pause after it. Null if nobody knows it.
   ({int part, int line})? _sounding;
 
+  /// The last line that [_lead] has met in this reading.
+  ({int part, int line})? _led;
+
+  /// Whether the user has scrolled since the voice was asked to read. Decides only about the first
+  /// line: from then on the page follows while the line is seen.
+  bool _isScrolled = false;
+
+  /// Whether the page still rolls from before that.
+  bool _isOldRoll = false;
+  _Pull _pull = _Pull.no;
+
+  /// Where the line that sounds is, if nobody sees it: over the page or under it.
+  bool? _isLineAbove;
+
+  /// The same before the line was seen again.
+  bool _wasLineAbove = false;
+
+  /// Where the page goes by itself, and whether to the line that sounds. Null when it stands or is
+  /// moved by the user.
+  double? _goal;
+  bool _isToLine = false;
+  int _lastMove = 0;
+
+  /// The fingers on the screen, but not those over a panel.
+  final _fingers = <int>{};
+
+  /// Whether [_lead] is called after this frame, and whether it waits for the buttons to settle.
+  bool _isLeadPlanned = false, _isSettling = false;
+
   /// The number of the last reading: an older one may end later.
   int _lastReading = 0;
 
@@ -136,6 +176,7 @@ class _LessonTextScreenState extends State<LessonTextScreen> {
   /// The same card where nobody sees it.
   final _measured = GlobalKey();
   final _buttons = GlobalKey();
+  final _lineButton = GlobalKey();
 
   /// For one frame after a card has changed under a panel. Flutter keeps the old places of
   /// everything it moved for screen readers, until they are made anew.
@@ -162,6 +203,9 @@ class _LessonTextScreenState extends State<LessonTextScreen> {
 
   late final _bodies = [for (final _ in _texts) GlobalKey<_BodyState>()];
 
+  /// The titles of the parts.
+  late final _titles = [for (final _ in _texts) GlobalKey()];
+
   /// Only of stories: a dialogue has its translation inside.
   late final _translations = [for (final _ in _texts) GlobalKey()];
 
@@ -184,28 +228,232 @@ class _LessonTextScreenState extends State<LessonTextScreen> {
       MediaQuery.sizeOf(context).height -
       MediaQuery.paddingOf(_listContext).bottom;
 
-  Future<void> _scrollTo(double offset) async {
+  Future<void> _scrollTo(double offset, {bool isToLine = false}) async {
     final position = PrimaryScrollController.of(context).position;
     final target = clampDouble(offset, 0, position.maxScrollExtent);
     if (target == position.pixels) return;
+    final move = ++_lastMove;
+    _goal = target;
+    _isToLine = isToLine;
     if (AppScope.of(context).reduceMotion) {
       position.jumpTo(target);
     } else {
+      // Ends also when a finger or another movement stops it.
       await position.animateTo(
         target,
-        duration: Motion.scroll,
-        curve: Curves.easeOutCubic,
+        duration: isToLine ? Motion.toLine : Motion.scroll,
+        curve: isToLine ? Curves.easeInOutCubic : Curves.easeOutCubic,
       );
+    }
+    if (move != _lastMove) return;
+    _goal = null;
+    _isToLine = false;
+    if (mounted) _leadSoon();
+  }
+
+  /// What the bars leave of the screen.
+  Span get _free =>
+      (top: MediaQuery.paddingOf(_listContext).top, bottom: _footerTop);
+
+  /// The bubbles of all parts.
+  List<Span> get _lines => [
+    for (final body in _bodies) ...body.currentState!.bubbles.map(_spanOf),
+  ];
+
+  int _indexOf(({int part, int line}) line) =>
+      line.line +
+      _texts
+          .take(line.part)
+          .fold(0, (sum, text) => sum + text.dialogue!.speakers.length);
+
+  /// Whether the user moves the page or reads a panel over it.
+  bool get _isTaken =>
+      _fingers.isNotEmpty ||
+      _open != null ||
+      _goal == null &&
+          !_isOldRoll &&
+          PrimaryScrollController.of(context)
+              .position
+              .isScrollingNotifier
+              .value;
+
+  /// The voice was asked to read. What the user did with the page before does not matter.
+  void _startLeading() {
+    _isScrolled = false;
+    _isOldRoll = PrimaryScrollController.of(context)
+        .position
+        .isScrollingNotifier
+        .value;
+  }
+
+  bool _onScroll(Notification notification) {
+    if (!_isDialogue) return false;
+    switch (notification) {
+      case ScrollUpdateNotification(depth: 0):
+        if (_goal == null && !_isOldRoll) _isScrolled = true;
+      case ScrollEndNotification(depth: 0):
+        _isOldRoll = false;
+      case ScrollMetricsNotification(depth: 0):
+        break;
+      default:
+        return false;
+    }
+    _leadSoon();
+    return false;
+  }
+
+  void _onFinger(PointerEvent event) {
+    if (event is! PointerDownEvent) {
+      _fingers.remove(event.pointer);
+      _leadSoon();
+    } else if (_open == null) {
+      _fingers.add(event.pointer);
     }
   }
 
+  /// Calls [_lead] when everything has its place on the screen.
+  void _leadSoon() {
+    if (!_isDialogue || _isLeadPlanned) return;
+    _isLeadPlanned = true;
+    WidgetsBinding.instance
+      ..addPostFrameCallback((_) {
+        _isLeadPlanned = false;
+        if (mounted) _lead();
+      })
+      ..scheduleFrame();
+  }
+
+  /// Keeps the line that sounds on the screen while the user is there, and shows the way back to it
+  /// otherwise.
+  void _lead() {
+    final position = PrimaryScrollController.of(context).position;
+    // A card comes or leaves now, and the page learns the new height of the buttons a frame later.
+    final isChanging = _card != _placed?.card;
+    if (isChanging || _isSettling) {
+      _isSettling = isChanging;
+      return _leadSoon();
+    }
+    final sounding = _sounding;
+    // In very large text the titles above may leave no room for the dialogue.
+    final isBuilt = _bodies.first.currentContext != null;
+    bool? isAbove;
+    var goes = false;
+    if (sounding == null) {
+      _pull = _Pull.no;
+      if (_isToLine) position.jumpTo(position.pixels);
+    } else {
+      final line = isBuilt ? _lines[_indexOf(sounding)] : null;
+      final isLineSeen = line != null && isSeen(line, _free);
+      if (sounding != _led) {
+        final follows = _led == null
+            ? !_isScrolled
+            : _isLineAbove == null || isLineSeen;
+        _pull = follows ? _Pull.yes : _Pull.no;
+        _led = sounding;
+      }
+      if (MediaQuery.accessibleNavigationOf(context)) _pull = _Pull.no;
+      if (_pull != _Pull.no && _isTaken) {
+        _pull = _Pull.ifSeen;
+      } else if (_pull != _Pull.no) {
+        final follows = _pull == _Pull.yes || isLineSeen;
+        _pull = _Pull.no;
+        final left = (_goal ?? position.pixels) - position.pixels;
+        final willBeWhole =
+            line != null &&
+            isWhole((top: line.top - left, bottom: line.bottom - left), _free);
+        goes = follows && !willBeWhole;
+        if (goes) {
+          unawaited(_goToLine());
+        } else if (follows && _isOldRoll) {
+          // It would roll away from the line.
+          position.jumpTo(position.pixels);
+        }
+      }
+      if (!isLineSeen && !goes && _goal == null) {
+        isAbove = line != null && line.top <= _free.top;
+      }
+    }
+    var room = _room;
+    if (isBuilt && _open == null) {
+      final button = isAbove == null
+          ? 0.0
+          : Space.s8 +
+                (_lineButton.currentContext?.size?.height ?? Sizes.touch);
+      // It is taken away only when nobody sees that.
+      final seen = position.pixels - (position.maxScrollExtent - room);
+      if (_goal == null && !_isTaken && !_isOldRoll) room = min(room, seen);
+      room = max(room, button);
+    }
+    if (isAbove == _isLineAbove && room == _room) return;
+    setState(() {
+      _wasLineAbove = isAbove ?? _wasLineAbove;
+      _isLineAbove = isAbove;
+      _room = room;
+    });
+    // The button may be higher than expected.
+    if (isAbove != null) _leadSoon();
+  }
+
+  /// Scrolls to the line that sounds.
+  Future<void> _goToLine() async {
+    final position = PrimaryScrollController.of(context).position;
+    final sounding = _sounding!;
+    // Far below the screen nothing is built.
+    while (_bodies.first.currentContext == null) {
+      await _scrollTo(
+        position.pixels + position.viewportDimension,
+        isToLine: true,
+      );
+      await WidgetsBinding.instance.endOfFrame;
+      if (!mounted || _sounding != sounding || _isTaken) return;
+    }
+    final lines = _lines, index = _indexOf(sounding);
+    final way = wayTo(
+      lines[index],
+      _free,
+      next: lines.elementAtOrNull(index + 1),
+      title: _isSeries && sounding.line == 0
+          ? _spanOf(_boxOf(_titles[sounding.part]))
+          : null,
+    );
+    // Not into the empty space under the text.
+    await _scrollTo(
+      min(position.pixels + way, max(0, position.maxScrollExtent - _room)),
+      isToLine: true,
+    );
+  }
+
+  /// The button: the page goes to the voice and follows it again.
+  Future<void> _goBackToLine() async {
+    // The voice may end while the button is still there.
+    if (_sounding == null) return;
+    _pull = _Pull.no;
+    await _goToLine();
+    final sounding = _sounding;
+    if (!mounted || sounding == null) return;
+    if (_bodies[sounding.part].currentState case final body?) {
+      moveReaderFocus(body.names[sounding.line]);
+    }
+  }
+
+  /// To be called when the page changes on the way to the line: it goes on from the new place.
+  void _restartWayToLine() {
+    if (!_isToLine) return;
+    final position = PrimaryScrollController.of(context).position;
+    position.jumpTo(position.pixels);
+    _pull = _Pull.yes;
+    _leadSoon();
+  }
+
   /// Shows or hides the translations of all parts, in a dialogue of all lines. What is read stays
-  /// where it is: the part in the middle of the screen, or the first line that is seen.
+  /// where it is: the part in the middle of the screen, or the line that sounds, or the first line
+  /// that is seen.
   void _toggleTranslations() {
     // In very large text the titles above may leave no room for the parts.
     if (_bodies.first.currentContext == null) {
       return setState(() => _isTranslated = !_isTranslated);
     }
+    _restartWayToLine();
     double topOf(RenderBox box) => box.localToGlobal(Offset.zero).dy;
     final barBottom = MediaQuery.paddingOf(_listContext).top;
     final middle = (barBottom + _footerTop) / 2;
@@ -227,14 +475,31 @@ class _LessonTextScreenState extends State<LessonTextScreen> {
         topOf(blocks[read].text) + blocks[read].text.size.height <= barBottom) {
       read++;
     }
+    final sounding = _sounding;
+    if (sounding != null && isSeen(_lines[_indexOf(sounding)], _free)) {
+      read = _indexOf(sounding);
+      if (_isTranslated) {
+        // The page would spring back from its new end. What is not seen of this room leaves later.
+        _room += blocks.fold(
+          _boxOf(_buttons).size.height,
+          (sum, block) => sum + block.translation,
+        );
+      }
+    }
     final above = blocks
         .take(read)
         .fold(0.0, (sum, block) => sum + block.translation);
     setState(() => _isTranslated = !_isTranslated);
+    _leadSoon();
     if (above == 0) return;
     final position = PrimaryScrollController.of(context).position;
     // Before the layout, so that no frame shows the part in another place.
-    position.jumpTo(max(0, position.pixels + (_isTranslated ? above : -above)));
+    final offset = max(0.0, position.pixels + (_isTranslated ? above : -above));
+    _lastMove++;
+    _goal = offset;
+    position.jumpTo(offset);
+    _goal = null;
+    _isToLine = false;
   }
 
   Future<void> _toggleTranslation() async {
@@ -273,6 +538,7 @@ class _LessonTextScreenState extends State<LessonTextScreen> {
   /// Only after a tap: a saved text may go to the cloud voice.
   Future<void> _read() async {
     if (_voice != _Voice.quiet) return;
+    _startLeading();
     if (_texts.first.id == null) return _readByPhone();
     final speech = AppScope.of(context).speech;
     if (speech.hasCloudVoice == true && speech.readsTexts == null) {
@@ -283,6 +549,7 @@ class _LessonTextScreenState extends State<LessonTextScreen> {
   }
 
   Future<void> _readByPhone() {
+    _startLeading();
     final speech = AppScope.of(context).speech;
     final owner = ModalRoute.of(context);
     return _follow(_Voice.reading, (change) async {
@@ -328,7 +595,9 @@ class _LessonTextScreenState extends State<LessonTextScreen> {
               failure.reason == SpeechResult.noSpace;
           change(() {
             _failure = failure;
-            _sounding = null;
+            // The phone begins anew, but does not take the page from who has left the line.
+            if (_led != null) _isScrolled = _isLineAbove != null;
+            _led = _sounding = null;
             _voice = isRead ? _Voice.reading : _Voice.quiet;
           });
           // Otherwise the voice of the text and the screen reader would talk at once.
@@ -349,13 +618,15 @@ class _LessonTextScreenState extends State<LessonTextScreen> {
   ) async {
     final reading = ++_lastReading;
     void change(VoidCallback change) {
-      if (mounted && reading == _lastReading) setState(change);
+      if (!mounted || reading != _lastReading) return;
+      setState(change);
+      _leadSoon();
     }
 
     change(() {
       _voice = voice;
       _failure = null;
-      _sounding = null;
+      _led = _sounding = null;
     });
     keepScreenOn(true);
     try {
@@ -463,11 +734,14 @@ class _LessonTextScreenState extends State<LessonTextScreen> {
   /// Who is already in the text stays there, unless it [isSilent].
   Future<void> _showCard(_Card card, {required bool isSilent}) async {
     final position = PrimaryScrollController.of(context).position;
+    // The line that sounds is more important, and the page goes to it.
+    bool isOver() =>
+        _placed?.card != card || _sounding != null && _isLineAbove == null;
     do {
       // The page learns the new height of the buttons a frame later.
       await WidgetsBinding.instance.endOfFrame;
       await WidgetsBinding.instance.endOfFrame;
-      if (!mounted || _placed?.card != card) return;
+      if (!mounted || isOver()) return;
     } while (_isMovedByFinger);
     if (!isSilent && !_isAtStart) return;
     // The list builds only what is near the screen: the card may be far above it, or below a title
@@ -479,7 +753,7 @@ class _LessonTextScreenState extends State<LessonTextScreen> {
             : position.pixels + position.viewportDimension,
       );
       await WidgetsBinding.instance.endOfFrame;
-      if (!mounted || _placed?.card != card || _isMovedByFinger) return;
+      if (!mounted || isOver() || _isMovedByFinger) return;
     }
     final box = _aboveText.currentContext!.findRenderObject()! as RenderBox;
     final bottom =
@@ -504,6 +778,7 @@ class _LessonTextScreenState extends State<LessonTextScreen> {
         text.localToGlobal(Offset.zero).dy >= _footerTop) {
       return;
     }
+    _restartWayToLine();
     final position = PrimaryScrollController.of(context).position;
     position.correctBy(max(growth, -position.pixels));
   }
@@ -565,11 +840,15 @@ class _LessonTextScreenState extends State<LessonTextScreen> {
     if (!mounted) return;
     setState(() => _open = null);
     unawaited(_rereadAfter(panel, placed));
-    if (_room == 0) return;
+    _leadSoon();
+    // The page stands still under the voice, see _lead.
+    if (_room == 0 || _sounding != null) return;
     final position = PrimaryScrollController.of(context).position;
     await _scrollTo(min(position.pixels, position.maxScrollExtent - _room));
     // The next panel may be open already.
-    if (mounted && _open == null) setState(() => _room = 0);
+    if (mounted && _open == null && _sounding == null) {
+      setState(() => _room = 0);
+    }
   }
 
   /// See [_isRereading]. The card was [placed] when the [panel] opened.
@@ -839,192 +1118,216 @@ class _LessonTextScreenState extends State<LessonTextScreen> {
         ),
       ],
     );
-    return ExcludeSemantics(
-      excluding: _isRereading,
-      child: PopScope(
-        canPop: isSaved,
-        onPopInvokedWithResult: (didPop, _) {
-          if (!didPop) _leave();
-        },
-        child: AppPage(
-          title: title,
-          heading: _isSeries
-              ? DisplayTextScale(child: Text(title, style: AppText.title))
-              : LanguageText(title, learning, style: AppText.wordL),
-          work: true,
-          leading: NavButton.back(l10n.texts),
-          trailing: switch (_voice) {
-            _Voice.reading => NavButton(l10n.stopReading, onTap: _stop),
-            _Voice.waiting => NavButton.icon(
-              'say',
-              l10n.preparingRecording,
-              isWaiting: true,
-              onTap: _read,
-            ),
-            _
-                when (hasSystemVoice ?? false) ||
-                    isSaved && hasCloudVoice && speech.readsTexts != false =>
-              NavButton.icon('say', l10n.readText, onTap: _read),
-            _ => null,
-          },
-          footer: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Offstage(
-                child: card == null ? null : _cardView(card, key: _measured),
-              ),
-              if (placed != null && !placed.isUnderTitle)
-                Padding(
-                  padding: const EdgeInsets.only(bottom: Space.s12),
-                  child: DecoratedBox(
-                    decoration: BoxDecoration(
-                      borderRadius: Radii.blobbyCard,
-                      boxShadow: [AppTheme.of(context).shadow],
-                    ),
-                    child: _cardView(placed.card),
-                  ),
+    return NotificationListener<Notification>(
+      onNotification: _onScroll,
+      child: Listener(
+        onPointerDown: _onFinger,
+        onPointerUp: _onFinger,
+        onPointerCancel: _onFinger,
+        child: ExcludeSemantics(
+          excluding: _isRereading,
+          child: PopScope(
+            canPop: isSaved,
+            onPopInvokedWithResult: (didPop, _) {
+              if (!didPop) _leave();
+            },
+            child: AppPage(
+              over: _isDialogue
+                  ? (
+                      isShown: _isLineAbove != null && _open == null,
+                      button: LineButton(
+                        key: _lineButton,
+                        // On the way out it looks as before.
+                        isUp: _isLineAbove ?? _wasLineAbove,
+                        onTap: _goBackToLine,
+                      ),
+                    )
+                  : null,
+              title: title,
+              heading: _isSeries
+                  ? DisplayTextScale(child: Text(title, style: AppText.title))
+                  : LanguageText(title, learning, style: AppText.wordL),
+              work: true,
+              leading: NavButton.back(l10n.texts),
+              trailing: switch (_voice) {
+                _Voice.reading => NavButton(l10n.stopReading, onTap: _stop),
+                _Voice.waiting => NavButton.icon(
+                  'say',
+                  l10n.preparingRecording,
+                  isWaiting: true,
+                  onTap: _read,
                 ),
-              Column(
-                key: _buttons,
-                spacing: Space.s12,
+                _
+                    when (hasSystemVoice ?? false) ||
+                        isSaved &&
+                            hasCloudVoice &&
+                            speech.readsTexts != false =>
+                  NavButton.icon('say', l10n.readText, onTap: _read),
+                _ => null,
+              },
+              footer: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  if (!isSaved)
-                    _isSeries
-                        ? AppButton(
-                            l10n.saveSeries,
-                            work: true,
-                            onTap: _saveSeries,
-                          )
-                        : AppButton(
-                            l10n.saveToLesson,
-                            work: true,
-                            onTap: _save,
-                          ),
-                  buttons,
+                  Offstage(
+                    child: card == null
+                        ? null
+                        : _cardView(card, key: _measured),
+                  ),
+                  if (placed != null && !placed.isUnderTitle)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: Space.s12),
+                      child: DecoratedBox(
+                        decoration: BoxDecoration(
+                          borderRadius: Radii.blobbyCard,
+                          boxShadow: [AppTheme.of(context).shadow],
+                        ),
+                        child: _cardView(placed.card),
+                      ),
+                    ),
+                  Column(
+                    key: _buttons,
+                    spacing: Space.s12,
+                    children: [
+                      if (!isSaved)
+                        _isSeries
+                            ? AppButton(
+                                l10n.saveSeries,
+                                work: true,
+                                onTap: _saveSeries,
+                              )
+                            : AppButton(
+                                l10n.saveToLesson,
+                                work: true,
+                                onTap: _save,
+                              ),
+                      buttons,
+                    ],
+                  ),
                 ],
               ),
-            ],
-          ),
-          children: [
-            Text(
-              [
-                if (part != null)
-                  l10n.kindPart(
-                    kindName(l10n, _texts.first.kind),
-                    part.number,
-                    part.count,
-                  ),
-                l10n.wordsUsed(
-                  _isSeries ? usedWords(places) : _text.used,
-                  _texts.first.total,
-                ),
-              ].join('\n'),
-              style: AppText.sub.copyWith(color: AppTheme.of(context).ink2),
-            ),
-            // Always there: the text after it keeps its place in the list.
-            Column(
-              key: _aboveText,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                if (!isSaved)
-                  Column(
-                    key: _hints,
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      if (widget.author case final author?)
+                Text(
+                  [
+                    if (part != null)
+                      l10n.kindPart(
+                        kindName(l10n, _texts.first.kind),
+                        part.number,
+                        part.count,
+                      ),
+                    l10n.wordsUsed(
+                      _isSeries ? usedWords(places) : _text.used,
+                      _texts.first.total,
+                    ),
+                  ].join('\n'),
+                  style: AppText.sub.copyWith(color: AppTheme.of(context).ink2),
+                ),
+                // Always there: the text after it keeps its place in the list.
+                Column(
+                  key: _aboveText,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    if (!isSaved)
+                      Column(
+                        key: _hints,
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          if (widget.author case final author?)
+                            // See the card of the next part.
+                            IgnorePointer(
+                              ignoring: _open != null,
+                              child: ModelHint.draft(author, heard: _heard),
+                            ),
+                          if (hasCloudVoice && speech.readsTexts == true)
+                            // Read in its place, after the hint above.
+                            Semantics(
+                              container: true,
+                              child: _SaveHint(
+                                _isSeries
+                                    ? l10n.saveSeriesForGoogle
+                                    : l10n.saveForGoogle,
+                              ),
+                            ),
+                        ],
+                      ),
+                    const SizedBox(height: Space.s16),
+                    if (placed != null && placed.isUnderTitle)
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: Space.s12),
                         // See the card of the next part.
-                        IgnorePointer(
+                        child: IgnorePointer(
                           ignoring: _open != null,
-                          child: ModelHint.draft(author, heard: _heard),
+                          child: _cardView(placed.card),
                         ),
-                      if (hasCloudVoice && speech.readsTexts == true)
-                        // Read in its place, after the hint above.
-                        Semantics(
-                          container: true,
-                          child: _SaveHint(
-                            _isSeries
-                                ? l10n.saveSeriesForGoogle
-                                : l10n.saveForGoogle,
+                      ),
+                  ],
+                ),
+                // One child of the list: the end of a long text is laid out together with its start.
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    for (final (i, text) in _texts.indexed) ...[
+                      if (_isSeries)
+                        _PartTitle(
+                          text.name,
+                          learning,
+                          key: _titles[i],
+                          part: i,
+                          parts: _texts.length,
+                        ),
+                      _Body(
+                        key: _bodies[i],
+                        text,
+                        learning,
+                        isTranslated: _isTranslated,
+                        sounding: _sounding?.part == i ? _sounding!.line : null,
+                        places: places[i],
+                        open: open?.part == i ? open!.found : null,
+                        onTap: (found) =>
+                            _openWords((part: i, found: found), items),
+                      ),
+                      // Laid out while it is hidden too, see _toggleTranslations.
+                      if (text.dialogue == null)
+                        Offstage(
+                          offstage: !_isTranslated,
+                          child: Padding(
+                            padding: EdgeInsets.only(
+                              top: _isSeries ? Space.s8 : Space.s24,
+                            ),
+                            // See _BodyState._paragraph.
+                            child: Semantics(
+                              container: true,
+                              child: LanguageText(
+                                key: _translations[i],
+                                text.translation,
+                                languages[text.translationLanguage],
+                                style: _isSeries
+                                    ? AppText.body.copyWith(
+                                        color: AppTheme.of(context).ink2,
+                                      )
+                                    : AppText.body,
+                              ),
+                            ),
                           ),
                         ),
                     ],
-                  ),
-                const SizedBox(height: Space.s16),
-                if (placed != null && placed.isUnderTitle)
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: Space.s12),
-                    // See the card of the next part.
-                    child: IgnorePointer(
-                      ignoring: _open != null,
-                      child: _cardView(placed.card),
-                    ),
-                  ),
-              ],
-            ),
-            // One child of the list: the end of a long text is laid out together with its start.
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                for (final (i, text) in _texts.indexed) ...[
-                  if (_isSeries)
-                    _PartTitle(
-                      text.name,
-                      learning,
-                      part: i,
-                      parts: _texts.length,
-                    ),
-                  _Body(
-                    key: _bodies[i],
-                    text,
-                    learning,
-                    isTranslated: _isTranslated,
-                    sounding: _sounding?.part == i ? _sounding!.line : null,
-                    places: places[i],
-                    open: open?.part == i ? open!.found : null,
-                    onTap: (found) =>
-                        _openWords((part: i, found: found), items),
-                  ),
-                  // Laid out while it is hidden too, see _toggleTranslations.
-                  if (text.dialogue == null)
-                    Offstage(
-                      offstage: !_isTranslated,
-                      child: Padding(
-                        padding: EdgeInsets.only(
-                          top: _isSeries ? Space.s8 : Space.s24,
-                        ),
-                        // See _BodyState._paragraph.
-                        child: Semantics(
-                          container: true,
-                          child: LanguageText(
-                            key: _translations[i],
-                            text.translation,
-                            languages[text.translationLanguage],
-                            style: _isSeries
-                                ? AppText.body.copyWith(
-                                    color: AppTheme.of(context).ink2,
-                                  )
-                                : AppText.body,
+                    if (next != null)
+                      Padding(
+                        padding: const EdgeInsets.only(top: Space.s24),
+                        // While a panel is open, a tap here only closes it, see _touchPage.
+                        child: IgnorePointer(
+                          ignoring: _open != null,
+                          child: AppCard(
+                            onTap: () => _openPart(next),
+                            child: PartSummary(next, isNext: true),
                           ),
                         ),
                       ),
-                    ),
-                ],
-                if (next != null)
-                  Padding(
-                    padding: const EdgeInsets.only(top: Space.s24),
-                    // While a panel is open, a tap here only closes it, see _touchPage.
-                    child: IgnorePointer(
-                      ignoring: _open != null,
-                      child: AppCard(
-                        onTap: () => _openPart(next),
-                        child: PartSummary(next, isNext: true),
-                      ),
-                    ),
-                  ),
-                SizedBox(height: _room),
+                    SizedBox(height: _room),
+                  ],
+                ),
               ],
             ),
-          ],
+          ),
         ),
       ),
     );
@@ -1061,6 +1364,7 @@ class _PartTitle extends StatelessWidget {
   const _PartTitle(
     this.title,
     this.language, {
+    super.key,
     required this.part,
     required this.parts,
   });
@@ -1150,6 +1454,10 @@ class _BodyState extends State<_Body> {
     for (final _ in widget.text.dialogue?.speakers ?? const [null]) GlobalKey(),
   ];
   late final _translations = [for (final _ in _paragraphs) GlobalKey()];
+  late final _bubbles = [for (final _ in _paragraphs) GlobalKey()];
+
+  /// Who says each line of a dialogue.
+  late final names = [for (final _ in _paragraphs) GlobalKey()];
 
   /// One for each place, by its number.
   final _taps = <TapGestureRecognizer>[];
@@ -1175,6 +1483,9 @@ class _BodyState extends State<_Body> {
     return text.localToGlobal(textLines(text, range).last.bottomLeft).dy +
         MarkPainter.edge;
   }
+
+  /// The lines of a dialogue with everything in them.
+  Iterable<RenderBox> get bubbles => _bubbles.map(_boxOf);
 
   /// The lines of a dialogue.
   List<_Translated> get replies => [
@@ -1281,11 +1592,16 @@ class _BodyState extends State<_Body> {
       final line = chars.sublist(start, end < 0 ? null : end);
       replies.add(
         _Reply(
+          key: _bubbles[i],
           speaker: speaker == dialogue.speakers.first ? 0 : 1,
-          name: LanguageText(
-            text.speakerOf(i)!,
-            widget.language,
-            style: AppText.speaker,
+          name: Semantics(
+            key: names[i],
+            container: true,
+            child: LanguageText(
+              text.speakerOf(i)!,
+              widget.language,
+              style: AppText.speaker,
+            ),
           ),
           text: _paragraph(
             i,
@@ -1318,6 +1634,7 @@ class _BodyState extends State<_Body> {
 /// interface, the other one is at its end.
 class _Reply extends StatelessWidget {
   const _Reply({
+    super.key,
     required this.speaker,
     required this.name,
     required this.text,
@@ -1393,9 +1710,7 @@ class _Reply extends StatelessWidget {
                             ),
                             child: TalkDrop(speaker, isSounding: isSounding),
                           ),
-                          Flexible(
-                            child: Semantics(container: true, child: name),
-                          ),
+                          Flexible(child: name),
                         ],
                       ),
                       text,

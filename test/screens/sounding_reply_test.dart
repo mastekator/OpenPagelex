@@ -443,7 +443,7 @@ void main() {
             interface: interface,
             width: 320,
             // The whole dialogue is on the screen.
-            height: 6000,
+            height: 12000,
             textScale: scale,
             brightness: brightness,
           );
