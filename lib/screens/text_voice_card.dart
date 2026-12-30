@@ -1,12 +1,9 @@
 import 'dart:async';
 import 'dart:math';
-import 'dart:ui';
 
 import 'package:flutter/widgets.dart';
 
 import '../app_scope.dart';
-import '../ink/ink_body.dart';
-import '../ink/ink_motion.dart';
 import '../l10n/app_localizations.dart';
 import '../speech/speech.dart';
 import '../theme/theme.dart';
@@ -279,7 +276,7 @@ class _VoiceDrops extends StatefulWidget {
 class _VoiceDropsState extends State<_VoiceDrops>
     with TickerProviderStateMixin, WaitingInk {
   @override
-  final _Talk ink = _Talk();
+  final Talk ink = Talk();
 
   @override
   double get dim => Motion.dimRing;
@@ -303,39 +300,6 @@ class _VoiceDropsState extends State<_VoiceDrops>
   }
 }
 
-class _Talk extends InkMotion {
-  static final _round = Motion.talk.inMilliseconds / 1000;
-
-  /// How much of the round has passed.
-  double _share = 0;
-
-  /// How high a drop is, and its width and height. The second one is half a round behind.
-  ({double up, Size shape}) poseOf(int drop) {
-    final share = (_share + drop / 2) % 1;
-    const rest = (0.0, Size(1, 1));
-    const poses = [
-      rest,
-      (Motion.talkHop, Motion.talkUp),
-      (0.0, Motion.talkDown),
-      rest,
-    ];
-    final move = share ~/ Motion.talkMove;
-    if (move >= poses.length - 1) return (up: rest.$1, shape: rest.$2);
-    final t = Motion.ease.transform(share / Motion.talkMove - move);
-    final (from, to) = (poses[move], poses[move + 1]);
-    return (
-      up: lerpDouble(from.$1, to.$1, t)!,
-      shape: Size.lerp(from.$2, to.$2, t)!,
-    );
-  }
-
-  @override
-  bool get busy => true;
-
-  @override
-  void step() => _share = (_share + inkStep / _round) % 1;
-}
-
 class _DropPainter extends CustomPainter {
   _DropPainter(
     this.ink,
@@ -345,7 +309,7 @@ class _DropPainter extends CustomPainter {
     Listenable repaint,
   ) : super(repaint: repaint);
 
-  final _Talk ink;
+  final Talk ink;
 
   /// 0 or 1.
   final int drop;
