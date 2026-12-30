@@ -901,6 +901,7 @@
   "oneMoreWord": "Add at least one more word",
   "oneMoreWordText": "Answer options need at least two words with different translations.",
   "wordsNotTranslated": "Your words have no translation",
+  "oneMoreTranslation": "Translate one more word",
   "openLesson": "Open lesson",
   "endSession": "End session",
   "sessionProgress": "{number} of {total}",

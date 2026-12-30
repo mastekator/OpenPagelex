@@ -323,12 +323,17 @@ class _TodayScreenState extends State<TodayScreen>
     }
     if (cards.isEmpty) {
       InkStage.of(context).takeLaunch();
-      final untranslated = needsMoreWords
-          ? null
-          : lessons.where((lesson) => lesson.itemCount > 0).lastOrNull;
+      final untranslated = lessons.reversed
+          .where(
+            (lesson) =>
+                store.items(lesson.id).any((item) => item.translations.isEmpty),
+          )
+          .firstOrNull;
       if (untranslated != null) {
         return [
-          EmptyState(l10n.wordsNotTranslated, l10n.noTranslations),
+          needsMoreWords
+              ? EmptyState(l10n.oneMoreTranslation, l10n.oneMoreWordText)
+              : EmptyState(l10n.wordsNotTranslated, l10n.noTranslations),
           AppButton(
             l10n.openLesson,
             onTap: () => Navigator.push(
