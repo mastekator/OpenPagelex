@@ -18,6 +18,7 @@ import 'package:openpagelex/screens/ai_settings.dart';
 import 'package:openpagelex/screens/check.dart';
 import 'package:openpagelex/screens/lesson.dart';
 import 'package:openpagelex/screens/lesson_manual.dart';
+import 'package:openpagelex/screens/lessons.dart';
 import 'package:openpagelex/screens/model.dart';
 import 'package:openpagelex/screens/photos.dart';
 import 'package:openpagelex/screens/send_photos.dart';
@@ -839,7 +840,12 @@ void main() {
       await tapOn(t, find.text('Done'));
       await tapOn(t, find.text('Save 1 word'));
       expect(find.byType(SendPhotosScreen), findsNothing);
-      expect(find.text('Lesson 7'), findsOneWidget);
+      expect(find.byType(LessonScreen), findsOneWidget);
+      expect(find.text('Lesson 7'), findsWidgets);
+      expectPhotosKept();
+      await tapOn(t, find.bySemanticsLabel('Lessons').first);
+      expect(find.byType(LessonScreen), findsNothing);
+      expect(find.byType(LessonsScreen), findsOneWidget);
       expectPhotosKept();
     });
 

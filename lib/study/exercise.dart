@@ -1,6 +1,7 @@
 import 'dart:math';
 
 import '../data/models.dart';
+import 'options.dart';
 
 /// Practice with the words of a lesson. Its answers are saved apart from the review and do not move
 /// the review dates.
@@ -188,6 +189,21 @@ List<WordToFix> wordsToFix(
     return byCount != 0 ? byCount : b._wrongAt.compareTo(a._wrongAt);
   });
 }
+
+/// Whether the review can make up for all [mistakes] of [item], which has no translation into the
+/// main one of [languages], the hint languages in the user's order.
+bool canReviewFix(
+  Item item,
+  Iterable<AnswerPlace> mistakes,
+  List<String> languages,
+) =>
+    !mistakes.any((it) => it.needsMain) &&
+    questionLanguages(
+      item,
+      Direction.recognize,
+      languages,
+      streak: 0,
+    ).isNotEmpty;
 
 /// Why a word that needs work is not asked now.
 enum FixWait {

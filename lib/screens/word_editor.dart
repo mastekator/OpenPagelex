@@ -123,7 +123,8 @@ class _WordEditorState extends State<_WordEditor> {
 
   /// Null for a word that is not saved. It cannot change while the panel is open.
   late final _progress = switch (widget.word) {
-    Item(:final id) => (
+    final Item item && Item(:final id) => (
+      item: item,
       cards: _scope.store.cardsOf(id),
       mistakes: _scope.store.mistakesOf(id),
       today: dayNumber(_scope.now()),
@@ -234,10 +235,16 @@ class _WordEditorState extends State<_WordEditor> {
             ),
             children: [
               ...widget.notes,
-              if (_progress case (:final cards, :final mistakes, :final today))
+              if (_progress case (
+                :final item,
+                :final cards,
+                :final mistakes,
+                :final today,
+              ))
                 WordLevels(
+                  item,
                   cards,
-                  hasMain: word!.translations.containsKey(main),
+                  hasMain: item.translations.containsKey(main),
                   mistakes: mistakes,
                   today: today,
                 ),

@@ -310,6 +310,7 @@ class LessonProgress extends StatelessWidget {
 /// the word needs work.
 class WordLevels extends StatelessWidget {
   const WordLevels(
+    this.item,
     this.cards, {
     super.key,
     required this.hasMain,
@@ -317,6 +318,7 @@ class WordLevels extends StatelessWidget {
     required this.today,
   });
 
+  final Item item;
   final Map<Direction, Progress> cards;
 
   /// Whether the word has a translation into the main language: Recall and Spelling need it.
@@ -328,11 +330,11 @@ class WordLevels extends StatelessWidget {
 
   /// Where the mistakes were and when the word leaves the list.
   String _toFix(BuildContext context, AppLocalizations l10n) {
-    final AppScopeData(:store, :languages) = AppScope.of(context);
     final when = mistakes.values.every((it) => it.rightOn == today)
         ? l10n.leavesLater
-        : !hasMain && mistakes.keys.any((it) => it.needsMain)
-        ? '${l10n.needsTranslation(languages[store.hintLanguages.first].nameIn(l10n.localeName))}.'
+        : !hasMain &&
+              mistakes.keys.any((it) => it.exercise == Exercise.spelling)
+        ? '${needsTranslation(context, [(item, mistakes.keys)])}.'
         : _leavesAfter(l10n);
     return '${mistakesIn(l10n, mistakes.keys)}. $when';
   }
@@ -552,6 +554,21 @@ String directionName(AppLocalizations l10n, Direction direction) =>
       Direction.recall => l10n.recall,
       Direction.listen => l10n.listen,
     };
+
+/// What to do about [words] with their mistakes that have no translation into the main language. It
+/// is true for all of them.
+String needsTranslation(
+  BuildContext context,
+  Iterable<(Item, Iterable<AnswerPlace>)> words,
+) {
+  final l10n = AppLocalizations.of(context);
+  final AppScopeData(:store, :languages) = AppScope.of(context);
+  final hints = store.hintLanguages;
+  final language = languages[hints.first].nameIn(l10n.localeName);
+  return words.every((it) => canReviewFix(it.$1, it.$2, hints))
+      ? l10n.needsTranslationOrReview(language)
+      : l10n.needsTranslation(language);
+}
 
 /// Where the mistakes were.
 String mistakesIn(AppLocalizations l10n, Iterable<AnswerPlace> places) =>

@@ -687,7 +687,14 @@ class Store extends ChangeNotifier {
     final day = dayNumber(_now());
     final words = _words();
     final progress = _progressOn(day);
-    final today = _cardsOn(day, words, canSpeak, progress: progress);
+    final newLeft = _newLeft(day);
+    final today = _cardsOn(
+      day,
+      words,
+      canSpeak,
+      progress: progress,
+      newLeft: newLeft,
+    );
     return (
       cards: today.cards,
       byLesson: {
@@ -698,6 +705,7 @@ class Store extends ChangeNotifier {
             canSpeak,
             lessonId: id,
             progress: progress,
+            newLeft: newLeft,
           ).cards.length,
       },
       done: _doneOn(day),
@@ -1077,8 +1085,7 @@ class Store extends ChangeNotifier {
     int? newLeft,
   }) {
     progress ??= _progressOn(day);
-    // Deleted words may leave fewer started cards than there were before the set.
-    var left = newLeft ?? newPerDay - max(0, _startedOn(day) - _newBefore(day));
+    var left = newLeft ?? _newLeft(day);
     final languages = hintLanguages;
     final cards = <StudyCard>[];
     var isWaiting = false;
@@ -1204,6 +1211,11 @@ class Store extends ChangeNotifier {
   }
 
   /// Cards that were new until [day].
+  /// How many new cards the limit still allows on [day].
+  int _newLeft(int day) =>
+      // Deleted words may leave fewer started cards than there were before the set.
+      newPerDay - max(0, _startedOn(day) - _newBefore(day));
+
   int _startedOn(int day) =>
       _int('SELECT count(*) FROM card WHERE introduced_on = ?', [day]);
 

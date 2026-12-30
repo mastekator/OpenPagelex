@@ -657,20 +657,39 @@ void main() {
       });
     }
 
-    const add = 'No Yoyish translation: add it.';
-    for (final (places, text) in const [
-      ([recall], 'Mistake in: “Recall”. $add'),
-      ([spelling], 'Mistake in: “Spelling”. $add'),
-      ([recall, listen], 'Mistakes in: “Recall”, “Listen”. $add'),
-      ([recognize], 'Mistake in: “Recognize”. $one in review or in Spelling.'),
+    const add = 'No Yoyish translation: add it';
+    const other = {'zz-Aaaa': 'one'};
+    const byEar = '$one in a Listen card or in Dictation.';
+    for (final (translations, places, text) in const [
+      (other, [recall], 'Mistake in: “Recall”. $add.'),
+      (other, [spelling], 'Mistake in: “Spelling”. $add.'),
+      (other, [recall, listen], 'Mistakes in: “Recall”, “Listen”. $add.'),
       (
-        [listen],
-        'Mistake in: “Listen”. $one in a Listen card or in Dictation.',
+        other,
+        [recognize],
+        'Mistake in: “Recognize”. $add or answer in review.',
       ),
+      (
+        other,
+        [recognize, listen],
+        'Mistakes in: “Recognize”, “Listen”. $add or answer in review.',
+      ),
+      (other, [listen], 'Mistake in: “Listen”. $byEar'),
+      // The review cannot ask such a word either.
+      (<String, String>{}, [recognize], 'Mistake in: “Recognize”. $add.'),
+      (
+        <String, String>{},
+        [recognize, listen],
+        'Mistakes in: “Recognize”, “Listen”. $add.',
+      ),
+      (<String, String>{}, [listen], 'Mistake in: “Listen”. $byEar'),
+      // A language that is not a hint any more.
+      ({'qq': 'one'}, [recognize], 'Mistake in: “Recognize”. $add.'),
     ]) {
-      testWidgets('to fix without a main translation: $text', (t) async {
-        final id = store.createLesson('Lesson 1', const [
-          ItemInput('aba', translations: {'zz': 'one'}),
+      testWidgets('to fix with $translations only: $text', (t) async {
+        store.addHintLanguage('zz-Aaaa');
+        final id = store.createLesson('Lesson 1', [
+          ItemInput('aba', translations: translations),
         ]);
         for (final place in places) {
           addMistake(store.items(id).single.id, place);

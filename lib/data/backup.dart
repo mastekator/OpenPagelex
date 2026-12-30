@@ -153,7 +153,12 @@ CheckedBackup checkBackup(String path) {
     }
   } on SqliteException catch (error) {
     // The phone is to blame, not the file.
-    const phone = {SqlError.SQLITE_FULL, SqlError.SQLITE_IOERR};
+    const phone = {
+      SqlError.SQLITE_FULL,
+      SqlError.SQLITE_IOERR,
+      // No space for the journal of a copy that has to be brought up to date.
+      SqlError.SQLITE_CANTOPEN,
+    };
     if (phone.contains(error.resultCode)) rethrow;
     throw UnsupportedDatabaseException('damaged: $error');
   } on ArgumentError catch (error) {
