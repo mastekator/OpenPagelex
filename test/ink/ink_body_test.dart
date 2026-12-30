@@ -8,7 +8,6 @@ final poses = {
   'good': InkPose.good,
   'bad': InkPose.bad,
   'puddle': InkPose.puddle,
-  'shut': InkPose.shut,
   for (final left in [1.0, .5, .125, 0.0])
     'day $left': InkPose.day(left, numberOutside: left < .75),
 };

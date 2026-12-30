@@ -48,7 +48,6 @@ const _poses = {
   'Good': InkPose.good,
   'Bad': InkPose.bad,
   'Puddle': InkPose.puddle,
-  'Shut': InkPose.shut,
 };
 
 /// The scenes of a question with the poses they end in.

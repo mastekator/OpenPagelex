@@ -108,7 +108,6 @@ class InkPose {
     mouthY: 12,
     mouthW: 5,
   );
-  static const shut = InkPose(lid: 0, mouthW: 4);
 
   /// Drop-shaped top; eight rays; how much it has spread into a puddle.
   final double egg, arms, melt;
