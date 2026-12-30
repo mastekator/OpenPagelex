@@ -38,7 +38,7 @@ the photos, words and texts you send for its own products.** The app says so too
 | Request | What is in it |
 |---|---|
 | Find words in photos | Up to 4 photos of the lesson as you cropped them, the names of the language you learn and of the languages you translate into, an instruction |
-| Write a text | Words of the lesson with their translations into one language, the names of the two languages, the length of the text and how many parts it has, an instruction |
+| Write a text | Words of the lesson with their translations into one language, the names of the two languages, the length of the text, whether it is a story or a dialogue and how many parts it has, an instruction |
 
 The screen before each request shows what will be sent.
 

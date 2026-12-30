@@ -28,15 +28,14 @@ there yet everywhere. This page says what is done, how it was checked and what i
 
 ## Known problems
 
-- With the largest text, some words break in the middle: the word you learn in the answer panel of
-  a review, and words and numbers on the Download audio card.
+- With large text, a word that does not fit in its line gets smaller to stay whole in reviews, word
+  lists and on the Download audio card. A very long word can still break in the middle.
 - Some parts grow less than the rest: menu labels up to 1.2 times, the top bar and the counter in a
   review up to 1.5, icons, language codes and the picker of new cards per day up to 1.6, screen
   titles and labels of large buttons up to 1.7.
 - Two kinds of inactive text have a contrast below 4.5:1: an inactive text button in the top bar of
   a screen (3.9:1 in the light theme) and of a panel (4.3:1 in the light theme, 4.1:1 in the dark
   one).
-- On some screens a screen reader says "Back" twice for the back button.
 - The app does not react to Increase Contrast.
 - The app works only in portrait orientation.
 - Listen cards in a review need hearing, and there is no switch to turn them off.

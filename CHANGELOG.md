@@ -33,6 +33,7 @@ The first version, for iPhone and Android. You build and install it yourself.
 
 - AI writes a short text, or a series of texts, from the words of a lesson, with a translation of
   each sentence.
+- A series is one item in the list, and every part leads to the next one.
 - Or a dialogue between a woman and a man, with a translation inside every line.
 - Texts from the recommended Google models are made in the background: a lost connection or a hidden
   app does not lose them.
@@ -45,7 +46,8 @@ The first version, for iPhone and Android. You build and install it yourself.
 - Words are read by the system voice, or by the Google Gemini voice if you add a key for it.
 - Download the audio of a whole lesson to study offline.
 - Whole texts are read by the system voice, or by the Google Gemini voice after one more consent.
-  Its recording is saved and then plays offline. In a dialogue she and he have their own voices.
+  Its recording is saved and then plays offline. In a dialogue she and he have their own voices, the
+  line that sounds is marked and the page follows it.
 
 ### AI
 
