@@ -56,6 +56,10 @@ enum AnswerPlace {
 
   bool get isReview => name != exercise.name;
 
+  /// Whether a mistake made here cannot be made up for without a translation into the main language:
+  /// all that counts for it asks by that translation.
+  bool get needsMain => this == recall || this == spelling;
+
   /// Whether a right answer here counts for a mistake made in [other].
   bool counts(AnswerPlace other) =>
       this == other || !isReview && exercise == other.exercise;
