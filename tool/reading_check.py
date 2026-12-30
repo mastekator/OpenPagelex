@@ -28,68 +28,68 @@ TIME_LIMIT = 300  # s
 RECORDINGS = 'reading-check'
 
 INDONESIAN = '''
-Selamat pagi, Dok. Kucing saya tidak mau makan.
-Sejak kapan?
-Sejak kemarin sore. Biasanya dia makan tiga kali sehari.
-Coba saya lihat. Siapa namanya?
-Bruno. Umurnya baru 2 tahun.
-Bruno, buka mulutmu, ya. Nah, ada tulang ikan kecil di giginya!
-Aduh! Apakah itu berbahaya?
-Tidak. Sebentar saja, dan sudah selesai.
-Cepat sekali! Dia tidak menangis.
-Dia berani. Malam ini beri dia nasi lembut, jangan ikan.
-Baik, Dok. Kapan kami harus kembali?
-Tidak perlu, kalau besok dia makan lagi.
-Lihat, dia sudah mencari tas makanannya.
-Itu tanda yang bagus!
+Permisi, apakah kamar ini masih kosong?
+Masih. Silakan masuk, Bu.
+Wah, terang sekali! Jendelanya menghadap ke mana?
+Ke kebun. Pagi hari banyak burung di sana.
+Ada dapur?
+Ada, di lantai bawah. Dipakai bersama tiga orang.
+Berapa harganya sebulan?
+Satu juta, sudah termasuk air dan listrik.
+Hmm, agak mahal. Boleh saya membawa sepeda?
+Boleh. Simpan saja di garasi, tetapi pintunya dikunci jam 22:00.
+Saya sering pulang malam.
+Tidak apa-apa. Nanti saya beri kunci sendiri.
+Kalau begitu, saya ambil!
+Bagus. Kapan Ibu mau pindah?
 '''
 
 SPANISH = '''
-Perdone, ¿sabe dónde está el museo?
-Sí, claro. Siga recto y gire a la derecha.
-¿Está lejos?
-No mucho. Unos diez minutos a pie, pero hoy cierra a las 14:30.
-¡Vaya! Entonces tengo que correr.
-Tranquila. ¿Qué quiere ver?
-Los barcos antiguos. Mi abuelo construyó uno, y dicen que todavía está allí.
-¡No me diga! ¿Cómo se llama?
-La Golondrina.
-Lo conozco. Es rojo, con dos velas blancas y una estrella en la puerta.
-¡Ese es! Tengo una foto en casa.
-Venga conmigo, yo trabajo en el museo.
-¿En serio? ¡Qué suerte!
+Hola, vengo a recoger mi bicicleta.
+Buenas tardes. ¿De qué color es?
+Verde, con una cesta delante.
+Ah, sí. Le cambié la rueda, pero el freno todavía hace ruido.
+¿Es grave?
+No, para nada. Necesito media hora más.
+Vale, espero aquí. ¿Tiene agua?
+Claro, en la mesa. Cuidado con el perro, le gusta jugar con los zapatos.
+¡Qué gracioso! ¿Cuántos años tiene?
+Cinco. Se llama Trueno, aunque tiene miedo de las tormentas.
+Pobrecito.
+Mire, ya está lista. Son 18,50.
+Perfecto. ¡Muchas gracias, y hasta pronto!
 '''
 
 GERMAN = '''
-Guten Morgen! Was darf es sein?
-Ein Brot, bitte. Und vier Brötchen.
-Gern. Mit Körnern oder ohne?
-Ohne, danke. Meine Kinder mögen keine Körner, sie suchen sie immer heraus.
-Das kenne ich! Sonst noch etwas?
-Haben Sie noch den Kuchen mit Pflaumen?
-Leider nein. Der letzte ist gerade weg.
-Schade. Wann backen Sie wieder?
-Morgen früh. Kommen Sie um 7:30, dann ist er noch warm.
-So früh? Am Samstag schlafe ich lange.
-Ich lege Ihnen ein Stück zurück.
-Das ist sehr nett von Ihnen! Was kostet alles zusammen?
-Sechs Euro, bitte.
+Entschuldigung, ist dieser Platz noch frei?
+Ja, natürlich. Setzen Sie sich!
+Danke. Fährt der Zug direkt nach Hamburg?
+Nein, Sie müssen in Hannover umsteigen. Das dauert aber nur zehn Minuten.
+Oh, das ist knapp.
+Keine Sorge. Der andere Zug wartet meistens.
+Reisen Sie oft auf dieser Strecke?
+Jede Woche. Meine Tochter wohnt dort, und ich passe auf die Kinder auf.
+Wie schön! Wie alt sind sie?
+Drei und sechs. Der Kleine redet den ganzen Tag, die Große liest lieber.
+Möchten Sie einen Apfel?
+Gern, vielen Dank. Wann kommen wir an?
+Um 16:45, wenn alles klappt.
 '''
 
 JAPANESE = '''
-もしもし、田中です。
-あ、田中さん。今、どこにいますか。
-まだ家です。電車が止まっています。
-えっ、どうしてですか。
-雪がたくさん降りましたから。バスもありません。
-そうですか。では、会議は午後にしましょう。
-すみません。何時からですか。
-3時からです。家で参加してもいいですよ。
-助かります。資料は、昨日の夜に送りました。
-もう読みました。とても分かりやすかったです。
-よかった！ありがとうございます。
-外は寒いですから、温かいお茶でも飲んでください。
-はい、そうします。
+いらっしゃいませ。何名様ですか。
+二人です。窓の近くは空いていますか。
+はい、こちらへどうぞ。
+ありがとうございます。おすすめは何ですか。
+今日は魚のスープです。朝、港で買いました。
+おいしそう！それを二つお願いします。
+お飲み物は？
+私は水で、友達は温かいコーヒーをください。
+かしこまりました。
+あの、すみません。ケーキもありますか。
+ございます。りんごと、いちごと、チーズの3種類です。
+うーん、迷いますね。いちごにします。
+では、食事の後にお持ちします。
 '''
 
 # With the code of the language for the speech model. One is written without spaces.

@@ -96,15 +96,21 @@ void main() {
     );
   });
 
-  test('a doubt which piece begins a reply', () async {
-    final (wav, _) = read(const [
+  test('a doubt which piece begins a reply, unless they are near', () async {
+    const twice = ['Mire. Solu.', 'Tavi. Mire.'];
+    final (far, _) = read(const [
+      [12],
+      [12],
+      [12],
+    ]);
+    expect(await findReplies(far, twice), isNull);
+    expect(matchReplies(far, twice)!.margin, lessThan(1.5));
+    final (near, _) = read(const [
       [4],
       [4],
       [4],
     ]);
-    const twice = ['Mire. Solu.', 'Tavi. Mire.'];
-    expect(await findReplies(wav, twice), isNull);
-    expect(matchReplies(wav, twice)!.margin, lessThan(1.5));
+    expect(await findReplies(near, twice), isNotNull);
   });
 
   for (var i = 0; i < replies.length; i++) {
