@@ -49,6 +49,9 @@ class _SwipeToDeleteState extends State<SwipeToDelete> {
       key: ValueKey(_failures),
       direction: DismissDirection.endToStart,
       confirmDismiss: (_) async => !_isCanceled && await confirm(),
+      // A hidden tab stops the animation of the row, and a closed screen drops it. The user has
+      // already agreed, so nothing waits for it.
+      resizeDuration: null,
       onDismissed: (_) {
         if (!onDelete()) setState(() => _failures++);
       },

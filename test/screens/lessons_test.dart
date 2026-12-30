@@ -6,6 +6,7 @@ import 'package:openpagelex/data/store.dart';
 import 'package:openpagelex/l10n/app_localizations.dart';
 import 'package:openpagelex/screens/lesson.dart';
 import 'package:openpagelex/screens/lesson_manual.dart';
+import 'package:openpagelex/screens/lessons.dart';
 import 'package:openpagelex/widgets/app_button.dart';
 import 'package:openpagelex/widgets/app_card.dart';
 import 'package:openpagelex/widgets/app_field.dart';
@@ -400,6 +401,32 @@ void main() {
       expect(store.lessons(), isEmpty);
       expect(find.text('No lessons yet'), findsOneWidget);
     });
+
+    for (final wait in const [Duration.zero, Duration(milliseconds: 100)]) {
+      testWidgets(
+        'and drafts are deleted when the tab changes in ${wait.inMilliseconds} ms',
+        (t) async {
+          final store = storeWith(const [word])
+            ..saveManualDraft(null, 'Rain', const []);
+          await open(t, store);
+          for (final row in ['Rain', 'Lesson 1']) {
+            await t.drag(find.text(row), const Offset(-300, 0));
+            await t.pumpAndSettle();
+            await t.tap(find.text('Delete'));
+            await t.pump(wait);
+            await t.tap(find.text('Today').last);
+            await t.pumpAndSettle();
+            expect(find.byType(LessonsScreen), findsNothing);
+            if (row == 'Rain') {
+              expect(store.drafts(), isEmpty);
+              await tapOn(t, find.text('Lessons').last);
+            }
+          }
+          expect(store.lessons(), isEmpty);
+          expect(find.text('Enter words by hand'), findsOneWidget);
+        },
+      );
+    }
 
     testWidgets('two taps on "Done" in one frame close only the panel', (
       t,
