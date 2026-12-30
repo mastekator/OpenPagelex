@@ -495,6 +495,9 @@ abstract final class Motion {
   /// The page moves by itself to what the user has just opened, as fast as a panel.
   static const scroll = Duration(milliseconds: 300);
 
+  /// The page follows the voice to the next line of a dialogue.
+  static const toLine = Duration(milliseconds: 500);
+
   /// With reduced motion a new pose fades in over the old one.
   static const poseFade = Duration(milliseconds: 200);
 
@@ -723,6 +726,15 @@ abstract final class Sizes {
   /// The line that sounds: its outline, how much bigger its drop is, and how much of that is below.
   static const double talkNowEdge = 3, talkDropGrowth = 9, talkDropSink = 3;
 
+  /// How much of that line has to be seen for the page to follow the voice. Where the page brings
+  /// it: a share of the free height from the top.
+  static const double lineSeen = 24, lineRest = .2;
+
+  /// The button back to that line: its arrow, its largest text and the same on a [narrow] screen,
+  /// how far below its place it starts, and how high the soft edge goes over it.
+  static const double lineArrow = 24, lineText = 22, lineTextSmall = 20;
+  static const double lineButtonRise = 12, lineButtonFade = 28;
+
   /// The highest bottom buttons with a card over them, as a share of the screen.
   static const double footerShare = .45;
 
@@ -823,6 +835,14 @@ abstract final class Radii {
       bottomLeft: Radius.circular(11),
     ),
   ];
+
+  /// The button back to the line of a dialogue that sounds.
+  static const lineButton = BorderRadius.only(
+    topLeft: Radius.circular(22),
+    topRight: Radius.circular(26),
+    bottomRight: Radius.circular(21),
+    bottomLeft: Radius.circular(24),
+  );
 
   /// The bubbles of a dialogue. The sharp corner is at the side of the person.
   static const talk1 = BorderRadiusDirectional.only(

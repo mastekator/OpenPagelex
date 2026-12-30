@@ -1973,6 +1973,7 @@
   "rewrite": "Rewrite",
   "readText": "Play the text",
   "stopReading": "Stop",
+  "toCurrentLine": "Go to current line",
   "preparingRecording": "Preparing the recording",
   "preparingRecordingText": "You can read meanwhile, or leave: the recording will be saved when it is ready.",
   "textNotRead": "{reason, select, noNetwork{No internet.} limit{Google limit reached.} wrongKey{Google rejected the voice key.} unfitModel{This voice model doesn’t work.} noSpace{No space on the phone.} other{Google did not answer.}}",
