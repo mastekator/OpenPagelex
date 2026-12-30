@@ -9,6 +9,7 @@ import 'package:openpagelex/data/store.dart';
 import 'package:openpagelex/screens/review.dart';
 import 'package:openpagelex/speech/sounds.dart';
 import 'package:openpagelex/speech/speech.dart';
+import 'package:openpagelex/theme/theme.dart';
 import 'package:openpagelex/widgets/app_button.dart';
 import 'package:openpagelex/widgets/speak_button.dart';
 import 'package:openpagelex/widgets/voice_reason.dart';
@@ -229,9 +230,11 @@ void main() {
     final motor = FakeMotor();
     final phone = await open(t);
     await tap(t, asked());
+    await t.pump(Motion.secondTap);
+    expect(motor.strengths, [.6]);
     await tap(t, 'Next');
     await listen(t, phone);
-    expect(motor.touches, isEmpty);
+    expect(motor.strengths, [.6], reason: 'the level has grown');
   });
 
   testWidgets('an answer that is not saved has no word', (t) async {
@@ -255,7 +258,19 @@ void main() {
     }
 
     testWidgets('"Next" cancels it', (t) async {
-      final phone = await openAnswered(t);
+      keepOnly(Direction.recall);
+      final phone = await open(t);
+      // The longest sound before the word.
+      await tap(
+        t,
+        words
+            .map((word) => word.term)
+            .firstWhere(
+              (term) => term != asked() && text(term).evaluate().isNotEmpty,
+            ),
+      );
+      await t.pump(Motion.secondTap);
+      expect(phone.sounds, ['drops/mistake']);
       await tap(t, 'Next');
       expect(await listen(t, phone), isEmpty);
       // Not for the following cards.
@@ -331,7 +346,8 @@ void main() {
     }
     final before = phone.words.length;
     await tap(t, 'lumeta');
-    await t.pump(const Duration(milliseconds: 100));
+    await t.pump(Motion.secondTap);
+    expect(phone.words, hasLength(before));
     await tap(t, 'Next');
     await listen(t, phone);
     expect(phone.words.skip(before), ['sirope']);
@@ -344,7 +360,7 @@ void main() {
     store = readyStore()..createLesson('Lesson 1', [words.first]);
     final phone = await openExercise(t, 'Spelling');
     await type(t, 'lumeta');
-    await t.pump(const Duration(milliseconds: 100));
+    await t.pump(Motion.secondTap);
     final next = t.getCenter(find.widgetWithText(AppButton, 'Next'));
     await t.tapAt(next);
     await t.tapAt(next);
@@ -557,14 +573,16 @@ void main() {
       final asked = [shown()];
       for (var i = 0; i < 3; i++) {
         await tap(t, 'I don’t know');
+        await t.pump(Motion.secondTap);
         await tap(t, 'Next');
+        await t.pump(Motion.secondTap);
         asked.add(shown());
       }
       await listen(t, phone);
       expect(phone.words, asked);
-      // The sounds had no time to begin, and every word has given way to the next.
+      // Every word has given way to the sound of the answer.
       expect(order(phone), [
-        for (var i = 0; i < 3; i++) ...['speak', 'stop'],
+        for (var i = 0; i < 3; i++) ...['speak', 'stop', 'playSound'],
         'speak',
       ]);
     });
@@ -578,6 +596,7 @@ void main() {
       );
       final phone = await open(t);
       await tap(t, 'I don’t know');
+      await t.pump(Motion.secondTap);
       await tapOn(t, text('Next'));
       expect(phone.words, ['lumeta', 'lumeta']);
     });

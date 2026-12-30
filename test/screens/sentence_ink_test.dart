@@ -281,7 +281,7 @@ void main() {
   ) async {
     await ask(t);
     await t.tap(text('река'));
-    await play(t, 250);
+    await play(t, 320);
     expectInk(t, flies: true);
     expect(text('дом').hitTestable(), findsOneWidget);
     await t.tap(next);
@@ -299,7 +299,7 @@ void main() {
         '${isLast ? 'the last card' : 'the cross'}', (t) async {
       await ask(t);
       await t.tap(isLast ? text('гость') : text('река'));
-      await play(t, 250);
+      await play(t, 320);
       expectInk(t, flies: true);
       if (isLast) {
         await t.tap(next);

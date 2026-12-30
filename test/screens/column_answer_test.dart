@@ -938,7 +938,7 @@ void main() {
         'leaves from where it was', (t) async {
       await openLow(t);
       await t.tap(text('I don’t know'));
-      await play(t, 80);
+      await play(t, 320);
       expect(page(t).pixels, greaterThan(0));
       double edge(Finder panel) {
         var top = double.nan;

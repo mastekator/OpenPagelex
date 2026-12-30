@@ -264,7 +264,7 @@ void main() {
     await open(t);
     final c = AppTheme.of(t.element(session));
     await t.tap(text('two'));
-    await frames(t, 4);
+    await frames(t, 20);
     final edge = edgeOf(t, 'two');
     expect(edge.isMoving, isTrue);
     await t.tap(find.text('Next'));
