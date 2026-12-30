@@ -71,10 +71,29 @@ void main() {
       store.createLesson('Lesson 1', const []);
       await tapOn(t, row('Learning'));
       expect(find.text('This language can’t be changed yet'), findsOneWidget);
-      expect(find.textContaining('lessons in \u2066Xaxa\u2069'), findsOne);
+      expect(find.textContaining('lessons in Xaxish.'), findsOne);
       expect(find.byType(CupertinoTextField), findsNothing);
       await tapOn(t, find.text('OK'));
       expect(find.text('This language can’t be changed yet'), findsNothing);
+    });
+
+    testWidgets('is named in the language of the app only in a sentence', (
+      t,
+    ) async {
+      final store = readyStore()
+        ..setSetting(Setting.interfaceLanguage, 'ru')
+        ..createLesson('Lesson 1', const []);
+      await pumpApp(t, store: store, home: const SettingsScreen());
+      expect(row('Изучаемый язык').hitTestable(), findsOneWidget);
+      expect(findLanguage('xx'), findsOneWidget);
+      await tapOn(t, row('Изучаемый язык'));
+      expect(
+        find.text(
+          'Параграфы уже есть, изучаемый язык — ксакский. '
+          'Сменить его можно, только пока параграфов нет.',
+        ),
+        findsOneWidget,
+      );
     });
   });
 

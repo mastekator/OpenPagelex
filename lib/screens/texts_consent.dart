@@ -99,7 +99,7 @@ class _TextsConsentScreenState extends State<_TextsConsentScreen> {
           ContentsList(l10n.sent, included: true, [
             l10n.sentText,
             l10n.sentSpeakers,
-            l10n.sentLanguage(learning.label),
+            l10n.sentLanguage(learning.nameIn(l10n.localeName)),
             l10n.sentInstruction,
           ]),
           const SizedBox(height: Space.s24),

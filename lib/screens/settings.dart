@@ -49,7 +49,7 @@ class SettingsScreen extends StatelessWidget {
     return ListenableBuilder(
       listenable: Listenable.merge([speech, haptics.ability]),
       builder: (context, _) => StoreBuilder((context) {
-        final learning = languages[store.learningLanguage!].label;
+        final learning = languages[store.learningLanguage!];
         final appLanguage = store.setting(Setting.interfaceLanguage);
         return AppPage(
           title: l10n.settings,
@@ -60,7 +60,7 @@ class SettingsScreen extends StatelessWidget {
               children: [
                 AppRow(
                   l10n.learning,
-                  value: learning,
+                  value: learning.label,
                   onTap: () => store.canChangeLearningLanguage
                       ? open(const LearningLanguageScreen())
                       : showAppAlert<void>(
@@ -68,7 +68,9 @@ class SettingsScreen extends StatelessWidget {
                           title: l10n.lockedTitle,
                           text: store.lessons().isEmpty
                               ? l10n.lockedDraftText
-                              : l10n.lockedText(learning),
+                              : l10n.lockedText(
+                                  learning.nameIn(l10n.localeName),
+                                ),
                           buttons: (context) => [
                             AppButton(
                               l10n.ok,

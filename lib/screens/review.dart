@@ -1418,7 +1418,11 @@ class _Question extends StatelessWidget {
         card.direction == Direction.listen &&
         (result == null || result == _Result.postponed);
     Widget cue(String label) {
-      final cue = Text(label, style: sub);
+      final cue = FittingText(
+        label,
+        style: sub,
+        width: isBelow ? room + Sizes.askBlot + Space.s16 : room,
+      );
       return isColumn ? _Cue((_) => cue) : cue;
     }
 
@@ -1428,7 +1432,7 @@ class _Question extends StatelessWidget {
         cue(switch (card.direction) {
           Direction.recognize => l10n.whatDoesItMean,
           Direction.recall when card.isTyped => l10n.typeIn(
-            languages[store.learningLanguage!].label,
+            languages[store.learningLanguage!].nameIn(l10n.localeName),
           ),
           Direction.recall => l10n.howDoYouSay,
           Direction.listen when card.isTyped => l10n.typeWhatYouHear,

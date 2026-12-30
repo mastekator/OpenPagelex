@@ -203,6 +203,33 @@ void main() {
   });
 
   group('doubtful words', () {
+    testWidgets('name the language of another translation in Russian', (
+      t,
+    ) async {
+      store.setSetting(Setting.interfaceLanguage, 'ru');
+      final id = store.createDraft();
+      store.saveDraftWords(
+        id,
+        WordsAnswer(
+          title: 'Rain',
+          words: [
+            found(
+              'obo',
+              others: {
+                'yy': ['two'],
+              },
+            ),
+          ],
+          isComplete: true,
+        ),
+      );
+      await pumpApp(t, store: store, home: CheckScreen(id));
+      expect(
+        find.textContaining('Другой перевод, йойский: \u2066two\u2069'),
+        findsOneWidget,
+      );
+    });
+
     testWidgets('are marked with the reason and led through', (t) async {
       store.createLesson('Lesson 1', [const ItemInput('ibi')]);
       await open(t, [
@@ -336,10 +363,7 @@ void main() {
         },
       );
       await open(t, [word]);
-      expect(
-        find.textContaining(testLanguages['zz-Aaaa'].label),
-        findsOneWidget,
-      );
+      expect(find.textContaining('translation, Zuzish'), findsOneWidget);
       await tapOn(t, find.text('Close'));
       await tapInPanel(t, 'Keep as a draft');
       store.removeHintLanguage('zz-Aaaa');

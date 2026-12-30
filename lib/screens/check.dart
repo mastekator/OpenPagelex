@@ -271,11 +271,12 @@ class _CheckScreenState extends State<CheckScreen> {
   String _isolate(String title) => '\u2068$title\u2069';
 
   List<String> _otherTexts(FoundWord word) {
+    final l10n = AppLocalizations.of(context);
     final languages = AppScope.of(context).languages;
     return [
       for (final MapEntry(key: code, value: texts) in _others(word))
-        AppLocalizations.of(context).otherTranslation(
-          languages[code].label,
+        l10n.otherTranslation(
+          languages[code].nameIn(l10n.localeName),
           texts.map(languages[code].isolate).join(', '),
         ),
     ];
