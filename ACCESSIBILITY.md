@@ -28,8 +28,8 @@ there yet everywhere. This page says what is done, how it was checked and what i
 
 ## Known problems
 
-- With large text, a word that does not fit in its line gets smaller to stay whole. A very long word
-  can still break in the middle.
+- With large text, a word that does not fit in its line gets smaller to stay whole in reviews, word
+  lists and on the Download audio card. A very long word can still break in the middle.
 - Some parts grow less than the rest: menu labels up to 1.2 times, the top bar and the counter in a
   review up to 1.5, icons, language codes and the picker of new cards per day up to 1.6, screen
   titles and labels of large buttons up to 1.7.

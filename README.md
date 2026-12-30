@@ -81,8 +81,8 @@ A backup has no drafts in it, so save them as lessons first.
 
 - **Translations side by side.** AI fills in all your languages from one photo, and after each answer
   you see them together. The first language is the main one: texts are translated into it, and Recall
-  asks from it. The other questions take turns with all your languages. If you add a language later,
-  you type its translations for the words you already have.
+  and Spelling ask from it. The other questions of a review take turns with all your languages.
+  If you add a language later, you type its translations for the words you already have.
 - **Texts made of your words.** AI writes a short text, a dialogue or a series of texts with the
   words of the lesson. Tap a highlighted word to see what it means, or open the full translation.
   Saved texts work offline.
@@ -91,8 +91,8 @@ A backup has no drafts in it, so save them as lessons first.
   counts as correct if the word has four letters or more.
 - **Exercises before class.** Spelling and dictation for a whole lesson. They don’t change your
   review dates.
-- **Words to fix.** Your mistakes from a lesson, collected in one list. A word leaves it after a
-  right answer on another day.
+- **Words to fix.** Your mistakes from a lesson, collected in one list. A word leaves it once
+  you get it right there on another day.
 - **Every word has a level.** From New to Learned, so you can see how far a lesson has come.
 - **Every word out loud.** Your phone’s own voice works offline, if it has one for your language. For
   a livelier one, turn on Google Gemini, which works with a free key too, and download the audio of a
@@ -109,15 +109,16 @@ lessons and no drafts. There is no sync between devices: the backup file moves y
 
 ## Where your data goes
 
-OpenPagelex has no server, no accounts and no analytics. Your lessons live on your phone. Something
-leaves it only when you use AI, and it goes straight to the provider you chose.
+OpenPagelex has no server, no accounts and no analytics. Your lessons live on your phone. The app
+sends something only when you use AI, and it goes straight to the provider you chose. If you back up
+your iPhone to iCloud or a computer, that backup can include your lessons too.
 
 | Data | Stays on your phone | Leaves it |
 |---|---|---|
 | **Page photos** | Until you save the lesson, then they are deleted | The cropped photos, without the place and time they were taken, each time you tap Send |
 | **Words and translations** | Yes | For a new text: the words of that lesson with one translation each, after you tap Send. For the Gemini voice: see “Voice” below |
 | **Texts** | Yes, the ones you save | The AI writes them, so its provider has them too. Google can keep a new text for a while, see below |
-| **Voice** | Yes, recordings are kept for offline use | With your phone’s voice, nothing. With the Gemini voice, a word without a recording when you play it, or up to 15 words per request when you download a lesson. A whole text only after a separate consent, when you tap its speaker |
+| **Voice** | Yes, recordings are kept for offline use | With your phone’s voice, nothing. With the Gemini voice, a word without a recording when it is played, also when a review plays it by itself, or up to 15 words per request when you download a lesson. A whole text only after a separate consent, when you tap its speaker |
 | **Notes and progress** | Yes | Never |
 | **AI keys** | In Keychain or Keystore | Each key only to its own provider. Never in a backup |
 | **Backup file** | Wherever you save it | Only if you share it yourself |
@@ -149,8 +150,8 @@ UK. Read [the terms](https://ai.google.dev/gemini-api/terms) before you get a ke
 <summary><b>Which AI model should I choose?</b></summary>
 
 Start with the one the app has already chosen. For photos and texts these are `gemini-helium` from
-Google, `claude-sonnet-5-6` from Anthropic and `gpt-6.2-sol` from OpenAI. You can pick any other
-model from the provider’s list; the recommended ones are marked. The livelier voice works only with
+Google, `claude-sonnet-5-6` from Anthropic and `gpt-6.2-sol` from OpenAI. You can pick another
+model from the list in the app; the recommended ones are marked. The livelier voice works only with
 Google Gemini.
 
 </details>
