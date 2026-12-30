@@ -482,6 +482,11 @@ void main() {
             (_) async => voiceAnswer(List.filled(60, 1)),
             SpeechResult.unfitModel,
           ),
+          (
+            'a silent file',
+            (_) async => voiceAnswer(wavOf(record([50]))),
+            SpeechResult.noAnswer,
+          ),
         ]) {
       testWidgets('$name: the phone reads', (t) async {
         respond = handler;
@@ -512,6 +517,21 @@ void main() {
         expect([phone.words, phone.played], [isEmpty, isEmpty]);
       });
     }
+
+    testWidgets('a silent file is not kept, the next tap asks again', (
+      t,
+    ) async {
+      respond = (_) async => voiceAnswer(wavOf(record([50])));
+      final (phone, speech) = await on(t);
+      await hear(t, phone, speech, 'aba');
+      expect(speech.hasRecording(idOf('aba'), 'aba'), isFalse);
+
+      respond = (_) async => voiceAnswer();
+      await hear(t, phone, speech, 'aba');
+      expect(phone.words, ['aba'], reason: 'only the first time');
+      expect(phone.played.single.readAsBytesSync(), testWav());
+      expect((sent.length, speech.cloudFailure), (2, null));
+    });
 
     testWidgets('nobody waits longer than 4 seconds, a late answer is kept', (
       t,
