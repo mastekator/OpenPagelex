@@ -2,6 +2,7 @@ import 'dart:math';
 
 import 'package:flutter/widgets.dart';
 
+import '../app_scope.dart';
 import '../data/models.dart';
 import '../ink/ink_body.dart';
 import '../ink/ink_level.dart';
@@ -318,7 +319,7 @@ class WordLevels extends StatelessWidget {
 
   final Map<Direction, Progress> cards;
 
-  /// Whether the word has a translation into the main language: Recall needs it.
+  /// Whether the word has a translation into the main language: Recall and Spelling need it.
   final bool hasMain;
 
   /// Those that are not made up for on the day [today].
@@ -326,9 +327,12 @@ class WordLevels extends StatelessWidget {
   final int today;
 
   /// Where the mistakes were and when the word leaves the list.
-  String _toFix(AppLocalizations l10n) {
+  String _toFix(BuildContext context, AppLocalizations l10n) {
+    final AppScopeData(:store, :languages) = AppScope.of(context);
     final when = mistakes.values.every((it) => it.rightOn == today)
         ? l10n.leavesLater
+        : !hasMain && mistakes.keys.any((it) => it.needsMain)
+        ? '${l10n.needsTranslation(languages[store.hintLanguages.first].nameIn(l10n.localeName))}.'
         : _leavesAfter(l10n);
     return '${mistakesIn(l10n, mistakes.keys)}. $when';
   }
@@ -476,7 +480,7 @@ class WordLevels extends StatelessWidget {
                 if (mistakes.isNotEmpty)
                   Padding(
                     padding: const EdgeInsets.only(top: Space.s12),
-                    child: Note.toFix('${l10n.toFix}.', _toFix(l10n)),
+                    child: Note.toFix('${l10n.toFix}.', _toFix(context, l10n)),
                   ),
               ],
             );
