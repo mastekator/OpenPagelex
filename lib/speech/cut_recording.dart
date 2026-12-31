@@ -72,6 +72,22 @@ List<Uint8List>? _cut((Uint8List, List<String>) recording) {
   ];
 }
 
+/// The [wav] without what sounds before [start]. Null if it cannot be read or nothing would be left.
+///
+/// Works in an isolate.
+Future<Uint8List?> cutStart(Uint8List wav, Duration start) =>
+    compute(_cutStart, (wav, start));
+
+Uint8List? _cutStart((Uint8List, Duration) recording) {
+  final (wav, start) = recording;
+  final sound = _read(wav);
+  if (sound == null) return null;
+  final (:samples, :rate) = sound;
+  final from = start.inMilliseconds * rate ~/ 1000;
+  if (from >= samples.length) return null;
+  return _write(Int16List.sublistView(samples, from), rate);
+}
+
 /// The steps of a recording with something to hear in them, in order. None if it cannot be read.
 Iterable<int> heardSteps(Uint8List wav) {
   final sound = _read(wav);
