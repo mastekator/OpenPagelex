@@ -2,7 +2,8 @@
 
 ## 0.1.0 (2026-12-31)
 
-The first version, for iPhone and Android. You build and install it yourself.
+The first version, for iPhone and Android. On Android you install a file, on iPhone you build the app
+yourself.
 
 ### Lessons
 

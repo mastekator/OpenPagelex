@@ -8,7 +8,7 @@
 
 Take a photo of a page in your textbook. AI finds the words and translates them, you check the list,
 and the app brings each word back when it’s time to review it. For iPhone and Android. It’s not in
-the app stores: you build it yourself, step by step.
+the app stores: on Android you install a file, on iPhone you build the app yourself, step by step.
 
 **One word, several translations at once.** Study any language and see its words in two, three or
 more languages you know. For example, study Indonesian and get every word in both English and
@@ -44,15 +44,16 @@ exercises work without it.
 
 ## Install
 
-OpenPagelex is not in the App Store or Google Play. You build it on your own computer and install it
-over a cable, step by step:
+OpenPagelex is not in the App Store or Google Play. On Android, download the APK from the
+[latest release](https://github.com/mastekator/OpenPagelex/releases/latest) and open it on the phone.
+On iPhone, you build the app on your own computer and install it over a cable.
 
 | Phone | iPhone | Android |
 |---|---|---|
 | **Guide** | [Install on an iPhone](docs/install-ios.md) | [Install on an Android phone](docs/install-android.md) |
-| **You need** | A Mac with Xcode and Flutter, a free Apple ID | A computer with Flutter and the Android SDK |
+| **You need** | A Mac with Xcode and Flutter, a free Apple ID | Only the phone |
 | **System** | iOS 15 or newer | Android 7.0 or newer |
-| **Works for** | 7 days, then you install it again over the old one. Your words stay. | No time limit. Keep your signing key: every update needs the same one. |
+| **Works for** | 7 days, then you install it again over the old one. Your words stay. | No time limit. Install a new version over the old one. Your words stay. |
 
 **Then add an AI key, or skip it.** The app shows where to get a free Google Gemini key. A key from
 Anthropic or OpenAI works too. The free plan has a limit; when it runs out, try again later or type
@@ -139,7 +140,7 @@ UK. Read [the terms](https://ai.google.dev/gemini-api/terms) before you get a ke
 |---|---|
 | A way to remember the words of your textbook | A course or a teacher. It doesn’t explain grammar or check your speech |
 | A helper that reads the page for you | Always right. AI makes mistakes, so check the words against the book |
-| An app you build and install yourself | An app from the App Store or Google Play |
+| An app you install from a file on Android and build yourself for iPhone | An app from the App Store or Google Play |
 | Words on one phone, with a backup file | Sync between devices |
 | One language to learn, with as many translations as you need | Several courses at the same time |
 | An early version, made in the open | A finished product with a support team |
