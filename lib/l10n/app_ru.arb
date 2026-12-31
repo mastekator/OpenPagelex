@@ -682,8 +682,6 @@
   "downloadRest": "Скачать остальные",
   "downloadDone": "Озвучка скачана",
   "downloadDoneText": "Все слова параграфа теперь звучат и без сети.",
-  "downloadedInBatches": "Слов порциями: {inBatches} (удались {good} из {batches}), по одному: {single}.",
-  "downloadedSingle": "Слов по одному: {count}.",
   "kilobytes": "{count} КБ",
   "megabytes": "{count} МБ",
   "sendWordsQuestion": "{count, plural, one{Отправить в Google {count} слово?} few{Отправить в Google {count} слова?} many{Отправить в Google {count} слов?} other{Отправить в Google {count} слова?}}",

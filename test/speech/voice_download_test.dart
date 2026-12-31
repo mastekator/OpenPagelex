@@ -226,15 +226,7 @@ void main() {
       expect(counts, {16, 18, 19});
       expect(requested, {15, 2, 1, 0});
       expect(ready.lastModifiedSync(), DateTime(2020));
-      final VoiceDownload(
-        :batches,
-        :goodBatches,
-        :fromBatches,
-        :oneByOne,
-        :stoppedBy,
-      ) = speech.download!;
-      expect((batches, goodBatches, fromBatches, oneByOne), (2, 2, 17, 1));
-      expect([stoppedBy, speech.failedWords], [null, isEmpty]);
+      expect([speech.download!.stoppedBy, speech.failedWords], [null, isEmpty]);
 
       speech.closeDownload();
       expect(speech.download, isNull);
@@ -294,9 +286,6 @@ void main() {
         words.sublist(15),
         for (final word in words.take(15)) [word],
       ]);
-      final VoiceDownload(:batches, :goodBatches, :fromBatches, :oneByOne) =
-          speech.download!;
-      expect((batches, goodBatches, fromBatches, oneByOne), (2, 1, 2, 15));
       expect(speech.recordingsOf(lesson).recorded, 17);
     });
 
@@ -315,7 +304,6 @@ void main() {
         [for (final words in sent) words.length],
         [15, 15, ...List.filled(33, 1)],
       );
-      expect((speech.download!.batches, speech.download!.goodBatches), (2, 0));
 
       sent.clear();
       respond = (request) async => good(request);
@@ -462,7 +450,7 @@ void main() {
         await t.pump();
         final download = speech.download!;
         expect((download.isRunning, download.stoppedBy), (false, reason));
-        expect((sent.length, download.batches), (1, 0));
+        expect(sent, hasLength(1));
         expect(speech.cloudFailure?.reason, reason);
       });
     }
@@ -480,7 +468,7 @@ void main() {
       respond = (request) async => good(request);
       speech.downloadLesson(lesson);
       await t.pump();
-      expect([speech.download!.oneByOne, speech.failedWords], [6, isEmpty]);
+      expect([sent.length, speech.failedWords], [12, isEmpty]);
       expect(speech.recordingsOf(lesson).recorded, 7);
     });
 
@@ -491,7 +479,7 @@ void main() {
       await untilEnd(t, speech);
       expect(sent, hasLength(1));
       expect(speech.download!.stoppedBy, SpeechResult.noSpace);
-      expect(speech.download!.fromBatches, 0);
+      expect(speech.recordingsOf(lesson).recorded, 0);
       expect(speech.cloudFailure, isNull, reason: 'the voice is well');
     });
 
@@ -556,7 +544,6 @@ void main() {
       await untilEnd(t, speech);
       expect(sent, [words.sublist(0, 15), words.sublist(15)]);
       expect(speech.recordingsOf(lesson).recorded, 17);
-      expect(speech.download!.fromBatches, 2);
     });
 
     testWidgets('nothing more is sent, the number still grows', (t) async {
@@ -598,7 +585,7 @@ void main() {
       respond = (request) async => good(request);
       speech.downloadLesson(lesson);
       await t.pump();
-      expect((sent.length, speech.download!.oneByOne), (2, 1));
+      expect((sent.length, speech.recordingsOf(lesson).recorded), (2, 1));
       await pass(t, const Duration(minutes: 2));
       expect(sent, hasLength(2));
     });
@@ -683,7 +670,7 @@ void main() {
         hasLength(2),
       );
       expect(isRecorded(speech, words[2]), isTrue);
-      expect([speech.download!.fromBatches, speech.failedWords], [1, isEmpty]);
+      expect(speech.failedWords, isEmpty);
     });
 
     for (final (name, change) in <(String, Future<void> Function(Speech))>[
@@ -753,7 +740,6 @@ void main() {
         words,
         ['aba 1'],
       ]);
-      expect((speech.download!.batches, speech.download!.goodBatches), (1, 1));
     });
 
     testWidgets('a request that ran out of time there is sent again', (
@@ -768,7 +754,7 @@ void main() {
       expect(sent, hasLength(1));
       respond = (request) async => good(request);
       await pass(t, const Duration(seconds: 30));
-      expect((sent.length, speech.download!.oneByOne), (2, 1));
+      expect((sent.length, speech.recordingsOf(lesson).recorded), (2, 1));
       expect(speech.failedWords, isEmpty);
     });
 
@@ -784,7 +770,7 @@ void main() {
       expect(sent, hasLength(1));
       respond = (request) async => good(request);
       await show(t);
-      expect((sent.length, speech.download!.oneByOne), (2, 2));
+      expect((sent.length, speech.recordingsOf(lesson).recorded), (2, 2));
     });
 
     testWidgets('the end is known at once, not after the return', (t) async {
@@ -816,7 +802,7 @@ void main() {
       now = now.add(const Duration(seconds: 40));
       respond = (request) async => good(request);
       await show(t);
-      expect((sent.length, speech.download!.oneByOne), (2, 1));
+      expect((sent.length, speech.recordingsOf(lesson).recorded), (2, 1));
     });
 
     testWidgets('the minute ends there: the request waits for the return', (
@@ -851,7 +837,7 @@ void main() {
         respond = (request) async => good(request);
         answers.single.complete(http.Response('', code));
         await t.pump();
-        expect((sent.length, speech.download!.oneByOne), (2, 1));
+        expect((sent.length, speech.recordingsOf(lesson).recorded), (2, 1));
         expect(speech.cloudFailure, isNull);
       });
     }
@@ -885,7 +871,7 @@ void main() {
       respond = (request) async => good(request);
       speech.downloadLesson(lesson);
       await t.pump();
-      expect((sent.length, speech.download!.oneByOne), (2, 1));
+      expect((sent.length, speech.recordingsOf(lesson).recorded), (2, 1));
     });
   });
 
@@ -903,8 +889,8 @@ void main() {
         answers.single.complete(http.Response('', code));
         await untilEnd(t, speech);
         expect(sent, [plain(3), plain(3)]);
-        final download = speech.download!;
-        expect((download.stoppedBy, download.fromBatches), (null, 3));
+        expect(speech.download!.stoppedBy, isNull);
+        expect(speech.recordingsOf(lesson).recorded, 3);
         expect(speech.cloudFailure, isNull);
       });
     }
@@ -938,7 +924,7 @@ void main() {
       respond = (request) async => good(request);
       speech.downloadLesson(lesson);
       await t.pump();
-      expect((sent.length, speech.download!.oneByOne), (2, 1));
+      expect((sent.length, speech.recordingsOf(lesson).recorded), (2, 1));
     });
   });
 

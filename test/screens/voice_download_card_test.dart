@@ -341,7 +341,6 @@ void main() {
         await settle(t);
       }
       expect(text('Audio downloaded'), findsOneWidget);
-      expect(text('Words one at a time: 3.'), findsOneWidget);
       await tap(t, find.bySemanticsLabel('Close'));
       expect(
         find.descendant(of: card, matching: find.byType(AppCard)),
@@ -479,7 +478,6 @@ void main() {
         await untilEnd(t);
         expect(text(title), findsOneWidget);
         expect(text('1\u00a0of\u00a05. $advice'), findsOneWidget);
-        expect(text('Words one at a time: 1.'), findsOneWidget);
         expect(button('Continue'), findsOneWidget);
         final settings = button('Open voice settings');
         if (code != 403 && code != 404) {
@@ -531,9 +529,6 @@ void main() {
       await t.pump(const Duration(minutes: 1));
       await untilEnd(t);
       expect(text('Google limit reached'), findsOneWidget);
-      // Nothing has come.
-      expect(text('one at a time:'), findsNothing);
-      expect(text('Words one'), findsNothing);
     });
 
     testCard('there is no space', (t) async {
@@ -574,16 +569,6 @@ void main() {
         await settle(t);
       }
       expect(text('Audio downloaded'), findsOneWidget);
-    });
-
-    testCard('batches are counted', (t) async {
-      await open(t, ['aba', 'ebe', 'ibi', 'aba 1']);
-      await start(t);
-      await untilEnd(t);
-      expect(
-        text('Words in batches: 3 (1 of 1 worked), one at a time:\u00a01.'),
-        findsOneWidget,
-      );
     });
 
     testCard('a word added meanwhile is not missing', (t) async {
@@ -690,7 +675,7 @@ void main() {
       // The whole card is one thing to read, and its button is another.
       await later();
       expect(
-        find.bySemanticsLabel(RegExp('^Audio downloaded\nEvery word.*\nWords')),
+        find.bySemanticsLabel(RegExp('^Audio downloaded\nEvery word.*\$')),
         findsOneWidget,
       );
       // An old state is no news.

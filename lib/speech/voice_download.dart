@@ -25,10 +25,4 @@ class VoiceDownload {
 
   /// Ids of the words the provider has not read, see [Speech.failedWords].
   final failed = <int>{};
-
-  /// Batches that were answered, and those of them that could be cut into words.
-  int batches = 0, goodBatches = 0;
-
-  /// Words recorded in batches and one by one.
-  int fromBatches = 0, oneByOne = 0;
 }
