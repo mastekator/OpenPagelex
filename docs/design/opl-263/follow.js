@@ -36,7 +36,7 @@ const Follow = (() => {
     flight = requestAnimationFrame(step); button(); };
   const mark = i => { now = i; lines().forEach((e, n) => e.classList.toggle('now', n === i)); };
   // the button is there exactly while the sounding line is not. The page gets room for it at its end, and gives the room back when nobody sees that
-  const button = () => { const b = c.querySelector('.cur'), l = now >= 0 && lines()[now], away = !!l && !flight && !seen(l); if (!b) return;
+  const button = () => { const b = c.querySelector('.cur:not(.go)'), l = now >= 0 && lines()[now], away = !!l && !flight && !seen(l); if (!b || c.querySelector('.go.on')) return;
     b.classList.toggle('on', away); b.parentElement.classList.toggle('way', away); b.parentElement.style.setProperty('--cur', b.offsetHeight + 'px'); b.inert = !away; b.setAttribute('aria-hidden', !away);
     if (away) b.classList.toggle('dn', at(l).top > free().top);
     const main = c.querySelector('main'), more = b.offsetHeight + 8;
@@ -101,9 +101,9 @@ a204(4,'xl-rtl-up',T('Right to left, scrolled away','Справа налево, 
 document.addEventListener('click', e => {
   if (all) return; const p = e.target.closest('.phone'); if (!p) return; const hit = s => e.target.closest(s), box = p.querySelector('.scroll');
   if (hit('[data-cur]')) return Follow.back();
-  if (hit('[data-stop204]')) return Sound.quiet(), Follow.over();
-  const again = hit('[data-play204]'); if (again) { const card = p.querySelector('.pl.why'); if (card) card.remove(); again.outerHTML = STOP204; p.querySelector('[data-stop204]').focus(); return void Follow.start(box); }
-  if (hit('[data-word]') && Follow.now >= 0) { Sound.quiet(); Follow.over(); } // the card of a word stops the reading, as now
+  if (hit('[data-stop204]')) { const at = Follow.now; Sound.quiet(); Follow.over(); Rest.stop(at); return Rest.show(box); }
+  const again = hit('[data-play204]'); if (again) { Rest.stop(null); Rest.hide(box); const card = p.querySelector('.pl.why'); if (card) card.remove(); again.outerHTML = STOP204; p.querySelector('[data-stop204]').focus(); return void Follow.start(box); }
+  if (hit('[data-word]') && Follow.now >= 0) { Rest.stop(Follow.now); Sound.quiet(); Follow.over(); } // the card of a word stops the reading, as now
 }, true);
 const wait204 = p => { const c = p.querySelector('.scroll'), id = one.id; let moved = 0; c.addEventListener('scroll', () => { if (c.scrollTop > 4) moved = 1; }); setTimeout(() => { if (one.id !== id || !c.isConnected) return; const y = c.scrollTop; nav({screen:'fl-play'}, {script:1, moved}); if (moved) document.querySelector('.phone .scroll').scrollTop = y; }, 7000); };
 const open204 = (p, how = {}) => { Follow.quiet(); if (one.id === 'fl-wait') return wait204(p); const t = p.querySelector('[data-now]'); if (!t) return; Follow.start(p.querySelector('.scroll'), +t.dataset.now, how.moved || t.dataset.away != null); };
