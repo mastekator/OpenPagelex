@@ -165,6 +165,7 @@ class _ReviewScreenState extends State<ReviewScreen>
   /// Reads the word of this question. Gone together with it.
   late GlobalKey<SpeakButtonState> _ask;
   final _input = FocusNode();
+  final _nextFocus = FocusNode();
   final _backdrop = GlobalKey();
   ReviewQueue? _queue;
 
@@ -263,6 +264,7 @@ class _ReviewScreenState extends State<ReviewScreen>
     _clock.dispose();
     _field.dispose();
     _input.dispose();
+    _nextFocus.dispose();
     super.dispose();
   }
 
@@ -647,6 +649,8 @@ class _ReviewScreenState extends State<ReviewScreen>
 
     final binding = WidgetsBinding.instance;
     binding.addPostFrameCallback((time) {
+      // What was pressed is not a button any more.
+      if (isKeyboardUsed) _nextFocus.requestFocus();
       if (_right.currentContext != null) return _settle();
       if (!_card.isTyped) return scroll(time);
       // The buttons of a typed card have another height, which the page knows one frame later.
@@ -954,6 +958,7 @@ class _ReviewScreenState extends State<ReviewScreen>
               children: [
                 AppButton(
                   l10n.next,
+                  focusNode: _nextFocus,
                   colors: (face: colors.text, text: colors.face),
                   onTap: () {
                     if (!_isFooterNew) _next();
@@ -1694,15 +1699,18 @@ class _SentenceQuestion extends StatelessWidget {
                   KeyedSubtree(
                     key: cueKey,
                     // Not a second button that nobody sees.
-                    child: ExcludeSemantics(
+                    child: ExcludeFocus(
                       excluding: isGone && isSayInPanel,
-                      child: IgnorePointer(
-                        ignoring: isGone && isSayInPanel,
-                        child: SpeakButton(
-                          term,
-                          key: askKey,
-                          itemId: card.item.id,
-                          reasonUnder: context,
+                      child: ExcludeSemantics(
+                        excluding: isGone && isSayInPanel,
+                        child: IgnorePointer(
+                          ignoring: isGone && isSayInPanel,
+                          child: SpeakButton(
+                            term,
+                            key: askKey,
+                            itemId: card.item.id,
+                            reasonUnder: context,
+                          ),
                         ),
                       ),
                     ),
@@ -1891,6 +1899,7 @@ class _PlayButton extends StatelessWidget {
           label: isWaiting ? l10n.loadingVoice : l10n.playAgain,
           onTap: onTap,
           sinks: isWaiting || !SoftEdge.isAllowed(context),
+          focusLine: FocusLine.around(Radii.blobbyCard),
           child: ExcludeSemantics(
             child: SoftEdge(
               shape: SoftPlate.shapeOf(plate),
@@ -2296,6 +2305,7 @@ class _Option extends StatelessWidget {
           ? Pressable(
               onTap: onTap,
               sinks: !SoftEdge.isAllowed(context),
+              focusLine: FocusLine.around(radius),
               child: card,
             )
           : Semantics(

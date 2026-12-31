@@ -207,6 +207,7 @@ class NavButton extends StatelessWidget {
       label: shown == label ? null : label,
       // A screen reader would say the same word twice.
       hint: _back && label != back ? back : null,
+      focusLine: _back ? const FocusLine.pastEnd() : const FocusLine.inside(),
       child: Container(
         constraints: const BoxConstraints(
           minWidth: Sizes.touch,

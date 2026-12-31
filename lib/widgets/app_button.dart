@@ -26,6 +26,8 @@ class AppButton extends StatelessWidget {
     this.busy,
     this.colors,
     this.semanticsLabel,
+    this.focusLine,
+    this.focusNode,
     required this.onTap,
   }) : assert(busy == null || icon == null, 'the ring takes the place');
 
@@ -52,6 +54,12 @@ class AppButton extends StatelessWidget {
 
   /// Read aloud instead of a [label] that is short for the lack of room.
   final String? semanticsLabel;
+
+  /// Null for the usual one: around a raised button and inside a flat one.
+  final FocusLine? focusLine;
+
+  /// See [Pressable.focusNode].
+  final FocusNode? focusNode;
   final VoidCallback? onTap;
 
   @override
@@ -131,6 +139,10 @@ class AppButton extends StatelessWidget {
     final button = Pressable(
       onTap: onTap,
       sinks: !raised || !SoftEdge.isAllowed(context),
+      focusLine:
+          focusLine ??
+          (raised ? FocusLine.around(Radii.blobby) : const FocusLine.inside()),
+      focusNode: focusNode,
       child: !raised
           ? content
           : onTap == null
@@ -200,7 +212,12 @@ class OutlinedAppButton extends StatelessWidget {
       borderRadius: Radii.blobby,
       border: Border.all(color: AppTheme.of(context).line, width: 1.5),
     ),
-    child: AppButton(label, kind: AppButtonKind.quiet, onTap: onTap),
+    child: AppButton(
+      label,
+      kind: AppButtonKind.quiet,
+      focusLine: FocusLine.around(Radii.blobby),
+      onTap: onTap,
+    ),
   );
 }
 

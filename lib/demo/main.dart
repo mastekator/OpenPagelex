@@ -26,6 +26,7 @@ import '../data/sqlite_web.dart' as browser;
 import '../speech/haptics.dart';
 import '../speech/sounds.dart';
 import '../speech/speech.dart';
+import '../theme/theme.dart';
 import '../widgets/app_icon.dart';
 import 'escape.dart';
 import 'keyboard_room.dart';
@@ -103,6 +104,10 @@ Future<void> main() async {
         onLeave: () => _parent.postMessage('leave', Uri.base.origin),
         child: KeyboardRoom(
           seenHeight: () => app.clientHeight,
+          // `demo.js` sets it before the app starts.
+          corners: _hasAttribute('data-framed')
+              ? const EdgeInsets.only(top: Space.s20, bottom: Space.s12)
+              : EdgeInsets.zero,
           child: const OpenPagelexApp(scrollBehavior: _PhoneScroll()),
         ),
       ),
@@ -122,6 +127,9 @@ external _Element _find(String selector);
 extension type _Element(JSObject _) implements JSObject {
   external double get clientHeight;
 }
+
+@JS('document.documentElement.hasAttribute')
+external bool _hasAttribute(String name);
 
 @JS('window.open')
 external void _open(String url, String target);

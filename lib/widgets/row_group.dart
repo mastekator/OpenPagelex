@@ -204,6 +204,7 @@ class AppRow extends StatelessWidget {
             onTap: onTap,
             selected: selected,
             toggled: toggled,
+            focusLine: const FocusLine.row(),
             child: row,
           );
   }

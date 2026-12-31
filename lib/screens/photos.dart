@@ -540,6 +540,7 @@ class _AddTile extends StatelessWidget {
     final color = onTap == null ? c.line : c.link;
     return Pressable(
       onTap: onTap,
+      focusLine: FocusLine.around(BorderRadius.circular(Radii.work)),
       child: AspectRatio(
         aspectRatio: Sizes.photoTile,
         child: CustomPaint(

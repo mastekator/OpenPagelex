@@ -681,6 +681,10 @@ abstract final class Sizes {
   /// The ring around a speaker while the voice is loading, in a small and in the large button.
   static const double ring = 36, ringLarge = 44, ringLine = 3;
 
+  /// The line around a button that the keyboard is on, and from it to the shape of the button. In a
+  /// row: how far it goes out on the sides, and how far it stays in from the ends.
+  static const double focus = 3, focusGap = 3, focusRow = 8, focusRowEnds = 2;
+
   /// The ring without anything inside: beside a text and over the whole screen.
   static const double ringSmall = 20, ringLineSmall = 2.5, ringPage = 28;
 

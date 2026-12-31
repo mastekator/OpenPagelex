@@ -60,7 +60,11 @@ class AppCard extends StatelessWidget {
     );
     final tappable = onTap == null && !isOff
         ? card
-        : Pressable(onTap: onTap, child: card);
+        : Pressable(
+            onTap: onTap,
+            focusLine: FocusLine.around(Radii.blobbyCard),
+            child: card,
+          );
     if (trailing == null) return tappable;
     return Stack(
       children: [

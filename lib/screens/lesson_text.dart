@@ -191,6 +191,7 @@ class _LessonTextScreenState extends State<LessonTextScreen> {
   final _measured = GlobalKey();
   final _buttons = GlobalKey();
   final _lineButton = GlobalKey();
+  final _translateButton = GlobalKey();
 
   /// The button of the voice in the top line, whatever it does now.
   final _voiceButton = GlobalKey();
@@ -1259,6 +1260,8 @@ class _LessonTextScreenState extends State<LessonTextScreen> {
       children: [
         AppButton(
           translate,
+          // The longer label may put the buttons one under the other.
+          key: _translateButton,
           kind: AppButtonKind.secondary,
           work: true,
           onTap: _isSeries || _isDialogue
@@ -1328,10 +1331,12 @@ class _LessonTextScreenState extends State<LessonTextScreen> {
               footer: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Offstage(
-                    child: card == null
-                        ? null
-                        : _cardView(card, key: _measured),
+                  ExcludeFocus(
+                    child: Offstage(
+                      child: card == null
+                          ? null
+                          : _cardView(card, key: _measured),
+                    ),
                   ),
                   if (placed != null && !placed.isUnderTitle)
                     Padding(

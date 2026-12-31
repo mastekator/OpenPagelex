@@ -1,6 +1,7 @@
 import 'dart:math';
 import 'dart:ui' show lerpDouble;
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/widgets.dart';
 
@@ -8,6 +9,7 @@ import '../app_scope.dart';
 import '../theme/theme.dart';
 import 'glass.dart';
 import 'nav_bar.dart';
+import 'pressable.dart';
 
 /// A screen: one scrolling list under a floating top bar and floating bottom buttons.
 class AppPage extends StatefulWidget {
@@ -234,208 +236,233 @@ class _AppPageState extends State<AppPage> with WidgetsBindingObserver {
       child: Padding(
         // The keyboard shortens the page, so the buttons stay above it.
         padding: EdgeInsets.only(bottom: media.viewInsets.bottom),
-        child: Stack(
-          children: [
-            if (widget.backdrop case final backdrop?)
+        child: FocusTraversalGroup(
+          policy: OrderedTraversalPolicy(),
+          child: Stack(
+            children: [
+              if (widget.backdrop case final backdrop?)
+                Positioned.fill(
+                  child: IgnorePointer(
+                    child: ExcludeSemantics(child: backdrop),
+                  ),
+                ),
               Positioned.fill(
-                child: IgnorePointer(child: ExcludeSemantics(child: backdrop)),
-              ),
-            Positioned.fill(
-              child: inOrder(
-                1,
-                MediaQuery(
-                  data: media
-                      .removeViewInsets(removeBottom: true)
-                      .copyWith(
-                        padding: media.padding.copyWith(
-                          top: top,
-                          bottom: bottom,
+                child: inOrder(
+                  1,
+                  MediaQuery(
+                    data: media
+                        .removeViewInsets(removeBottom: true)
+                        .copyWith(
+                          padding: media.padding.copyWith(
+                            top: top,
+                            bottom: bottom,
+                          ),
                         ),
-                      ),
-                  child: NotificationListener<ScrollMetricsNotification>(
-                    onNotification: (n) =>
-                        n.depth == 0 && _onMetrics(n.metrics),
-                    child: NotificationListener<ScrollUpdateNotification>(
+                    child: NotificationListener<ScrollMetricsNotification>(
                       onNotification: (n) =>
                           n.depth == 0 && _onMetrics(n.metrics),
-                      child: CustomScrollView(
-                        slivers: [
-                          SliverPadding(
-                            padding: EdgeInsets.fromLTRB(
-                              Space.s16,
-                              top + Space.s12,
-                              Space.s16,
-                              widget.bottom == null && widget.sliver == null
-                                  ? bottom + Space.s20
-                                  : 0,
-                            ),
-                            sliver: SliverList.list(
-                              children: [
-                                if (title != null) ...[
-                                  Semantics(
-                                    header: true,
-                                    child:
-                                        widget.heading ??
-                                        DisplayTextScale(
-                                          child: Text(
-                                            title,
-                                            textAlign: widget.centerTitle
-                                                ? TextAlign.center
-                                                : null,
-                                            style: AppText.largeTitle,
-                                          ),
-                                        ),
+                      child: NotificationListener<ScrollUpdateNotification>(
+                        onNotification: (n) =>
+                            n.depth == 0 && _onMetrics(n.metrics),
+                        child: CoveredEnd(
+                          widget.over?.isShown ?? false
+                              ? Space.s8 +
+                                    _overHeight +
+                                    Sizes.lineButtonFade -
+                                    Space.s20
+                              : 0,
+                          child: CustomScrollView(
+                            // Tab finds only what is built. The demo has little on a page, so all of it
+                            // is.
+                            scrollCacheExtent: kIsWeb
+                                ? const ScrollCacheExtent.pixels(1e5)
+                                : null,
+                            slivers: [
+                              SliverPadding(
+                                padding: EdgeInsets.fromLTRB(
+                                  Space.s16,
+                                  top + Space.s12,
+                                  Space.s16,
+                                  widget.bottom == null && widget.sliver == null
+                                      ? bottom + Space.s20
+                                      : 0,
+                                ),
+                                sliver: SliverList.list(
+                                  children: [
+                                    if (title != null) ...[
+                                      Semantics(
+                                        header: true,
+                                        child:
+                                            widget.heading ??
+                                            DisplayTextScale(
+                                              child: Text(
+                                                title,
+                                                textAlign: widget.centerTitle
+                                                    ? TextAlign.center
+                                                    : null,
+                                                style: AppText.largeTitle,
+                                              ),
+                                            ),
+                                      ),
+                                      const SizedBox(height: Space.s16),
+                                    ],
+                                    ...widget.children,
+                                  ],
+                                ),
+                              ),
+                              if (widget.sliver case final sliver?)
+                                SliverPadding(
+                                  padding: EdgeInsets.fromLTRB(
+                                    Space.s16,
+                                    0,
+                                    Space.s16,
+                                    bottom + Space.s20,
                                   ),
-                                  const SizedBox(height: Space.s16),
-                                ],
-                                ...widget.children,
-                              ],
-                            ),
+                                  sliver: sliver,
+                                ),
+                              if (widget.bottom case final bottom?)
+                                SliverFillRemaining(
+                                  hasScrollBody: false,
+                                  child: Align(
+                                    alignment: Alignment.bottomCenter,
+                                    child: bottom,
+                                  ),
+                                ),
+                            ],
                           ),
-                          if (widget.sliver case final sliver?)
-                            SliverPadding(
-                              padding: EdgeInsets.fromLTRB(
-                                Space.s16,
-                                0,
-                                Space.s16,
-                                bottom + Space.s20,
-                              ),
-                              sliver: sliver,
-                            ),
-                          if (widget.bottom case final bottom?)
-                            SliverFillRemaining(
-                              hasScrollBody: false,
-                              child: Align(
-                                alignment: Alignment.bottomCenter,
-                                child: bottom,
-                              ),
-                            ),
-                        ],
+                        ),
                       ),
                     ),
                   ),
                 ),
               ),
-            ),
-            Positioned(
-              top: 0,
-              left: 0,
-              right: 0,
-              height: top + Sizes.softEdge,
-              child: Glass(
-                strength: _topGlass,
-                softTop: false,
-                tint: page.withValues(alpha: .8),
-                solid: page,
-              ),
-            ),
-            if (bar != null)
               Positioned(
-                top: media.padding.top,
+                top: 0,
                 left: 0,
                 right: 0,
-                child: _ReportHeight(
-                  onChange: (height) {
-                    if (height != _barHeight) {
-                      setState(() => _barHeight = height);
-                    }
-                  },
-                  child: barIsRead ? inOrder(0, bar) : bar,
+                height: top + Sizes.softEdge,
+                child: Glass(
+                  strength: _topGlass,
+                  softTop: false,
+                  tint: page.withValues(alpha: .8),
+                  solid: page,
                 ),
               ),
-            if (footer != null) ...[
-              if (widget.over case final over?)
-                Positioned.fill(
-                  child: TweenAnimationBuilder<double>(
-                    tween: Tween(begin: 0, end: over.isShown ? 1 : 0),
-                    duration: AppScope.of(context).reduceMotion
-                        ? Duration.zero
-                        : Motion.comes,
-                    builder: (_, t, _) => _over(over.button, t, bottom, edge),
-                  ),
-                )
-              else
-                edge(Sizes.softEdge),
-              if (widget.more case final more?)
+              if (bar != null)
                 Positioned(
-                  bottom: bottom,
+                  top: media.padding.top,
                   left: 0,
                   right: 0,
-                  child: IgnorePointer(
-                    ignoring: !_below,
-                    child: ExcludeSemantics(
-                      child: TweenAnimationBuilder<double>(
-                        tween: Tween(begin: 0, end: _below ? 1 : 0),
-                        duration: Motion.cue,
-                        builder: (_, t, child) =>
-                            Opacity(opacity: t, child: child),
-                        child: Stack(
-                          alignment: Alignment.bottomRight,
-                          children: [
-                            IgnorePointer(
-                              child: Container(
-                                height: more.fade,
-                                decoration: BoxDecoration(
-                                  gradient: LinearGradient(
-                                    begin: Alignment.topCenter,
-                                    end: Alignment.bottomCenter,
-                                    stops: const [0, .72],
-                                    colors: [
-                                      footerColor.withValues(alpha: 0),
-                                      footerColor,
-                                    ],
+                  child: _ReportHeight(
+                    onChange: (height) {
+                      if (height != _barHeight) {
+                        setState(() => _barHeight = height);
+                      }
+                    },
+                    child: barIsRead ? inOrder(0, bar) : bar,
+                  ),
+                ),
+              if (footer != null) ...[
+                if (widget.over case final over?)
+                  Positioned.fill(
+                    child: TweenAnimationBuilder<double>(
+                      tween: Tween(begin: 0, end: over.isShown ? 1 : 0),
+                      duration: AppScope.of(context).reduceMotion
+                          ? Duration.zero
+                          : Motion.comes,
+                      builder: (_, t, _) => _over(over.button, t, bottom, edge),
+                    ),
+                  )
+                else
+                  edge(Sizes.softEdge),
+                if (widget.more case final more?)
+                  Positioned(
+                    bottom: bottom,
+                    left: 0,
+                    right: 0,
+                    child: IgnorePointer(
+                      ignoring: !_below,
+                      child: ExcludeSemantics(
+                        child: TweenAnimationBuilder<double>(
+                          tween: Tween(begin: 0, end: _below ? 1 : 0),
+                          duration: Motion.cue,
+                          builder: (_, t, child) =>
+                              Opacity(opacity: t, child: child),
+                          child: Stack(
+                            alignment: Alignment.bottomRight,
+                            children: [
+                              IgnorePointer(
+                                child: Container(
+                                  height: more.fade,
+                                  decoration: BoxDecoration(
+                                    gradient: LinearGradient(
+                                      begin: Alignment.topCenter,
+                                      end: Alignment.bottomCenter,
+                                      stops: const [0, .72],
+                                      colors: [
+                                        footerColor.withValues(alpha: 0),
+                                        footerColor,
+                                      ],
+                                    ),
                                   ),
                                 ),
                               ),
-                            ),
-                            Padding(
-                              padding: const EdgeInsets.only(right: Space.s16),
-                              child: more.tag,
-                            ),
-                          ],
+                              Padding(
+                                padding: const EdgeInsets.only(
+                                  right: Space.s16,
+                                ),
+                                child: more.tag,
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                Positioned(
+                  // The same buttons when [AppPage.more] comes: the focus stays on them.
+                  key: const ValueKey('footer'),
+                  bottom: 0,
+                  left: 0,
+                  right: 0,
+                  child: inOrder(
+                    2,
+                    Container(
+                      color: widget.footerColor,
+                      padding: EdgeInsets.only(bottom: media.padding.bottom),
+                      child: _ReportHeight(
+                        onChange: (height) =>
+                            setState(() => _footerHeight = height),
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: Space.s16,
+                            vertical: Space.s8,
+                          ),
+                          child: footer,
                         ),
                       ),
                     ),
                   ),
                 ),
-              Positioned(
-                bottom: 0,
-                left: 0,
-                right: 0,
-                child: inOrder(
-                  2,
-                  Container(
-                    color: widget.footerColor,
-                    padding: EdgeInsets.only(bottom: media.padding.bottom),
-                    child: _ReportHeight(
-                      onChange: (height) =>
-                          setState(() => _footerHeight = height),
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: Space.s16,
-                          vertical: Space.s8,
-                        ),
-                        child: footer,
-                      ),
-                    ),
-                  ),
-                ),
-              ),
+              ],
             ],
-          ],
+          ),
         ),
       ),
     );
   }
 }
 
-/// A part of the page that a screen reader reads as the [order]th one. The bar
+/// A part of the page that a screen reader reads and Tab reaches as the [order]th one. The bar
 /// lies over the list, so without this it would come after the whole list.
 Widget inOrder(double order, Widget child) => Semantics(
   container: true,
   explicitChildNodes: true,
   sortKey: OrdinalSortKey(order),
-  child: child,
+  child: FocusTraversalOrder(
+    order: NumericFocusOrder(order),
+    child: FocusTraversalGroup(child: child),
+  ),
 );
 
 /// Tells the height of [child] after layout, so the list can start or end next to it.

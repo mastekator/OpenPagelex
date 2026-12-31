@@ -171,6 +171,7 @@ class _Plate extends StatelessWidget {
     return Pressable(
       onTap: onTap,
       selected: isSelected,
+      focusLine: FocusLine.around(plate.borderRadius! as BorderRadius),
       child: SoftEdge(
         shape: SoftPlate.shapeOf(plate),
         isFirm: true,

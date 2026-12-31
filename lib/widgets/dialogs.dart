@@ -19,8 +19,8 @@ Future<T?> showAppAlert<T>(
   required String title,
   String? text,
   required List<Widget> Function(BuildContext context) buttons,
-}) => showGeneralDialog<T>(
-  context: context,
+}) => _open<T>(
+  context,
   barrierColor: AppTheme.of(context).scrim,
   pageBuilder: (context, _, _) {
     final c = AppTheme.of(context);
@@ -80,6 +80,27 @@ Future<T?> showAppAlert<T>(
       ),
     );
   },
+);
+
+/// The same as [showGeneralDialog], but Tab goes round inside the window: in a browser it would leave
+/// the app. With a [barrierLabel] a tap outside closes the window.
+Future<T?> _open<T>(
+  BuildContext context, {
+  required Color barrierColor,
+  String? barrierLabel,
+  Duration transitionDuration = const Duration(milliseconds: 200),
+  RouteTransitionsBuilder? transitionBuilder,
+  required RoutePageBuilder pageBuilder,
+}) => Navigator.of(context, rootNavigator: true).push<T>(
+  RawDialogRoute(
+    pageBuilder: pageBuilder,
+    barrierDismissible: barrierLabel != null,
+    barrierColor: barrierColor,
+    barrierLabel: barrierLabel,
+    transitionDuration: transitionDuration,
+    transitionBuilder: transitionBuilder,
+    traversalEdgeBehavior: TraversalEdgeBehavior.closedLoop,
+  ),
 );
 
 /// Asks before something is deleted. True only after a tap on [action].
@@ -199,10 +220,9 @@ Future<T?> showAppSheet<T>(
   required WidgetBuilder builder,
 }) {
   final scrim = AppTheme.of(context).scrim;
-  return showGeneralDialog<T>(
-    context: context,
+  return _open<T>(
+    context,
     barrierColor: under == null ? scrim : scrim.withValues(alpha: 0),
-    barrierDismissible: true,
     barrierLabel: AppLocalizations.of(context).close,
     transitionDuration: Motion.panel,
     transitionBuilder: (context, animation, _, child) {
