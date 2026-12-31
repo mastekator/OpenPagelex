@@ -53,14 +53,19 @@ a paid one. There are no photos and no key in them.
 | Request | What is in it |
 |---|---|
 | Play a word that has no recording yet, or record it again | The word, the name of its language, an instruction to read it aloud |
+| Tap a word in a text, if it has no recording yet | If you have agreed to several words at once: that word and other words of the lesson that have no recording yet, up to 15 in one request. If not, only that word. Also the name of their language and an instruction. The translations, the notes, the text you tapped in, the name of the lesson and your progress are not in it |
 | Download the audio of a lesson | The words that have no recording yet, up to 15 in one request, the name of their language, an instruction. The app asks before it starts |
 | Play a saved text that has no recording yet, if you have also agreed to that | The whole text, the name of its language, an instruction to read it aloud. In a dialogue also which lines are of the woman and which are of the man, but not the names over the lines. The translation, the title and the words of the lesson are not in it |
 
-Once you have agreed, single words go without asking each time. Texts need a consent of their own:
-after it, a text goes when you press the speaker on it. Writing, saving or opening a text sends
-nothing to the voice, and a text that is not saved is read only by the phone. The recording stays on
-the phone and is deleted together with the text, so a text is not sent again while it has one. You
-can turn texts off in the voice settings. The app asks Google not to store these requests.
+Once you have agreed, words go without asking each time: one at a time in review, in exercises and
+in the word list, and up to 15 at once when you tap a word in a text. The screen where you turn the
+voice on says so. If you turned it on in a version that did not say it, the app asks you before the
+first such request, and sends none of these words until you answer. You can change the answer in the
+voice settings. Texts need a consent of their own: after it, a text goes when you press the speaker
+on it. Writing, saving or opening a text sends nothing to the voice, and a text that is not saved is
+read only by the phone. The recording stays on the phone and is deleted together with the text, so a
+text is not sent again while it has one. You can turn texts off in the voice settings. The app asks
+Google not to store these requests.
 
 These requests also carry your key and the name of the model. To check a key or to load the list of
 models, the app sends the key and nothing else.

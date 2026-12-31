@@ -90,6 +90,7 @@ class VoiceScreen extends StatelessWidget {
         final isCloudOn = speech.hasCloudVoice ?? false;
         final failure = speech.cloudFailure;
         final readsTexts = speech.readsTexts ?? false;
+        final sendsBatches = speech.sendsBatches ?? false;
         return KeyEditor(
           provider: voiceCompany,
           storage: (
@@ -194,13 +195,26 @@ class VoiceScreen extends StatelessWidget {
                           await editor.load();
                         },
                       ),
+                      AppRow(
+                        l10n.severalWords,
+                        subtitle: sendsBatches
+                            ? l10n.severalWordsOn(voiceBatchSize)
+                            : l10n.severalWordsOff,
+                        toggled: sendsBatches,
+                        onTap: () => trySave(
+                          context,
+                          () => speech.setSendsBatches(!sendsBatches),
+                        ),
+                      ),
                     ],
                   ),
                   const SizedBox(height: Space.s8),
                 ],
                 Text(
                   isCloudOn
-                      ? l10n.geminiSends
+                      ? sendsBatches
+                            ? l10n.geminiSendsOthers
+                            : l10n.geminiSends
                       : [
                           hasSystemVoice ?? true
                               ? l10n.onlySystemVoice
@@ -375,8 +389,11 @@ class _ConsentScreenState extends State<_ConsentScreen> {
     }
     if (!mounted) return;
     void close() => widget.close(context);
-    // Without the choice the key stays: one more tap on Gemini is enough then.
-    if (trySave(context, () => speech.setCloudOn(true), onClosed: close)) {
+    // Without the choices the key stays: one more tap on Gemini is enough then.
+    if (trySave(context, () {
+      speech.setSendsBatches(true);
+      speech.setCloudOn(true);
+    }, onClosed: close)) {
       close();
     } else {
       setState(() => _busy = false);
@@ -399,6 +416,8 @@ class _ConsentScreenState extends State<_ConsentScreen> {
         children: [
           FittingParagraph(l10n.geminiConsent),
           const SizedBox(height: Space.s8),
+          FittingParagraph(l10n.geminiConsentTap(voiceBatchSize)),
+          const SizedBox(height: Space.s8),
           FittingParagraph(l10n.geminiConsentLesson),
           const SizedBox(height: Space.s24),
           ContentsList(
@@ -406,14 +425,16 @@ class _ConsentScreenState extends State<_ConsentScreen> {
             included: true,
             example: word == null ? null : (word: word, language: learning),
             [
-              l10n.sentWord,
+              l10n.sentWhenHeard,
+              l10n.sentWhenTapped(voiceBatchSize),
               l10n.sentLanguage(learning.nameIn(l10n.localeName)),
-              l10n.sentInstruction,
+              l10n.sentInstructionShort,
             ],
           ),
           const SizedBox(height: Space.s24),
           ContentsList(l10n.notSent, included: false, [
-            l10n.notSentTranslations,
+            l10n.notSentNotes,
+            l10n.notSentTappedText,
             l10n.notSentLesson,
             l10n.notSentProgress,
           ]),
