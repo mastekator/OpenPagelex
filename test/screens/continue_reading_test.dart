@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:io';
 
+import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
@@ -789,7 +790,7 @@ void main() {
                         find.textContaining(longWord, findRichText: true).first,
                       )
                       .dy -
-                  200)
+                  100)
               .clamp(0, page(t).maxScrollExtent),
         );
         await settle(t);
@@ -798,12 +799,13 @@ void main() {
               widget is RichText &&
               widget.text.toPlainText() == 'Nor $longWord.',
         );
-        final render = t.renderObject<RenderBox>(word);
-        await t.tapAt(
-          render.localToGlobal(Offset(render.size.width / 2, 4 + 12 * scale)),
+        // In large text the word is on lines of its own.
+        final render = t.renderObject<RenderParagraph>(word);
+        final letters = render.getBoxesForSelection(
+          TextSelection(baseOffset: 4, extentOffset: 4 + longWord.length),
         );
+        await t.tapAt(render.localToGlobal(letters.first.toRect().center));
         await settle(t);
-        if (sheet.evaluate().isEmpty) return;
         expect(inPanel, findsOne);
         final panel = t.getRect(inPanel);
         expect(panel.left, 16);
