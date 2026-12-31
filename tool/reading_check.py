@@ -92,12 +92,37 @@ JAPANESE = '''
 では、食事の後にお持ちします。
 '''
 
+LONG_INDONESIAN = '''
+Selamat pagi! Kamu mau pergi ke mana?
+Selamat pagi. Saya mau pergi ke stasiun. Kereta saya berangkat jam sembilan.
+Jam sembilan? Sekarang sudah jam setengah sembilan!
+Ya, saya tahu. Saya bangun terlambat, dan saya lupa di mana tiket saya.
+Apakah tiketnya ada di dalam tas?
+Tidak ada. Saya sudah mencari di tas, di meja, dan di bawah kursi.
+Coba lihat di dalam buku itu. Kamu suka menyimpan kertas di sana.
+Oh, benar! Ini tiketnya. Terima kasih banyak!
+Sama-sama. Mau naik mobil saya? Stasiun tidak jauh dari kantor.
+Mau sekali. Kamu teman yang baik.
+Ayo, cepat. Jangan lupa jaketmu, di gunung pasti dingin.
+Sudah saya bawa. Saya juga membawa kopi dan roti untuk di kereta.
+Berapa lama kamu di sana?
+Tiga hari. Saya mau mengunjungi kakek dan nenek di desa.
+Mereka pasti senang. Apa yang biasanya kalian lakukan?
+Kakek suka memancing di sungai, dan nenek mengajari saya memasak ikan pedas.
+Wah, enak sekali! Kapan-kapan masak untuk saya, ya.
+Tentu. Minggu depan datang ke rumah saya, kita makan bersama.
+Baik, saya bawa buah dan es krim. Nah, itu stasiunnya!
+Masih ada sepuluh menit. Sampai jumpa hari Minggu!
+Selamat jalan! Kirim foto sungainya, ya!
+'''
+
 # With the code of the language for the speech model. One is written without spaces.
 CASES = [(language, code, text.split('\n')[1:-1]) for language, code, text in [
     ('Indonesian', 'id', INDONESIAN),
     ('Spanish', 'es', SPANISH),
     ('German', 'de', GERMAN),
     ('Japanese', 'ja', JAPANESE),
+    ('Indonesian', 'id', LONG_INDONESIAN),
 ]]
 # As in lib/speech/voice_request.dart. Not names: a name has no reason to leave the phone.
 VOICES = {'woman': 'Aoede', 'man': 'Charon'}

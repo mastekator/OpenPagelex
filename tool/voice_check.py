@@ -28,7 +28,7 @@ import wave
 from unittest import mock
 
 API = 'https://generativelanguage.googleapis.com/v1beta'
-VOICE_MODEL = 'gemini-3.8-flash-tts'
+VOICE_MODEL = 'gemini-3.8-flash-lite-tts'
 LISTEN_MODEL = 'gemini-3.8-flash'
 LANGUAGE = 'Indonesian'
 VOICE_TIMEOUT = 120  # s
