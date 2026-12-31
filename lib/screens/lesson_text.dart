@@ -375,9 +375,13 @@ class _LessonTextScreenState extends State<LessonTextScreen> {
       ..scheduleFrame();
   }
 
-  /// How much of the page the button over the footer covers.
+  /// How much of the page the button over the footer and the soft edge above it cover, without the
+  /// room that every page has at its end.
   double get _lineButtonRoom =>
-      Space.s8 + (_lineButton.currentContext?.size?.height ?? Sizes.touch);
+      Space.s8 +
+      (_lineButton.currentContext?.size?.height ?? Sizes.touch) +
+      Sizes.lineButtonFade -
+      Space.s20;
 
   /// Keeps the line that sounds on the screen while the user is there, and shows the way back to it
   /// otherwise. Keeps room under the text for the button over the footer.

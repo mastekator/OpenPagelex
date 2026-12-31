@@ -143,6 +143,9 @@ void main() {
 
   final pill = find.byType(LineButton);
   final sheet = find.byType(AppSheet);
+
+  /// Where the soft edge over the button begins.
+  double fade(WidgetTester t) => t.getRect(pill).top - Sizes.lineButtonFade;
   final inPanel = find.descendant(of: sheet, matching: find.byType(AppButton));
   final back = find.text('Go to current line');
   Finder fromStart() => find.byWidgetPredicate(
@@ -418,7 +421,7 @@ void main() {
       expect(page(t).pixels, lessThanOrEqualTo(page(t).maxScrollExtent));
       page(t).jumpTo(page(t).maxScrollExtent);
       await settle(t);
-      expect(bubble(t, 15).bottom, lessThan(t.getRect(pill).top));
+      expect(bubble(t, 15).bottom, lessThanOrEqualTo(fade(t)));
       expect(
         t.getRect(pill).top - bubble(t, 15).bottom,
         lessThan(60),
@@ -534,7 +537,7 @@ void main() {
       await settle(t);
       page(t).jumpTo(page(t).maxScrollExtent);
       await settle(t);
-      expect(t.getRect(text(story.body)).bottom, lessThan(t.getRect(pill).top));
+      expect(t.getRect(text(story.body)).bottom, lessThanOrEqualTo(fade(t)));
     });
 
     testContinue('a word right after "Continue" sends no text', (t) async {
