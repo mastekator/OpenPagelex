@@ -1,0 +1,29 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="robots" content="noindex"><title>OpenPagelex 0.1.0: post picture</title><link rel="icon" href="data:,">
+<style>
+:root{color-scheme:light dark;--bg:#EAF6FD;--ink:#14204F;--card:#fff;--btn:#1E4AC9;--on:#fff}
+@media(prefers-color-scheme:dark){:root{--bg:#121A4A;--ink:#F3F6FF;--card:#25327F;--btn:#B4C6FF;--on:#121A4A}}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.45 -apple-system,system-ui,sans-serif}
+main{max-width:640px;margin:auto;padding:20px 16px 40px}
+img{display:block;width:100%;height:auto;border-radius:12px}
+button{display:block;width:100%;min-height:56px;margin:16px 0;border:0;border-radius:16px;background:var(--btn);color:var(--on);font:600 18px/1.2 -apple-system,system-ui,sans-serif;cursor:pointer}
+button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
+h1{font-size:17px;margin:24px 0 6px}
+#alt{margin:0;padding:14px 16px;border-radius:12px;background:var(--card);user-select:all;-webkit-user-select:all}
+</style>
+<main><img id="pic" src="post.svg" width="1200" height="1200" alt="">
+<button id="get">Download PNG, 1200 × 1200</button><p id="msg" role="status"></p>
+<h1>Alt text</h1><p id="alt">“From your textbook page to daily review.” A page from a made-up Indonesian textbook with the word “kehujanan” highlighted. Ink drops fly from it to a smiling blue ink blot. In front of the blot is a small stack of word cards; the top one says “kehujanan”, in English “to get caught in the rain”, in German “in den Regen kommen”.</p></main>
+<script>
+const $=id=>document.getElementById(id);
+$('pic').alt=$('alt').textContent;
+$('get').onclick=async()=>{
+  try{
+    const img=new Image();img.src='post.svg';await img.decode();
+    const c=document.createElement('canvas');c.width=c.height=1200;const x=c.getContext('2d');
+    // Safari draws the first frame before the font inside the SVG is ready, so draw, wait and draw again
+    x.drawImage(img,0,0,1200,1200);await new Promise(r=>setTimeout(r,300));x.drawImage(img,0,0,1200,1200);
+    const a=document.createElement('a');a.href=URL.createObjectURL(await new Promise(r=>c.toBlob(r,'image/png')));
+    a.download='openpagelex-0.1.0.png';a.click();$('msg').textContent='Saved.';
+  }catch(e){$('msg').textContent='Could not make the PNG. Reload the page and try again.';}
+};
+</script></html>
