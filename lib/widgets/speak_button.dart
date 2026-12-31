@@ -15,7 +15,9 @@ class SpeakButton extends StatefulWidget {
     this.itemId,
     this.color,
     this.reasonUnder,
-  });
+    this.tappedIn,
+    this.onQuestion,
+  }) : assert((tappedIn == null) == (onQuestion == null));
 
   final String text;
 
@@ -27,6 +29,12 @@ class SpeakButton extends StatefulWidget {
 
   /// See [VoiceReason.card].
   final BuildContext? reasonUnder;
+
+  /// See [Speech.speak].
+  final TappedIn? tappedIn;
+
+  /// Asks the user after [SpeechResult.needsAnswer]. Null is no answer: the phone reads the word.
+  final Future<bool?> Function()? onQuestion;
 
   @override
   State<SpeakButton> createState() => SpeakButtonState();
@@ -64,13 +72,16 @@ class SpeakButtonState extends State<SpeakButton> {
     return _reading!;
   }
 
-  Future<void> _read({required bool isAsked}) async {
+  Future<void> _read({required bool isAsked, bool isByPhone = false}) async {
     _isAsked = isAsked;
+    final route = ModalRoute.of(context);
     final result = await AppScope.of(context).speech.speak(
       widget.text,
       isAsked: isAsked,
       itemId: widget.itemId,
-      owner: ModalRoute.of(context),
+      owner: route,
+      tappedIn: widget.tappedIn,
+      isByPhone: isByPhone,
       onWait: (isWaiting) {
         if (mounted) setState(() => _isWaiting = isWaiting);
       },
@@ -79,7 +90,9 @@ class SpeakButtonState extends State<SpeakButton> {
     setState(() {
       _isWaiting = false;
       _reason = switch (result) {
-        SpeechResult.spoken || SpeechResult.interrupted => null,
+        SpeechResult.spoken ||
+        SpeechResult.interrupted ||
+        SpeechResult.needsAnswer => null,
         _ when !_isAsked => null,
         _ => VoiceReason(
           result,
@@ -90,6 +103,11 @@ class SpeakButtonState extends State<SpeakButton> {
         ),
       };
     });
+    // The question of a quick first tap may be open already, or the panel is closing.
+    if (result != SpeechResult.needsAnswer || !route!.isCurrent) return;
+    final answer = await widget.onQuestion!();
+    if (!mounted || !route.isCurrent) return;
+    return _read(isAsked: isAsked, isByPhone: answer == null);
   }
 
   @override

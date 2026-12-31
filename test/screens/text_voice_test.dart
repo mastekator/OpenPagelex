@@ -20,10 +20,12 @@ import 'package:openpagelex/widgets/app_button.dart';
 import 'package:openpagelex/widgets/app_page.dart';
 import 'package:openpagelex/widgets/app_page_route.dart';
 import 'package:openpagelex/widgets/dialogs.dart';
+import 'package:openpagelex/widgets/voice_reason.dart';
 import 'package:openpagelex/widgets/wait_ring.dart';
 
 import '../helpers.dart';
 import '../speech/cut_recording_test.dart' show record, wavOf;
+import '../speech/voice_download_test.dart' show wordsOf;
 
 // All texts, names and keys are made up.
 const story = LessonText(
@@ -111,7 +113,8 @@ void main() {
     }
   }
 
-  /// Opens [texts], which are saved unless [isSaved] is false. [reads] is the decision about texts.
+  /// Opens [texts], which are saved unless [isSaved] is false. [reads] is the decision about texts,
+  /// [batches] about words that go together.
   Future<void> open(
     WidgetTester t, {
     List<LessonText> texts = const [story],
@@ -119,6 +122,7 @@ void main() {
     bool hasPhone = true,
     bool isCloudOn = true,
     bool? reads = true,
+    bool? batches = false,
     List<ItemInput> items = const [ItemInput('aba'), ItemInput('ebe')],
     String? learning,
     String? language,
@@ -156,6 +160,7 @@ void main() {
     );
     if (isCloudOn) await speech.setCloudOn(true);
     if (reads != null) await speech.setReadsTexts(reads);
+    if (batches != null) speech.setSendsBatches(batches);
     await pumpApp(
       t,
       home: const SizedBox(),
@@ -561,11 +566,14 @@ void main() {
       await tap(t, find.text('Translation'));
       await tap(t, say());
       final place = t.getTopLeft(card);
+      respond = (_) async => voiceAnswer();
       await tapWord(t, 'Aba');
+      await untilPlayed(t);
       expect(find.bySemanticsLabel('Play: aba'), findsOne);
       expect([waiting, t.getTopLeft(card)], [findsOne, place]);
       // Another word in the open panel, then no word.
       await tapWord(t, 'ebe');
+      await untilPlayed(t, 2);
       expect(find.bySemanticsLabel('Play: ebe'), findsOne);
       expect(waiting, findsOne);
       await back(t);
@@ -573,15 +581,18 @@ void main() {
       expect(waiting, findsOne);
       await tapWord(t, 'aba');
       expect(screen, [true], reason: 'on without a break');
+      await untilPlayed(t, 3);
+      await phone.finished('spoken');
 
       answer.complete(voiceAnswer(wav));
-      await untilPlayed(t);
+      await untilPlayed(t, 4);
       expect([stop, card], [findsOne, findsNothing]);
       expect(find.bySemanticsLabel('Play: aba'), findsOne);
       expect(find.text('The old translation.'), findsOne);
-      expect(sent, hasLength(1));
+      expect(sent, hasLength(3), reason: 'the text and two words');
       // A text that sounds stops for another word, as ever.
       await tapWord(t, 'ebe');
+      await untilPlayed(t, 5);
       expect(stop, findsNothing);
     });
 
@@ -589,9 +600,8 @@ void main() {
       final answer = hold();
       await open(t);
       await tap(t, say());
-      await tapWord(t, 'Aba');
       respond = (_) async => voiceAnswer();
-      await tap(t, find.bySemanticsLabel('Play: aba'));
+      await tapWord(t, 'Aba');
       await untilPlayed(t);
       expect(waiting, findsOne);
       answer.complete(voiceAnswer(wav));
@@ -616,6 +626,387 @@ void main() {
       await tap(t, find.text('Cancel').last);
       expectQuiet();
     });
+  });
+
+  group('a tapped word', () {
+    final panel = find.byType(AppSheet);
+    final question = find.text('Send several words at\u00a0once?');
+    final yes = find.text('Yes, up to 15 words');
+    final no = find.text('No, one at a time');
+    Finder play(String word) => find.bySemanticsLabel('Play: $word');
+    Finder loading(String word) =>
+        find.bySemanticsLabel('Loading the voice: $word');
+    const four = [
+      ItemInput('obo'),
+      ItemInput('aba'),
+      ItemInput('ibi'),
+      ItemInput('ebe'),
+    ];
+
+    /// Answers every request for words, however many they are.
+    void answerWords() => respond = (request) async {
+      final count = wordsOf(request).length;
+      return voiceAnswer(
+        count == 1
+            ? null
+            : wavOf(
+                record([
+                  30,
+                  for (var i = 0; i < count; i++) ...[40, 50],
+                ], rate: 1000),
+                rate: 1000,
+              ),
+      );
+    };
+
+    void close(WidgetTester t) => Navigator.of(
+      t.element(find.byType(LessonTextScreen)),
+      rootNavigator: true,
+    ).pop();
+
+    Future<void> turnReaderOn(WidgetTester t) async {
+      t.platformDispatcher.accessibilityFeaturesTestValue =
+          const FakeAccessibilityFeatures(accessibleNavigation: true);
+      await t.pump();
+    }
+
+    /// The buttons of the question scroll with its text.
+    Future<void> choose(WidgetTester t, Finder button) async {
+      await t.ensureVisible(button);
+      await settle(t);
+      await tap(t, button);
+    }
+
+    for (final (name, texts, isSaved) in [
+      ('a story', const [story], true),
+      ('a story that is not saved', const [story], false),
+      ('a dialogue', const [dialogue], true),
+      ('a dialogue that is not saved', const [dialogue], false),
+      ('a series', const [story, story], false),
+    ]) {
+      testVoice('sounds once in $name', (t) async {
+        await open(t, texts: texts, isSaved: isSaved, isCloudOn: false);
+        await tapWord(t, 'Aba', nth: texts.length - 1);
+        expect(phone.words, ['aba']);
+        expect(phone.quiet, [false], reason: 'as after a tap on the button');
+        await phone.started();
+
+        await tapWord(t, 'ebe');
+        expect(phone.words, ['aba', 'ebe']);
+        await phone.started();
+        await tapWord(t, 'ebe');
+        expect(phone.words, ['aba', 'ebe', 'ebe']);
+        await phone.started();
+
+        final stops = phone.count('stop');
+        close(t);
+        await settle(t);
+        expect(phone.count('stop'), stops + 1);
+        expect(phone.words, hasLength(3));
+        expect(sent, isEmpty);
+      });
+    }
+
+    testVoice('is silent if its panel has been closed at once', (t) async {
+      await open(t, isCloudOn: false);
+      final word = find.textContaining('Aba nor', findRichText: true);
+      final spot = t.getTopLeft(word) + const Offset(8, 14);
+      await t.tapAt(spot);
+      close(t);
+      await settle(t);
+      expect([panel, phone.words], [findsNothing, isEmpty]);
+
+      // The button is on the screen while the panel leaves.
+      await t.tapAt(spot);
+      await settle(t);
+      await phone.started();
+      expect(phone.words, ['aba']);
+      await t.tapAt(spot);
+      close(t);
+      await t.pump();
+      expect(panel, findsOne);
+      await settle(t);
+      expect(phone.words, ['aba']);
+    });
+
+    testVoice('is the first of several, each has a button', (t) async {
+      await open(
+        t,
+        isCloudOn: false,
+        items: const [ItemInput('aba'), ItemInput('Aba')],
+      );
+      await tapWord(t, 'Aba');
+      expect(phone.words, ['aba']);
+      await tap(t, play('Aba'));
+      expect(phone.words, ['aba', 'Aba']);
+    });
+
+    testVoice('sounds only after its button with a screen reader', (t) async {
+      final semantics = t.ensureSemantics();
+      await open(t, batches: true);
+      await turnReaderOn(t);
+      await tapWord(t, 'Aba');
+      await tapWord(t, 'Aba');
+      await tapWord(t, 'ebe');
+      await t.pump(const Duration(seconds: 5));
+      expect([sent, phone.words, phone.played], everyElement(isEmpty));
+      answerWords();
+      await tap(t, play('ebe'));
+      await untilPlayed(t);
+      expect(sent.map(wordsOf), [
+        ['ebe', 'aba'],
+      ]);
+      final stops = phone.count('stop');
+      await tapWord(t, 'Aba');
+      expect(phone.count('stop'), stops + 1);
+      expect(phone.played, hasLength(1));
+      semantics.dispose();
+    });
+
+    testVoice('without any voice has neither a sound nor a button', (t) async {
+      await open(t, isCloudOn: false, hasPhone: false);
+      await tapWord(t, 'Aba');
+      expect([panel, play('aba')], [findsOne, findsNothing]);
+      expect([sent, phone.words], everyElement(isEmpty));
+    });
+
+    testVoice('loads for 4 seconds, another tap does not add to them', (
+      t,
+    ) async {
+      final answer = hold();
+      await open(t);
+      await tapWord(t, 'Aba');
+      expect(loading('aba'), findsOne);
+      await t.pump(const Duration(seconds: 2));
+      await tapWord(t, 'Aba');
+      expect(phone.words, isEmpty);
+      await t.pump(const Duration(milliseconds: 500));
+      expect(phone.words, ['aba']);
+      await phone.started();
+      await settle(t);
+      expect(play('aba'), findsOne);
+
+      // The recording is kept for the next time.
+      answer.complete(voiceAnswer());
+      await t.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 100)),
+      );
+      await settle(t);
+      expect(phone.played, isEmpty);
+      await tapWord(t, 'Aba');
+      await untilPlayed(t);
+      expect(sent, hasLength(1));
+    });
+
+    testVoice('tells why it is silent', (t) async {
+      respond = (_) async => status(429);
+      await open(t, hasPhone: false);
+      await tapWord(t, 'Aba');
+      final reason = find.textContaining('limit', findRichText: true);
+      await until(t, () => t.any(reason));
+      expect(play('aba'), findsOne);
+      await t.pump(const Duration(seconds: 10));
+    });
+
+    for (final byButton in [false, true]) {
+      testVoice('goes with the words of its text first, by the button: '
+          '$byButton', (t) async {
+        await open(t, batches: true, items: four);
+        if (byButton) await turnReaderOn(t);
+        answerWords();
+        await tapWord(t, 'ebe');
+        if (byButton) await tap(t, play('ebe'));
+        await untilPlayed(t);
+        expect(sent.map(wordsOf), [
+          ['ebe', 'aba', 'obo', 'ibi'],
+        ]);
+      });
+    }
+
+    testVoice('of a series goes with the words of its part first', (t) async {
+      const other = LessonText(
+        title: 'Other',
+        body: 'Ibi nor aba.',
+        translation: 'It rains.',
+        translationLanguage: 'yy',
+        length: TextLength.short,
+        used: 2,
+        total: 2,
+      );
+      answerWords();
+      await open(
+        t,
+        texts: const [story, other],
+        isSaved: false,
+        batches: true,
+        items: four,
+      );
+      await tapWord(t, 'Ibi');
+      await untilPlayed(t);
+      expect(sent.map(wordsOf), [
+        ['ibi', 'aba', 'obo', 'ebe'],
+      ]);
+    });
+
+    for (final (answer, button, words) in [
+      ('yes', yes, ['aba', 'ebe']),
+      ('no', no, ['aba']),
+    ]) {
+      testVoice('sounds after the answer "$answer"', (t) async {
+        answerWords();
+        await open(t, batches: null);
+        await tapWord(t, 'Aba');
+        expect([question, panel], [findsOne, findsNWidgets(2)]);
+        expect([sent, phone.words], everyElement(isEmpty));
+        await choose(t, button);
+        expect([question, panel], [findsNothing, findsOne]);
+        await untilPlayed(t);
+        expect(sent.map(wordsOf), [words]);
+        expect(phone.words, isEmpty);
+        await tapWord(t, 'ebe');
+        await untilPlayed(t, 2);
+        expect(question, findsNothing);
+      });
+    }
+
+    testVoice('is read by the phone after no answer, then asks again', (
+      t,
+    ) async {
+      await open(t, batches: null);
+      await tapWord(t, 'Aba');
+      await back(t);
+      expect([question, panel], [findsNothing, findsOne]);
+      expect(phone.words, ['aba']);
+      await phone.started();
+      await tapWord(t, 'Aba');
+      expect(question, findsOne);
+      await back(t);
+      await tap(t, play('aba'));
+      expect(question, findsOne);
+      await back(t);
+      expect(sent, isEmpty);
+    });
+
+    testVoice('without a voice of the phone tells that after no answer', (
+      t,
+    ) async {
+      await open(t, batches: null, hasPhone: false);
+      await tapWord(t, 'Aba');
+      await back(t);
+      expect(find.byType(VoiceReason), findsOne);
+      expect([sent, phone.words], everyElement(isEmpty));
+      await t.pump(const Duration(seconds: 10));
+    });
+
+    testVoice('asks once after quick taps', (t) async {
+      await open(t, batches: null);
+      final word = find.textContaining('Aba nor', findRichText: true);
+      final spot = t.getTopLeft(word) + const Offset(8, 14);
+      await t.tapAt(spot);
+      await t.tapAt(spot);
+      await settle(t);
+      expect(question, findsOne);
+      await back(t);
+      expect([question, panel], [findsNothing, findsOne]);
+      // In one frame.
+      await t.tap(play('aba'));
+      await t.tap(play('aba'));
+      await settle(t);
+      expect(question, findsOne);
+      await back(t);
+      expect(question, findsNothing);
+      expect(sent, isEmpty);
+    });
+
+    for (final isAnswered in [true, false]) {
+      testVoice('asks while the recording is prepared, answered: '
+          '$isAnswered', (t) async {
+        final answer = hold();
+        await open(t, batches: null);
+        await tap(t, say());
+        await tapWord(t, 'Aba');
+        expect(question, findsOne);
+        expect(waiting, findsOne);
+        answerWords();
+        if (isAnswered) {
+          await choose(t, yes);
+          await untilPlayed(t);
+        } else {
+          await back(t);
+          expect(phone.words, ['aba']);
+          await phone.started();
+        }
+        final before = phone.played.length;
+        answer.complete(voiceAnswer(wav));
+        await until(t, () => file().existsSync());
+        await settle(t);
+        expect(phone.played, hasLength(before), reason: 'the word sounds');
+        await phone.finished('spoken');
+        await untilPlayed(t, before + 1);
+        expect(phone.played.last.path, file().path);
+        expect(sent, hasLength(isAnswered ? 2 : 1));
+      });
+    }
+
+    testVoice('is followed by the text that Google has refused', (t) async {
+      final answer = hold();
+      await open(t);
+      await tap(t, say());
+      answerWords();
+      await tapWord(t, 'Aba');
+      await untilPlayed(t);
+      answer.complete(status(504));
+      await settle(t);
+      expect(phone.words, isEmpty);
+      // Another word has its turn first too.
+      await tapWord(t, 'ebe');
+      await untilPlayed(t, 2);
+      expect(phone.words, isEmpty);
+      await phone.finished('spoken');
+      await settle(t);
+      expect(phone.words, ['Aba nor ebe.\nNor aba!']);
+    });
+
+    for (final (name, term, learning) in [
+      ('80 characters', longPhrase, null),
+      ('40 characters', longWord, null),
+      ('from right to left', 'sala', 'zz-Aaaa'),
+    ]) {
+      testVoice('fits with the question, $name', (t) async {
+        await open(
+          t,
+          texts: [
+            LessonText(
+              title: 'Old title',
+              body: '$term nor.',
+              translation: 'The old translation.',
+              translationLanguage: 'yy',
+              length: TextLength.short,
+              used: 1,
+              total: 2,
+            ),
+          ],
+          items: [
+            ItemInput(term, translations: {'yy': longPhrase}),
+            const ItemInput('ebe'),
+          ],
+          learning: learning,
+          batches: null,
+          width: 320,
+          textScale: 3.1,
+        );
+        final answer = hold();
+        await tapWord(t, term);
+        expect(question, findsOne);
+        await choose(t, yes);
+        expect(ring, findsOne);
+        expect(t.takeException(), isNull);
+        answer.complete(status(500));
+        await settle(t);
+        expect(phone.words, [term]);
+        expect(t.takeException(), isNull);
+      });
+    }
   });
 
   testVoice('a text is deleted together with its recording', (t) async {
@@ -675,18 +1066,21 @@ void main() {
       await open(t, texts: const [dialogue], height: 1200);
       await tap(t, find.text('Translation'));
       await tap(t, say());
+      respond = (_) async => voiceAnswer();
       await tapWord(t, 'ebe', nth: 1);
+      await untilPlayed(t);
+      await phone.finished('spoken');
       expect([waiting, find.text('Two.')], [findsOne, findsOne]);
       answer.complete(voiceAnswer(wav));
-      await untilPlayed(t);
+      await untilPlayed(t, 2);
       expect([stop, card], [findsOne, findsNothing]);
       expect(find.bySemanticsLabel('Play: ebe'), findsOne);
       expect(find.text('Two.'), findsOne);
       await back(t);
-      expect((sent.length, phone.words.length), (1, 0));
+      expect((sent.length, phone.words.length), (2, 0));
       await tap(t, stop);
       await tap(t, say());
-      await untilPlayed(t, 2);
+      await untilPlayed(t, 3);
       await tap(t, stop);
       expectQuiet();
     });
@@ -929,9 +1323,12 @@ void main() {
         await open(t, height: 1200);
         await tap(t, say());
         if (isPanel) {
+          respond = (_) async => voiceAnswer();
           await tapWord(t, 'Aba');
-          answer.complete(voiceAnswer(wav));
           await untilPlayed(t);
+          await phone.finished('spoken');
+          answer.complete(voiceAnswer(wav));
+          await untilPlayed(t, 2);
           expect(find.byType(AppSheet), findsOne);
         } else {
           await tap(t, find.text('Delete'));
@@ -1150,7 +1547,10 @@ void main() {
       await open(t, texts: [long], height: 460);
       await tap(t, say());
       await reveal(t, textWith('Aba nor'));
+      respond = (_) async => voiceAnswer();
       await tapWord(t, 'Aba');
+      await untilPlayed(t);
+      await phone.finished('spoken');
       final before = top(t);
       answer.complete(status(403));
       await until(t, () => !t.any(ring));
@@ -1215,11 +1615,14 @@ void main() {
         ],
       );
       await tap(t, say());
+      respond = (_) async => voiceAnswer();
       await tapWord(t, 'Aba');
+      await untilPlayed(t);
+      await phone.finished('spoken');
       answer.complete(
         voiceAnswer(wavOf(record([0, 8000], rate: 100), rate: 100)),
       );
-      await untilPlayed(t);
+      await untilPlayed(t, 2);
       expect(card, findsNothing);
       final scroll = pagePosition(t);
       scroll.jumpTo(scroll.maxScrollExtent);

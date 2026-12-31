@@ -53,7 +53,7 @@ a paid one. There are no photos and no key in them.
 | Request | What is in it |
 |---|---|
 | Play a word that has no recording yet, or record it again | The word, the name of its language, an instruction to read it aloud |
-| Tap a word in a text, if it has no recording yet | If you have agreed to several words at once: that word and other words of the lesson that have no recording yet, up to 15 in one request. If not, only that word. Also the name of their language and an instruction. The translations, the notes, the text you tapped in, the name of the lesson and your progress are not in it |
+| Tap a word in a text, if it has no recording yet | If you have agreed to several words at once: that word and other words of the lesson that have no recording yet, up to 15 in one request. If you have refused, only that word. Until you answer, nothing goes if there are several such words. Also the name of their language and an instruction. The translations, the notes, the text you tapped in, the name of the lesson and your progress are not in it |
 | Download the audio of a lesson | The words that have no recording yet, up to 15 in one request, the name of their language, an instruction. The app asks before it starts |
 | Play a saved text that has no recording yet, if you have also agreed to that | The whole text, the name of its language, an instruction to read it aloud. In a dialogue also which lines are of the woman and which are of the man, but not the names over the lines. The translation, the title and the words of the lesson are not in it |
 

@@ -565,6 +565,9 @@ void main() {
       expect(find.byType(AppSheet), findsOne);
       final place = page(t).pixels;
       await failCloud(t);
+      // The word, and then the text.
+      await phone.finished('spoken');
+      await settle(t);
       await phone.started();
       await begin(t, 37);
       expect(page(t).pixels, place);
@@ -593,6 +596,9 @@ void main() {
       await t.tapAt(t.getTopLeft(text) + const Offset(8, 12));
       await settle(t);
       await failCloud(t);
+      // The word, and then the text.
+      await phone.finished('spoken');
+      await settle(t);
       await phone.started();
       await begin(t, 0);
       final place = page(t).pixels;
