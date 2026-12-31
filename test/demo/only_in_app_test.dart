@@ -225,6 +225,44 @@ void main() {
       expect(leaves, 0);
     });
 
+    testWidgets('leaves from a field and keeps its text', (t) async {
+      await pumpDemo(t);
+      await tap(t, 'Lessons');
+      await tap(t, 'At the market');
+      final field = find.byType(EditableText).first;
+      await t.enterText(field, 'Market');
+      await press(t, escape);
+      expect(leaves, 1);
+      expect(find.text('Market'), findsOneWidget);
+    });
+
+    testWidgets('closes the panel of a field first', (t) async {
+      await pumpDemo(t);
+      await tap(t, 'Lessons');
+      await tap(t, 'At the market');
+      await tap(t, 'pasar');
+      await t.enterText(find.byType(EditableText).last, 'toko');
+      await press(t, escape);
+      expect(find.text('toko'), findsNothing);
+      expect(leaves, 0);
+    });
+
+    testWidgets('does not leave while a letter is put together', (t) async {
+      await pumpDemo(t);
+      await tap(t, 'Lessons');
+      await tap(t, 'At the market');
+      await t.showKeyboard(find.byType(EditableText).first);
+      t.testTextInput.updateEditingValue(
+        const TextEditingValue(
+          text: 'か',
+          selection: TextSelection.collapsed(offset: 1),
+          composing: TextRange(start: 0, end: 1),
+        ),
+      );
+      await press(t, escape);
+      expect(leaves, 0);
+    });
+
     testWidgets('leaves a screen of the app open', (t) async {
       await pumpDemo(t);
       await tap(t, 'Lessons');
