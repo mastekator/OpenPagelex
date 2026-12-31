@@ -1,14 +1,41 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8">
-  <!-- Nothing may be asked from another address. No <base>: the demo works in any folder. -->
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' data: blob:; object-src 'none'; form-action 'none'">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <link rel="icon" href="data:,">
-  <title>OpenPagelex demo</title>
+<meta charset="utf-8">
+<!-- Nothing may be asked from another address. No <base>: the site works in any folder. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' data: blob:; object-src 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width,initial-scale=1,interactive-widget=resizes-content">
+<title>OpenPagelex demo</title>
+<meta name="robots" content="noindex">
+<link rel="icon" href="../icon.png">
+<link rel="stylesheet" href="../tokens.css"><link rel="stylesheet" href="../site.css">
+<!-- In this order: the first one watches how the second one starts. -->
+<script src="demo.js" defer></script>
+<script src="flutter_bootstrap.js" defer></script>
 </head>
-<body>
-  <script src="flutter_bootstrap.js" async></script>
+<body class="demo">
+<nav class="bar" aria-label="Site"><a href="../"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 5-7 7 7 7"/></svg>Back to the site</a><a href="../#install">Install</a></nav>
+<main class="stage">
+  <!-- Flutter deletes everything inside this element. -->
+  <div id="app"></div>
+  <div class="note" id="load">
+    <svg class="face" aria-hidden="true"><use href="../art.svg#calm"/></svg>
+    <div role="status"><h1>Loading the demo</h1><p id="soon">About 5 MB. This takes a few seconds.</p></div>
+    <div class="wait" aria-hidden="true"><i></i></div>
+    <div role="status"><div class="slow" id="slow" hidden><p>This is taking longer than usual. The demo is still loading.</p><p>If you don’t want to wait:</p><p class="links"><a href="../#how" target="_top">See the pictures</a><a href="../#install" target="_top">Install the app</a></p></div></div>
+  </div>
+  <div class="note" id="fail" hidden>
+    <svg class="face" aria-hidden="true"><use href="../art.svg#sad"/></svg>
+    <h1 tabindex="-1">The demo didn’t start</h1>
+    <p>Check your connection and try again. If that doesn’t help, open this page in Chrome, Safari, Edge or Firefox itself, not inside another app.</p>
+    <p class="two"><button class="btn go" id="again">Try again</button><a class="btn" href="../#install" target="_top">Install the app</a></p>
+  </div>
+  <div class="note nojs">
+    <svg class="face" aria-hidden="true"><use href="../art.svg#sad"/></svg>
+    <h1>The demo needs JavaScript</h1>
+    <p>It’s off in this browser. Turn it on and reload the page, or go straight to the app.</p>
+    <p class="two"><a class="btn" href="../#install" target="_top">Install the app</a></p>
+  </div>
+</main>
 </body>
 </html>

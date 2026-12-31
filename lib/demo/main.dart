@@ -1,4 +1,4 @@
-/// The same app in a browser, for the site of the project. `tool/build_demo.py` builds it.
+/// The same app in a browser, for the site of the project. `tool/build_site.py` builds it.
 library;
 
 import 'dart:convert';
@@ -28,6 +28,7 @@ import '../speech/sounds.dart';
 import '../speech/speech.dart';
 import '../widgets/app_icon.dart';
 import 'escape.dart';
+import 'keyboard_room.dart';
 import 'lesson.dart';
 import 'no_files.dart';
 import 'only_in_app.dart';
@@ -60,6 +61,7 @@ Future<void> main() async {
   final recordings = (jsonDecode(voice) as Map<String, Object?>)
       .cast<String, String>();
   DemoVoice(recordings);
+  final app = _find('#app');
   final random = Random();
   final store = demoStore(
     sqlite.openInMemory(),
@@ -97,7 +99,10 @@ Future<void> main() async {
       child: EscapeToSite(
         // For the page with the frame, or for this page if there is no frame.
         onLeave: () => _parent.postMessage('leave', Uri.base.origin),
-        child: const OpenPagelexApp(scrollBehavior: _PhoneScroll()),
+        child: KeyboardRoom(
+          seenHeight: () => app.clientHeight,
+          child: const OpenPagelexApp(scrollBehavior: _PhoneScroll()),
+        ),
       ),
     ),
   );
@@ -107,6 +112,13 @@ Future<void> main() async {
       FlutterErrorDetails(exception: error, stack: stack),
     ),
   );
+}
+
+@JS('document.querySelector')
+external _Element _find(String selector);
+
+extension type _Element(JSObject _) implements JSObject {
+  external double get clientHeight;
 }
 
 @JS('window.open')
