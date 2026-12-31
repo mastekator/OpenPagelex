@@ -13,14 +13,14 @@
 <main class="stage" id="stage">
   <div class="note" id="load">
     <svg class="face" aria-hidden="true"><use href="art.svg#calm"/></svg>
-    <div role="status"><h1>Loading the demo</h1><p>About 4 MB. This takes a few seconds.</p></div>
+    <div role="status"><h1>Loading the demo</h1><p id="soon">About 4 MB. This takes a few seconds.</p></div>
     <div class="wait" aria-hidden="true"><i></i></div>
-    <div role="status"><div class="slow" id="slow" hidden><p>This is taking longer than usual. The demo is still loading.</p><p>Meanwhile, you can:</p><p class="links"><a href="index.html#how" data-to="how">See the pictures</a><a href="index.html#install" data-to="install">Install the app</a></p></div></div>
+    <div role="status"><div class="slow" id="slow" hidden><p>This is taking longer than usual. The demo is still loading.</p><p>If you don’t want to wait:</p><p class="links"><a href="index.html#how" data-to="how">See the pictures</a><a href="index.html#install" data-to="install">Install the app</a></p></div></div>
   </div>
   <div class="note" id="fail" hidden>
     <svg class="face" aria-hidden="true"><use href="art.svg#sad"/></svg>
     <h1 tabindex="-1">The demo didn’t start</h1>
-    <p>Check your connection and try again. If that doesn’t help, open this page in Chrome, Safari, Edge or Firefox.</p>
+    <p>Check your connection and try again. If that doesn’t help, open this page in Chrome, Safari, Edge or Firefox itself, not inside another app.</p>
     <p class="two"><button class="btn go" id="again">Try again</button><a class="btn" href="index.html#install" data-to="install">Install the app</a></p>
   </div>
   <div class="note nojs">
