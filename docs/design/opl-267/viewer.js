@@ -12,7 +12,7 @@ const Viewer = (() => {
   addEventListener('DOMContentLoaded', () => {
     paint();
     if (bare || self !== top) return;
-    const bar = document.createElement('div'), here = location.pathname.endsWith('all.html') ? 'all.html' : 'index.html'; bar.className = 'viewer'; bar.setAttribute('role', 'region'); bar.setAttribute('aria-label', 'Mockup panel');
+    const bar = document.createElement('div'), here = /\/all(\.html)?$/.test(location.pathname) ? 'all.html' : 'index.html'; bar.className = 'viewer'; bar.setAttribute('role', 'region'); bar.setAttribute('aria-label', 'Mockup panel');
     bar.innerHTML = GROUPS.map(([name, k, list]) => `<div role="group" aria-label="${name}"><span>${name}</span>${list.map(([v, t]) => `<button data-k="${k}" data-v="${v}" aria-pressed="${(k === 'page' ? here : get(k)) === v}">${t}</button>`).join('')}</div>`).join('');
     document.body.prepend(bar); const size = () => root.style.setProperty('--bar', bar.offsetHeight + 'px'); size(); addEventListener('resize', size);
     bar.onclick = e => { const b = e.target.closest('button'); if (!b) return; const {k, v} = b.dataset; if (k === 'page') return void (location = v); sessionStorage.setItem('v267' + k, v); location = location.pathname; };
