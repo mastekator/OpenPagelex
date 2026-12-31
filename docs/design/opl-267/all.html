@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>OpenPagelex site: all screens</title><meta name="robots" content="noindex">
+<script>document.documentElement.dataset.js = ''</script><script src="viewer.js"></script><link rel="stylesheet" href="app/tokens.css"><link rel="stylesheet" href="site.css">
+<style>html{font-size:17px!important;background:var(--bg-work)}body{background:var(--bg-work)}.gal{padding:24px 16px 64px;max-width:1500px;margin:auto}.gal h2{margin:44px 0 14px}.gal>h2:first-child{margin-top:4px}.set{display:flex;flex-wrap:wrap;gap:28px 24px;align-items:flex-start}
+figure{max-width:100%}figcaption{font:600 15px/1.35 var(--ui);margin-bottom:8px;max-width:26em}.box{overflow:hidden;border-radius:12px;outline:1px solid var(--line);max-width:100%}.box iframe{border:0;display:block;transform-origin:0 0}</style></head>
+<body><div class="gal" id="gal"></div>
+<script>
+// [title, [caption, address, width, height (0 = the whole page), scale]]
+const B = 'bare=1&still=1', I = 'index.html?', D = 'demo.html?bar=1&', LIST = [
+['Computer, first screen, 1280 x 700', [['Before you press', I, 1280, 700, .52], ['The demo is open', I + 'press=1&', 1280, 700, .52], ['Longer than 15 seconds', I + 'press=1&load=slow&', 1280, 700, .52], ['It didn’t start, or the browser is too old', I + 'press=1&load=fail&', 1280, 700, .52], ['No JavaScript', I + 'nojs=1&', 1280, 700, .52]]],
+['The demo on a phone, 390 x 700', [['Loading', D + 'load=wait&', 390, 700, .72], ['Longer than 15 seconds', D + 'load=slow&', 390, 700, .72], ['It didn’t start, or the browser is too old', D + 'load=fail&', 390, 700, .72], ['No JavaScript', D + 'nojs=1&', 390, 700, .72], ['Open', D, 390, 700, .72], ['Camera, photos, AI, voice settings, backup: one message', D + 'msg=1&', 390, 700, .72], ['The dialogue', D + 'screen=rs&', 390, 700, .72], ['The draft: check the words', D + 'screen=check&', 390, 700, .72]]],
+['The whole page', [['Computer, 1280', I, 1280, 0, .52], ['Phone, 390', I, 390, 0, .72]]],
+['Narrow phone, 320', [['The page', I, 320, 0, .8], ['Loading takes long', D + 'load=slow&', 320, 480, .8], ['It didn’t start', D + 'load=fail&', 320, 480, .8], ['The message', D + 'msg=1&', 320, 480, .8]]],
+['Text 200%', [['Computer, 1280: one column, the demo opens as a page', I + 'big=1&', 1280, 0, .4], ['Phone, 390', I + 'big=1&', 390, 0, .6], ['Phone, 320', I + 'big=1&', 320, 0, .6], ['Loading takes long', D + 'big=1&load=slow&', 390, 700, .6], ['It didn’t start', D + 'big=1&load=fail&', 390, 700, .6]]],
+['The picture of the link, 1200 x 630', [['Full size', 'og.html?', 1200, 630, .6], ['As small as in a chat', 'og.html?', 1200, 630, .25]]]];
+const T = Viewer.theme() ? '&theme=' + Viewer.theme() : '';
+document.getElementById('gal').innerHTML = LIST.map(([t, l]) => `<h2>${t}</h2><div class="set">${l.map(([c, u, w, h, k]) => `<figure><figcaption>${c}</figcaption><div class="box" style="width:${w * k}px;height:${(h || 700) * k}px"><iframe loading="lazy" title="${t}: ${c}" src="${u + B + T}" width="${w}" height="${h || 700}" data-k="${k}" ${h ? '' : 'data-whole'} style="transform:scale(${k})"></iframe></div></figure>`).join('')}</div>`).join('');
+document.querySelectorAll('[data-whole]').forEach(f => f.onload = () => { const set = () => { const h = f.contentDocument.body.scrollHeight; f.height = h; f.parentNode.style.height = h * f.dataset.k + 'px'; }; set(); setTimeout(set, 600); });
+</script></body></html>

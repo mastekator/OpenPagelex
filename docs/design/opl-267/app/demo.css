@@ -1,0 +1,7 @@
+/* the phone fills the frame: no drawn status bar, the browser has none */
+.viewer,.lab{display:none!important}
+body{height:100dvh;overflow:hidden;background:var(--bg)}
+.bench,.bench:has(.s121){padding:0!important;height:100dvh;display:block}
+.bench .phone,.bench:has(.states) .phone,.bench:has(.s121) .phone,body>.phone{width:100%!important;height:100dvh!important;margin:0!important;border-radius:0!important}
+.status{height:12px;visibility:hidden}.home{height:12px;visibility:hidden}
+.scroll{overscroll-behavior:contain}
