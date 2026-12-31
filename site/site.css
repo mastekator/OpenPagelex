@@ -97,6 +97,9 @@ html:has(.demo),.demo{overflow:clip}.demo{height:100dvh;display:flex;flex-direct
 [data-framed] .bar{display:none}
 .stage{position:relative;flex:1;min-height:0;width:100%;max-width:480px;margin-inline:auto}
 #app{position:absolute;inset:0}
+/* Flutter puts the hidden label of a button inside it as text. It grows with the font of the browser and
+   would catch taps below the button. !important: Flutter sets it on the element. */
+flt-semantics[role=button]{overflow:clip!important}
 .note{position:absolute;inset:0;overflow:auto;display:flex;flex-direction:column;align-items:center;justify-content:safe center;gap:14px;padding:20px 24px;text-align:center}.note.nojs{display:none}@media (scripting:none){.note{display:none}.note.nojs{display:flex}}
 .note h1{font-size:min(1.6rem,12cqi);line-height:1.15;letter-spacing:0}.note h1:focus{outline:0}.note p{margin-top:6px;max-width:22em;text-wrap:pretty}.note .two{display:grid;gap:12px;width:100%;margin-top:10px;max-width:none}
 .face{flex:none;width:min(58%,190px);aspect-ratio:1;max-height:34cqh}
