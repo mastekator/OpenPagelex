@@ -156,20 +156,31 @@ void main() {
       expect(saved(), isNull);
       if (!answer) {
         expect(title, findsNothing);
-        expect((answers, speech.sendsBatches), ([false], false));
+        expect(answers, [false]);
+        expect(speech.sendsBatches, isFalse);
         return;
       }
       // Not agreed yet, and there may be space now.
       expect(title, findsOneWidget);
-      expect((answers, speech.sendsBatches), (isEmpty, null));
+      expect(answers, isEmpty);
+      expect(speech.sendsBatches, isNull);
       await tapOn(t, yes);
-      expect((answers, saved()), ([true], 'yes'));
+      expect(answers, [true]);
+      expect(saved(), 'yes');
     });
   }
 
   for (final (name, close) in <(String, Future<void> Function(WidgetTester))>[
     ('a tap above', (t) => t.tapAt(const Offset(160, 10))),
-    ('a swipe down', (t) => t.fling(title, const Offset(0, 300), 1000)),
+    (
+      'a swipe down',
+      (t) => t.flingFrom(
+        // On the edge: the text itself scrolls.
+        t.getTopLeft(title) - const Offset(-100, 12),
+        const Offset(0, 300),
+        1000,
+      ),
+    ),
     ('back', (t) => t.binding.handlePopRoute()),
   ]) {
     testWidgets('closed without an answer: $name', (t) async {
@@ -227,6 +238,9 @@ base class _NoSpace extends IOOverrides {
 }
 
 class _FullFile extends Fake implements File {
+  @override
+  bool existsSync() => false;
+
   @override
   void writeAsStringSync(
     String contents, {
