@@ -46,20 +46,26 @@ Future<void> _choosePhotoSource(
         icon: icon,
         onTap: () => Navigator.pop(context, action),
       );
+      Widget file(String title, String icon, VoidCallback action) => AppRow(
+        title,
+        icon: icon,
+        onTap: () =>
+            AppScope.ifInApp(context, () => Navigator.pop(context, action)),
+      );
       return AppSheet(
         title: title,
         children: [
           Column(
             children: [
-              row(l10n.takePhoto, 'cam', () => onSource(ImageSource.camera)),
+              file(l10n.takePhoto, 'cam', () => onSource(ImageSource.camera)),
               const Hairline(),
-              row(
+              file(
                 l10n.chooseFromLibrary,
                 'pic',
                 () => onSource(ImageSource.gallery),
               ),
               const Hairline(),
-              row(l10n.chooseFromPdf, 'pdf', onPdf),
+              file(l10n.chooseFromPdf, 'pdf', onPdf),
               if (byHand != null) ...[
                 const Hairline(),
                 row(l10n.enterByHand, 'pen', byHand),

@@ -295,7 +295,8 @@ class _LessonScreenState extends State<LessonScreen> {
     ];
   }
 
-  void _newText() => _push(NewTextScreen(widget.id));
+  void _newText() =>
+      AppScope.ifInApp(context, () => _push(NewTextScreen(widget.id)));
 
   List<Widget> _textList(Store store, {required bool isOffered}) {
     final l10n = AppLocalizations.of(context);

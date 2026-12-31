@@ -29,6 +29,7 @@ class AppScope extends StatefulWidget {
     required this.speech,
     required this.sounds,
     required this.haptics,
+    this.tellOnlyInApp,
     required this.child,
   });
 
@@ -43,10 +44,20 @@ class AppScope extends StatefulWidget {
   final Speech speech;
   final Sounds sounds;
   final Haptics haptics;
+
+  /// Only in the demo, see [ifInApp].
+  final void Function(BuildContext context)? tellOnlyInApp;
   final Widget child;
 
   static AppScopeData of(BuildContext context) =>
       context.dependOnInheritedWidgetOfExactType<AppScopeData>()!;
+
+  /// Does [action], which needs files, the AI or settings of the phone. The demo has none of them
+  /// and tells that instead.
+  static void ifInApp(BuildContext context, VoidCallback action) {
+    final tell = of(context).tellOnlyInApp;
+    tell == null ? action() : tell(context);
+  }
 
   @override
   State<AppScope> createState() => _AppScopeState();
@@ -121,6 +132,7 @@ class _AppScopeState extends State<AppScope> with WidgetsBindingObserver {
       speech: widget.speech,
       sounds: widget.sounds,
       haptics: widget.haptics,
+      tellOnlyInApp: widget.tellOnlyInApp,
       hasVoice: widget.speech.hasVoice,
       postponedBecause: widget.speech.postponedBecause,
       hasSystemVoice: widget.speech.hasSystemVoice,
@@ -146,6 +158,7 @@ class AppScopeData extends InheritedWidget {
     required this.speech,
     required this.sounds,
     required this.haptics,
+    this.tellOnlyInApp,
     required this.hasVoice,
     required this.postponedBecause,
     required this.hasSystemVoice,
@@ -172,6 +185,9 @@ class AppScopeData extends InheritedWidget {
   final Speech speech;
   final Sounds sounds;
   final Haptics haptics;
+
+  /// See [AppScope.ifInApp].
+  final void Function(BuildContext context)? tellOnlyInApp;
 
   /// See [Speech.hasVoice].
   final bool? hasVoice;
@@ -200,6 +216,7 @@ class AppScopeData extends InheritedWidget {
       speech != oldWidget.speech ||
       sounds != oldWidget.sounds ||
       haptics != oldWidget.haptics ||
+      tellOnlyInApp != oldWidget.tellOnlyInApp ||
       hasVoice != oldWidget.hasVoice ||
       postponedBecause != oldWidget.postponedBecause ||
       hasSystemVoice != oldWidget.hasSystemVoice ||

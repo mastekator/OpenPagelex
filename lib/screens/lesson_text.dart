@@ -1147,7 +1147,7 @@ class _LessonTextScreenState extends State<LessonTextScreen> {
           last,
           kind: isSaved ? AppButtonKind.danger : AppButtonKind.secondary,
           work: true,
-          onTap: isSaved ? _delete : _rewrite,
+          onTap: isSaved ? _delete : () => AppScope.ifInApp(context, _rewrite),
         ),
       ],
     );

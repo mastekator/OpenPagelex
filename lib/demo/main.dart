@@ -3,6 +3,7 @@ library;
 
 import 'dart:convert';
 import 'dart:io';
+import 'dart:js_interop';
 import 'dart:math';
 import 'dart:ui_web' as ui_web;
 
@@ -26,8 +27,10 @@ import '../speech/haptics.dart';
 import '../speech/sounds.dart';
 import '../speech/speech.dart';
 import '../widgets/app_icon.dart';
+import 'escape.dart';
 import 'lesson.dart';
 import 'no_files.dart';
+import 'only_in_app.dart';
 import 'voice.dart';
 
 Future<void> main() async {
@@ -86,7 +89,16 @@ Future<void> main() async {
       ),
       sounds: Sounds(store),
       haptics: Haptics(store),
-      child: const OpenPagelexApp(scrollBehavior: _PhoneScroll()),
+      tellOnlyInApp: (context) => showOnlyInApp(
+        context,
+        // Scrolls the site if the demo is in its frame, and opens the site otherwise.
+        install: () => _open('../#install', '_top'),
+      ),
+      child: EscapeToSite(
+        // For the page with the frame, or for this page if there is no frame.
+        onLeave: () => _parent.postMessage('leave', Uri.base.origin),
+        child: const OpenPagelexApp(scrollBehavior: _PhoneScroll()),
+      ),
     ),
   );
   await WidgetsBinding.instance.waitUntilFirstFrameRasterized;
@@ -95,6 +107,16 @@ Future<void> main() async {
       FlutterErrorDetails(exception: error, stack: stack),
     ),
   );
+}
+
+@JS('window.open')
+external void _open(String url, String target);
+
+@JS('window.parent')
+external _Window get _parent;
+
+extension type _Window(JSObject _) implements JSObject {
+  external void postMessage(String message, String origin);
 }
 
 /// Without the scroll bars of a computer, which break the following of a dialogue, and with
