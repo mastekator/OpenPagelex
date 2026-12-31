@@ -53,13 +53,15 @@ if (!isFramed) {
   addEventListener('message', (e) => {
     if (e.source === self && e.data === 'leave') document.querySelector('.bar a').focus();
   });
-  // The keyboard of an iPhone covers the page and does not make it lower, and Flutter in an element
-  // does not know of it. Zooming with two fingers changes the height too, but not height * scale.
+  // The keyboard of an iPhone covers the page and moves it up, and Flutter in an element does not
+  // know of it. Zooming with two fingers does the same, but keeps height * scale and moves on purpose.
   const fit = () => {
-    const {height, scale} = visualViewport;
+    const {height, offsetTop, scale} = visualViewport;
     document.body.style.height = `${Math.round(height * scale)}px`;
+    document.body.style.translate = Math.abs(scale - 1) < 0.01 ? `0 ${offsetTop}px` : '';
   };
   visualViewport.addEventListener('resize', fit);
+  visualViewport.addEventListener('scroll', fit);
 }
 
 load();
