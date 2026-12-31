@@ -2,7 +2,7 @@ name: Reading check
 
 # Whole dialogues read by the live Google voice, measured for the ADRs of OPL-115 and OPL-203: whether
 # the app finds where each reply begins. Not a required check.
-# Every run spends 4 requests of the small free limit, so it runs only by hand.
+# Every run spends 5 requests of the small free limit, so it runs only by hand.
 on:
   workflow_dispatch:
 
