@@ -34,6 +34,7 @@ import '../widgets/reader_focus.dart';
 import '../widgets/speak_button.dart';
 import '../widgets/talk_drop.dart';
 import '../widgets/try_save.dart';
+import 'batches_question.dart';
 import 'line_place.dart';
 import 'model_hint.dart';
 import 'new_text.dart';
@@ -42,7 +43,16 @@ import 'texts_consent.dart';
 import 'voice.dart';
 
 /// A word in one of the texts on the screen.
-typedef _Place = ({int part, FoundWords found});
+typedef _Place = ({
+  int part,
+  FoundWords found,
+
+  /// All words of the part by their ids, see [TappedIn].
+  List<int> words,
+
+  /// The first button of the panel. Every word has its own, so the next one does not get its waiting.
+  GlobalKey<SpeakButtonState> say,
+});
 
 /// The panel of a word and the place it shows, which changes while the panel is open.
 typedef _OpenPanel = ({GlobalKey key, ValueNotifier<_Place> place});
@@ -781,12 +791,15 @@ class _LessonTextScreenState extends State<LessonTextScreen> {
 
   Future<void> _openWords(_Place place, List<Item> items) async {
     if (_open case final open?) {
-      if (_isSame(place, open.place.value)) return;
-      final isPreparing = _isPreparing;
-      // The observer stops the voice only when a panel opens or closes.
-      AppScope.of(context).speech.stop();
-      if (isPreparing) unawaited(_readSaved());
+      if (_isSame(place, open.place.value)) return _say(open);
+      // Otherwise the new word interrupts the last one itself, and a text goes on waiting for it.
+      if (MediaQuery.accessibleNavigationOf(context)) {
+        final isPreparing = _isPreparing;
+        AppScope.of(context).speech.stop();
+        if (isPreparing) unawaited(_readSaved());
+      }
       setState(() => open.place.value = place);
+      unawaited(_say(open));
       return _showAbovePanel(open);
     }
     final open = (key: GlobalKey(), place: ValueNotifier(place));
@@ -817,6 +830,9 @@ class _LessonTextScreenState extends State<LessonTextScreen> {
           builder: (_, place, _) => _WordPanel(
             key: ValueKey((place.part, place.found.spot)),
             [for (final i in place.found.words) items[i]],
+            sayKey: place.say,
+            tappedIn: (lessonId: widget.lessonId, words: place.words),
+            onQuestion: _askAboutBatches,
           ),
         );
         return AppScope.of(context).reduceMotion
@@ -831,6 +847,7 @@ class _LessonTextScreenState extends State<LessonTextScreen> {
     );
     // The observer has just stopped the voice, but words may be looked up while it is prepared.
     if (isPreparing) unawaited(_readSaved());
+    unawaited(_say(open));
     unawaited(_showAbovePanel(open));
     await closed;
     if (!mounted) return;
@@ -845,6 +862,26 @@ class _LessonTextScreenState extends State<LessonTextScreen> {
     if (mounted && _open == null && _sounding == null) {
       setState(() => _room = 0);
     }
+  }
+
+  /// The word of the panel sounds as after a tap on its button, once the button is there.
+  Future<void> _say(_OpenPanel open) async {
+    // A screen reader is reading the panel.
+    if (MediaQuery.accessibleNavigationOf(context)) return;
+    final place = open.place.value;
+    await WidgetsBinding.instance.endOfFrame;
+    // The button of a closed panel is still there while the panel leaves.
+    if (!mounted || _open != open || open.place.value != place) return;
+    await place.say.currentState?.tap();
+  }
+
+  /// Over the panel of a word.
+  Future<bool?> _askAboutBatches() {
+    final isPreparing = _isPreparing;
+    final answer = askAboutBatches(context);
+    // The same as when a panel opens, see [_openWords].
+    if (isPreparing) unawaited(_readSaved());
+    return answer;
   }
 
   /// See [_isRereading]. The card was [placed] when the [panel] opened.
@@ -1278,8 +1315,15 @@ class _LessonTextScreenState extends State<LessonTextScreen> {
                         sounding: _sounding?.part == i ? _sounding!.line : null,
                         places: places[i],
                         open: open?.part == i ? open!.found : null,
-                        onTap: (found) =>
-                            _openWords((part: i, found: found), items),
+                        onTap: (found) => _openWords((
+                          part: i,
+                          found: found,
+                          words: [
+                            for (final place in places[i])
+                              for (final word in place.words) items[word].id,
+                          ],
+                          say: GlobalKey(),
+                        ), items),
                       ),
                       // Laid out while it is hidden too, see _toggleTranslations.
                       if (text.dialogue == null)
@@ -1740,9 +1784,20 @@ class _Reply extends StatelessWidget {
 
 /// The words behind one mark: usually one, more if they are spelled the same.
 class _WordPanel extends StatelessWidget {
-  const _WordPanel(this.items, {super.key});
+  const _WordPanel(
+    this.items, {
+    super.key,
+    required this.sayKey,
+    required this.tappedIn,
+    required this.onQuestion,
+  });
 
   final List<Item> items;
+
+  /// Of the button of the first word.
+  final GlobalKey<SpeakButtonState> sayKey;
+  final TappedIn tappedIn;
+  final Future<bool?> Function() onQuestion;
 
   @override
   Widget build(BuildContext context) {
@@ -1759,7 +1814,14 @@ class _WordPanel extends StatelessWidget {
                   style: AppText.wordL,
                 ),
               ),
-              if (hasVoice ?? false) SpeakButton(item.term, itemId: item.id),
+              if (hasVoice ?? false)
+                SpeakButton(
+                  key: i == 0 ? sayKey : null,
+                  item.term,
+                  itemId: item.id,
+                  tappedIn: tappedIn,
+                  onQuestion: onQuestion,
+                ),
               if (i == 0)
                 NavButton.icon(
                   'close',

@@ -427,12 +427,14 @@ http.Response voiceAnswer([List<int>? sound]) => http.Response(
 
 /// The voices of the phone. Install it before creating a [Speech].
 class FakePhoneVoice {
-  FakePhoneVoice({this.voices = const [xaxa]}) {
+  FakePhoneVoice({this.voices = const [xaxa], this.startsAtOnce = false}) {
     _messenger.setMockMethodCallHandler(channel, (call) async {
       calls.add(call);
       if (call.method == 'prepareSounds') await loading;
-      if (call.arguments case {'id': final int id, 'isQuiet': true}) {
-        // Nobody has asked for this word, so a test need not wait for it.
+      if (call.arguments
+          case {'id': final int id, 'isQuiet': final bool isQuiet}
+          when isQuiet || startsAtOnce) {
+        // Nobody has asked for a quiet word, so a test need not wait for it.
         scheduleMicrotask(() => started(id));
       }
       if (call.method != 'voices') return null;
@@ -449,6 +451,9 @@ class FakePhoneVoice {
     'quality': 1,
     'offline': true,
   };
+
+  /// Whether everything starts by itself, not only what nobody has asked for.
+  final bool startsAtOnce;
 
   /// What [voices] waits for before it answers.
   Future<void>? answer;
