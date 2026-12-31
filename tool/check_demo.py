@@ -15,7 +15,6 @@ import queue
 import shutil
 import subprocess
 import sys
-import tempfile
 import threading
 import time
 
@@ -125,13 +124,15 @@ def main():
     chrome = os.environ.get('CHROME') or next(filter(None, map(shutil.which, CHROMES)), None)
     if not chrome:
         raise SystemExit('Chrome is not found: set CHROME')
-    with tempfile.TemporaryDirectory() as profile:
-        browser = subprocess.Popen(
-            [chrome, '--headless=new', f'--user-data-dir={profile}', '--no-first-run',
-             '--window-size=390,844', f'{address}check'],
-            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-        started = time.monotonic()
+    started = time.monotonic()
+    # A profile of its own: with the usual one a Chrome that is already open would take the page.
+    browser = subprocess.Popen(
+        [chrome, '--headless=new', f'--user-data-dir={DEMO.parent / "demo-chrome"}',
+         '--no-first-run', '--window-size=390,844', f'{address}check'],
+        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    try:
         problems, is_ready = watch(Server.reports)
+    finally:
         browser.terminate()
         browser.wait(timeout=20)
     if not is_ready:
