@@ -250,6 +250,19 @@ void main() {
     });
   });
 
+  test('the decision about batches is not cleaned up with the files', () {
+    final recordings = create();
+    expect(recordings.sendsBatches, isNull);
+    for (final value in [true, false]) {
+      recordings.sendsBatches = value;
+      store.updateItem(idOf('ebe'), ItemInput('ebe $value'));
+      expect(create().sendsBatches, value);
+      store.updateItem(idOf('ebe $value'), const ItemInput('ebe'));
+    }
+    recordings.sendsBatches = null;
+    expect([create().sendsBatches, names()], [null, isEmpty]);
+  });
+
   testWidgets('a full disk is reported and leaves nothing to play', (t) async {
     final recordings = create();
     final file = recordings.fileOf(idOf('aba'), 'aba')!;

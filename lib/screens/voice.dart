@@ -70,10 +70,10 @@ class VoiceScreen extends StatelessWidget {
     }
     await keys.delete(KeySlot.voice);
     try {
-      speech.forgetTexts();
+      speech.forgetChoices();
     } on FileSystemException catch (error, stack) {
-      // Without the consent that has gone with the key it means nothing.
-      isDiskFullFor('the choice of the voice for texts', error, stack);
+      // Without a key they mean nothing, and a new one comes with a new consent.
+      isDiskFullFor('the choices of the voice', error, stack);
     }
   }
 
