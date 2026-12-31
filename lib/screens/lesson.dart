@@ -381,6 +381,7 @@ class _LessonScreenState extends State<LessonScreen> {
                           hasOthers: texts.length > 1,
                           child: Pressable(
                             onTap: () => open(text),
+                            focusLine: const FocusLine.wideRow(),
                             child: Padding(
                               padding: const EdgeInsets.symmetric(
                                 horizontal: Space.s16,

@@ -26,6 +26,7 @@ class LineButton extends StatelessWidget {
     final isUp = this.isUp;
     return Pressable(
       onTap: onTap,
+      focusLine: FocusLine.around(Radii.lineButton),
       label: isUp == null ? l10n.continueReadingLabel : null,
       child: Container(
         constraints: const BoxConstraints(minHeight: Sizes.touch),

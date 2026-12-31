@@ -58,6 +58,9 @@ class Segments extends StatelessWidget {
                         child: Pressable(
                           selected: i == selected,
                           onTap: () => onSelect(i),
+                          focusLine: FocusLine.around(
+                            BorderRadius.circular(Radii.study - Space.s4),
+                          ),
                           child: Container(
                             constraints: const BoxConstraints(
                               minHeight: Sizes.touch,

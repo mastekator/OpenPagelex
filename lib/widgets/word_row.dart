@@ -34,6 +34,7 @@ class WordRow extends StatelessWidget {
       Expanded(
         child: Pressable(
           onTap: onTap,
+          focusLine: const FocusLine.row(),
           child: Container(
             constraints: const BoxConstraints(minHeight: Sizes.row),
             padding: const EdgeInsets.symmetric(vertical: Space.s12),

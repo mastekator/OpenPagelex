@@ -96,6 +96,7 @@ class WordsToFixCard extends StatelessWidget {
         context,
         rootNavigator: true,
       ).push(AppPageRoute<void>(builder: (_) => WordsToFixScreen(lessonId))),
+      focusLine: const FocusLine.tightRow(),
       child: ConstrainedBox(
         constraints: const BoxConstraints(minHeight: Sizes.touch),
         child: Row(

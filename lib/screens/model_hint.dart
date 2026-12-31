@@ -137,6 +137,7 @@ class HintPlate extends StatelessWidget {
               context,
               AppPageRoute<void>(builder: (_) => const ModelScreen()),
             ),
+            focusLine: const FocusLine.row(),
             child: DisplayTextScale(
               child: ConstrainedBox(
                 constraints: const BoxConstraints(minHeight: Sizes.quietButton),

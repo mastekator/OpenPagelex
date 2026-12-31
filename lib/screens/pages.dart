@@ -731,6 +731,7 @@ class _PageTile extends StatelessWidget {
       // The same words are under the pages, but nobody would look for them there.
       hint: isFull && !isMarked && picture != null ? l10n.noMorePages : null,
       onTap: picture == null ? null : onTap,
+      focusLine: FocusLine.around(BorderRadius.circular(Radii.page)),
       child: ExcludeSemantics(
         child: Column(
           children: [
@@ -1218,6 +1219,7 @@ class _Place extends StatelessWidget {
           : Pressable(
               label: AppLocalizations.of(context).showMarkedPage(page + 1),
               onTap: () => onShow(page),
+              focusLine: FocusLine.around(radius),
               child: place,
             ),
     );

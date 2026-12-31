@@ -330,6 +330,7 @@ class _ExerciseCard extends StatelessWidget {
                     ExerciseWordsScreen(exercise, lessonId: lessonId),
               ),
             ),
+            focusLine: const FocusLine.tightRow(),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               spacing: Space.s8,

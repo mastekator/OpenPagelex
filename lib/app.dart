@@ -11,6 +11,7 @@ import 'screens/settings.dart';
 import 'screens/today.dart';
 import 'speech/speech.dart';
 import 'theme/theme.dart';
+import 'widgets/pressable.dart';
 import 'widgets/tab_shell.dart';
 
 class OpenPagelexApp extends StatelessWidget {
@@ -59,7 +60,11 @@ class OpenPagelexApp extends StatelessWidget {
               systemNavigationBarIconBrightness: bars.statusBarIconBrightness,
               systemNavigationBarContrastEnforced: false,
             ),
-            child: InkStage(child: child!),
+            child: Listener(
+              behavior: HitTestBehavior.translucent,
+              onPointerDown: hideFocusFromMouse,
+              child: InkStage(child: child!),
+            ),
           ),
         ),
         navigatorObservers: observers,
