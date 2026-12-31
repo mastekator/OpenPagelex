@@ -130,8 +130,16 @@ class _BackupSettingsState extends State<BackupSettings> {
         Semantics(container: true, child: GroupTitle(l10n.backup)),
         RowGroup(
           children: [
-            AppRow(l10n.saveCopy, icon: 'up', onTap: _save),
-            AppRow(l10n.restoreFromFile, icon: 'down', onTap: _restore),
+            AppRow(
+              l10n.saveCopy,
+              icon: 'up',
+              onTap: () => AppScope.ifInApp(context, _save),
+            ),
+            AppRow(
+              l10n.restoreFromFile,
+              icon: 'down',
+              onTap: () => AppScope.ifInApp(context, _restore),
+            ),
           ],
         ),
         const SizedBox(height: Space.s8),

@@ -113,14 +113,20 @@ class SettingsScreen extends StatelessWidget {
                 AppRow(
                   l10n.photosAndTexts,
                   value: chosenAi(store).provider.title,
-                  onTap: () => open(const AiSettingsScreen()),
+                  onTap: () => AppScope.ifInApp(
+                    context,
+                    () => open(const AiSettingsScreen()),
+                  ),
                 ),
                 AppRow(
                   l10n.voice,
                   value: speech.hasCloudVoice ?? false
                       ? voiceTitle
                       : l10n.systemVoice,
-                  onTap: () => open(VoiceScreen(back: l10n.settings)),
+                  onTap: () => AppScope.ifInApp(
+                    context,
+                    () => open(VoiceScreen(back: l10n.settings)),
+                  ),
                 ),
                 if (hasVoice == false)
                   AppRow(

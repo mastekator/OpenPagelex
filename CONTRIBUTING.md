@@ -58,6 +58,12 @@ python3 tool/check_demo.py
 `python3 tool/check_demo.py --serve` shows it at http://127.0.0.1:8000/. The app for phones must not
 import anything from `lib/demo`.
 
+The demo has no files, no AI and no settings of the phone. A button that needs them calls
+`AppScope.ifInApp`: a phone goes on, the demo says that this part is in the app.
+
+For the page around the demo: Esc without an open panel sends `leave` to it by `postMessage`, so that
+it takes the keyboard back. "Install the app" opens `../#install`.
+
 ## Pull requests
 
 - Write code, comments, commits and pull requests in English.
