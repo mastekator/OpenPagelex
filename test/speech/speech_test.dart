@@ -1050,7 +1050,7 @@ void main() {
     );
 
     group('the model', () {
-      const first = 'gemini-3.8-flash-tts', other = 'made-up-tts';
+      const first = 'gemini-3.8-flash-lite-tts', other = 'made-up-tts';
 
       String modelOf(http.Request request) =>
           (jsonDecode(request.body) as Map)['model'] as String;

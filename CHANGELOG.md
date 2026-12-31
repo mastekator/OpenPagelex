@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.1 (2026-12-31)
+
+- The Google Gemini voice now uses `gemini-3.8-flash-lite-tts` by default. If you chose a voice model
+  yourself, it stays. Finished recordings stay too and are not downloaded again.
+- The signed APK for Android is now built on GitHub and added to every release.
+
 ## 0.1.0 (2026-12-31)
 
 The first version, for iPhone and Android. On Android you install a file, on iPhone you build the app

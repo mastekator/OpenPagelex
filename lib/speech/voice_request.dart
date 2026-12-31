@@ -19,7 +19,7 @@ const voiceProvider = 'google';
 const voiceTitle = 'Google Gemini', voiceCompany = 'Google';
 
 /// Recommended ones. The first one is used until the user chooses another one.
-const voiceModels = ['gemini-3.8-flash-tts'];
+const voiceModels = ['gemini-3.8-flash-lite-tts'];
 
 const _url = 'https://generativelanguage.googleapis.com/v1beta';
 
