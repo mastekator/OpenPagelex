@@ -383,6 +383,9 @@ void main() {
   });
 
   group('In a review', () {
+    // The cards are random, and one with a voice waits for it for 4 seconds.
+    const voice = Duration(seconds: 5);
+
     Future<void> start(WidgetTester t) async {
       final store = readyStore()
         ..createLesson('Made up', const [
@@ -409,7 +412,7 @@ void main() {
       await t.sendKeyUpEvent(_enter);
       await press(t, _enter);
       expect((find.text('Next').evaluate().length, focused()), (0, null));
-      await t.pump(Motion.secondTap * 2);
+      await t.pump(voice);
     });
 
     testWidgets('the key that sends a typed word does not press "Next"', (
@@ -447,7 +450,7 @@ void main() {
       // The next word is typed at once.
       expect(find.text('Next'), findsNothing);
       expect(t.testTextInput.hasAnyClients, isTrue);
-      await t.pump(Motion.secondTap * 2);
+      await t.pump(voice);
     });
 
     testWidgets('after a finger the focus stays where it is', (t) async {
@@ -456,8 +459,7 @@ void main() {
       await t.pumpAndSettle();
       expect(find.text('Next'), findsOneWidget);
       expect((focused(), marked().length), (null, 0));
-      // The guard against a second tap.
-      await t.pump(Motion.secondTap * 2);
+      await t.pump(voice);
     });
   });
 
