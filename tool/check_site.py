@@ -67,7 +67,27 @@ const CHECKS = {
     start().click();
     await until(() => start().textContent === 'Start over' && appIsIn(demo()));
   },
-  demo: () => until(() => appIsIn(document)),
+  demo: async () => {
+    await until(() => appIsIn(document));
+    // A large font of the browser: the hidden label of a small button is larger than the button.
+    document.documentElement.style.fontSize = '310%';
+    const buttons = () => [...document.querySelectorAll('flt-semantics[role=button]')];
+    const named = (name) => buttons().find((e) => e.textContent === name);
+    named('Lessons').click();
+    await until(() => named('New lesson'));
+    for (const button of buttons()) {
+      const {left, right, top, bottom} = button.getBoundingClientRect();
+      const isOutside = (x, y) => x < left - 1 || x > right + 1 || y < top - 1 || y > bottom + 1;
+      for (let x = 5; x < innerWidth; x += 10) {
+        for (let y = 5; y < innerHeight; y += 10) {
+          if (isOutside(x, y) && document.elementsFromPoint(x, y).includes(button)) {
+            tell('error', `a tap at ${x},${y} is caught by a button elsewhere: ${button.textContent}`);
+            x = y = Infinity;
+          }
+        }
+      }
+    }
+  },
   failure: async () => {
     const ask = window.fetch;
     window.fetch = () => Promise.reject();
