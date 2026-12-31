@@ -191,9 +191,9 @@ class _LessonTextScreenState extends State<LessonTextScreen> {
   final _measured = GlobalKey();
   final _buttons = GlobalKey();
   final _lineButton = GlobalKey();
+  final _translateButton = GlobalKey();
 
   /// The button of the voice in the top line, whatever it does now.
-  final _translateButton = GlobalKey();
   final _voiceButton = GlobalKey();
 
   /// Which of the two buttons over the footer is shown, or was the last.
