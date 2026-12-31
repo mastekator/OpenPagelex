@@ -1,0 +1,89 @@
+name: Release APK
+
+# Adds a signed APK to a release. By hand: for a release whose tag has no such file yet.
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Tag of a published release, for example v0.1.0
+        required: true
+
+permissions: {}
+
+env:
+  TAG: ${{ inputs.tag || github.event.release.tag_name }}
+
+concurrency:
+  group: release-apk-${{ inputs.tag || github.event.release.tag_name }}
+  cancel-in-progress: false
+
+jobs:
+  # Flutter, Gradle and packages run here, so there is no key on this machine.
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: refs/tags/${{ env.TAG }}
+          persist-credentials: false
+      - id: version
+        run: |
+          version=$(sed -nE 's/^version: ([0-9]+\.[0-9]+\.[0-9]+)\+[0-9]+$/\1/p' pubspec.yaml)
+          if [ -z "$version" ] || [ "$TAG" != "v$version" ]; then
+            echo "::error::The tag does not match the version in pubspec.yaml: '$version'"
+            exit 1
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: 3.47.9
+          # No cache: other workflows can write to it, and this file goes to users.
+          cache: false
+      - run: flutter pub get
+      - run: flutter build apk --release
+      - uses: actions/upload-artifact@v7
+        with:
+          name: unsigned-apk
+          path: build/app/outputs/flutter-apk/app-release.apk
+          if-no-files-found: error
+          retention-days: 1
+
+  # The only job that sees the key. It runs no code of the repository and no third-party actions.
+  sign:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: release
+    permissions:
+      contents: write
+    env:
+      APK: OpenPagelex-${{ needs.build.outputs.version }}.apk
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: unsigned-apk
+      - name: Sign
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+        run: |
+          keystore="$RUNNER_TEMP/release.jks"
+          trap 'rm -f "$keystore"' EXIT
+          (umask 077 && printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$keystore")
+          apksigner=$(ls -d "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -n 1)
+          "$apksigner" sign --ks "$keystore" --ks-key-alias openpagelex \
+            --ks-pass env:ANDROID_KEYSTORE_PASSWORD --out "$APK" app-release.apk
+          "$apksigner" verify --print-certs "$APK"
+      # Fails if the release already has this file: a published APK is never replaced.
+      - name: Add to the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload "$TAG" "$APK" --repo "$GITHUB_REPOSITORY"

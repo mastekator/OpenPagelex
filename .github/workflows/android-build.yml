@@ -23,5 +23,5 @@ jobs:
           flutter-version: 3.47.9
           cache: true
       - run: flutter pub get
-      # Unsigned: the signing key never leaves the owner's machine.
+      # Unsigned: only release-apk.yml has the signing key.
       - run: flutter build apk --release
