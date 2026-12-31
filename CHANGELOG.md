@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.1.0 (unreleased)
+## 0.1.0 (2026-12-31)
 
 The first version, for iPhone and Android. You build and install it yourself.
 
