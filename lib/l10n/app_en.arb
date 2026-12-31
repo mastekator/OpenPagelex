@@ -2130,31 +2130,6 @@
   "downloadRest": "Download the rest",
   "downloadDone": "Audio downloaded",
   "downloadDoneText": "Every word of this lesson now plays without internet.",
-  "downloadedInBatches": "Words in batches: {inBatches} ({good} of {batches} worked), one at a time: {single}.",
-  "@downloadedInBatches": {
-    "placeholders": {
-      "inBatches": {
-        "type": "int"
-      },
-      "good": {
-        "type": "int"
-      },
-      "batches": {
-        "type": "int"
-      },
-      "single": {
-        "type": "int"
-      }
-    }
-  },
-  "downloadedSingle": "Words one at a time: {count}.",
-  "@downloadedSingle": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
   "kilobytes": "{count} KB",
   "@kilobytes": {
     "placeholders": {

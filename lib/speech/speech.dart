@@ -435,22 +435,10 @@ class Speech extends ChangeNotifier {
       final isBatch = words.length > 1;
       switch (reason) {
         case null || SpeechResult.noSpace:
-          final saved = words.entries
-              .where((word) => hasRecording(word.key, word.value))
-              .length;
-          if (isBatch) {
-            download
-              ..batches += 1
-              ..goodBatches += 1
-              ..fromBatches += saved;
-            failedBatches = 0;
-          } else {
-            download.oneByOne += saved;
-          }
+          if (isBatch) failedBatches = 0;
           failedInRow = 0;
           if (reason != null) return _endDownload(download, reason);
         case SpeechResult.noAnswer when isBatch:
-          download.batches++;
           failedBatches++;
           alone.addAll(words.keys);
         case SpeechResult.noAnswer:

@@ -207,27 +207,6 @@ class _VoiceDownloadCardState extends State<VoiceDownloadCard> {
     ),
   );
 
-  /// What has been downloaded in batches and one by one. Null if nothing.
-  Widget? _stats() {
-    final l10n = AppLocalizations.of(context);
-    final VoiceDownload(:batches, :goodBatches, :fromBatches, :oneByOne) =
-        _download!;
-    if (fromBatches + oneByOne == 0) return null;
-    return _quiet(
-      FittingParagraph(
-        batches == 0
-            ? l10n.downloadedSingle(oneByOne)
-            : l10n.downloadedInBatches(
-                fromBatches,
-                goodBatches,
-                batches,
-                oneByOne,
-              ),
-        style: AppText.foot.copyWith(color: AppTheme.of(context).ink2),
-      ),
-    );
-  }
-
   /// A card that is one button.
   Widget _button({
     required String title,
@@ -327,7 +306,6 @@ class _VoiceDownloadCardState extends State<VoiceDownloadCard> {
                 style: AppText.sub.copyWith(color: c.ink2),
               ),
             ),
-            ?_stats(),
           ] else ...[
             if (isCornerFree)
               Align(
@@ -480,7 +458,6 @@ class _VoiceDownloadCardState extends State<VoiceDownloadCard> {
                 isSmall: true,
                 onTap: _ask,
               ),
-            ?_stats(),
           ],
         ),
       ),

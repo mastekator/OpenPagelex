@@ -177,11 +177,7 @@ void main() {
       l10n.continueDownload,
     ],
     'part': [l10n.downloadPart, l10n.andMore(2), l10n.downloadRest],
-    'done': [
-      l10n.downloadDone,
-      l10n.downloadDoneText,
-      l10n.downloadedInBatches(3, 1, 1, 1),
-    ],
+    'done': [l10n.downloadDone, l10n.downloadDoneText],
   };
 
   const looks = [
