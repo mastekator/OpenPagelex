@@ -230,7 +230,7 @@ These parts of the repository were made by others and keep their own licenses:
 
 | What | Where it is | License |
 |---|---|---|
-| Shantell Sans, the font of titles and buttons | [`assets/fonts`](assets/fonts) | [SIL Open Font License 1.1](assets/fonts/ShantellSans-OFL.txt) |
+| Shantell Sans, the font of titles and buttons | [`assets/fonts`](assets/fonts), [`site/fonts`](site/fonts) | [SIL Open Font License 1.1](assets/fonts/ShantellSans-OFL.txt) |
 | Names of languages, based on Unicode CLDR. Some of them are changed | [`assets/languages.json`](assets/languages.json) | [Unicode License V3](assets/languages-UNICODE-LICENSE.txt) |
 | Code of conduct, adapted from the [Contributor Covenant 2.1](https://www.contributor-covenant.org/version/2/1/code_of_conduct.html) | [`CODE_OF_CONDUCT.md`](CODE_OF_CONDUCT.md) | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
 
