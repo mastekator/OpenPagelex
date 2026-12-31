@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/services.dart';
@@ -28,6 +29,7 @@ void main() {
   late FakePhoneVoice phone;
   late Speech speech;
   late List<http.Request> sent;
+  late Future<http.Response> Function() respond;
 
   // The lines begin at 0, 1.6 and 2.5 s, see speech_text_test.dart.
   final spoken = dialogueOf([
@@ -42,6 +44,7 @@ void main() {
     FlutterSecureStorage.setMockInitialValues({'voice': 'google+texts key-1'});
     folder = newFolder();
     sent = [];
+    respond = () async => http.Response('', 504);
   });
 
   /// Long enough for every movement to end. The drop that talks never rests.
@@ -100,9 +103,9 @@ void main() {
       store,
       folder: folder,
       now: t.binding.clock.now,
-      respond: (request) async {
+      respond: (request) {
         sent.add(request);
-        return http.Response('', 504);
+        return respond();
       },
     );
     if (hasCloud || recording != null) {
@@ -429,22 +432,34 @@ void main() {
     });
 
     testContinue('gets it when another word stops the text', (t) async {
-      await open(t, texts: [spoken], isSaved: true, hasCloud: true);
+      final answer = Completer<http.Response>();
+      respond = () => answer.future;
+      await open(
+        t,
+        texts: [spoken],
+        isSaved: true,
+        hasCloud: true,
+        height: 1200,
+      );
       await t.tap(play());
-      await t.pump();
-      await tapWord(t, text('Ebe!'));
-      expect(inPanel, findsNothing);
-      // The cloud has failed, and the phone reads under the panel.
-      await until(t, () => phone.words.isNotEmpty);
-      if (phone.words.last == 'ebe') {
-        await phone.started();
-        await phone.finished('spoken');
-      }
-      await until(t, () => phone.words.last == spoken.body);
-      await phone.started();
-      await phone.line(0);
-      await phone.line(1);
       await settle(t);
+      expect(sent, hasLength(1));
+      respond = () async => http.Response('', 504);
+      await tapWord(t, text('Ebe!'));
+      await until(t, () => phone.words.isNotEmpty);
+      await phone.started();
+      await phone.finished('spoken');
+      await settle(t);
+      expect(inPanel, findsNothing);
+
+      // The recording has come and sounds under the panel.
+      answer.complete(voiceAnswer(wav));
+      await until(t, () => phone.count('play') > 0);
+      await phone.started();
+      await until(t, () => sounding(t).isNotEmpty);
+      await t.pump(const Duration(milliseconds: 700));
+      await settle(t);
+      expect(sounding(t), [1]);
       final height = t.getSize(sheet).height;
       expect(inPanel, findsNothing);
       await tapWord(t, text('Aba ebe aba, ebe aba.'));
