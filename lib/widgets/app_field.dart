@@ -5,6 +5,15 @@ import '../data/languages.dart';
 import '../data/models.dart';
 import '../theme/theme.dart';
 
+/// Hides the keyboard before a panel opens, otherwise it comes back for the field after the panel. A
+/// button keeps the focus.
+void leaveField() {
+  final focus = primaryFocus;
+  if (focus?.context?.findAncestorStateOfType<EditableTextState>() != null) {
+    focus!.unfocus();
+  }
+}
+
 /// Text field with a label above and an error or a warning below. It grows to show the whole
 /// text, but the text itself has no line breaks.
 class AppField extends StatelessWidget {

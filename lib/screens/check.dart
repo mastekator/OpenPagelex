@@ -172,14 +172,14 @@ class _CheckScreenState extends State<CheckScreen> {
   }
 
   void _addNew() {
-    _hideKeyboard();
+    leaveField();
     showWordEditor(context, onSave: _add);
   }
 
   Future<bool> _edit(_Row row, {({String title, String button})? step}) async {
     // While the last panel was closing, the words could be saved or another panel opened.
     if (!ModalRoute.of(context)!.isCurrent) return false;
-    _hideKeyboard();
+    leaveField();
     final l10n = AppLocalizations.of(context);
     final word = row.word;
     return showWordEditor(
@@ -265,9 +265,6 @@ class _CheckScreenState extends State<CheckScreen> {
     if (isDone) close();
   }
 
-  /// Otherwise it comes back for the name after every word.
-  void _hideKeyboard() => FocusManager.instance.primaryFocus?.unfocus();
-
   /// A title may be in any language, so its first letter sets the direction.
   String _isolate(String title) => '\u2068$title\u2069';
 
@@ -309,6 +306,7 @@ class _CheckScreenState extends State<CheckScreen> {
             ? Pressable(
                 label: l10n.addAnyway,
                 toggled: isIncluded,
+                focusLine: FocusLine.toggle(),
                 onTap: () => trySave(context, () => _toggle(row)),
                 child: SizedBox(
                   height: Sizes.touch,

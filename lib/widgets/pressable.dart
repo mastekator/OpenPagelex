@@ -24,6 +24,18 @@ class FocusLine {
           const BorderRadius.all(Radius.circular(Sizes.focusGap + Sizes.focus)),
       _width = null;
 
+  /// Around a switch in the middle of a tap area as high as [Sizes.touch].
+  FocusLine.toggle()
+    : _out = EdgeInsets.symmetric(
+        horizontal: Sizes.focusGap + Sizes.focus,
+        vertical:
+            Sizes.focusGap +
+            Sizes.focus -
+            (Sizes.touch - Sizes.toggle.height) / 2,
+      ),
+      _width = null,
+      _radius = const BorderRadius.all(Radius.circular(Sizes.touch));
+
   /// Inside the tap area, but clear of a text that goes up to its end.
   const FocusLine.pastEnd()
     : _out = const EdgeInsetsDirectional.only(end: Sizes.focusRow),

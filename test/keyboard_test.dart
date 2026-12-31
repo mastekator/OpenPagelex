@@ -8,6 +8,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:openpagelex/data/models.dart';
 import 'package:openpagelex/data/store.dart';
 import 'package:openpagelex/demo/lesson.dart';
+import 'package:openpagelex/screens/check.dart';
+import 'package:openpagelex/screens/lesson_manual.dart';
 import 'package:openpagelex/screens/review.dart';
 import 'package:openpagelex/study/exercise.dart';
 import 'package:openpagelex/theme/theme.dart';
@@ -15,6 +17,7 @@ import 'package:openpagelex/widgets/app_button.dart';
 import 'package:openpagelex/widgets/app_card.dart';
 import 'package:openpagelex/widgets/app_field.dart';
 import 'package:openpagelex/widgets/app_page.dart';
+import 'package:openpagelex/widgets/app_switch.dart';
 import 'package:openpagelex/widgets/dialogs.dart';
 import 'package:openpagelex/widgets/nav_bar.dart';
 import 'package:openpagelex/widgets/pressable.dart';
@@ -35,7 +38,9 @@ String? focused() {
   if (button.label case final label?) return label;
   final texts = <String>[];
   void collect(Element element) {
-    if (element.widget case Text(:final data?)) texts.add(data);
+    if (element.widget case Text(:final data, :final textSpan)) {
+      texts.add(data ?? textSpan!.toPlainText());
+    }
     element.visitChildren(collect);
   }
 
@@ -368,6 +373,102 @@ void main() {
     expect(focused(), 'First');
   });
 
+  group('The panel of a word gives the focus back', () {
+    /// Two words, the second one with a doubt.
+    int draft(Store store) {
+      final id = store.createDraft();
+      FoundWord word(String term, {String? doubt}) => FoundWord(
+        term,
+        translations: const {'en': 'one'},
+        note: '',
+        otherTranslations: const {},
+        doubt: doubt,
+      );
+      store.saveDraftWords(
+        id,
+        WordsAnswer(
+          title: 'Rain',
+          words: [
+            word('aba'),
+            word('ebe', doubt: 'blurred'),
+          ],
+          isComplete: true,
+        ),
+      );
+      return id;
+    }
+
+    /// Opens the panel from the button with [text] and closes it by [close].
+    Future<void> visit(WidgetTester t, String text, String close) async {
+      await goTo(t, text);
+      await press(t, _enter);
+      expect(find.byType(EditableText), findsAtLeast(2));
+      await goTo(t, close);
+      await press(t, _enter);
+      // The name of the lesson.
+      expect(find.byType(EditableText), findsOneWidget);
+    }
+
+    for (final (name, screen) in <(String, Widget Function(Store))>[
+      ('found words', (store) => CheckScreen(draft(store))),
+      (
+        'typed words',
+        (store) => ManualLessonScreen(
+          draftId: store.saveManualDraft(null, 'Rain', [
+            const ItemInput('aba', translations: {'en': 'one'}),
+          ]),
+        ),
+      ),
+    ]) {
+      testWidgets(name, (t) async {
+        final store = demo();
+        await pumpApp(t, store: store, height: 1200, home: screen(store));
+        for (final close in ['Cancel', 'Done']) {
+          await visit(t, 'aba', close);
+          expect(focused(), contains('aba'), reason: close);
+          expect(marked(), hasLength(1));
+        }
+      });
+    }
+
+    testWidgets('the words to check', (t) async {
+      final store = demo();
+      await pumpApp(
+        t,
+        store: store,
+        height: 1200,
+        home: CheckScreen(draft(store)),
+      );
+      await goTo(t, '1 to check');
+      await press(t, _enter);
+      await press(t, LogicalKeyboardKey.escape);
+      expect((focused(), marked().length), ('1 to check', 1));
+      await visit(t, '1 to check', 'Done');
+      // The button is gone: from the beginning.
+      expect(find.text('1 to check'), findsNothing);
+      expect(focused(), isNull);
+    });
+
+    testWidgets('but not to the field of the name', (t) async {
+      final store = demo();
+      await pumpApp(
+        t,
+        store: store,
+        height: 1200,
+        home: CheckScreen(draft(store)),
+      );
+      await t.tap(find.byType(EditableText));
+      await t.pumpAndSettle();
+      expect(t.testTextInput.isVisible, isTrue);
+      await t.tap(find.text('aba'));
+      await t.pumpAndSettle();
+      expect(t.testTextInput.isVisible, isFalse);
+      await t.tap(find.text('Cancel'));
+      await t.pumpAndSettle();
+      expect(t.testTextInput.isVisible, isFalse);
+    });
+  });
+
   testWidgets('the focus stays on a button that gets another place', (t) async {
     await pumpApp(t, store: demo(), width: 520, height: 700);
     for (final name in ['Lessons', 'Weather', 'Texts', 'Dialogue']) {
@@ -545,6 +646,42 @@ void main() {
         await press(t, _tab);
         final sound = t.getRect(find.byType(SpeakButton));
         expect(await lineOf(t), rectMoreOrLessEquals(sound, epsilon: 1));
+        expect(t.takeException(), isNull);
+      });
+
+      testWidgets('around a switch, text $scale', (t) async {
+        final store = demo();
+        final draft = store.createDraft();
+        store.createLesson('Lesson', [ItemInput(longWord)]);
+        store.saveDraftWords(
+          draft,
+          WordsAnswer(
+            title: 'Rain',
+            words: [
+              FoundWord(
+                longWord,
+                translations: {'en': longPhrase},
+                note: '',
+                otherTranslations: const {},
+                doubt: null,
+              ),
+            ],
+            isComplete: true,
+          ),
+        );
+        await pumpApp(
+          t,
+          store: store,
+          height: 2400,
+          textScale: scale,
+          home: CheckScreen(draft),
+        );
+        await goTo(t, 'Add anyway');
+        final toggle = t.getRect(find.byType(AppSwitch));
+        expect(
+          await lineOf(t),
+          rectMoreOrLessEquals(toggle.inflate(6), epsilon: 1),
+        );
         expect(t.takeException(), isNull);
       });
 

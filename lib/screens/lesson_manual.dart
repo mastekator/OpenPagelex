@@ -134,12 +134,12 @@ class _ManualLessonScreenState extends State<ManualLessonScreen> {
   }
 
   void _add() {
-    _hideKeyboard();
+    leaveField();
     showWordEditor(context, onSave: (word) => _setWords([..._words, word]));
   }
 
   void _edit(int index) {
-    _hideKeyboard();
+    leaveField();
     showWordEditor(
       context,
       word: _words[index],
@@ -147,9 +147,6 @@ class _ManualLessonScreenState extends State<ManualLessonScreen> {
       onDelete: () => _setWords([..._words]..removeAt(index)),
     );
   }
-
-  /// Otherwise it comes back for the name after every word.
-  void _hideKeyboard() => FocusManager.instance.primaryFocus?.unfocus();
 
   @override
   Widget build(BuildContext context) {
