@@ -21,10 +21,10 @@ for (const id of ['today','today-half','today-few','today-done']) { const s = S.
 const NOT_HERE = /^(new|photos|picker|src-|text-new|ser-new|ai|voice|vs-|model|vmodel|free-key|export|import|hints|locked|dl|re$|manual)/;
 const inApp = () => `<div class="ov" data-inapp><div class="sheet" role="dialog" aria-modal="true" aria-labelledby="ia"><div style="width:88px;margin:0 auto">${blob('blot')}</div><p class="t center gap2" id="ia">This part is in the app</p><p class="gap2 center">Photos, files, AI and phone settings don’t work in the browser demo. Install OpenPagelex to use them.</p><div class="gap">${B('p','Install the app').replace('<button','<button data-install')}</div><div class="gap2">${B('s','Back to the demo').replace('<button','<button data-stay')}</div></div></div>`;
 let from8 = null;
-const stay8 = () => { document.querySelector('[data-inapp]')?.remove(); from8?.focus({preventScroll:true}); };
+const stay8 = () => { document.querySelector('[data-inapp]')?.remove(); document.querySelectorAll('.phone>[inert]').forEach(x => x.inert = false); from8?.focus({preventScroll:true}); };
 document.addEventListener('click', e => {
   const b = e.target.closest('[data-go]');
-  if (b && NOT_HERE.test(b.dataset.go)) { e.stopImmediatePropagation(); from8 = b; const p = b.closest('.phone'); p.insertAdjacentHTML('beforeend', inApp()); Ink.enter(p); return p.querySelector('[data-install]').focus({preventScroll:true}); }
+  if (b && NOT_HERE.test(b.dataset.go)) { e.stopImmediatePropagation(); from8 = b; const p = b.closest('.phone'); p.insertAdjacentHTML('beforeend', inApp()); Ink.enter(p); [...p.children].forEach(x => x.inert = !x.matches('[data-inapp]')); const d = p.querySelector('[data-inapp] .sheet'); d.tabIndex = -1; return d.focus({preventScroll:true}); }
   if (e.target.closest('[data-stay]') || e.target.matches('[data-inapp]')) { e.stopImmediatePropagation(); return stay8(); }
   if (e.target.closest('[data-install]')) { e.stopImmediatePropagation(); parent.postMessage('install', '*'); stay8(); }
 }, true);

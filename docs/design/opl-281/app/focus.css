@@ -1,0 +1,15 @@
+/* OPL-281: where the keyboard is. One look for everything: a 3 px line of --ink. Only its place depends on what is under it. .ring281 is the same ring for a still picture. */
+:root{--ring:3px;--ring-gap:3px;--ring-row:8px}
+.phone:focus{outline:none}
+/* 1. Has a shape of its own (button, card, answer, segment): around it, 3 px away */
+:is(:focus-visible,.ring281){outline:var(--ring) solid var(--ink);outline-offset:var(--ring-gap)}
+/* 2. Has no shape (icon, text button, tab): inside its touch area */
+:is(.ib,.nb,.tabs button,.btn.q,.btn.d):is(:focus-visible,.ring281){outline-offset:calc(-1*var(--ring));border-radius:var(--r-work)}
+/* 3. A row in a card: inside the row by height, 8 px wider on both sides, so that the line never touches the text */
+:is(.li,.g):is(button,a,[tabindex]):is(:focus-visible,.ring281){outline:none;position:relative}
+:is(.li,.g):is(button,a,[tabindex]):is(:focus-visible,.ring281)::after{content:"";position:absolute;inset:2px calc(-1*var(--ring-row));border:var(--ring) solid var(--ink);border-radius:var(--r-work);pointer-events:none}
+/* here the space above and below a word belongs to the card, in the app to the row itself: the ring is where it will be there */
+.phone .g.g:is(button,a):is(:focus-visible,.ring281)::after{inset:-9px calc(-1*var(--ring-row))}
+.nav .nb{justify-self:start}.nav>.nb:last-child{justify-self:end}
+.g>button:is(:focus-visible,.ring281){outline:none}
+.les:has(>.g>button:is(:focus-visible,.ring281)){outline:var(--ring) solid var(--ink);outline-offset:var(--ring-gap)}
