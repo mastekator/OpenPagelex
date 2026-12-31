@@ -227,6 +227,7 @@ void main() {
         await t.tapAt(t.getTopLeft(text) + const Offset(8, 12));
         await settle(t);
         expect(find.byType(AppSheet), findsOne);
+        await phone.started();
       },
     ),
   ]) {

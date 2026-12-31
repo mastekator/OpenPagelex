@@ -2,6 +2,11 @@
 
 ## 0.1.1 (2026-12-31)
 
+- A word you tap in a text sounds at once. If VoiceOver or TalkBack is on, it sounds only after a tap
+  on its speaker.
+- With the Google voice, a word you tap in a text brings other words of the lesson that have no
+  recording yet, up to 15 in one request, so the limit lasts longer. The app asks you first. Other
+  words still go one at a time.
 - The Google Gemini voice now uses `gemini-3.8-flash-lite-tts` by default. If you chose a voice model
   yourself, it stays. Finished recordings stay too and are not downloaded again.
 - The signed APK for Android is now built on GitHub and added to every release.

@@ -151,9 +151,12 @@ void main() {
     store = into ?? readyStore(hints: ['yy', 'zz-Aaaa']);
     final id = store.createLesson('Lesson 1', items);
     if (text != null) store.addText(id, text);
-    phone = FakePhoneVoice(voices: voices);
+    phone = FakePhoneVoice(voices: voices, startsAtOnce: true);
     final speech = testSpeech(store, respond: cloud);
-    if (cloud != null) await speech.setCloudOn(true);
+    if (cloud != null) {
+      await speech.setCloudOn(true);
+      speech.setSendsBatches(false);
+    }
     await pumpApp(
       t,
       store: store,
@@ -534,9 +537,10 @@ void main() {
       await tapWord(t, 'ebe obo');
       expect(find.text('ebe obo'), findsOneWidget);
       expect(find.text('two'), findsOneWidget);
-      await tapOn(t, find.bySemanticsLabel('Play: ebe obo'));
       expect(phone.words, ['ebe obo']);
       await phone.finished('spoken');
+      await tapOn(t, find.bySemanticsLabel('Play: ebe obo'));
+      expect(phone.words, ['ebe obo', 'ebe obo']);
       await tapOn(t, find.bySemanticsLabel('Close').last);
       expect(find.text('two'), findsNothing);
       expect(find.byType(LessonTextScreen), findsOneWidget);
@@ -702,8 +706,7 @@ void main() {
           expect(chosen(t), ['Aba']);
           final opened = t.element(panel);
           final route = ModalRoute.of(opened);
-          await tapOn(t, find.bySemanticsLabel('Play: aba'));
-          await phone.started();
+          expect(phone.words, ['aba']);
           final stops = phone.count('stop');
 
           await t.tapAt(spotOf(t, 'ebe obo'));
@@ -711,19 +714,18 @@ void main() {
           expect(chosen(t), ['ebe obo']);
           expect(find.text('two'), findsOneWidget);
           expect(find.text('one'), findsNothing);
-          expect(phone.count('stop'), stops + 1);
           expect(ModalRoute.of(t.element(panel)), route);
           expect(route!.animation!.isCompleted, isTrue);
           await t.pumpAndSettle();
-          await tapOn(t, find.bySemanticsLabel('Play: ebe obo'));
           expect(phone.words, ['aba', 'ebe obo']);
           await phone.finished('spoken');
 
-          // The same word changes nothing.
+          // The same word only sounds again.
           await t.tapAt(spotOf(t, 'ebe obo'));
           await t.pumpAndSettle();
           expect(find.text('two'), findsOneWidget);
-          expect(phone.count('stop'), stops + 1);
+          expect(phone.words, ['aba', 'ebe obo', 'ebe obo']);
+          expect(phone.count('stop'), stops);
           semantics.dispose();
         });
 
@@ -967,8 +969,7 @@ void main() {
         await open(t, text: saved, cloud: (_) => wait.future);
         await tapOn(t, find.text('Old title'));
         await t.tapAt(spotOf(t, 'Aba'));
-        await t.pumpAndSettle();
-        await t.tap(find.bySemanticsLabel('Play: aba'));
+        await t.pump();
         await t.pump(const Duration(milliseconds: 400));
         expect(find.bySemanticsLabel('Loading the voice: aba'), findsOneWidget);
         await t.tapAt(spotOf(t, 'ebe obo'));
@@ -977,7 +978,7 @@ void main() {
         wait.complete(http.Response('', 500));
         await t.pump(const Duration(seconds: 5));
         await t.pumpAndSettle();
-        expect(phone.words, isEmpty);
+        expect(phone.words, ['ebe obo']);
         expect(phone.played, isEmpty);
       });
     });
@@ -2671,6 +2672,7 @@ void main() {
         await pumpApp(
           t,
           store: store,
+          voice: FakePhoneVoice(startsAtOnce: true),
           width: width,
           height: height,
           textScale: textScale,
