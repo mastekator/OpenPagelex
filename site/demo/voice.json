@@ -1,0 +1,22 @@
+{
+  "hujan": "voice/word.m4a",
+  "awan": "voice/word.m4a",
+  "angin": "voice/word.m4a",
+  "payung": "voice/word.m4a",
+  "jaket": "voice/word.m4a",
+  "stasiun": "voice/word.m4a",
+  "dingin": "voice/word.m4a",
+  "panas": "voice/word.m4a",
+  "pasar": "voice/word.m4a",
+  "beras": "voice/word.m4a",
+  "ikan": "voice/word.m4a",
+  "pisang": "voice/word.m4a",
+  "telur": "voice/word.m4a",
+  "gula": "voice/word.m4a",
+  "garam": "voice/word.m4a",
+  "roti": "voice/word.m4a",
+  "Hari ini hujan.": "voice/line.m4a",
+  "Saya punya payung.": "voice/line.m4a",
+  "Di stasiun dingin.": "voice/line.m4a",
+  "Pakai jaket kamu.": "voice/line.m4a"
+}

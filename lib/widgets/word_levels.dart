@@ -373,7 +373,8 @@ class WordLevels extends StatelessWidget {
     final level = wordLevel(cards.values);
     final levels = {
       for (final direction in Direction.values)
-        direction: cardLevel(cards[direction]!),
+        // A word that nothing can read aloud has no listening card.
+        if (cards[direction] case final card?) direction: cardLevel(card),
     };
     final weakest = [
       for (final MapEntry(:key, :value) in levels.entries)

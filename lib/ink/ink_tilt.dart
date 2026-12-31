@@ -3,6 +3,7 @@ import 'dart:math';
 import 'dart:typed_data';
 import 'dart:ui';
 
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:sensors_plus/sensors_plus.dart';
 
 import '../theme/theme.dart';
@@ -139,6 +140,8 @@ class TiltSensor {
   Timer? _end;
 
   void need(Object user) {
+    // iPhone would ask for a permission in the browser.
+    if (kIsWeb) return;
     _users.add(user);
     _end?.cancel();
     _end = null;

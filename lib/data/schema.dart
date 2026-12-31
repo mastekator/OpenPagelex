@@ -1,6 +1,6 @@
 import 'dart:io';
 
-import 'package:sqlite3/sqlite3.dart';
+import 'sqlite.dart';
 
 /// Marks the file as ours: "OPLX" in ASCII.
 const applicationId = 0x4F504C58;
@@ -182,7 +182,7 @@ File oldDatabase(String path) => File('$path.old');
 /// Opens the database at [path], first undoing a replacement that was not finished.
 ///
 /// If that fails, nothing is opened: SQLite would create an empty database there.
-Database openDatabase(String path) {
+CommonDatabase openDatabase(String path) {
   final old = oldDatabase(path);
   if (old.existsSync()) {
     // Before the renaming: SQLite would apply the journal of the new file to the old one.
@@ -194,7 +194,7 @@ Database openDatabase(String path) {
 }
 
 /// Creates the schema in an empty database or brings an older one up to date.
-void migrate(Database db, {List<String> migrations = schemaMigrations}) {
+void migrate(CommonDatabase db, {List<String> migrations = schemaMigrations}) {
   final appId = db.select('PRAGMA application_id').single.values.single;
   final version = db.userVersion;
   final isNew =
@@ -224,7 +224,7 @@ void migrate(Database db, {List<String> migrations = schemaMigrations}) {
 }
 
 /// Runs [body] as one transaction: an error undoes everything it wrote.
-T inTransaction<T>(Database db, T Function() body) {
+T inTransaction<T>(CommonDatabase db, T Function() body) {
   db.execute('BEGIN IMMEDIATE');
   try {
     final result = body();

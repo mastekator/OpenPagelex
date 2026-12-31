@@ -3,7 +3,6 @@ import 'dart:io';
 import 'dart:math';
 
 import 'package:flutter/foundation.dart';
-import 'package:sqlite3/sqlite3.dart';
 
 import '../study/answer_check.dart';
 import '../study/exercise.dart';
@@ -14,6 +13,7 @@ import '../study/word_level.dart';
 import 'disk_full.dart';
 import 'models.dart';
 import 'schema.dart';
+import 'sqlite.dart';
 
 const _learningLanguage = 'learningLanguage';
 
@@ -28,10 +28,10 @@ typedef _Day = ({List<StudyCard> cards, bool needsMoreWords});
 /// exceptions are [saveManualDraft] and [saveDraftWords].
 class Store extends ChangeNotifier {
   /// Takes over [db] and closes it in [dispose], or right away if the file cannot be used.
-  Store(Database db, {required this._now, this._newId = _randomId})
+  Store(CommonDatabase db, {required this._now, this._newId = _randomId})
     : _db = _migrated(db);
 
-  static Database _migrated(Database db) {
+  static CommonDatabase _migrated(CommonDatabase db) {
     try {
       migrate(db);
       return db;
@@ -41,7 +41,7 @@ class Store extends ChangeNotifier {
     }
   }
 
-  Database _db;
+  CommonDatabase _db;
   final DateTime Function() _now;
   final int Function() _newId;
 
