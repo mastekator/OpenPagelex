@@ -30,6 +30,7 @@ class AppScope extends StatefulWidget {
     required this.sounds,
     required this.haptics,
     this.tellOnlyInApp,
+    this.whyNotRecorded,
     required this.child,
   });
 
@@ -47,6 +48,10 @@ class AppScope extends StatefulWidget {
 
   /// Only in the demo, see [ifInApp].
   final void Function(BuildContext context)? tellOnlyInApp;
+
+  /// Only in the demo, which has no voice for other words: what to say about a [word] without a
+  /// recording. Null if there is one.
+  final String? Function(BuildContext context, String word)? whyNotRecorded;
   final Widget child;
 
   static AppScopeData of(BuildContext context) =>
@@ -133,6 +138,7 @@ class _AppScopeState extends State<AppScope> with WidgetsBindingObserver {
       sounds: widget.sounds,
       haptics: widget.haptics,
       tellOnlyInApp: widget.tellOnlyInApp,
+      whyNotRecorded: widget.whyNotRecorded,
       hasVoice: widget.speech.hasVoice,
       postponedBecause: widget.speech.postponedBecause,
       hasSystemVoice: widget.speech.hasSystemVoice,
@@ -159,6 +165,7 @@ class AppScopeData extends InheritedWidget {
     required this.sounds,
     required this.haptics,
     this.tellOnlyInApp,
+    this.whyNotRecorded,
     required this.hasVoice,
     required this.postponedBecause,
     required this.hasSystemVoice,
@@ -189,6 +196,9 @@ class AppScopeData extends InheritedWidget {
   /// See [AppScope.ifInApp].
   final void Function(BuildContext context)? tellOnlyInApp;
 
+  /// See [AppScope.whyNotRecorded].
+  final String? Function(BuildContext context, String word)? whyNotRecorded;
+
   /// See [Speech.hasVoice].
   final bool? hasVoice;
 
@@ -217,6 +227,7 @@ class AppScopeData extends InheritedWidget {
       sounds != oldWidget.sounds ||
       haptics != oldWidget.haptics ||
       tellOnlyInApp != oldWidget.tellOnlyInApp ||
+      whyNotRecorded != oldWidget.whyNotRecorded ||
       hasVoice != oldWidget.hasVoice ||
       postponedBecause != oldWidget.postponedBecause ||
       hasSystemVoice != oldWidget.hasSystemVoice ||

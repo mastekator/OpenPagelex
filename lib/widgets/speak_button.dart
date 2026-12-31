@@ -97,6 +97,7 @@ class SpeakButtonState extends State<SpeakButton> {
         _ => VoiceReason(
           result,
           key: UniqueKey(),
+          word: widget.text,
           isBelow: widget.reasonUnder != null,
           card: widget.reasonUnder,
           onDone: () => setState(() => _reason = null),

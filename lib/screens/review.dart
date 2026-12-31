@@ -388,6 +388,7 @@ class _ReviewScreenState extends State<ReviewScreen>
           () => _reason = VoiceReason(
             result,
             key: UniqueKey(),
+            word: card.item.term,
             isBelow: true,
             onDone: () => setState(() => _reason = null),
           ),
