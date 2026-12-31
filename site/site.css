@@ -10,7 +10,7 @@ a{color:var(--link);text-underline-offset:.18em}
 h1,h2,h3{font-family:var(--disp);font-weight:800;text-wrap:balance}
 h1{font-size:var(--h1);line-height:1.08;letter-spacing:-.015em}h2{font-size:var(--h2);line-height:1.15}h3{font-size:1.4rem;line-height:1.2}
 .lead{font-size:1.12rem;line-height:1.5;max-width:36em;text-wrap:pretty}
-.small{font:var(--sub);color:var(--ink2);max-width:40em;text-wrap:pretty}
+.small{font:var(--sub);color:var(--ink2);max-width:40em;text-wrap:pretty}#missing{color:var(--ink);font-weight:600}
 .wrap{width:min(100%,calc(var(--wrap) + 48px));margin-inline:auto;padding-inline:24px}
 .nojs{display:none}@media (scripting:none){.js,.go#start{display:none!important}.nojs{display:block}}
 
@@ -37,11 +37,12 @@ main{overflow-x:clip} /* only drawings reach past the edge */
 .phone iframe{width:calc(100% - 18px);height:calc(100% - 18px);visibility:hidden}.phone iframe.on{visibility:visible}
 .phone:focus-within{outline:3px solid var(--ink);outline-offset:4px}.phone iframe:focus{outline:0}
 .poster{display:flex;flex-direction:column;align-items:center;color:var(--ink);text-decoration:none;padding-block:20px 24px}
-.today{font:800 1.6rem/1.2 var(--disp)}
+/* the phone is a drawing of a fixed size: large text stays inside it */
+.today{font:800 min(1.6rem,28px)/1.2 var(--disp)}
 .big{position:relative;width:min(76%,250px);aspect-ratio:1;margin-top:8px;color:#fff}.big .b1{width:100%;height:100%}
 .num{position:absolute;inset:50% 0 auto;text-align:center;font:800 76px/.9 var(--disp)}.num small{display:block;font-size:18px;line-height:1.1}
 .b2,.b3{position:absolute;width:26%;height:26%}.b2{left:-14%;bottom:0;--b:var(--pink);--b-lo:var(--pink-lo);--cheek:var(--pink-lo)}.b3{right:-12%;top:-4%;--b:var(--amber);--b-lo:var(--amber-lo)}
-.tap{display:flex;align-items:center;gap:12px;margin-top:22px;font:800 1.15rem/1.2 var(--disp)}.tap svg{flex:none;width:52px;height:52px;padding:11px;border-radius:50%;background:var(--ink);fill:var(--bg);stroke:var(--bg);stroke-width:2;stroke-linejoin:round}
+.tap{display:flex;align-items:center;gap:12px;margin-top:22px;font:800 min(1.15rem,21px)/1.2 var(--disp)}.tap svg{flex:none;width:52px;height:52px;padding:11px;border-radius:50%;background:var(--ink);fill:var(--bg);stroke:var(--bg);stroke-width:2;stroke-linejoin:round}
 .poster:hover .tap svg{transform:scale(1.07)}.tap svg{transition:transform .2s var(--ease)}
 .busy .tap svg{display:none}.busy .num{visibility:hidden}
 .splash{position:absolute;z-index:-1;inset:-6% auto auto -14%;width:128%;height:102%;fill:var(--splash)}

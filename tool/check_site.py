@@ -69,7 +69,15 @@ const CHECKS = {
   },
   demo: () => until(() => appIsIn(document)),
   failure: async () => {
+    const ask = window.fetch;
+    window.fetch = () => Promise.reject();
     start().click();
+    await until(() => start().textContent === 'Try the demo');
+    window.fetch = ask;
+    const missing = document.getElementById('missing');
+    if (!missing.textContent) tell('error', 'the page does not tell that the demo has not come');
+    start().click();
+    if (missing.textContent) tell('error', 'the page still tells of the failure before');
     await until(() => start().textContent === 'Try the demo');
     if (demo().getElementById('fail').hidden) tell('error', 'a failure is not shown');
     demo().getElementById('again').click();

@@ -12,6 +12,15 @@ const setState = (next) => {
   start.classList.toggle('go', state === 'failed');
 };
 
+// The page of the demo has not come: the line under the button tells it, a screen reader says it.
+const setMissing = (isMissing) => {
+  document.getElementById('about').hidden = isMissing;
+  document.getElementById('missing').textContent =
+    isMissing ? 'The demo didn’t start. Check your connection and try again.' : '';
+  poster.setAttribute('aria-label', isMissing ? 'Try again' : 'Start the demo');
+  poster.querySelector('.tap span').textContent = isMissing ? 'Try again' : 'Loading…';
+};
+
 const open = (e) => {
   const isFramed = getComputedStyle(document.querySelector('.hero')).display === 'grid';
   if (e.metaKey || e.ctrlKey || e.shiftKey || !isFramed) return; // A link stays a link.
@@ -21,7 +30,7 @@ const open = (e) => {
     return frame.focus({preventScroll: true});
   }
   setState('loading');
-  poster.querySelector('.tap span').textContent = 'Loading…';
+  setMissing(false);
   poster.hidden = false;
   phone.classList.add('busy');
   frame?.remove();
@@ -34,7 +43,7 @@ const open = (e) => {
     if (frame !== asked || frame.classList.contains('on')) return;
     frame.remove();
     phone.classList.remove('busy');
-    poster.querySelector('.tap span').textContent = 'The demo didn’t start';
+    setMissing(true);
     setState('failed');
     start.focus({preventScroll: true});
   });
