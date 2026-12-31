@@ -162,8 +162,9 @@ void main() {
       .whereType<Border>()
       .first;
 
-  /// The numbers of the marked lines on the whole screen. Every other one looks as usual.
-  List<int> marked(WidgetTester t) {
+  /// The numbers of the lines that sound on the whole screen. Every other one looks as usual, but
+  /// the [stopped] one has the outline too.
+  List<int> marked(WidgetTester t, {int? stopped}) {
     final c = AppTheme.of(t.element(find.byType(LessonTextScreen)));
     final drops = find.byType(TalkDrop);
     return [
@@ -177,7 +178,10 @@ void main() {
         else
           ...() {
             final side = outlineOf(t, drops.at(i)).top;
-            expect((side.color, side.width), (c.edge, 1.5));
+            expect((
+              side.color,
+              side.width,
+            ), i == stopped ? (c.talkNow, 3) : (c.edge, 1.5));
             return const <int>[];
           }(),
     ];
@@ -215,30 +219,32 @@ void main() {
     });
   }
 
-  for (final (name, end) in <(String, Future<void> Function(WidgetTester))>[
-    ('"Stop"', (t) => t.tap(find.text('Stop'))),
-    ('a call', (_) => phone.finished('interrupted')),
-    ('a failure', (_) => phone.finished('failed')),
-    ('leaving the app', (t) async => hideApp(t)),
-    (
-      'the panel of a word in the line that sounds',
-      (t) async {
-        final text = find.text('Aba nor.', findRichText: true).first;
-        await t.tapAt(t.getTopLeft(text) + const Offset(8, 12));
-        await settle(t);
-        expect(find.byType(AppSheet), findsOne);
-        await phone.started();
-      },
-    ),
-  ]) {
-    testWidgets('nothing is marked after $name', (t) async {
+  for (final (name, stopped, end)
+      in <(String, int?, Future<void> Function(WidgetTester))>[
+        ('"Stop"', 0, (t) => t.tap(find.text('Stop'))),
+        ('a call', 0, (_) => phone.finished('interrupted')),
+        ('a failure', null, (_) => phone.finished('failed')),
+        ('leaving the app', 0, (t) async => hideApp(t)),
+        (
+          'the panel of a word in the line that sounds',
+          0,
+          (t) async {
+            final text = find.text('Aba nor.', findRichText: true).first;
+            await t.tapAt(t.getTopLeft(text) + const Offset(8, 12));
+            await settle(t);
+            expect(find.byType(AppSheet), findsOne);
+            await phone.started();
+          },
+        ),
+      ]) {
+    testWidgets('no line sounds after $name', (t) async {
       await open(t, [talk]);
       await read(t);
       await begin(t, 0);
       expect(marked(t), [0]);
       await end(t);
       await t.pumpAndSettle();
-      expect(marked(t), isEmpty);
+      expect(marked(t, stopped: stopped), isEmpty);
     });
   }
 

@@ -8,9 +8,13 @@ import 'pressable.dart';
 
 /// Leads back to the line of a dialogue that sounds. The arrow shows where it is.
 class LineButton extends StatelessWidget {
-  const LineButton({super.key, required this.isUp, required this.onTap});
+  const LineButton({super.key, required bool this.isUp, required this.onTap});
 
-  final bool isUp;
+  /// Reads on from where the voice was stopped.
+  const LineButton.play({super.key, required this.onTap}) : isUp = null;
+
+  /// Where the arrow points, null without it.
+  final bool? isUp;
   final VoidCallback onTap;
 
   @override
@@ -18,8 +22,11 @@ class LineButton extends StatelessWidget {
     final c = AppTheme.of(context);
     final isNarrow = MediaQuery.widthOf(context) < Sizes.narrow;
     final largest = isNarrow ? Sizes.lineTextSmall : Sizes.lineText;
+    final l10n = AppLocalizations.of(context);
+    final isUp = this.isUp;
     return Pressable(
       onTap: onTap,
+      label: isUp == null ? l10n.continueReadingLabel : null,
       child: Container(
         constraints: const BoxConstraints(minHeight: Sizes.touch),
         padding: EdgeInsetsDirectional.fromSTEB(
@@ -37,23 +44,29 @@ class LineButton extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           spacing: Space.s8,
           children: [
-            AnimatedRotation(
-              turns: isUp ? 0 : .5,
-              duration: AppScope.of(context).reduceMotion
-                  ? Duration.zero
-                  : Motion.comes,
-              curve: Curves.easeOutCubic,
-              child: AppIcon('arrow', color: c.onLink, size: Sizes.lineArrow),
-            ),
+            if (isUp == null)
+              AppIcon('play', color: c.onLink, size: Sizes.lineArrow)
+            else
+              AnimatedRotation(
+                turns: isUp ? 0 : .5,
+                duration: AppScope.of(context).reduceMotion
+                    ? Duration.zero
+                    : Motion.comes,
+                curve: Curves.easeOutCubic,
+                child: AppIcon('arrow', color: c.onLink, size: Sizes.lineArrow),
+              ),
             Flexible(
               child: FittedBox(
                 fit: BoxFit.scaleDown,
-                child: Text(
-                  AppLocalizations.of(context).toCurrentLine,
-                  textScaler: MediaQuery.textScalerOf(
-                    context,
-                  ).clamp(maxScaleFactor: largest / AppText.headline.fontSize!),
-                  style: AppText.headline.copyWith(color: c.onLink),
+                child: ExcludeSemantics(
+                  excluding: isUp == null,
+                  child: Text(
+                    isUp == null ? l10n.continueReading : l10n.toCurrentLine,
+                    textScaler: MediaQuery.textScalerOf(context).clamp(
+                      maxScaleFactor: largest / AppText.headline.fontSize!,
+                    ),
+                    style: AppText.headline.copyWith(color: c.onLink),
+                  ),
                 ),
               ),
             ),

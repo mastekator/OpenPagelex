@@ -307,7 +307,7 @@ void main() {
       expect(place, inExclusiveRange(0, 700));
       await settle(t);
       expect(page(t).pixels, place);
-      expect(button, findsNothing);
+      expect(find.text('Go to current line'), findsNothing);
     });
 
     testFollow('gets a new goal on its way', (t) async {
@@ -471,7 +471,7 @@ void main() {
       await scroll(t, page(t).maxScrollExtent);
       expect(bubble(t, 15).bottom, lessThan(t.getRect(button).top));
       final place = page(t).pixels, last = bubble(t, 15);
-      await phone.finished('interrupted');
+      await phone.finished('spoken');
       await settle(t);
       expect(button, findsNothing);
       expect((page(t).pixels, bubble(t, 15)), (place, last));
