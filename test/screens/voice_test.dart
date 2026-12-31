@@ -534,7 +534,7 @@ void main() {
   });
 
   group('the model', () {
-    const first = 'gemini-3.8-flash-tts', lite = 'gemini-3.8-flash-lite-tts';
+    const first = 'gemini-3.8-flash-lite-tts', flash = 'gemini-3.8-flash-tts';
 
     Response list(List<String> names) => Response(
       jsonEncode({
@@ -566,12 +566,12 @@ void main() {
 
     testWidgets('is chosen from the list for the key of the voice', (t) async {
       respond = (_) async =>
-          list([first, 'gemini-3.8-flash', lite, 'other-2-tts-preview']);
+          list([first, 'gemini-3.8-flash', flash, 'other-2-tts-preview']);
       await open(t, on: true, stored: {'google': _other});
       await makeTall(t);
       await tapOn(t, row('Model'));
       expect(find.text('Voice model'), findsWidgets);
-      expect(names(t), [first, lite, 'other-2-tts-preview']);
+      expect(names(t), [first, flash, 'other-2-tts-preview']);
       final rows = t.widgetList<AppRow>(find.byType(AppRow));
       expect(rows.first.value, 'Default');
       expect(
@@ -587,16 +587,32 @@ void main() {
       );
       expect(sent.single.headers, {'x-goog-api-key': _key});
 
-      await tapOn(t, row(lite));
+      await tapOn(t, row(flash));
       expect(find.byType(ModelScreen), findsNothing);
-      expect(value(t), lite);
-      expect(store.setting(Setting.voiceModel), lite);
+      expect(value(t), flash);
+      expect(store.setting(Setting.voiceModel), flash);
       // The one for photos and texts is another choice.
       expect(store.setting(Setting.model), isNull);
 
       respond = (_) async => voiceAnswer();
       await hear(t);
-      expect(sent.last.body, contains('"model":"$lite"'));
+      expect(sent.last.body, contains('"model":"$flash"'));
+    });
+
+    testWidgets('chosen before it stopped being the default, stays', (t) async {
+      respond = (_) async => Response('', 500);
+      await open(t, on: true);
+      store.setSetting(Setting.voiceModel, flash);
+      await makeTall(t);
+      await tapOn(t, row('Model'));
+      expect(names(t), [first, flash]);
+      expect((isChosen(t, row(first)), isChosen(t, row(flash))), (false, true));
+      // Only the default one is above, in "Recommended".
+      final all = t.getTopLeft(find.text('All models')).dy;
+      expect(t.getTopLeft(row(first)).dy, lessThan(all));
+      expect(t.getTopLeft(row(flash)).dy, greaterThan(all));
+      expect(t.widget<AppRow>(row(first)).value, 'Default');
+      expect(t.widget<AppRow>(row(flash)).value, isNull);
     });
 
     for (final (name, handler, text) in <(String, MockClientHandler, String)>[

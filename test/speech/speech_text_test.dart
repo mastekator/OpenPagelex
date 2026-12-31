@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/widgets.dart';
@@ -164,6 +165,19 @@ void main() {
     expect((sent.length, phone.played.length), (1, 2));
     expect(phone.words, isEmpty);
   });
+
+  for (final chosen in [null, 'gemini-3.8-flash-tts']) {
+    testText('the model of a word and of a text, chosen: $chosen', (t) async {
+      store.setSetting(Setting.voiceModel, chosen);
+      await on(t);
+      await sayWord(t, 'aba');
+      say();
+      await until(t, () => sent.length == 2);
+      expect([
+        for (final request in sent) (jsonDecode(request.body) as Map)['model'],
+      ], List.filled(2, chosen ?? 'gemini-3.8-flash-lite-tts'));
+    });
+  }
 
   testText('waits for two minutes and tells about it', (t) async {
     respond = (_) => Completer<http.Response>().future;

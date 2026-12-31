@@ -153,7 +153,7 @@ UK. Read [the terms](https://ai.google.dev/gemini-api/terms) before you get a ke
 Start with the one the app has already chosen. For photos and texts these are `gemini-helium` from
 Google, `claude-sonnet-5-6` from Anthropic and `gpt-6.2-sol` from OpenAI. You can pick another
 model from the list in the app; the recommended ones are marked. The livelier voice works only with
-Google Gemini.
+Google Gemini. It has a model of its own, `gemini-3.8-flash-lite-tts` until you pick another one.
 
 </details>
 

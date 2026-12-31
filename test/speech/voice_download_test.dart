@@ -875,6 +875,59 @@ void main() {
     });
   });
 
+  testWidgets('the model of a batch: the default one, then the chosen one', (
+    t,
+  ) async {
+    final models = <Object?>[];
+    final speech = await on(t, plain(2));
+    respond = (request) async {
+      models.add((jsonDecode(request.body) as Map)['model']);
+      return good(request);
+    };
+    speech.downloadLesson(lesson);
+    await untilEnd(t, speech);
+    store.setSetting(Setting.voiceModel, 'gemini-3.8-flash-tts');
+    speech.downloadLesson(
+      store.createLesson('Lesson 2', const [
+        ItemInput('one'),
+        ItemInput('two'),
+      ]),
+    );
+    await untilEnd(t, speech);
+    expect(models, ['gemini-3.8-flash-lite-tts', 'gemini-3.8-flash-tts']);
+  });
+
+  testWidgets(
+    'recordings of the former default model are not asked for again',
+    (t) async {
+      store.setSetting(Setting.voiceModel, 'gemini-3.8-flash-tts');
+      final before = await on(t, ['aba', 'ebe', 'ibi']);
+      await hear(t, before, 'aba');
+      expect(sent, [
+        ['aba'],
+      ]);
+
+      // As after an update: nothing was chosen, and the default is another one.
+      store.setSetting(Setting.voiceModel, null);
+      final speech = testSpeech(
+        store,
+        folder: folder,
+        respond: (request) {
+          sent.add(wordsOf(request));
+          return respond(request);
+        },
+      );
+      await t.pump();
+      expect(speech.cloudModel, 'gemini-3.8-flash-lite-tts');
+      await hear(t, speech, 'aba');
+      expect((sent.length, phone.played.length), (1, 2));
+      speech.downloadLesson(lesson);
+      await untilEnd(t, speech);
+      expect(sent.last, ['ebe', 'ibi']);
+      expect(sent, hasLength(2));
+    },
+  );
+
   group('a new model', () {
     void change() => store.setSetting(Setting.voiceModel, 'made-up-tts');
 
