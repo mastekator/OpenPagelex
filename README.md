@@ -119,7 +119,7 @@ your iPhone to iCloud or a computer, that backup can include your lessons too.
 | **Page photos** | Until you save the lesson, then they are deleted | The cropped photos, without the place and time they were taken, each time you tap Send |
 | **Words and translations** | Yes | For a new text: the words of that lesson with one translation each, after you tap Send. For the Gemini voice: see “Voice” below |
 | **Texts** | Yes, the ones you save | The AI writes them, so its provider has them too. Google can keep a new text for a while, see below |
-| **Voice** | Yes, recordings are kept for offline use | With your phone’s voice, nothing. With the Gemini voice, a word without a recording when it is played, also when a review plays it by itself, or up to 15 words per request when you download a lesson. A whole text only after a separate consent, when you tap its speaker |
+| **Voice** | Yes, recordings are kept for offline use | With your phone’s voice, nothing. With the Gemini voice, a word without a recording when it is played, also when a review plays it by itself, or up to 15 words per request when you download a lesson. In a text, a tap on a word may send up to 15 words of the lesson in one request, only if you have agreed to that. A whole text only after a separate consent, when you tap its speaker |
 | **Notes and progress** | Yes | Never |
 | **AI keys** | In Keychain or Keystore | Each key only to its own provider. Never in a backup |
 | **Backup file** | Wherever you save it | Only if you share it yourself |
