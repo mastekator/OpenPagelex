@@ -1,0 +1,41 @@
+{
+  "learning": "id",
+  "hints": ["en", "de"],
+  "lesson": {
+    "title": "Weather",
+    "words": [
+      {"term": "hujan", "en": "rain", "de": "Regen", "today": ["recognize", "listen"]},
+      {"term": "awan", "en": "cloud", "de": "Wolke", "today": ["recall"]},
+      {"term": "angin", "en": "wind", "de": "Wind", "today": ["listen"]},
+      {"term": "payung", "en": "umbrella", "de": "Regenschirm", "today": ["recognize"]},
+      {"term": "jaket", "en": "jacket", "de": "Jacke", "today": ["recall"]},
+      {"term": "stasiun", "en": "station", "de": "Bahnhof", "today": ["recognize"]},
+      {"term": "dingin", "en": "cold", "de": "kalt", "today": ["listen"]},
+      {"term": "panas", "en": "hot", "de": "heiß"}
+    ]
+  },
+  "dialogue": {
+    "title": "Hari hujan",
+    "woman": "Sari",
+    "man": "Budi",
+    "lines": [
+      {"who": "woman", "text": "Hari ini hujan.", "en": "It is raining today.", "words": ["hujan"]},
+      {"who": "man", "text": "Saya punya payung.", "en": "I have an umbrella.", "words": ["payung"]},
+      {"who": "woman", "text": "Di stasiun dingin.", "en": "It is cold at the station.", "words": ["stasiun", "dingin"]},
+      {"who": "man", "text": "Pakai jaket kamu.", "en": "Put on your jacket.", "words": ["jaket"]}
+    ]
+  },
+  "draft": {
+    "title": "At the market",
+    "words": [
+      {"term": "pasar", "en": "market", "de": "Markt"},
+      {"term": "beras", "en": "rice", "de": "Reis", "doubt": "Cooked rice has another name."},
+      {"term": "ikan", "en": "fish", "de": "Fisch"},
+      {"term": "pisang", "en": "banana", "de": "Banane"},
+      {"term": "telur", "en": "egg", "de": "Ei"},
+      {"term": "gula", "en": "sugar", "de": "Zucker"},
+      {"term": "garam", "en": "salt", "de": "Salz"},
+      {"term": "roti", "en": "bread", "de": "Brot"}
+    ]
+  }
+}

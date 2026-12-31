@@ -1,0 +1,110 @@
+/// The same app in a browser, for the site of the project. `tool/build_demo.py` builds it.
+library;
+
+import 'dart:convert';
+import 'dart:io';
+import 'dart:math';
+import 'dart:ui_web' as ui_web;
+
+import 'package:flutter/cupertino.dart';
+import 'package:flutter/gestures.dart';
+import 'package:flutter/semantics.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_web_plugins/flutter_web_plugins.dart';
+import 'package:http/http.dart' as http;
+import 'package:sqlite3/wasm.dart';
+
+import '../ai/ai_client.dart';
+import '../ai/ai_keys.dart';
+import '../app.dart';
+import '../app_scope.dart';
+import '../data/backup.dart';
+import '../data/draft_photos.dart';
+import '../data/languages.dart';
+import '../data/sqlite_web.dart' as browser;
+import '../speech/haptics.dart';
+import '../speech/sounds.dart';
+import '../speech/speech.dart';
+import '../widgets/app_icon.dart';
+import 'lesson.dart';
+import 'no_files.dart';
+import 'voice.dart';
+
+Future<void> main() async {
+  // "Back" leaves for the site: the screens of the app are not in the history of the browser.
+  ui_web.urlStrategy = null;
+  IOOverrides.global = NoFiles();
+  WidgetsFlutterBinding.ensureInitialized();
+  // Without this a screen reader finds only a hidden button that turns the labels on.
+  SemanticsBinding.instance.ensureSemantics();
+  // `AppScope` listens to it on iPhone, and nobody else answers.
+  MethodChannel(
+    'openpagelex/reduce_transparency',
+    const StandardMethodCodec(),
+    webPluginRegistrar,
+  ).setMethodCallHandler((_) async => null);
+
+  final (languagesJson, sqlite, lesson, voice) = await (
+    rootBundle.loadString('assets/languages.json'),
+    WasmSqlite3.loadFromUrlString('sqlite3.wasm'),
+    http.read(Uri.parse('lesson.json')),
+    http.read(Uri.parse('voice.json')),
+  ).wait;
+  // In the memory of the tab: loading the page again starts the demo from the beginning.
+  sqlite.registerVirtualFileSystem(InMemoryFileSystem(), makeDefault: true);
+  browser.sqlite3 = sqlite;
+
+  final recordings = (jsonDecode(voice) as Map<String, Object?>)
+      .cast<String, String>();
+  DemoVoice(recordings);
+  final random = Random();
+  final store = demoStore(
+    sqlite.openInMemory(),
+    lesson,
+    recorded: recordings.keys,
+    now: DateTime.now,
+    // The ids of the phone do not fit into a number of JavaScript.
+    newId: () => random.nextInt(1 << 26) * (1 << 26) + random.nextInt(1 << 26),
+  );
+  final languages = Languages.parse(languagesJson);
+  const keys = AiKeys();
+  final client = http.Client();
+  runApp(
+    AppScope(
+      store: store,
+      photos: DraftPhotos(Directory('drafts'), store),
+      backup: Backup(Directory('backup'), store),
+      languages: languages,
+      keys: keys,
+      ai: AiClient(client, keys),
+      speech: Speech(
+        store,
+        languages,
+        keys: keys,
+        client: client,
+        folder: Directory('voice'),
+      ),
+      sounds: Sounds(store),
+      haptics: Haptics(store),
+      child: const OpenPagelexApp(scrollBehavior: _PhoneScroll()),
+    ),
+  );
+  await WidgetsBinding.instance.waitUntilFirstFrameRasterized;
+  await loadIcons(
+    (error, stack) => FlutterError.reportError(
+      FlutterErrorDetails(exception: error, stack: stack),
+    ),
+  );
+}
+
+/// Without the scroll bars of a computer, which break the following of a dialogue, and with
+/// dragging by a mouse.
+class _PhoneScroll extends CupertinoScrollBehavior {
+  const _PhoneScroll();
+
+  @override
+  TargetPlatform getPlatform(BuildContext context) => TargetPlatform.android;
+
+  @override
+  Set<PointerDeviceKind> get dragDevices => PointerDeviceKind.values.toSet();
+}

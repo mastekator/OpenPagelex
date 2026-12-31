@@ -14,9 +14,16 @@ import 'theme/theme.dart';
 import 'widgets/tab_shell.dart';
 
 class OpenPagelexApp extends StatelessWidget {
-  const OpenPagelexApp({super.key, this.home = const Home()});
+  const OpenPagelexApp({
+    super.key,
+    this.home = const Home(),
+    this.scrollBehavior,
+  });
 
   final Widget home;
+
+  /// Null for that of the platform.
+  final ScrollBehavior? scrollBehavior;
 
   @override
   Widget build(BuildContext context) {
@@ -56,6 +63,7 @@ class OpenPagelexApp extends StatelessWidget {
           ),
         ),
         navigatorObservers: observers,
+        scrollBehavior: scrollBehavior,
         home: home,
       ),
     );

@@ -33,6 +33,7 @@ import 'package:openpagelex/theme/theme.dart';
 import 'package:openpagelex/widgets/app_button.dart';
 import 'package:openpagelex/widgets/drawn_mark.dart';
 import 'package:openpagelex/widgets/wait_ring.dart';
+import 'package:sqlite3/common.dart';
 import 'package:sqlite3/sqlite3.dart';
 
 /// The whole screen as it is drawn now, four bytes for a pixel: red, green, blue and alpha.
@@ -88,7 +89,7 @@ final testLanguages = Languages([
 DateTime testNow() => DateTime(2030);
 
 /// An empty store, before the first run.
-Store newStore({DateTime Function() now = testNow, Database? db}) {
+Store newStore({DateTime Function() now = testNow, CommonDatabase? db}) {
   final store = Store(db ?? sqlite3.openInMemory(), now: now);
   addTearDown(store.dispose);
   return store;
@@ -98,7 +99,7 @@ Store newStore({DateTime Function() now = testNow, Database? db}) {
 Store readyStore({
   List<String> hints = const ['yy'],
   DateTime Function() now = testNow,
-  Database? db,
+  CommonDatabase? db,
 }) => newStore(now: now, db: db)..setUpLanguages(learning: 'xx', hints: hints);
 
 /// An empty folder that is deleted after the test.

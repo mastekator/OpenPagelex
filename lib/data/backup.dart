@@ -5,10 +5,10 @@ import 'dart:ui' show Rect;
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart' show listEquals;
 import 'package:share_plus/share_plus.dart';
-import 'package:sqlite3/sqlite3.dart';
 
 import 'models.dart';
 import 'schema.dart';
+import 'sqlite.dart';
 import 'store.dart';
 
 /// A bigger file is not read at all.
@@ -169,7 +169,7 @@ CheckedBackup checkBackup(String path) {
 
 /// Nothing in the file may run before the schema is known to be ours: a trigger could change the
 /// data during a migration.
-void _check(Database db) {
+void _check(CommonDatabase db) {
   db.execute('PRAGMA trusted_schema = OFF');
   final appId = db.select('PRAGMA application_id').single.values.single;
   if (appId != applicationId) {
@@ -203,7 +203,7 @@ List<String> _expectedSchema(int version) {
   }
 }
 
-List<String> _schema(Database db) => [
+List<String> _schema(CommonDatabase db) => [
   for (final row in db.select(
     'SELECT type, name, tbl_name, sql FROM sqlite_schema ORDER BY type, name',
   ))

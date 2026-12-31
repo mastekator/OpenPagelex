@@ -1,7 +1,8 @@
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
-import 'package:sqlite3/sqlite3.dart';
+
+import 'sqlite.dart';
 
 /// Whether [error] of the database or of a file means that the phone has no space left.
 bool isDiskFull(Object error) => switch (error) {

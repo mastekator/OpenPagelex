@@ -4,7 +4,6 @@ import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:http/http.dart' as http;
 import 'package:path_provider/path_provider.dart';
-import 'package:sqlite3/sqlite3.dart';
 
 import 'ai/ai_client.dart';
 import 'ai/ai_keys.dart';
@@ -15,6 +14,7 @@ import 'data/draft_photos.dart';
 import 'data/languages.dart';
 import 'data/pdf.dart';
 import 'data/schema.dart';
+import 'data/sqlite.dart';
 import 'data/store.dart';
 import 'screens/data_error.dart';
 import 'speech/haptics.dart';
@@ -41,7 +41,7 @@ Future<void> main() async {
   );
 }
 
-Future<Database> _openDatabase() async {
+Future<CommonDatabase> _openDatabase() async {
   final folder = await getApplicationSupportDirectory();
   return openDatabase('${folder.path}/openpagelex.db');
 }
@@ -49,7 +49,7 @@ Future<Database> _openDatabase() async {
 /// The app, or an explanation if the user's data cannot be opened.
 Future<Widget> startApp(
   Languages languages,
-  Future<Database> Function() openDatabase,
+  Future<CommonDatabase> Function() openDatabase,
   Future<Directory> Function() openFolder,
   Future<Directory> Function() openCache,
 ) async {

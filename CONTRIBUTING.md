@@ -45,6 +45,19 @@ flutter test
 
 You do not need an AI key: the tests use a fake client.
 
+## The demo in a browser
+
+The same app starts in a browser from `lib/demo/main.dart`, with the lesson and the recordings of
+`site/demo`. CI builds it and opens it in Chrome:
+
+```sh
+python3 tool/build_demo.py
+python3 tool/check_demo.py
+```
+
+`python3 tool/check_demo.py --serve` shows it at http://127.0.0.1:8000/. The app for phones must not
+import anything from `lib/demo`.
+
 ## Pull requests
 
 - Write code, comments, commits and pull requests in English.
