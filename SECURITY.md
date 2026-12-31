@@ -2,7 +2,7 @@
 
 ## Supported versions
 
-Only the latest version gets fixes. Until 0.1.0 is released, that is the `main` branch.
+Only the latest version gets fixes.
 
 ## Report a vulnerability
 
