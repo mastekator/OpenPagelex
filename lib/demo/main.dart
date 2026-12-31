@@ -30,6 +30,7 @@ import '../theme/theme.dart';
 import '../widgets/app_icon.dart';
 import 'escape.dart';
 import 'keyboard_room.dart';
+import 'late_focus.dart';
 import 'lesson.dart';
 import 'no_files.dart';
 import 'no_recording.dart';
@@ -43,6 +44,11 @@ Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   // Without this a screen reader finds only a hidden button that turns the labels on.
   SemanticsBinding.instance.ensureSemantics();
+  final dispatcher = WidgetsBinding.instance.platformDispatcher;
+  final focus = LateFocus(dispatcher.onSemanticsActionEvent!);
+  dispatcher.onSemanticsActionEvent = focus.onAction;
+  _listen('focus', ((JSAny _) => focus.onFocus(_focusedNode())).toJS, true);
+  _listen('keydown', ((JSAny _) => focus.onKey()).toJS, true);
   // `AppScope` listens to it on iPhone, and nobody else answers.
   MethodChannel(
     'openpagelex/reduce_transparency',
@@ -126,7 +132,21 @@ external _Element _find(String selector);
 
 extension type _Element(JSObject _) implements JSObject {
   external double get clientHeight;
+  external String get id;
+  external _Element? closest(String selector);
 }
+
+@JS('document.activeElement')
+external _Element? get _activeElement;
+
+/// `flt-semantic-node-7` is the element of the node 7.
+int? _focusedNode() {
+  final id = _activeElement?.closest('flt-semantics')?.id;
+  return id == null ? null : int.tryParse(id.split('-').last);
+}
+
+@JS('document.addEventListener')
+external void _listen(String type, JSFunction listener, bool capture);
 
 @JS('document.documentElement.hasAttribute')
 external bool _hasAttribute(String name);
