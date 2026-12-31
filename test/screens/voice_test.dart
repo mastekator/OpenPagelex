@@ -54,7 +54,9 @@ void main() {
   Finder row(String title) => find.widgetWithText(AppRow, title);
   Finder button(String label) => find.widgetWithText(AppButton, label);
   final gemini = row('Google Gemini'), system = row('System');
-  final consent = find.text('What is sent');
+  final consent = find.byWidgetPredicate(
+    (w) => w is AppPage && w.title == 'Google Gemini voice',
+  );
 
   late Store store;
   late Directory folder;
@@ -73,6 +75,13 @@ void main() {
 
   Future<String?> saved(KeySlot slot) => const AiKeys().read(slot);
   bool isMarked() => File('${folder.path}/on').existsSync();
+
+  /// The saved decision about several words at once.
+  String? batches() {
+    final file = File('${folder.path}/batches');
+    return file.existsSync() ? file.readAsStringSync() : null;
+  }
+
   bool isChosen(WidgetTester t, Finder row) => t.widget<AppRow>(row).selected!;
   String shown(WidgetTester t) =>
       t.widget<CupertinoTextField>(input).controller!.text;
@@ -197,12 +206,36 @@ void main() {
       await enter(t, _key);
       await tapOn(t, button('Check and continue'));
       expect(consent, findsOneWidget);
-      expect(lessons, findsOneWidget);
-      expect(find.textContaining('aba', findRichText: true), findsOneWidget);
+      expect(
+        find.text(
+          'The words you listen to will go to Google without asking each time, '
+          'usually one at a time.',
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.text(
+          'When you tap a word in a text, other words of the lesson without a '
+          'recording go with it, up to 15 in all. That is one request, so the '
+          'limit lasts longer.',
+        ),
+        findsOneWidget,
+      );
+      for (final line in [
+        'only when you press “Download audio”',
+        'The word or phrase you listen to: ${testLanguages['xx'].isolate('aba')}',
+        'When you tap in a text: up to 15 words of the lesson at a time',
+        'The text where you tapped the word',
+      ]) {
+        final shown = find.textContaining(line, findRichText: true);
+        await scrollTo(t, shown);
+        expect(shown, findsOneWidget);
+      }
       expect((await saved(KeySlot.voice), isMarked()), (null, false));
 
       await tapOn(t, button('Turn on'));
       expect((isChosen(t, system), isChosen(t, gemini)), (false, true));
+      expect((speech.sendsBatches, batches()), (true, 'yes'));
       await scrollTo(t, lessons);
       expect(lessons, findsOneWidget);
       await scrollTo(t, input);
@@ -297,6 +330,8 @@ void main() {
       expect(sent, isEmpty);
       await tapOn(t, gemini);
       expect((isChosen(t, gemini), isMarked()), (true, true));
+      // This screen has not said that several words may go at once: the app will ask.
+      expect((speech.sendsBatches, batches()), (null, null));
       await tapOn(t, system);
       expect((isChosen(t, system), isMarked()), (true, false));
       await hear(t);
@@ -323,11 +358,116 @@ void main() {
       expect(find.text('Not enough space on the phone'), findsOneWidget);
       await tapOn(t, find.text('OK'));
       expect(isChosen(t, system), isTrue);
+      expect(batches(), 'yes', reason: 'agreed to on that screen');
       await scrollTo(t, input);
       expect(shown(t), _mask);
       IOOverrides.global = null;
       await tapOn(t, gemini);
       expect(isChosen(t, gemini), isTrue);
+    });
+
+    testWidgets('the phone cannot save the consent to several words', (
+      t,
+    ) async {
+      await open(t);
+      await firstStep(t);
+      IOOverrides.global = _NoMark('batches');
+      addTearDown(() => IOOverrides.global = null);
+      await tapOn(t, button('Turn on'));
+      expect(find.text('Not enough space on the phone'), findsOneWidget);
+      IOOverrides.global = null;
+      await tapOn(t, find.text('OK'));
+      expect(consent, findsNothing);
+      expect((isChosen(t, system), isMarked()), (true, false));
+      expect((speech.sendsBatches, batches()), (null, null));
+      // The key stays, so there is no second consent, and the app will ask.
+      await tapOn(t, gemini);
+      expect((isChosen(t, gemini), isMarked()), (true, true));
+      expect((speech.sendsBatches, batches()), (null, null));
+      expect(sent.map((r) => r.method), ['GET']);
+    });
+  });
+
+  group('several words at once', () {
+    final several = row('Several words at once');
+    const one =
+        'Words go to Google one at a time, when you listen to them. All '
+        'words of a lesson without a recording go only when you press '
+        '“Download audio” and confirm it.';
+    const others =
+        'All other words go one at a time, when you listen to them. All '
+        'words of a lesson without a recording go only when you press '
+        '“Download audio” and confirm it.';
+
+    void expectShown(WidgetTester t, {required bool isOn}) {
+      final AppRow(:toggled, :subtitle) = t.widget<AppRow>(several);
+      expect(toggled, isOn);
+      expect(
+        subtitle,
+        isOn
+            ? 'When you tap a word in a text, up to 15 words of the lesson go'
+            : 'When you tap a word in a text, only that word goes',
+      );
+      expect(find.text(isOn ? others : one), findsOneWidget);
+      expect(find.text(isOn ? one : others), findsNothing);
+    }
+
+    for (final saved in ['yes', 'no', null]) {
+      testWidgets('the switch shows and changes the answer: $saved', (t) async {
+        if (saved != null) {
+          File('${folder.path}/batches').writeAsStringSync(saved);
+        }
+        await open(t, on: true);
+        await makeTall(t);
+        expect(
+          t.getTopLeft(several).dy - t.getBottomLeft(row('Read texts')).dy,
+          inInclusiveRange(0, 1),
+          reason: 'right under the texts',
+        );
+        var isOn = saved == 'yes';
+        expectShown(t, isOn: isOn);
+        for (var i = 0; i < 2; i++) {
+          await tapOn(t, several);
+          isOn = !isOn;
+          expectShown(t, isOn: isOn);
+          expect((speech.sendsBatches, batches()), (isOn, isOn ? 'yes' : 'no'));
+        }
+        expect(sent, isEmpty);
+        await tapOn(t, system);
+        expect(several, findsNothing);
+      });
+    }
+
+    for (final (saved, after) in [(null, null), ('yes', false)]) {
+      testWidgets('no space to change the answer: $saved', (t) async {
+        if (saved != null) {
+          File('${folder.path}/batches').writeAsStringSync(saved);
+        }
+        await open(t, on: true);
+        await makeTall(t);
+        IOOverrides.global = _NoMark('batches');
+        addTearDown(() => IOOverrides.global = null);
+        await tapOn(t, several);
+        expect(find.text('Not enough space on the phone'), findsOneWidget);
+        await tapOn(t, button('OK'));
+        // "Yes" is not in force without the file, "no" is until a restart.
+        expect(speech.sendsBatches, after);
+        expectShown(t, isOn: false);
+      });
+    }
+
+    testWidgets('deleting the key takes the answer, a new consent gives it', (
+      t,
+    ) async {
+      await open(t, on: true);
+      speech.setSendsBatches(false);
+      await tapOn(t, button('Delete key'));
+      await tapOn(t, button('Delete'));
+      expect((speech.sendsBatches, batches()), (null, null));
+      await firstStep(t);
+      expect(batches(), isNull);
+      await tapOn(t, button('Turn on'));
+      expect((speech.sendsBatches, batches()), (true, 'yes'));
     });
   });
 
@@ -1122,9 +1262,14 @@ void main() {
 
 /// No space for the choice of the voice.
 base class _NoMark extends IOOverrides {
+  _NoMark([this.name]);
+
+  /// Of the only file without space. Null is any choice but the one about several words.
+  final String? name;
+
   @override
   File createFile(String path) =>
-      path.endsWith('/on') || path.endsWith('/texts')
+      (name == null ? ['on', 'texts'] : [name]).contains(path.split('/').last)
       ? _FullFile()
       : super.createFile(path);
 }

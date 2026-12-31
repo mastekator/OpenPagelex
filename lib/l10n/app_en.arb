@@ -553,7 +553,7 @@
     }
   },
   "geminiVoice": "Google Gemini voice",
-  "geminiConsent": "The words you listen to will go to Google one at a time, without asking each time.",
+  "geminiConsent": "The words you listen to will go to Google without asking each time, usually one at a time.",
   "sent": "What is sent",
   "sentWord": "One word or phrase",
   "sentLanguage": "The language: {language}",
@@ -566,7 +566,6 @@
   },
   "sentInstruction": "An instruction to read it aloud",
   "notSent": "What is not sent",
-  "notSentTranslations": "Translations and notes",
   "notSentLesson": "The lesson name",
   "notSentProgress": "Your progress",
   "sentOnce": "Recordings stay on the phone. A word that has one is not sent again unless you ask. You can turn this voice off in settings at any time.",
@@ -2183,5 +2182,61 @@
   "recordingAgain": "Recording again",
   "oldRecordingPlays": "The old recording plays until then",
   "newRecordingReady": "The new recording is ready",
-  "oldRecordingStays": "The old recording is still here."
+  "oldRecordingStays": "The old recording is still here.",
+  "sentWhenHeard": "The word or phrase you listen to",
+  "sentWhenTapped": "When you tap in a text: up to {batch} words of the lesson at a time",
+  "@sentWhenTapped": {
+    "placeholders": {
+      "batch": {
+        "type": "int"
+      }
+    }
+  },
+  "notSentTappedText": "The text where you tapped the word",
+  "geminiConsentTap": "When you tap a word in a text, other words of the lesson without a recording go with it, up to {batch} in all. That is one request, so the limit lasts longer.",
+  "@geminiConsentTap": {
+    "placeholders": {
+      "batch": {
+        "type": "int"
+      }
+    }
+  },
+  "geminiSendsOthers": "All other words go one at a time, when you listen to them. All words of a lesson without a recording go only when you press “Download audio” and confirm it.",
+  "severalWords": "Several words at once",
+  "severalWordsOn": "When you tap a word in a text, up to {batch} words of the lesson go",
+  "@severalWordsOn": {
+    "placeholders": {
+      "batch": {
+        "type": "int"
+      }
+    }
+  },
+  "severalWordsOff": "When you tap a word in a text, only that word goes",
+  "severalWordsQuestion": "Send several words at once?",
+  "severalWordsText": "This word has no recording yet. Other words of the lesson can go to Google with it, up to {batch} in all. That is one request, so the limit lasts longer.",
+  "@severalWordsText": {
+    "placeholders": {
+      "batch": {
+        "type": "int"
+      }
+    }
+  },
+  "sentLessonWords": "Words of the lesson without a recording, up to {batch} at a time",
+  "@sentLessonWords": {
+    "placeholders": {
+      "batch": {
+        "type": "int"
+      }
+    }
+  },
+  "severalWordsOnlyTexts": "This is only about words you tap in texts. In review, exercises and the word list, words still go one at a time. You can change this in the voice settings.",
+  "severalWordsYes": "Yes, up to {batch} words",
+  "@severalWordsYes": {
+    "placeholders": {
+      "batch": {
+        "type": "int"
+      }
+    }
+  },
+  "severalWordsNo": "No, one at a time"
 }

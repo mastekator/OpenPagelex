@@ -10,6 +10,7 @@ import 'package:http/http.dart' as http;
 import 'package:openpagelex/data/languages.dart';
 import 'package:openpagelex/data/models.dart';
 import 'package:openpagelex/l10n/app_localizations.dart';
+import 'package:openpagelex/screens/batches_question.dart';
 import 'package:openpagelex/screens/lesson.dart';
 import 'package:openpagelex/screens/settings.dart';
 import 'package:openpagelex/screens/texts_consent.dart';
@@ -104,6 +105,8 @@ void main() {
         unawaited(
           askAboutTexts(t.element(find.byType(SizedBox).first), back: 'Back'),
         );
+      case 'batches':
+        unawaited(askAboutBatches(t.element(find.byType(SizedBox).first)));
       case 'download':
         await tapOn(t, find.text(l10n.downloadAudio));
       case 'copy':
@@ -121,16 +124,18 @@ void main() {
     final language = l10n.sentLanguage(
       testLanguages['xx'].nameIn(l10n.localeName),
     );
-    final example =
-        '${l10n.sentWord}: ${testLanguages['xx'].isolate(words[0])}';
+    final word = testLanguages['xx'].isolate(words[0]);
     return switch (place) {
       'words' => [
         l10n.geminiConsent,
+        l10n.geminiConsentTap(voiceBatchSize),
         l10n.geminiConsentLesson,
-        example,
+        '${l10n.sentWhenHeard}: $word',
+        l10n.sentWhenTapped(voiceBatchSize),
         language,
-        l10n.sentInstruction,
-        l10n.notSentTranslations,
+        l10n.sentInstructionShort,
+        l10n.notSentNotes,
+        l10n.notSentTappedText,
         l10n.notSentLesson,
         l10n.notSentProgress,
         l10n.sentOnce,
@@ -147,9 +152,19 @@ void main() {
         l10n.notSentProgress,
         l10n.textSentOnce,
       ],
+      'batches' => [
+        l10n.severalWordsText(voiceBatchSize),
+        l10n.sentLessonWords(voiceBatchSize),
+        language,
+        l10n.sentInstructionShort,
+        l10n.notSentNotes,
+        l10n.notSentTappedText,
+        l10n.notSentLessonProgress,
+        l10n.severalWordsOnlyTexts,
+      ],
       'download' => [
         words.length == 1
-            ? example
+            ? '${l10n.sentWord}: $word'
             : l10n.sentWords(words.length, voiceBatchSize),
         language,
         l10n.sentInstructionShort,
@@ -170,6 +185,7 @@ void main() {
   for (final (place, words) in [
     ('words', ['aba']),
     ('texts', ['aba']),
+    ('batches', ['aba']),
     ('download', ['aba']),
     ('download', ['aba', 'ebe']),
     ('copy', ['aba']),
