@@ -45,24 +45,26 @@ flutter test
 
 You do not need an AI key: the tests use a fake client.
 
-## The demo in a browser
+## The site and the demo in a browser
 
-The same app starts in a browser from `lib/demo/main.dart`, with the lesson and the recordings of
-`site/demo`. CI builds it and opens it in Chrome:
+The site is plain HTML, CSS and JavaScript in `site`. Its demo is the same app: it starts in a
+browser from `lib/demo/main.dart`, inside the page of `web`, with the lesson and the recordings of
+`site/demo`. CI builds it all and opens it in Chrome:
 
 ```sh
-python3 tool/build_demo.py
-python3 tool/check_demo.py
+python3 tool/build_site.py
+python3 tool/check_site.py
 ```
 
-`python3 tool/check_demo.py --serve` shows it at http://127.0.0.1:8000/. The app for phones must not
-import anything from `lib/demo`.
+`python3 tool/check_site.py --serve` shows it at http://127.0.0.1:8000/OpenPagelex/. The app for
+phones must not import anything from `lib/demo`. If a color of the app changes, change it in
+`site/tokens.css` too.
 
 The demo has no files, no AI and no settings of the phone. A button that needs them calls
 `AppScope.ifInApp`: a phone goes on, the demo says that this part is in the app.
 
-For the page around the demo: Esc without an open panel sends `leave` to it by `postMessage`, so that
-it takes the keyboard back. "Install the app" opens `../#install`.
+Esc without an open panel sends `leave` to the page around the demo by `postMessage`, so that it takes
+the keyboard back. "Install the app" opens `../#install`.
 
 ## Pull requests
 

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""Builds the demo for browsers into build/demo.
+"""Builds the site with the demo into build/site.
 
-    python3 tool/build_demo.py
+    python3 tool/build_site.py
 
 Downloads SQLite for browsers from the author of the package `sqlite3`: the version of pubspec.lock,
 checked by its SHA-256.
@@ -15,7 +15,8 @@ import subprocess
 import urllib.request
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
-OUT = ROOT / 'build' / 'demo'
+SITE = ROOT / 'build' / 'site'
+DEMO = SITE / 'demo'
 
 # After an update of the package: take the file of its release, check it and put its sum here.
 SQLITE_SHA256 = {
@@ -30,7 +31,7 @@ def sqlite_version(lock):
 def expected_sum(version):
     if version not in SQLITE_SHA256:
         raise SystemExit(f'sqlite3 {version}: no SHA-256 of sqlite3.wasm for this version. '
-                         'Add it to SQLITE_SHA256 in tool/build_demo.py.')
+                         'Add it to SQLITE_SHA256 in tool/build_site.py.')
     return SQLITE_SHA256[version]
 
 
@@ -57,12 +58,30 @@ def add_bold(flutter):
     fonts = flutter / 'bin/cache/artifacts/material_fonts'
     folder = 'fonts/fallback'
     for name in ['Roboto-Bold.ttf', 'Roboto_LICENSE.txt']:
-        shutil.copy(fonts / name, OUT / 'assets' / folder)
-    manifest = OUT / 'assets/FontManifest.json'
+        shutil.copy(fonts / name, DEMO / 'assets' / folder)
+    manifest = DEMO / 'assets/FontManifest.json'
     families = json.loads(manifest.read_text())
     roboto = next(it for it in families if it['family'] == 'Roboto')
     roboto['fonts'].append({'asset': f'{folder}/Roboto-Bold.ttf'})
     manifest.write_text(json.dumps(families))
+
+
+def with_version(page, pubspec):
+    """The version without the number of the build."""
+    version = re.search(r'^version: ([^+\s]+)', pubspec, re.M).group(1)
+    if '{{version}}' not in page:
+        raise SystemExit('site/index.html has no place for the version')
+    return page.replace('{{version}}', version)
+
+
+def add_pages():
+    shutil.copytree(ROOT / 'site', SITE, dirs_exist_ok=True)
+    page = SITE / 'index.html'
+    page.write_text(with_version(page.read_text(), (ROOT / 'pubspec.yaml').read_text()))
+    for picture in [*ROOT.glob('assets/brand/step-*.png'), ROOT / 'assets/brand/link.png']:
+        shutil.copy(picture, SITE)
+    shutil.copy(ROOT / 'android/app/src/main/res/mipmap-xxxhdpi/ic_launcher.png', SITE / 'icon.png')
+    shutil.copy(ROOT / 'assets/fonts/ShantellSans-OFL.txt', SITE / 'fonts')
 
 
 def main():
@@ -73,12 +92,12 @@ def main():
     version = subprocess.run([flutter, '--version', '--machine'], check=True, capture_output=True)
     subprocess.run(
         [flutter, 'build', 'web', '--release', '--target', 'lib/demo/main.dart',
-         '--no-web-resources-cdn', '--no-wasm-dry-run', '--output', str(OUT)],
+         '--no-web-resources-cdn', '--no-wasm-dry-run', '--output', str(DEMO)],
         cwd=ROOT, check=True)
-    (OUT / 'sqlite3.wasm').write_bytes(sqlite)
-    shutil.copytree(ROOT / 'site/demo', OUT, dirs_exist_ok=True)
+    (DEMO / 'sqlite3.wasm').write_bytes(sqlite)
     add_bold(pathlib.Path(json.loads(version.stdout)['flutterRoot']))
-    print(f'Built {OUT}')
+    add_pages()
+    print(f'Built {SITE}')
 
 
 if __name__ == '__main__':

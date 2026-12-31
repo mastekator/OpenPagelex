@@ -1,4 +1,4 @@
-/// The same app in a browser, for the site of the project. `tool/build_demo.py` builds it.
+/// The same app in a browser, for the site of the project. `tool/build_site.py` builds it.
 library;
 
 import 'dart:convert';

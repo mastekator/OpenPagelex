@@ -4,7 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 ProcessResult _python(String code) => Process.runSync(
   'python3',
-  ['-c', 'from build_demo import *; $code'],
+  ['-c', 'from build_site import *; $code'],
   environment: {'PYTHONPATH': 'tool', 'PYTHONDONTWRITEBYTECODE': '1'},
 );
 
@@ -24,6 +24,18 @@ void main() {
     final version = _python("expected_sum('0.0.1')");
     expect(version.exitCode, 1);
     expect(version.stderr, contains('Add it to SQLITE_SHA256'));
+  });
+
+  test('the page of the site gets the version without the build number', () {
+    final result = _python(
+      r"print(with_version('Demo of version {{version}}.', "
+      r"'name: a\nversion: 1.2.3+4\n'))",
+    );
+    expect(result.stdout, 'Demo of version 1.2.3.\n');
+    expect(
+      _python("with_version('', 'version: 1.2.3')").stderr,
+      contains('no place for the version'),
+    );
   });
 
   test('the demo is not in the app for phones', () {
