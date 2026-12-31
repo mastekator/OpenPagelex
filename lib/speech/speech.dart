@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:io';
+import 'dart:math';
 
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
@@ -47,6 +48,16 @@ enum SpeechResult {
 /// The text where the user has tapped a word. Its [words], by their ids and in order, and then the
 /// other words of the lesson may be recorded together with that one.
 typedef TappedIn = ({int lessonId, List<int> words});
+
+/// Where a text was stopped, to read on from there. [part] is the number of the text in
+/// [Speech.speakParts]. Only a recording has a [time], from its beginning, and the [starts] of its
+/// replies if they were found. No [reply] means it is not known which one sounded.
+typedef TextPlace = ({
+  int part,
+  int? reply,
+  Duration? time,
+  List<Duration>? starts,
+});
 
 /// Why the cloud voice has not read a word or a text, and when it was.
 typedef CloudFailure = ({SpeechResult reason, DateTime at});
@@ -108,6 +119,12 @@ class Speech extends ChangeNotifier {
 
   /// How long a download waits before its only second try: the limit may be one per minute.
   static const _limitWait = Duration(minutes: 1);
+
+  /// How much earlier than a reply its recording goes on, so that the first sound stays whole.
+  static const _beforeReply = Duration(milliseconds: 120);
+
+  /// The same when it is not known where the reply begins.
+  static const _stepBack = Duration(seconds: 3);
 
   final Store _store;
   final Languages _languages;
@@ -522,8 +539,6 @@ class Speech extends ChangeNotifier {
   /// [onWait] is told that the cloud voice keeps the user waiting, and then that the word sounds.
   /// If it never does, only the result comes.
   ///
-  /// [onReply] is told which line of a dialogue begins, from 0 and in order.
-  ///
   /// A word that begins by itself is not [isAsked] for by the user: it is silent in the silent mode
   /// of the phone, see also [ask] and [stopUnasked].
   ///
@@ -540,7 +555,6 @@ class Speech extends ChangeNotifier {
     TappedIn? tappedIn,
     bool isByPhone = false,
     ValueChanged<bool>? onWait,
-    ValueChanged<int>? onReply,
   }) async {
     var recording = itemId == null || isByPhone || _hasCloudVoice != true
         ? null
@@ -558,7 +572,7 @@ class Speech extends ChangeNotifier {
       }
     }
     return _begin(
-      _Phrase(text.trim().split(lineBreaks), owner, onWait, onReply)
+      _Phrase(text.trim().split(lineBreaks), owner, onWait, null)
         ..isAsked = isAsked,
       recording,
       (phrase, file) => tappedIn == null
@@ -675,7 +689,7 @@ class Speech extends ChangeNotifier {
 
   /// Reads a saved text, a story or a dialogue, and tells how it ended. [owner] is the route of the
   /// screen, see [stop]. The cloud voice is asked only if [readsTexts], and has two minutes. To
-  /// read with the voice of the phone without waiting any longer, use [speak].
+  /// read with the voice of the phone without waiting any longer, use [speakParts].
   ///
   /// [onWait] is the same as there. [onFailure] is told at once why the voice of the phone is going
   /// to read instead, which also ends the waiting. The phone begins when the future it returns
@@ -689,6 +703,12 @@ class Speech extends ChangeNotifier {
   /// [onReply] is told which of the [lines] of a dialogue begins, from 0 and in order, and from 0
   /// again if the phone reads after a recording. Never for a story, and never if it is not sure
   /// where the replies are in a recording.
+  ///
+  /// [onStop] is told the place where the text was interrupted, after it has sounded. Not for a
+  /// story read by the phone, a recording the phone had no space for, or a dialogue without
+  /// [onReply]. With [from] that place the same voice reads on, or the phone if there is no
+  /// recording any more. That never asks the cloud voice and never deletes the recording. If it is
+  /// interrupted before it sounds, [onStop] is told [from] again.
   Future<SpeechResult> speakText(
     int textId,
     List<TextLine> lines, {
@@ -696,34 +716,85 @@ class Speech extends ChangeNotifier {
     ValueChanged<bool>? onWait,
     FutureOr<void> Function(CloudFailure failure)? onFailure,
     ValueChanged<int>? onReply,
+    TextPlace? from,
+    ValueChanged<TextPlace>? onStop,
   }) async {
-    final recording = _hasCloudVoice == true && readsTexts == true
+    final isPhone = from != null && from.time == null;
+    final recording = _hasCloudVoice == true && readsTexts == true && !isPhone
         ? _recordings.fileOfText(textId)
         : null;
     if (recording == null && _voice == null) return SpeechResult.noVoice;
-    return _begin(
-      _Phrase(
-        [for (final line in lines) line.text],
-        owner,
-        onWait,
-        lines.first.speaker == null ? null : onReply,
-        onFailure,
-      )..isText = true,
+    final phrase =
+        _Phrase(
+            [for (final line in lines) line.text],
+            owner,
+            onWait,
+            lines.first.speaker == null ? null : onReply,
+            onFailure,
+          )
+          ..isText = true
+          ..from = from;
+    final result = await _begin(
+      phrase,
       recording,
-      (phrase, file) => _fetch(
-        file,
-        () => _requestText(file, lines),
-        isNeeded: () => phrase == _phrase || phrase == _postponed,
-      ),
+      from != null
+          ? null
+          : (phrase, file) => _fetch(
+              file,
+              () => _requestText(file, lines),
+              isNeeded: () => phrase == _phrase || phrase == _postponed,
+            ),
     );
+    if (phrase.stoppedAt case final place?) onStop?.call(place);
+    return result;
   }
 
-  /// Plays the [recording], which is fetched if it is not there yet. Without one the voice of the
-  /// phone reads. A text that has not sounded yet gives way to a word of a lesson.
+  /// Reads texts one after another with the voice of the phone, each by its lines. The result is
+  /// not [SpeechResult.spoken] if one of them was not read to the end.
+  ///
+  /// [onReply], [from] and [onStop] are the same as in [speakText]. If a dialogue after the first
+  /// one is interrupted before it sounds, the place is its beginning.
+  Future<SpeechResult> speakParts(
+    List<List<TextLine>> parts, {
+    Object? owner,
+    void Function(int part, int reply)? onReply,
+    TextPlace? from,
+    ValueChanged<TextPlace>? onStop,
+  }) async {
+    // One part at a time: the voice of Android takes no more than 4000 characters.
+    for (var part = from?.part ?? 0; part < parts.length; part++) {
+      if (_voice == null) return SpeechResult.noVoice;
+      final lines = parts[part];
+      final isContinued = part == from?.part;
+      final tell = lines.first.speaker == null ? null : onReply;
+      final phrase =
+          _Phrase(
+              [for (final line in lines) line.text],
+              owner,
+              null,
+              tell == null ? null : (reply) => tell(part, reply),
+            )
+            ..part = part
+            ..isText = isContinued
+            ..from = isContinued
+                ? from
+                : part > 0 && tell != null
+                ? (part: part, reply: 0, time: null, starts: null)
+                : null;
+      final result = await _begin(phrase, null, null);
+      if (phrase.stoppedAt case final place?) onStop?.call(place);
+      if (result != SpeechResult.spoken) return result;
+    }
+    return SpeechResult.spoken;
+  }
+
+  /// Plays the [recording]. If it is not there yet, it is fetched, and without [fetch] the voice of
+  /// the phone reads, as it does without a [recording]. A text that has not sounded yet gives way
+  /// to a word of a lesson.
   Future<SpeechResult> _begin(
     _Phrase phrase,
     File? recording,
-    Future<_Answer> Function(_Phrase phrase, File file) fetch, {
+    Future<_Answer> Function(_Phrase phrase, File file)? fetch, {
     bool isWord = false,
   }) {
     if (!isWord) {
@@ -741,6 +812,8 @@ class Speech extends ChangeNotifier {
     _phrase = phrase;
     if (recording == null) {
       _speak(phrase);
+    } else if (fetch == null) {
+      unawaited(_playOn(phrase, recording));
     } else {
       unawaited(_play(phrase, recording, () => fetch(phrase, recording)));
     }
@@ -765,7 +838,8 @@ class Speech extends ChangeNotifier {
     text.begin?.call();
   }
 
-  /// Reads with the voice of the phone. Without it the phrase ends as [otherwise].
+  /// Reads with the voice of the phone, from the reply the phrase was stopped at. Without it the
+  /// phrase ends as [otherwise].
   void _speak(_Phrase phrase, {SpeechResult otherwise = SpeechResult.failed}) {
     final voice = _voice;
     if (voice == null) return _finish(otherwise);
@@ -773,8 +847,9 @@ class Speech extends ChangeNotifier {
       ..begin = (() => _speak(phrase, otherwise: otherwise))
       ..recording = null
       ..isUnsaved = false;
+    final first = phrase.from?.reply ?? 0;
     final lines = [
-      for (final (i, reply) in phrase.replies.indexed)
+      for (final (i, reply) in phrase.replies.indexed.skip(first))
         for (final line in reply.split(lineBreaks))
           if (line.trim().isNotEmpty) (reply: i, text: line),
     ];
@@ -817,7 +892,7 @@ class Speech extends ChangeNotifier {
     return _startPlaying(phrase, {'data': recording}, () => recording);
   }
 
-  /// [read] gives the same recording as [source] does.
+  /// [read] gives the same recording as [source] does, but always the whole of it.
   Future<void> _startPlaying(
     _Phrase phrase,
     Map<String, Object> source,
@@ -869,6 +944,31 @@ class Speech extends ChangeNotifier {
     }, recording.readAsBytes);
   }
 
+  /// Plays the rest of the [recording] from memory, from the place the phrase was stopped at.
+  Future<void> _playOn(_Phrase phrase, File recording) async {
+    final (:reply, :time, :starts, part: _) = phrase.from!;
+    var start = reply != null && starts != null
+        ? starts[reply] - _beforeReply
+        : time! - _stepBack;
+    if (start.isNegative) start = Duration.zero;
+    Uint8List? rest;
+    var isFound = true;
+    try {
+      rest = await cutStart(await recording.readAsBytes(), start);
+    } on FileSystemException {
+      isFound = false;
+    }
+    if (phrase != _phrase && !await _isTurnOf(phrase)) return;
+    if (!isFound) return _speak(phrase, otherwise: SpeechResult.noVoice);
+    phrase.recording = recording;
+    if (rest != null) phrase.skipped = start;
+    return _startPlaying(
+      phrase,
+      rest == null ? {'path': recording.path} : {'data': rest},
+      recording.readAsBytes,
+    );
+  }
+
   /// Finds the replies of the recording that has just begun to play, for [_Phrase.onReply].
   Future<void> _findReplies(
     _Phrase phrase,
@@ -878,7 +978,9 @@ class Speech extends ChangeNotifier {
     final id = phrase.id;
     final List<Duration>? starts;
     try {
-      starts = await findReplies(await read(), phrase.replies);
+      starts =
+          phrase.from?.starts ??
+          await findReplies(await read(), phrase.replies);
     } on Exception {
       // The file has been deleted meanwhile.
       return;
@@ -892,9 +994,19 @@ class Speech extends ChangeNotifier {
   void _tellReplies(_Phrase phrase) {
     final _Phrase(:starts, :startedAt) = phrase;
     if (starts == null || startedAt == null) return;
-    final passed = _now().difference(startedAt);
+    final passed = phrase.skipped + _now().difference(startedAt);
+    var next = 0;
+    if (phrase.from case final from?) {
+      // Those before the current one have been read already, and it begins a bit later.
+      final current = max(
+        from.reply ?? 0,
+        starts.lastIndexWhere((start) => start <= passed),
+      );
+      phrase.tellReply(current);
+      next = current + 1;
+    }
     phrase.replyTimers = [
-      for (final (i, start) in starts.indexed)
+      for (final (i, start) in starts.indexed.skip(next))
         Timer(start - passed, () => phrase.tellReply(i)),
     ];
   }
@@ -1361,7 +1473,10 @@ class Speech extends ChangeNotifier {
     }
     switch (rest.single! as String) {
       case 'damaged':
-        if (phrase.recording case final file?) _recordings.delete(file);
+        // Of a text that is read on, only the rest may be damaged.
+        if (phrase.recording case final file? when phrase.from == null) {
+          _recordings.delete(file);
+        }
         if (phrase.onFailure == null) return _fail(phrase);
         // Not a failure of the cloud voice, but the next tap asks it again.
         unawaited(
@@ -1380,7 +1495,7 @@ class Speech extends ChangeNotifier {
   void _endPostponed(SpeechResult result) {
     final text = _postponed;
     _postponed = null;
-    text?.end(result);
+    text?.end(result, _now());
   }
 
   /// The phrase has ended by itself, so the text that waits for that begins.
@@ -1393,7 +1508,7 @@ class Speech extends ChangeNotifier {
     final phrase = _phrase;
     if (phrase == null) return;
     _phrase = null;
-    phrase.end(result);
+    phrase.end(result, _now());
     // Also connects to the speech engine of Android again.
     if (result == SpeechResult.failed) _refresh();
   }
@@ -1419,6 +1534,18 @@ class _Phrase {
 
   /// Whether it is a saved text, which gives way to a word until it sounds.
   bool isText = false;
+
+  /// The number of the text in [Speech.speakParts].
+  int part = 0;
+
+  /// Where to read on from, null to read from the beginning.
+  TextPlace? from;
+
+  /// Where it was interrupted, null if there is nothing to read on.
+  TextPlace? stoppedAt;
+
+  /// The beginning of the recording that is not played.
+  Duration skipped = Duration.zero;
 
   /// Begins the last attempt to read it anew. Null before the first one.
   VoidCallback? begin;
@@ -1472,7 +1599,33 @@ class _Phrase {
     onWait?.call(false);
   }
 
-  void end(SpeechResult how) {
+  TextPlace? _placeAt(DateTime now) {
+    final startedAt = this.startedAt;
+    if (startedAt == null) return from;
+    if (isUnsaved) return null;
+    if (recording == null) {
+      if (onReply == null) return null;
+      final reply = lastReply ?? from?.reply ?? 0;
+      return (part: part, reply: reply, time: null, starts: null);
+    }
+    final starts = this.starts;
+    final time = skipped + now.difference(startedAt);
+    return (
+      part: part,
+      reply: starts == null
+          ? null
+          // The one told last may begin a bit later, see [Speech._beforeReply].
+          : max(
+              lastReply ?? 0,
+              starts.lastIndexWhere((start) => start <= time),
+            ),
+      time: time,
+      starts: starts,
+    );
+  }
+
+  void end(SpeechResult how, DateTime now) {
+    if (how == SpeechResult.interrupted) stoppedAt = _placeAt(now);
     silence?.cancel();
     wait?.cancel();
     forgetReplies();

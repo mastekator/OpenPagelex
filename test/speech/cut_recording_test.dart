@@ -100,6 +100,41 @@ void main() {
     expect(pieces.first.length, 44 + (40 + 24) * 160 * 2);
   });
 
+  group('without the start:', () {
+    const start = Duration(milliseconds: 1230);
+
+    test('the rest is the same', () async {
+      final samples = record(good);
+      final note = block('note', List.filled(9001, 100));
+      final wav = wavOf(samples, before: note, after: note);
+      expect(await cutStart(wav, start), piece(samples, 123, 380));
+      expect(await cutStart(wav, Duration.zero), wavOf(samples));
+    });
+
+    test('the frequency is taken from the file', () async {
+      final samples = record(good, rate: 16000);
+      expect(
+        await cutStart(wavOf(samples, rate: 16000), start),
+        wavOf(Int16List.sublistView(samples, 123 * 160), rate: 16000),
+      );
+    });
+
+    test('nothing would be left', () async {
+      final wav = wavOf(record(good));
+      expect(
+        await cutStart(wav, const Duration(milliseconds: 3799)),
+        hasLength(44 + 48),
+      );
+      expect(await cutStart(wav, const Duration(milliseconds: 3800)), isNull);
+      expect(await cutStart(wav, const Duration(hours: 1)), isNull);
+    });
+
+    test('another kind of file', () async {
+      expect(await cutStart(Uint8List(60), start), isNull);
+      expect(await cutStart(wavOf(record(good), channels: 2), start), isNull);
+    });
+  });
+
   test('a missing or an extra word drops all of them', () async {
     expect(await cut([30, 40, 80, 90, 30]), isNull);
     expect(await cut([30, 40, 80, 90, 80, 30, 80, 30, 30]), isNull);

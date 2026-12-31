@@ -552,19 +552,15 @@ class _LessonTextScreenState extends State<LessonTextScreen> {
     _startLeading();
     final speech = AppScope.of(context).speech;
     final owner = ModalRoute.of(context);
-    return _follow(_Voice.reading, (change) async {
-      // One part at a time: the voice of Android takes no more than 4000 characters.
-      for (final (part, text) in _texts.indexed) {
-        final result = await speech.speak(
-          text.body,
-          owner: owner,
-          onReply: _isDialogue
-              ? (line) => change(() => _sounding = (part: part, line: line))
-              : null,
-        );
-        if (result != SpeechResult.spoken) break;
-      }
-    });
+    return _follow(
+      _Voice.reading,
+      (change) => speech.speakParts(
+        [for (final text in _texts) text.lines],
+        owner: owner,
+        onReply: (part, line) =>
+            change(() => _sounding = (part: part, line: line)),
+      ),
+    );
   }
 
   /// Also goes on with the waiting that a panel has stopped: the request is still the same.

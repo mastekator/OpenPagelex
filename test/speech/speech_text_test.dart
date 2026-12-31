@@ -1179,12 +1179,16 @@ void main() {
 
     testText('the voice of the phone instead of waiting', (t) async {
       await on(t);
-      speech.speak('Aba.\nEbe.\n', onReply: replies.add).ignore();
+      final told = <(int, int)>[];
+      speech.speakParts([
+        dialogue,
+      ], onReply: (part, reply) => told.add((part, reply))).ignore();
       await t.pump();
-      expect(phone.words, ['Aba.\nEbe.']);
+      expect(phone.words, ['Aba ebe aba ebe.\nEbe!\nAba ebe aba, ebe aba.']);
       await phone.line(0);
       await phone.line(1);
-      expect(replies, [0, 1]);
+      expect(told, [(0, 0), (0, 1)]);
+      expect(sent, isEmpty);
     });
 
     testText('none of a story', (t) async {
