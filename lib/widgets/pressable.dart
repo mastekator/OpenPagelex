@@ -12,6 +12,7 @@ class FocusLine {
   /// Inside the tap area, for a button without a shape of its own.
   const FocusLine.inside()
     : _out = EdgeInsets.zero,
+      _width = null,
       _radius = const BorderRadius.all(Radius.circular(Radii.work));
 
   /// Around a button with the corners of [shape].
@@ -20,10 +21,18 @@ class FocusLine {
       // Larger by the way to the shape.
       _radius =
           shape +
-          const BorderRadius.all(Radius.circular(Sizes.focusGap + Sizes.focus));
+          const BorderRadius.all(Radius.circular(Sizes.focusGap + Sizes.focus)),
+      _width = null;
 
-  /// Around a row in a card, clear of its text.
-  const FocusLine.row()
+  /// Inside the tap area, but clear of a text that goes up to its end.
+  const FocusLine.pastEnd()
+    : _out = const EdgeInsetsDirectional.only(end: Sizes.focusRow),
+      _width = null,
+      _radius = const BorderRadius.all(Radius.circular(Radii.work));
+
+  /// Around a row in a card, clear of its text. The [width] is of the whole row, if the button is
+  /// only its beginning.
+  const FocusLine.row({this._width})
     : _out = const EdgeInsets.symmetric(
         horizontal: Sizes.focusRow,
         vertical: -Sizes.focusRowEnds,
@@ -33,18 +42,23 @@ class FocusLine {
   /// The same around a row that has no room of its own over and under its text.
   const FocusLine.tightRow()
     : _out = const EdgeInsets.all(Sizes.focusRow),
+      _width = null,
       _radius = const BorderRadius.all(Radius.circular(Radii.work));
 
   /// The same in a row as wide as its card.
   const FocusLine.wideRow()
-    : _out = const EdgeInsets.symmetric(
+    : _width = null,
+      _out = const EdgeInsets.symmetric(
         horizontal: -Sizes.focusRow,
         vertical: -Sizes.focusRowEnds,
       ),
       _radius = const BorderRadius.all(Radius.circular(Radii.work));
 
   /// From the tap area to the outer edge of the line.
-  final EdgeInsets _out;
+  final EdgeInsetsGeometry _out;
+
+  /// Null is the width of the tap area.
+  final double? _width;
   final BorderRadius _radius;
 }
 
@@ -256,7 +270,11 @@ class _PressableState extends State<Pressable> {
           onTapCancel: enabled ? () => _set(false) : null,
           child: CustomPaint(
             foregroundPainter: _isMarked
-                ? _FocusPainter(widget.focusLine, AppTheme.of(context).ink)
+                ? _FocusPainter(
+                    widget.focusLine,
+                    AppTheme.of(context).ink,
+                    Directionality.of(context),
+                  )
                 : null,
             child: Transform.translate(
               offset: Offset(0, _down && enabled && widget.sinks ? 2 : 0),
@@ -270,14 +288,19 @@ class _PressableState extends State<Pressable> {
 }
 
 class _FocusPainter extends CustomPainter {
-  _FocusPainter(this.line, this.color);
+  _FocusPainter(this.line, this.color, this.direction);
 
   final FocusLine line;
   final Color color;
+  final TextDirection direction;
 
   @override
   void paint(Canvas canvas, Size size) {
-    final FocusLine(_out: out, _radius: radius) = line;
+    final FocusLine(:_out, _radius: radius, :_width) = line;
+    final rest = (_width ?? size.width) - size.width;
+    final out = _out
+        .add(EdgeInsetsDirectional.only(end: rest))
+        .resolve(direction);
     canvas.drawRRect(
       radius
           .toRRect(out.inflateRect(Offset.zero & size))
@@ -291,5 +314,5 @@ class _FocusPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_FocusPainter old) =>
-      line != old.line || color != old.color;
+      line != old.line || color != old.color || direction != old.direction;
 }

@@ -5,16 +5,21 @@ import 'package:flutter/widgets.dart';
 import '../theme/theme.dart';
 
 /// Tells the app of the keyboard of a phone. Flutter inside an element of a page keeps the old size
-/// while a text is edited and reports no insets, so the keyboard would cover the field.
+/// while a text is edited and reports no insets, so the keyboard would cover the field. The same with
+/// the [corners] of the phone that the site draws.
 class KeyboardRoom extends StatefulWidget {
   const KeyboardRoom({
     super.key,
     required this.seenHeight,
+    this.corners = EdgeInsets.zero,
     required this.child,
   });
 
   /// The height of the element with the app: the page makes it lower for the keyboard.
   final double Function() seenHeight;
+
+  /// Where only the background of a screen goes.
+  final EdgeInsets corners;
   final Widget child;
 
   @override
@@ -53,7 +58,11 @@ class _KeyboardRoomState extends State<KeyboardRoom>
     final media = MediaQuery.of(context);
     final keyboard = max(0.0, media.size.height - widget.seenHeight());
     return MediaQuery(
-      data: media.copyWith(viewInsets: EdgeInsets.only(bottom: keyboard)),
+      data: media.copyWith(
+        viewInsets: EdgeInsets.only(bottom: keyboard),
+        padding: widget.corners,
+        viewPadding: widget.corners,
+      ),
       child: widget.child,
     );
   }

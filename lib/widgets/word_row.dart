@@ -29,35 +29,37 @@ class WordRow extends StatelessWidget {
   final Widget? trailing;
 
   @override
-  Widget build(BuildContext context) => Row(
-    children: [
-      Expanded(
-        child: Pressable(
-          onTap: onTap,
-          focusLine: const FocusLine.row(),
-          child: Container(
-            constraints: const BoxConstraints(minHeight: Sizes.row),
-            padding: const EdgeInsets.symmetric(vertical: Space.s12),
-            alignment: AlignmentDirectional.centerStart,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                WordSummary(
-                  word,
-                  style: isOff
-                      ? AppText.answer.copyWith(
-                          color: AppTheme.of(context).ink2,
-                        )
-                      : AppText.answer,
-                ),
-                ...marks,
-              ],
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, box) => Row(
+      children: [
+        Expanded(
+          child: Pressable(
+            onTap: onTap,
+            focusLine: FocusLine.row(width: box.maxWidth),
+            child: Container(
+              constraints: const BoxConstraints(minHeight: Sizes.row),
+              padding: const EdgeInsets.symmetric(vertical: Space.s12),
+              alignment: AlignmentDirectional.centerStart,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  WordSummary(
+                    word,
+                    style: isOff
+                        ? AppText.answer.copyWith(
+                            color: AppTheme.of(context).ink2,
+                          )
+                        : AppText.answer,
+                  ),
+                  ...marks,
+                ],
+              ),
             ),
           ),
         ),
-      ),
-      ?trailing,
-    ],
+        ?trailing,
+      ],
+    ),
   );
 }
 

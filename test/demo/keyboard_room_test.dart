@@ -43,4 +43,24 @@ void main() {
     await tester.pumpAndSettle();
     expect(tester.getRect(find.byType(ListView)).bottom, 700);
   });
+
+  testWidgets('the corners of the drawn phone are as those of a real one', (
+    tester,
+  ) async {
+    const corners = EdgeInsets.only(top: 20, bottom: 12);
+    late MediaQueryData media;
+    await tester.pumpWidget(
+      KeyboardRoom(
+        seenHeight: () => 600,
+        corners: corners,
+        child: Builder(
+          builder: (context) {
+            media = MediaQuery.of(context);
+            return const SizedBox();
+          },
+        ),
+      ),
+    );
+    expect((media.padding, media.viewPadding), (corners, corners));
+  });
 }

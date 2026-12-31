@@ -16,8 +16,11 @@ import 'package:openpagelex/widgets/app_card.dart';
 import 'package:openpagelex/widgets/app_field.dart';
 import 'package:openpagelex/widgets/app_page.dart';
 import 'package:openpagelex/widgets/dialogs.dart';
+import 'package:openpagelex/widgets/nav_bar.dart';
 import 'package:openpagelex/widgets/pressable.dart';
 import 'package:openpagelex/widgets/row_group.dart';
+import 'package:openpagelex/widgets/speak_button.dart';
+import 'package:openpagelex/widgets/word_row.dart';
 import 'package:sqlite3/sqlite3.dart';
 
 import 'helpers.dart';
@@ -513,6 +516,60 @@ void main() {
           });
         }
       }
+    }
+
+    for (final scale in [1.0, 1.5, 3.0]) {
+      testWidgets('around a word with its sound, text $scale', (t) async {
+        await pumpApp(
+          t,
+          height: 2400,
+          textScale: scale,
+          home: page([
+            RowGroup(
+              children: [
+                WordRow(
+                  ItemInput(longWord, translations: {'yy': longPhrase}),
+                  onTap: () {},
+                  trailing: SpeakButton(longWord),
+                ),
+              ],
+            ),
+          ]),
+        );
+        await press(t, _tab);
+        final row = t.getRect(find.byType(WordRow));
+        final line = await lineOf(t);
+        expect(line.left, moreOrLessEquals(row.left - 8, epsilon: 1));
+        expect(line.right, moreOrLessEquals(row.right + 8, epsilon: 1));
+
+        await press(t, _tab);
+        final sound = t.getRect(find.byType(SpeakButton));
+        expect(await lineOf(t), rectMoreOrLessEquals(sound, epsilon: 1));
+        expect(t.takeException(), isNull);
+      });
+
+      testWidgets('clear of the text of a back button, text $scale', (t) async {
+        await pumpApp(
+          t,
+          textScale: scale,
+          home: const AppPage(
+            title: 'Page',
+            leading: NavButton.back('Lessons'),
+            children: [],
+          ),
+        );
+        await press(t, _tab);
+        final button = t.getRect(find.byType(NavButton));
+        final text = t.getRect(
+          find.descendant(
+            of: find.byType(NavButton),
+            matching: find.byType(Text),
+          ),
+        );
+        final line = await lineOf(t);
+        expect(line.left, moreOrLessEquals(button.left, epsilon: 1));
+        expect(line.right, moreOrLessEquals(text.right + 8, epsilon: 1));
+      });
     }
   });
 }
