@@ -145,6 +145,10 @@ class _LessonTextScreenState extends State<LessonTextScreen> {
   /// The line of a dialogue that sounds, also in the pause after it. Null if nobody knows it.
   ({int part, int line})? _sounding;
 
+  /// Where "Continue" reads on from. Stays while it does, until another end of the reading. Null if
+  /// there is nothing to continue.
+  final _stopped = ValueNotifier<TextPlace?>(null);
+
   /// The last line that [_lead] has met in this reading.
   ({int part, int line})? _led;
 
@@ -188,6 +192,12 @@ class _LessonTextScreenState extends State<LessonTextScreen> {
   final _buttons = GlobalKey();
   final _lineButton = GlobalKey();
 
+  /// The button of the voice in the top line, whatever it does now.
+  final _voiceButton = GlobalKey();
+
+  /// Which of the two buttons over the footer is shown, or was the last.
+  bool _isContinueLast = false;
+
   /// For one frame after a card has changed under a panel. Flutter keeps the old places of
   /// everything it moved for screen readers, until they are made anew.
   bool _isRereading = false;
@@ -219,8 +229,41 @@ class _LessonTextScreenState extends State<LessonTextScreen> {
   /// Only of stories: a dialogue has its translation inside.
   late final _translations = [for (final _ in _texts) GlobalKey()];
 
+  @override
+  void dispose() {
+    _stopped.dispose();
+    super.dispose();
+  }
+
   bool get _isSeries => _texts.length > 1;
   bool get _isDialogue => _texts.first.dialogue != null;
+
+  /// The line that sounds, or the one "Continue" begins with. Null if nobody knows it.
+  ({int part, int line})? get _line => switch (_stopped.value) {
+    _ when _sounding != null => _sounding,
+    (:final part, :final reply?, time: _, starts: _) when _isDialogue => (
+      part: part,
+      line: reply,
+    ),
+    _ => null,
+  };
+
+  /// Whether the voice was asked to go on and is about to begin with a known line.
+  bool get _isContinuing =>
+      _voice == _Voice.reading && _sounding == null && _line != null;
+
+  /// Whether anything can read the texts.
+  bool get _isReadable {
+    final AppScopeData(:speech, :hasSystemVoice) = AppScope.of(context);
+    return (hasSystemVoice ?? false) ||
+        _texts.first.id != null &&
+            (speech.hasCloudVoice ?? false) &&
+            speech.readsTexts != false;
+  }
+
+  /// Whether the page has "Continue", maybe under a panel, which has its own.
+  bool get _canContinue =>
+      _voice == _Voice.quiet && _stopped.value != null && _isReadable;
 
   /// Only for a single text.
   LessonText get _text => _texts.single;
@@ -297,7 +340,6 @@ class _LessonTextScreenState extends State<LessonTextScreen> {
   }
 
   bool _onScroll(Notification notification) {
-    if (!_isDialogue) return false;
     switch (notification) {
       case ScrollUpdateNotification(depth: 0):
         if (_goal == null && !_isOldRoll) _isScrolled = true;
@@ -323,7 +365,7 @@ class _LessonTextScreenState extends State<LessonTextScreen> {
 
   /// Calls [_lead] when everything has its place on the screen.
   void _leadSoon() {
-    if (!_isDialogue || _isLeadPlanned) return;
+    if (_isLeadPlanned) return;
     _isLeadPlanned = true;
     WidgetsBinding.instance
       ..addPostFrameCallback((_) {
@@ -333,8 +375,16 @@ class _LessonTextScreenState extends State<LessonTextScreen> {
       ..scheduleFrame();
   }
 
+  /// How much of the page the button over the footer and the soft edge above it cover, without the
+  /// room that every page has at its end.
+  double get _lineButtonRoom =>
+      Space.s8 +
+      (_lineButton.currentContext?.size?.height ?? Sizes.touch) +
+      Sizes.lineButtonFade -
+      Space.s20;
+
   /// Keeps the line that sounds on the screen while the user is there, and shows the way back to it
-  /// otherwise.
+  /// otherwise. Keeps room under the text for the button over the footer.
   void _lead() {
     final position = PrimaryScrollController.of(context).position;
     // A card comes or leaves now, and the page learns the new height of the buttons a frame later.
@@ -350,7 +400,7 @@ class _LessonTextScreenState extends State<LessonTextScreen> {
     var goes = false;
     if (sounding == null) {
       _pull = _Pull.no;
-      if (_isToLine) position.jumpTo(position.pixels);
+      if (_isToLine && !_isContinuing) position.jumpTo(position.pixels);
     } else {
       final line = isBuilt ? _lines[_indexOf(sounding)] : null;
       final isLineSeen = line != null && isSeen(line, _free);
@@ -385,10 +435,7 @@ class _LessonTextScreenState extends State<LessonTextScreen> {
     }
     var room = _room;
     if (isBuilt && _open == null) {
-      final button = isAbove == null
-          ? 0.0
-          : Space.s8 +
-                (_lineButton.currentContext?.size?.height ?? Sizes.touch);
+      final button = isAbove == null && !_canContinue ? 0.0 : _lineButtonRoom;
       // It is taken away only when nobody sees that.
       final seen = position.pixels - (position.maxScrollExtent - room);
       if (_goal == null && !_isTaken && !_isOldRoll) room = min(room, seen);
@@ -401,13 +448,13 @@ class _LessonTextScreenState extends State<LessonTextScreen> {
       _room = room;
     });
     // The button may be higher than expected.
-    if (isAbove != null) _leadSoon();
+    if (isAbove != null || _canContinue) _leadSoon();
   }
 
-  /// Scrolls to the line that sounds.
+  /// Scrolls to the line that sounds or is about to.
   Future<void> _goToLine() async {
     final position = PrimaryScrollController.of(context).position;
-    final sounding = _sounding!;
+    final sounding = _line!;
     // Far below the screen nothing is built.
     while (_bodies.first.currentContext == null) {
       await _scrollTo(
@@ -415,7 +462,7 @@ class _LessonTextScreenState extends State<LessonTextScreen> {
         isToLine: true,
       );
       await WidgetsBinding.instance.endOfFrame;
-      if (!mounted || _sounding != sounding || _isTaken) return;
+      if (!mounted || _line != sounding || _isTaken) return;
     }
     final lines = _lines, index = _indexOf(sounding);
     final way = wayTo(
@@ -436,10 +483,10 @@ class _LessonTextScreenState extends State<LessonTextScreen> {
   /// The button: the page goes to the voice and follows it again.
   Future<void> _goBackToLine() async {
     // The voice may end while the button is still there.
-    if (_sounding == null) return;
+    if (_sounding == null && !_isContinuing) return;
     _pull = _Pull.no;
     await _goToLine();
-    final sounding = _sounding;
+    final sounding = _line;
     if (!mounted || sounding == null) return;
     if (_bodies[sounding.part].currentState case final body?) {
       moveReaderFocus(body.names[sounding.line]);
@@ -564,13 +611,57 @@ class _LessonTextScreenState extends State<LessonTextScreen> {
     final owner = ModalRoute.of(context);
     return _follow(
       _Voice.reading,
-      (change) => speech.speakParts(
+      (change, onStop) => speech.speakParts(
         [for (final text in _texts) text.lines],
         owner: owner,
         onReply: (part, line) =>
             change(() => _sounding = (part: part, line: line)),
+        onStop: onStop,
       ),
     );
+  }
+
+  /// Reads on from where the voice was stopped, which never asks the cloud voice. The [panel] with
+  /// the button closes first.
+  Future<void> _continue([ModalRoute<void>? panel]) async {
+    final from = _stopped.value;
+    if (from == null || _voice != _Voice.quiet) return;
+    if (panel?.isCurrent ?? false) {
+      Navigator.of(context, rootNavigator: true).pop();
+    }
+    _startLeading();
+    final AppScopeData(:speech) = AppScope.of(context);
+    final owner = ModalRoute.of(context);
+    unawaited(
+      _follow(
+        _Voice.reading,
+        from: from,
+        (change, onStop) => _texts.first.id == null
+            ? speech.speakParts(
+                [for (final text in _texts) text.lines],
+                owner: owner,
+                onReply: (part, line) =>
+                    change(() => _sounding = (part: part, line: line)),
+                from: from,
+                onStop: onStop,
+              )
+            : speech.speakText(
+                _text.id!,
+                _text.lines,
+                owner: owner,
+                onReply: (line) =>
+                    change(() => _sounding = (part: 0, line: line)),
+                from: from,
+                onStop: onStop,
+              ),
+      ),
+    );
+    if (!MediaQuery.accessibleNavigationOf(context)) return;
+    // The button with the focus has left, and the page does not follow a screen reader by itself.
+    await panel?.completed;
+    if (!mounted || _voice != _Voice.reading) return;
+    if (_line == null) return moveReaderFocus(_voiceButton);
+    return _goBackToLine();
   }
 
   /// Also goes on with the waiting that a panel has stopped: the request is still the same.
@@ -589,7 +680,7 @@ class _LessonTextScreenState extends State<LessonTextScreen> {
         : _Voice.reading;
     return _follow(
       voice,
-      (change) => speech.speakText(
+      (change, onStop) => speech.speakText(
         id,
         _text.lines,
         owner: owner,
@@ -612,17 +703,25 @@ class _LessonTextScreenState extends State<LessonTextScreen> {
               : null;
         },
         onReply: (line) => change(() => _sounding = (part: 0, line: line)),
+        onStop: onStop,
       ),
     );
   }
 
   /// Shows what [read] does, from [voice] to the end, and keeps the screen of the phone on
-  /// meanwhile. The change that [read] gets does nothing after another reading has begun.
+  /// meanwhile. The change that [read] gets does nothing after another reading has begun. It also
+  /// gets what to tell the place to where it was stopped; [from] is that of the last reading.
   Future<void> _follow(
     _Voice voice,
-    Future<void> Function(void Function(VoidCallback) change) read,
-  ) async {
+    Future<void> Function(
+      void Function(VoidCallback) change,
+      ValueChanged<TextPlace> onStop,
+    )
+    read, {
+    TextPlace? from,
+  }) async {
     final reading = ++_lastReading;
+    TextPlace? stopped;
     void change(VoidCallback change) {
       if (!mounted || reading != _lastReading) return;
       setState(change);
@@ -633,10 +732,11 @@ class _LessonTextScreenState extends State<LessonTextScreen> {
       _voice = voice;
       _failure = null;
       _led = _sounding = null;
+      _stopped.value = from;
     });
     keepScreenOn(true);
     try {
-      await read(change);
+      await read(change, (place) => stopped = place);
     } finally {
       // Also after the screen has been closed.
       keepScreenOn(false);
@@ -644,6 +744,12 @@ class _LessonTextScreenState extends State<LessonTextScreen> {
     change(() {
       _voice = _Voice.quiet;
       _sounding = null;
+      _stopped.value = stopped;
+      // Another word in an open panel has stopped the text, and the panel gets higher.
+      if (_open case final open?
+          when stopped != null && open.key.currentContext != null) {
+        unawaited(_showAbovePanel(open));
+      }
     });
   }
 
@@ -823,17 +929,24 @@ class _LessonTextScreenState extends State<LessonTextScreen> {
       ),
       builder: (context) {
         panel = ModalRoute.of(context);
-        final words = ValueListenableBuilder(
+        final words = ListenableBuilder(
           key: open.key,
-          valueListenable: open.place,
-          // With the key a new word does not get the waiting or the failure of the last one.
-          builder: (_, place, _) => _WordPanel(
-            key: ValueKey((place.part, place.found.spot)),
-            [for (final i in place.found.words) items[i]],
-            sayKey: place.say,
-            tappedIn: (lessonId: widget.lessonId, words: place.words),
-            onQuestion: _askAboutBatches,
-          ),
+          // Another word may stop the text while the panel is open.
+          listenable: Listenable.merge([open.place, _stopped]),
+          builder: (_, _) {
+            final place = open.place.value;
+            // With the key a new word does not get the waiting or the failure of the last one.
+            return _WordPanel(
+              key: ValueKey((place.part, place.found.spot)),
+              [for (final i in place.found.words) items[i]],
+              sayKey: place.say,
+              tappedIn: (lessonId: widget.lessonId, words: place.words),
+              onQuestion: _askAboutBatches,
+              onContinue: _stopped.value != null && _isReadable
+                  ? () => _continue(panel)
+                  : null,
+            );
+          },
         );
         return AppScope.of(context).reduceMotion
             ? words
@@ -855,12 +968,16 @@ class _LessonTextScreenState extends State<LessonTextScreen> {
     unawaited(_rereadAfter(panel, placed));
     _leadSoon();
     // The page stands still under the voice, see _lead.
-    if (_room == 0 || _sounding != null) return;
+    if (_sounding != null || _isContinuing) return;
+    final rest = _canContinue ? _lineButtonRoom : 0.0;
+    if (_room <= rest) return;
     final position = PrimaryScrollController.of(context).position;
-    await _scrollTo(min(position.pixels, position.maxScrollExtent - _room));
+    await _scrollTo(
+      min(position.pixels, position.maxScrollExtent - (_room - rest)),
+    );
     // The next panel may be open already.
-    if (mounted && _open == null && _sounding == null) {
-      setState(() => _room = 0);
+    if (mounted && _open == null && _sounding == null && !_isContinuing) {
+      setState(() => _room = rest);
     }
   }
 
@@ -1105,8 +1222,7 @@ class _LessonTextScreenState extends State<LessonTextScreen> {
 
   Widget _page() {
     final l10n = AppLocalizations.of(context);
-    final AppScopeData(:store, :languages, :speech, :hasSystemVoice) =
-        AppScope.of(context);
+    final AppScopeData(:store, :languages, :speech) = AppScope.of(context);
     final hasCloudVoice = speech.hasCloudVoice ?? false;
     final learning = languages[store.learningLanguage!];
     final items = store.items(widget.lessonId);
@@ -1124,6 +1240,12 @@ class _LessonTextScreenState extends State<LessonTextScreen> {
     final places = [
       for (final text in _texts) findWords(text.body, terms, names: text.names),
     ];
+    final canContinue = _canContinue, isLineAbove = _isLineAbove;
+    final hasLineButton = _open == null && (canContinue || isLineAbove != null);
+    // On the way out it looks as before.
+    if (hasLineButton) _isContinueLast = canContinue;
+    final isPlaced = _stopped.value != null;
+    final line = _line;
     final card = _card, placed = _placed;
     if (card != null || placed != null) {
       WidgetsBinding.instance.addPostFrameCallback((_) => _placeCard());
@@ -1165,17 +1287,16 @@ class _LessonTextScreenState extends State<LessonTextScreen> {
               if (!didPop) _leave();
             },
             child: AppPage(
-              over: _isDialogue
-                  ? (
-                      isShown: _isLineAbove != null && _open == null,
-                      button: LineButton(
+              over: (
+                isShown: hasLineButton,
+                button: _isContinueLast
+                    ? LineButton.play(key: _lineButton, onTap: _continue)
+                    : LineButton(
                         key: _lineButton,
-                        // On the way out it looks as before.
-                        isUp: _isLineAbove ?? _wasLineAbove,
+                        isUp: isLineAbove ?? _wasLineAbove,
                         onTap: _goBackToLine,
                       ),
-                    )
-                  : null,
+              ),
               title: title,
               heading: _isSeries
                   ? DisplayTextScale(child: Text(title, style: AppText.title))
@@ -1183,19 +1304,25 @@ class _LessonTextScreenState extends State<LessonTextScreen> {
               work: true,
               leading: NavButton.back(l10n.texts),
               trailing: switch (_voice) {
-                _Voice.reading => NavButton(l10n.stopReading, onTap: _stop),
+                _Voice.reading => NavButton(
+                  l10n.stopReading,
+                  key: _voiceButton,
+                  onTap: _stop,
+                ),
                 _Voice.waiting => NavButton.icon(
+                  key: _voiceButton,
                   'say',
                   l10n.preparingRecording,
                   isWaiting: true,
                   onTap: _read,
                 ),
-                _
-                    when (hasSystemVoice ?? false) ||
-                        isSaved &&
-                            hasCloudVoice &&
-                            speech.readsTexts != false =>
-                  NavButton.icon('say', l10n.readText, onTap: _read),
+                _ when _isReadable => NavButton.icon(
+                  key: _voiceButton,
+                  'say',
+                  isPlaced ? l10n.readFromStart : l10n.readText,
+                  text: isPlaced ? l10n.fromStart : null,
+                  onTap: _read,
+                ),
                 _ => null,
               },
               footer: Column(
@@ -1312,7 +1439,8 @@ class _LessonTextScreenState extends State<LessonTextScreen> {
                         text,
                         learning,
                         isTranslated: _isTranslated,
-                        sounding: _sounding?.part == i ? _sounding!.line : null,
+                        current: line?.part == i ? line!.line : null,
+                        isSounding: _sounding != null,
                         places: places[i],
                         open: open?.part == i ? open!.found : null,
                         onTap: (found) => _openWords((
@@ -1466,7 +1594,8 @@ class _Body extends StatefulWidget {
     this.language, {
     super.key,
     required this.isTranslated,
-    required this.sounding,
+    required this.current,
+    required this.isSounding,
     required this.places,
     required this.open,
     required this.onTap,
@@ -1478,8 +1607,9 @@ class _Body extends StatefulWidget {
   /// Only for a dialogue.
   final bool isTranslated;
 
-  /// The line of a dialogue that sounds.
-  final int? sounding;
+  /// The line of a dialogue that sounds, or was stopped if not [isSounding].
+  final int? current;
+  final bool isSounding;
   final List<FoundWords> places;
   final FoundWords? open;
   final ValueChanged<FoundWords> onTap;
@@ -1657,7 +1787,8 @@ class _BodyState extends State<_Body> {
             style: AppText.replyTranslation.copyWith(color: c.ink2),
           ),
           isTranslated: widget.isTranslated,
-          isSounding: i == widget.sounding,
+          isCurrent: i == widget.current,
+          isSounding: i == widget.current && widget.isSounding,
         ),
       );
       start += line.length + 1;
@@ -1680,13 +1811,17 @@ class _Reply extends StatelessWidget {
     required this.text,
     required this.translation,
     required this.isTranslated,
+    required this.isCurrent,
     required this.isSounding,
   });
 
   /// 0 or 1.
   final int speaker;
   final Widget name, text, translation;
-  final bool isTranslated, isSounding;
+  final bool isTranslated;
+
+  /// Has an outline. The drop talks only while the line [isSounding].
+  final bool isCurrent, isSounding;
 
   @override
   Widget build(BuildContext context) {
@@ -1717,7 +1852,7 @@ class _Reply extends StatelessWidget {
             ),
             // The outline is under the drop, which grows over it, and takes no room.
             child: TweenAnimationBuilder(
-              tween: Tween(end: isSounding ? 1.0 : 0.0),
+              tween: Tween(end: isCurrent ? 1.0 : 0.0),
               duration: AppScope.of(context).reduceMotion
                   ? Duration.zero
                   : Motion.talkEdge,
@@ -1790,6 +1925,7 @@ class _WordPanel extends StatelessWidget {
     required this.sayKey,
     required this.tappedIn,
     required this.onQuestion,
+    required this.onContinue,
   });
 
   final List<Item> items;
@@ -1799,9 +1935,13 @@ class _WordPanel extends StatelessWidget {
   final TappedIn tappedIn;
   final Future<bool?> Function() onQuestion;
 
+  /// Reads the text on. Null if there is nothing to continue.
+  final VoidCallback? onContinue;
+
   @override
   Widget build(BuildContext context) {
     final AppScopeData(:store, :languages, :hasVoice) = AppScope.of(context);
+    final l10n = AppLocalizations.of(context);
     return AppSheet(
       children: [
         for (final (i, item) in items.indexed) ...[
@@ -1825,13 +1965,24 @@ class _WordPanel extends StatelessWidget {
               if (i == 0)
                 NavButton.icon(
                   'close',
-                  AppLocalizations.of(context).close,
+                  l10n.close,
                   onTap: () => Navigator.maybePop(context),
                 ),
             ],
           ),
           Translations(item, color: AppTheme.of(context).ink),
         ],
+        if (onContinue != null)
+          Padding(
+            padding: const EdgeInsets.only(top: Space.s8),
+            child: AppButton(
+              l10n.continueReading,
+              semanticsLabel: l10n.continueReadingLabel,
+              icon: 'play',
+              work: true,
+              onTap: onContinue,
+            ),
+          ),
       ],
     );
   }

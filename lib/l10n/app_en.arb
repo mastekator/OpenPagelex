@@ -1977,6 +1977,22 @@
   "readText": "Play the text",
   "stopReading": "Stop",
   "toCurrentLine": "Go to current line",
+  "continueReading": "Continue",
+  "@continueReading": {
+    "description": "Button: the voice reads the text on from where it was stopped. Short."
+  },
+  "continueReadingLabel": "Continue reading",
+  "@continueReadingLabel": {
+    "description": "The same button, read aloud."
+  },
+  "fromStart": "From the start",
+  "@fromStart": {
+    "description": "Next to the loudspeaker in the top line while reading can go on from the middle. Short."
+  },
+  "readFromStart": "Play from the start",
+  "@readFromStart": {
+    "description": "The same button, read aloud."
+  },
   "preparingRecording": "Preparing the recording",
   "preparingRecordingText": "You can read meanwhile, or leave: the recording will be saved when it is ready.",
   "textNotRead": "{reason, select, noNetwork{No internet.} limit{Google limit reached.} wrongKey{Google rejected the voice key.} unfitModel{This voice model doesn’t work.} noSpace{No space on the phone.} other{Google did not answer.}}",

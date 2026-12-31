@@ -11,7 +11,7 @@ import 'wait_ring.dart';
 
 /// A line [Sizes.navBar] high, so its text grows only up to 1.5 times. A title that is
 /// [readAloud] and does not fit between the buttons goes under them. A back button whose label does
-/// not fit says only "Back".
+/// not fit says only "Back", and an icon loses its text.
 class NavBar extends StatelessWidget {
   const NavBar({
     super.key,
@@ -39,8 +39,19 @@ class NavBar extends StatelessWidget {
         final width = box.maxWidth - 2 * Space.s8;
         final limit = box.maxWidth * .4;
         NavButton? fitting(NavButton? button, double room) =>
-            button != null && button._back && button.width(context) > room
+            button == null || button.width(context) <= room
+            ? button
+            : button._back
             ? NavButton.back(AppLocalizations.of(context).back)
+            : button.text != null
+            ? NavButton.icon(
+                button.icon!,
+                button.label,
+                key: button.key,
+                color: button.color,
+                isWaiting: button.isWaiting,
+                onTap: button.onTap,
+              )
             : button;
         double taken(NavButton? button) =>
             min(limit, fitting(button, limit)?.width(context) ?? 0);
@@ -117,15 +128,17 @@ class NavButton extends StatelessWidget {
     this.wraps = false,
     required this.onTap,
   }) : icon = null,
+       text = null,
        color = null,
        isWaiting = false,
        _back = false;
 
-  /// Shows only [icon]; [label] is read aloud.
+  /// Shows [icon], and [text] after it if there is room; [label] is read aloud.
   const NavButton.icon(
     String this.icon,
     this.label, {
     super.key,
+    this.text,
     this.color,
     this.isWaiting = false,
     required this.onTap,
@@ -136,6 +149,7 @@ class NavButton extends StatelessWidget {
   /// Closes the screen. [label] is the title of the previous one.
   const NavButton.back(this.label, {super.key})
     : icon = 'chevron_left',
+      text = null,
       color = null,
       strong = false,
       wraps = false,
@@ -145,6 +159,9 @@ class NavButton extends StatelessWidget {
 
   final String label;
   final String? icon;
+
+  /// Next to the [icon].
+  final String? text;
 
   /// Of the icon, when it is not on a page.
   final Color? color;
@@ -161,7 +178,8 @@ class NavButton extends StatelessWidget {
   final VoidCallback? onTap;
   final bool _back;
 
-  bool get _iconOnly => icon != null && !_back;
+  /// What is seen of the words.
+  String? get _shown => icon != null && !_back ? text : label;
 
   /// Of the [label], without a color.
   TextStyle get style => AppText.body.copyWith(
@@ -170,9 +188,12 @@ class NavButton extends StatelessWidget {
 
   /// The width it takes when nothing limits it.
   double width(BuildContext context) {
-    final text = _iconOnly ? 0.0 : measureText(context, label, style).line;
-    final rest = icon == null ? 2 * Space.s8 : AppIcon.sizeOf(context);
-    return max(Sizes.touch, text + rest);
+    final shown = _shown;
+    final words = shown == null ? 0.0 : measureText(context, shown, style).line;
+    final rest = icon == null
+        ? 2 * Space.s8
+        : AppIcon.sizeOf(context) + (text == null ? 0 : Space.s4 + Space.s8);
+    return max(Sizes.touch, words + rest);
   }
 
   @override
@@ -180,9 +201,10 @@ class NavButton extends StatelessWidget {
     final c = AppTheme.of(context);
     final color = this.color ?? (onTap == null && !_back ? c.line : c.link);
     final back = AppLocalizations.of(context).back;
+    final shown = _shown;
     return Pressable(
       onTap: _back ? () => Navigator.maybePop(context) : onTap,
-      label: _iconOnly ? label : null,
+      label: shown == label ? null : label,
       // A screen reader would say the same word twice.
       hint: _back && label != back ? back : null,
       child: Container(
@@ -193,10 +215,13 @@ class NavButton extends StatelessWidget {
         // On a page the text starts in line with the title; an icon has its own margin.
         padding: icon == null
             ? const EdgeInsets.symmetric(horizontal: Space.s8)
+            : text != null
+            ? const EdgeInsetsDirectional.only(end: Space.s8)
             : null,
         child: Row(
           mainAxisSize: MainAxisSize.min,
           mainAxisAlignment: MainAxisAlignment.center,
+          spacing: text == null ? 0 : Space.s4,
           children: [
             if (icon case final icon?)
               isWaiting
@@ -208,13 +233,16 @@ class NavButton extends StatelessWidget {
                       ),
                     )
                   : AppIcon(icon, color: color),
-            if (!_iconOnly)
+            if (shown != null)
               Flexible(
-                child: Text(
-                  label,
-                  maxLines: wraps ? null : 1,
-                  overflow: wraps ? null : TextOverflow.ellipsis,
-                  style: style.copyWith(color: color),
+                child: ExcludeSemantics(
+                  excluding: shown != label,
+                  child: Text(
+                    shown,
+                    maxLines: wraps ? null : 1,
+                    overflow: wraps ? null : TextOverflow.ellipsis,
+                    style: style.copyWith(color: color),
+                  ),
                 ),
               ),
           ],

@@ -256,8 +256,10 @@ void main() {
       .map((text) => text.text.toPlainText())
       .join('|');
 
-  void expectQuiet() {
-    expect([say().evaluate().length, stop.evaluate().length], [1, 0]);
+  /// The voice may read on from where it was if it [isStopped].
+  void expectQuiet({bool isStopped = false}) {
+    final button = say(isStopped ? 'Play from the start' : 'Play the text');
+    expect([button.evaluate().length, stop.evaluate().length], [1, 0]);
     expect([ring, card].map((f) => f.evaluate().length), [0, 0]);
     expect(screen, isNotEmpty);
     expect(screen.last, isFalse, reason: 'the screen may go off');
@@ -391,10 +393,10 @@ void main() {
       expect([stop, card, ring], [findsOne, findsNothing, findsNothing]);
       expect(find.text('The old translation.'), findsOne);
       await tap(t, stop);
-      expectQuiet();
+      expectQuiet(isStopped: true);
 
       respond = (_) => throw http.ClientException('no network');
-      await t.tap(say());
+      await t.tap(say('Play from the start'));
       await t.pump();
       expect(stop, findsOne, reason: 'at once');
       await untilPlayed(t, 2);
@@ -1081,10 +1083,10 @@ void main() {
       await back(t);
       expect((sent.length, phone.words.length), (2, 0));
       await tap(t, stop);
-      await tap(t, say());
+      await tap(t, say('Play from the start'));
       await untilPlayed(t, 3);
       await tap(t, stop);
-      expectQuiet();
+      expectQuiet(isStopped: true);
     });
 
     testVoice('is read by the phone if it is asked to', (t) async {
