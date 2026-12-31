@@ -585,15 +585,26 @@ void main() {
       expect(stop, findsNothing);
     });
 
-    testVoice('the voice of a word ends it', (t) async {
-      hold();
+    testVoice('waits for the end of a word that is read meanwhile', (t) async {
+      final answer = hold();
       await open(t);
       await tap(t, say());
       await tapWord(t, 'Aba');
+      respond = (_) async => voiceAnswer();
       await tap(t, find.bySemanticsLabel('Play: aba'));
-      expect(card, findsNothing);
-      await back(t);
-      expect(say(), findsOne);
+      await untilPlayed(t);
+      expect(waiting, findsOne);
+      answer.complete(voiceAnswer(wav));
+      await until(t, () => file().existsSync());
+      await settle(t);
+      expect(waiting, findsOne);
+      expect(phone.played, hasLength(1));
+
+      await phone.finished('spoken');
+      await untilPlayed(t, 2);
+      expect(phone.played.last.path, file().path);
+      expect([stop, card], [findsOne, findsNothing]);
+      expect(sent, hasLength(2), reason: 'the text and the word');
     });
 
     testVoice('the question before deleting ends it', (t) async {

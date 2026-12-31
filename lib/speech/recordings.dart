@@ -42,8 +42,19 @@ class Recordings {
   File get _textsChoice => File('${_folder.path}/texts');
 
   /// Null until the user has decided.
-  bool? get readsTexts => _textsChoice.existsSync()
-      ? switch (_textsChoice.readAsStringSync()) {
+  bool? get readsTexts => _decision(_textsChoice);
+  set readsTexts(bool? value) => _decide(_textsChoice, value);
+
+  /// Says whether several words may go in one request after a tap on one of them. Not in the
+  /// database for the same reason.
+  File get _batchesChoice => File('${_folder.path}/batches');
+
+  /// Null until the user has decided.
+  bool? get sendsBatches => _decision(_batchesChoice);
+  set sendsBatches(bool? value) => _decide(_batchesChoice, value);
+
+  bool? _decision(File choice) => choice.existsSync()
+      ? switch (choice.readAsStringSync()) {
           'yes' => true,
           'no' => false,
           // The phone had no space for it.
@@ -51,12 +62,12 @@ class Recordings {
         }
       : null;
 
-  set readsTexts(bool? value) {
+  void _decide(File choice, bool? value) {
     // First of all: if the new decision cannot be saved, the old one must not come back.
-    if (_textsChoice.existsSync()) _textsChoice.deleteSync();
+    if (choice.existsSync()) choice.deleteSync();
     if (value == null) return;
     _folder.createSync(recursive: true);
-    _textsChoice.writeAsStringSync(value ? 'yes' : 'no', flush: true);
+    choice.writeAsStringSync(value ? 'yes' : 'no', flush: true);
   }
 
   /// The files that are being written now.
@@ -154,6 +165,7 @@ class Recordings {
         ..._unfinished,
         _nameOf(_mark),
         _nameOf(_textsChoice),
+        _nameOf(_batchesChoice),
       };
       for (final file in _folder.listSync().whereType<File>()) {
         if (!kept.contains(_nameOf(file))) file.deleteSync();

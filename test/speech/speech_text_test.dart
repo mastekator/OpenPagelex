@@ -356,37 +356,40 @@ void main() {
             },
           ),
         ]) {
-      testText('$name before the answer: it does not sound', (t) async {
-        final answer = Completer<http.Response>();
-        respond = (_) => answer.future;
-        await on(t);
-        fillDisk();
-        final told = say();
-        await t.pump();
-        await interrupt(t);
-        var changes = 0;
-        speech.addListener(() => changes++);
-        answer.complete(voiceAnswer(wav));
-        await until(t, () => changes > 0);
-        await t.pump(const Duration(seconds: 1));
-        expect(phone.playedFromMemory, isEmpty);
-        expect(told, [SpeechResult.interrupted]);
-      });
+      // A text that does not sound yet begins after the word, see below.
+      if (name != 'a new word') {
+        testText('$name before the answer: it does not sound', (t) async {
+          final answer = Completer<http.Response>();
+          respond = (_) => answer.future;
+          await on(t);
+          fillDisk();
+          final told = say();
+          await t.pump();
+          await interrupt(t);
+          var changes = 0;
+          speech.addListener(() => changes++);
+          answer.complete(voiceAnswer(wav));
+          await until(t, () => changes > 0);
+          await t.pump(const Duration(seconds: 1));
+          expect(phone.playedFromMemory, isEmpty);
+          expect(told, [SpeechResult.interrupted]);
+        });
 
-      testText('$name before the screen is ready: it does not sound', (
-        t,
-      ) async {
-        await on(t);
-        fillDisk();
-        final pause = Completer<void>();
-        final told = say(pause: pause.future);
-        await until(t, () => told.isNotEmpty);
-        await interrupt(t);
-        pause.complete();
-        await t.pump(const Duration(seconds: 1));
-        expect(phone.playedFromMemory, isEmpty);
-        expect(told, [(reason: noSpace, at: now), SpeechResult.interrupted]);
-      });
+        testText('$name before the screen is ready: it does not sound', (
+          t,
+        ) async {
+          await on(t);
+          fillDisk();
+          final pause = Completer<void>();
+          final told = say(pause: pause.future);
+          await until(t, () => told.isNotEmpty);
+          await interrupt(t);
+          pause.complete();
+          await t.pump(const Duration(seconds: 1));
+          expect(phone.playedFromMemory, isEmpty);
+          expect(told, [(reason: noSpace, at: now), SpeechResult.interrupted]);
+        });
+      }
 
       testText('$name stops the sound', (t) async {
         await on(t);
@@ -519,6 +522,280 @@ void main() {
     expect(sent, hasLength(1));
   });
 
+  group('gives way to a word of a lesson:', () {
+    final text = Object(), card = Object();
+
+    List<Object> sayText({Future<void>? pause}) {
+      final told = <Object>[];
+      speech
+          .speakText(
+            id,
+            lines,
+            owner: text,
+            onWait: told.add,
+            onFailure: (failure) {
+              told.add(failure);
+              return pause;
+            },
+          )
+          .then(told.add)
+          .ignore();
+      return told;
+    }
+
+    /// The phone reads the word, so nothing but the text is requested.
+    Future<List<SpeechResult>> tapWord(
+      WidgetTester t, [
+      String word = 'aba',
+    ]) async {
+      final itemId = store
+          .terms()
+          .entries
+          .firstWhere((e) => e.value == word)
+          .key;
+      final results = <SpeechResult>[];
+      speech
+          .speak(word, itemId: itemId, owner: card, isByPhone: true)
+          .then(results.add)
+          .ignore();
+      await t.pump();
+      expect(phone.words.last, word);
+      await phone.started();
+      return results;
+    }
+
+    /// The request of the text is on its way and a word sounds.
+    Future<(List<Object>, Completer<http.Response>)> begin(
+      WidgetTester t,
+    ) async {
+      final answer = Completer<http.Response>();
+      respond = (_) => answer.future;
+      await on(t);
+      final told = sayText();
+      await t.pump(const Duration(milliseconds: 300));
+      await tapWord(t);
+      return (told, answer);
+    }
+
+    Future<void> settle(WidgetTester t) async {
+      // Checking a recording needs real time.
+      for (var i = 0; i < 50; i++) {
+        await t.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 1)),
+        );
+        await t.pump();
+      }
+    }
+
+    testText('the word ends first: the same request goes on', (t) async {
+      final (told, answer) = await begin(t);
+      await phone.finished('spoken');
+      await t.pump(const Duration(seconds: 1));
+      expect(told, [true]);
+      answer.complete(voiceAnswer(wav));
+      await untilPlayed(t);
+      await phone.started();
+      await phone.finished('spoken');
+      await t.pump();
+      expect(told, [true, false, SpeechResult.spoken]);
+      expect(sent, hasLength(1));
+    });
+
+    testText('the recording comes first: it begins after the word', (t) async {
+      final (told, answer) = await begin(t);
+      answer.complete(voiceAnswer(wav));
+      await until(t, () => speech.hasTextRecording(id));
+      await settle(t);
+      expect(
+        [told, phone.played],
+        [
+          [true],
+          isEmpty,
+        ],
+      );
+      await phone.finished('spoken');
+      await untilPlayed(t);
+      expect(sent, hasLength(1));
+    });
+
+    testText('a failure comes first: the screen is told after the word', (
+      t,
+    ) async {
+      final (told, answer) = await begin(t);
+      answer.complete(http.Response('', 429));
+      await settle(t);
+      expect(
+        [told, phone.words],
+        [
+          [true],
+          ['aba'],
+        ],
+      );
+      await phone.finished('spoken');
+      await t.pump();
+      expect(told.last, (reason: SpeechResult.limit, at: now));
+      expect(phone.words, ['aba', read]);
+    });
+
+    testText('no space: the recording plays from memory after the word', (
+      t,
+    ) async {
+      final (told, answer) = await begin(t);
+      fillDisk();
+      answer.complete(voiceAnswer(wav));
+      await settle(t);
+      expect(
+        [told, phone.playedFromMemory],
+        [
+          [true],
+          isEmpty,
+        ],
+      );
+      await phone.finished('spoken');
+      await until(t, () => phone.playedFromMemory.isNotEmpty);
+      expect(told.last, (reason: SpeechResult.noSpace, at: now));
+    });
+
+    testText('the screen is told of a failure: the phone begins after both', (
+      t,
+    ) async {
+      respond = (_) async => http.Response('', 504);
+      await on(t);
+      final pause = Completer<void>();
+      final told = sayText(pause: pause.future);
+      await until(t, () => told.isNotEmpty);
+      await tapWord(t);
+      pause.complete();
+      await t.pump();
+      expect(phone.words, ['aba']);
+      await phone.finished('spoken');
+      await t.pump();
+      expect(phone.words, ['aba', read]);
+      expect(told, hasLength(1));
+    });
+
+    testText('the player has it but it does not sound yet: begins anew', (
+      t,
+    ) async {
+      await on(t);
+      file().writeAsBytesSync(wav);
+      final told = sayText();
+      await t.pump();
+      expect(phone.played, hasLength(1));
+      final first = phone.id;
+      await tapWord(t);
+      await phone.finished('interrupted', first);
+      await t.pump(const Duration(seconds: 5));
+      expect(told, isEmpty);
+      await phone.finished('spoken');
+      await t.pump();
+      expect(phone.played, hasLength(2));
+      await phone.started();
+      await phone.finished('spoken');
+      await t.pump();
+      expect(told, [false, SpeechResult.spoken]);
+    });
+
+    testText('a second word right after the first one: not between them', (
+      t,
+    ) async {
+      final (told, answer) = await begin(t);
+      answer.complete(voiceAnswer(wav));
+      await until(t, () => speech.hasTextRecording(id));
+      await tapWord(t, 'ebe');
+      await settle(t);
+      expect(
+        [told, phone.played],
+        [
+          [true],
+          isEmpty,
+        ],
+      );
+      await phone.finished('spoken');
+      await untilPlayed(t);
+    });
+
+    testText('cancelled: the word sounds on, the text does not begin', (
+      t,
+    ) async {
+      final (told, answer) = await begin(t);
+      final stops = phone.count('stop');
+      speech.stop(owner: text);
+      await t.pump();
+      expect(told, [true, SpeechResult.interrupted]);
+      expect(phone.count('stop'), stops);
+      answer.complete(voiceAnswer(wav));
+      await until(t, () => speech.hasTextRecording(id));
+      await phone.finished('spoken');
+      await settle(t);
+      expect((phone.played.length, sent.length), (0, 1));
+    });
+
+    testText('the card is closed: the text begins', (t) async {
+      final (told, answer) = await begin(t);
+      answer.complete(voiceAnswer(wav));
+      await until(t, () => speech.hasTextRecording(id));
+      speech.stop(owner: card);
+      await untilPlayed(t);
+      expect(phone.calls.last.method, 'play', reason: 'not stopped after it');
+      expect(told, [true]);
+    });
+
+    for (final (name, end) in <(String, Future<void> Function(WidgetTester))>[
+      ('a stop of everything', (_) async => speech.stop()),
+      ('a phone call', (_) => phone.finished('interrupted')),
+      ('another text', (_) async => speech.speak(read).ignore()),
+      (
+        'the background',
+        (t) async {
+          await hide(t);
+          await show(t);
+        },
+      ),
+    ]) {
+      testText('$name ends both', (t) async {
+        final (told, answer) = await begin(t);
+        await end(t);
+        await t.pump();
+        expect(told, [true, SpeechResult.interrupted]);
+        answer.complete(voiceAnswer(wav));
+        await settle(t);
+        expect(phone.played, isEmpty);
+      });
+    }
+
+    testText('not when it already sounds', (t) async {
+      await on(t);
+      file().writeAsBytesSync(wav);
+      final told = sayText();
+      await t.pump();
+      await phone.started();
+      await tapWord(t);
+      expect(told, [false, SpeechResult.interrupted]);
+      await phone.finished('spoken');
+      await t.pump();
+      expect(phone.played, hasLength(1));
+    });
+
+    testText('a question about words does not touch it', (t) async {
+      final answer = Completer<http.Response>();
+      respond = (_) => answer.future;
+      await on(t);
+      final told = sayText();
+      await t.pump(const Duration(milliseconds: 300));
+      final MapEntry(key: itemId, value: word) = store.terms().entries.first;
+      final result = await speech.speak(
+        word,
+        itemId: itemId,
+        tappedIn: (lessonId: store.lessons().single.id, words: const []),
+      );
+      expect((result, told.length), (SpeechResult.needsAnswer, 1));
+      answer.complete(voiceAnswer(wav));
+      await untilPlayed(t);
+      expect(sent, hasLength(1));
+    });
+  });
+
   group('without a consent or a decision', () {
     testText('texts are not sent, words are', (t) async {
       FlutterSecureStorage.setMockInitialValues({'voice': 'google key-1'});
@@ -602,7 +879,7 @@ void main() {
     testText('forgotten together with the key', (t) async {
       await on(t);
       await const AiKeys().delete(KeySlot.voice);
-      speech.forgetTexts();
+      speech.forgetChoices();
       expect(speech.readsTexts, isNull);
       expect(File('${folder.path}/texts').existsSync(), isFalse);
     });
