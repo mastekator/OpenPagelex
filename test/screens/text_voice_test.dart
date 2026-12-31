@@ -20,6 +20,7 @@ import 'package:openpagelex/widgets/app_button.dart';
 import 'package:openpagelex/widgets/app_page.dart';
 import 'package:openpagelex/widgets/app_page_route.dart';
 import 'package:openpagelex/widgets/dialogs.dart';
+import 'package:openpagelex/widgets/speak_button.dart';
 import 'package:openpagelex/widgets/voice_reason.dart';
 import 'package:openpagelex/widgets/wait_ring.dart';
 
@@ -908,9 +909,10 @@ void main() {
       expect(question, findsOne);
       await back(t);
       expect([question, panel], [findsNothing, findsOne]);
-      // In one frame.
-      await t.tap(play('aba'));
-      await t.tap(play('aba'));
+      // The question covers the button at once, so a second touch would not reach it.
+      final button = t.state<SpeakButtonState>(find.byType(SpeakButton));
+      unawaited(button.tap());
+      unawaited(button.tap());
       await settle(t);
       expect(question, findsOne);
       await back(t);
