@@ -14,12 +14,14 @@ import 'package:openpagelex/data/models.dart';
 import 'package:openpagelex/data/store.dart';
 import 'package:openpagelex/demo/escape.dart';
 import 'package:openpagelex/demo/lesson.dart';
+import 'package:openpagelex/demo/no_recording.dart';
 import 'package:openpagelex/demo/only_in_app.dart';
 import 'package:openpagelex/screens/lesson.dart';
 import 'package:openpagelex/screens/lesson_text.dart';
 import 'package:openpagelex/screens/settings.dart';
 import 'package:openpagelex/widgets/dialogs.dart';
 import 'package:openpagelex/widgets/key_editor.dart';
+import 'package:openpagelex/widgets/speak_button.dart';
 import 'package:sqlite3/sqlite3.dart';
 
 import '../helpers.dart';
@@ -45,14 +47,14 @@ void main() {
   });
 
   /// The app as `lib/demo/main.dart` puts it together.
-  Future<void> pumpDemo(
+  Future<FakePhoneVoice> pumpDemo(
     WidgetTester t, {
     Widget home = const Home(),
     double textScale = 1,
     double height = 2000,
     Brightness brightness = Brightness.light,
   }) async {
-    FakePhoneVoice(
+    final voice = FakePhoneVoice(
       voices: [
         {...FakePhoneVoice.xaxa, 'language': store.learningLanguage},
       ],
@@ -79,12 +81,14 @@ void main() {
         haptics: testHaptics(store),
         tellOnlyInApp: (context) =>
             showOnlyInApp(context, install: () => installs++),
+        whyNotRecorded: whyNotRecorded(const ['aba']),
         child: EscapeToSite(
           onLeave: () => leaves++,
           child: OpenPagelexApp(home: home),
         ),
       ),
     );
+    return voice;
   }
 
   /// By its text, or by its label if it is an icon.
@@ -261,4 +265,66 @@ void main() {
       }
     }
   }
+
+  group('the voice fails', () {
+    /// Presses the button of a [word] that the visitor has added, and nothing sounds.
+    Future<void> play(
+      WidgetTester t,
+      String word, {
+      double textScale = 1,
+      Brightness brightness = Brightness.light,
+    }) async {
+      final id = store.createLesson('Mine', [ItemInput(word)]);
+      final voice = await pumpDemo(
+        t,
+        home: LessonScreen(id),
+        textScale: textScale,
+        brightness: brightness,
+      );
+      await t.tap(find.byType(SpeakButton));
+      await t.pump();
+      await voice.finished('failed');
+      await t.pump();
+      await t.pump();
+      expect(voice.words, [word]);
+    }
+
+    testWidgets('a word without a recording: the demo has none', (t) async {
+      await play(t, 'abab');
+      expect(find.text('No recording in the demo'), findsOneWidget);
+      expect(find.text('Couldn’t play it'), findsNothing);
+      await t.pump(const Duration(seconds: 4));
+    });
+
+    testWidgets('a recording that has not come: the same as in the app', (
+      t,
+    ) async {
+      await play(t, 'aba');
+      expect(find.text('Couldn’t play it'), findsOneWidget);
+      expect(find.text('No recording in the demo'), findsNothing);
+      await t.pump(const Duration(seconds: 4));
+    });
+
+    for (final (language, text) in [
+      ('en', 'No recording in the demo'),
+      ('ru', 'В демо нет записи'),
+    ]) {
+      for (final scale in [1.0, 2.0, 3.1]) {
+        for (final brightness in Brightness.values) {
+          for (final word in [longWord, longPhrase]) {
+            testWidgets('the reason fits: $language $scale ${brightness.name}, '
+                '${word.length} characters', (t) async {
+              store.setSetting(Setting.interfaceLanguage, language);
+              await play(t, word, textScale: scale, brightness: brightness);
+              expect(t.takeException(), isNull);
+              final place = t.getRect(find.text(text));
+              expect(place.left, greaterThanOrEqualTo(0));
+              expect(place.right, lessThanOrEqualTo(320));
+              await t.pump(const Duration(seconds: 4));
+            });
+          }
+        }
+      }
+    }
+  });
 }

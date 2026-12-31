@@ -31,6 +31,7 @@ import 'escape.dart';
 import 'keyboard_room.dart';
 import 'lesson.dart';
 import 'no_files.dart';
+import 'no_recording.dart';
 import 'only_in_app.dart';
 import 'voice.dart';
 
@@ -96,6 +97,7 @@ Future<void> main() async {
         // Scrolls the site if the demo is in its frame, and opens the site otherwise.
         install: () => _open('../#install', '_top'),
       ),
+      whyNotRecorded: whyNotRecorded(recordings.keys),
       child: EscapeToSite(
         // For the page with the frame, or for this page if there is no frame.
         onLeave: () => _parent.postMessage('leave', Uri.base.origin),

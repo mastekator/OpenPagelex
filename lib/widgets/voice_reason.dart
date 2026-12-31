@@ -3,6 +3,7 @@ import 'dart:math';
 
 import 'package:flutter/widgets.dart';
 
+import '../app_scope.dart';
 import '../l10n/app_localizations.dart';
 import '../speech/speech.dart';
 import '../theme/theme.dart';
@@ -13,12 +14,14 @@ class VoiceReason extends StatefulWidget {
   const VoiceReason(
     this.result, {
     super.key,
+    required this.word,
     this.isBelow = false,
     this.card,
     required this.onDone,
   });
 
   final SpeechResult result;
+  final String word;
 
   /// Where it is better, if there is room.
   final bool isBelow;
@@ -103,7 +106,10 @@ class _VoiceReasonState extends State<VoiceReason> {
                       borderRadius: BorderRadius.circular(Radii.work),
                     ),
                     child: Text(
-                      AppLocalizations.of(context).notHeard(widget.result.name),
+                      AppScope.of(context).whyNotRecorded
+                              ?.call(context, widget.word) ??
+                          AppLocalizations.of(context)
+                              .notHeard(widget.result.name),
                       style: AppText.sub.copyWith(
                         color: c.bg,
                         fontWeight: FontWeight.w600,
