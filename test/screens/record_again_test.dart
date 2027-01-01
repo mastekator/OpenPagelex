@@ -11,6 +11,8 @@ import 'package:openpagelex/data/models.dart';
 import 'package:openpagelex/data/store.dart';
 import 'package:openpagelex/screens/lesson.dart';
 import 'package:openpagelex/speech/speech.dart';
+import 'package:openpagelex/widgets/app_field.dart';
+import 'package:openpagelex/widgets/speak_button.dart';
 import 'package:openpagelex/widgets/wait_ring.dart';
 
 import '../helpers.dart';
@@ -45,13 +47,14 @@ void main() {
   Future<void> open(
     WidgetTester t, {
     List<String> words = const ['aba', 'ebe'],
+    List<String> hints = const ['yy'],
     int recorded = 1,
     double width = 393,
     double height = 1000,
     double textScale = 1,
     Brightness brightness = Brightness.light,
   }) async {
-    store = readyStore();
+    store = readyStore(hints: hints);
     final lesson = store.createLesson('Lesson 1', [
       for (final word in words)
         ItemInput(word, translations: const {'yy': 't'}),
@@ -144,6 +147,46 @@ void main() {
     await settle(t);
     expect(again, findsNothing);
   });
+
+  for (final textScale in [1.0, 3.0]) {
+    testWidgets('the return key goes past the buttons, x$textScale', (t) async {
+      await open(t, hints: ['yy', 'zz-Aaaa', 'phrase']);
+      await tap(t, find.text('aba'));
+      expect(find.byType(SpeakButton).hitTestable(), findsOneWidget);
+      expect(again, findsOneWidget);
+      t.platformDispatcher.textScaleFactorTestValue = textScale;
+      t.view
+        ..physicalSize = const Size(320, 640)
+        ..viewInsets = const FakeViewPadding(bottom: 300);
+      await settle(t);
+
+      bool focused(String label) => t
+          .state<EditableTextState>(
+            find.descendant(
+              of: find.byWidgetPredicate(
+                (w) => w is AppField && w.label.contains(label),
+              ),
+              matching: find.byType(EditableText),
+            ),
+          )
+          .widget
+          .focusNode
+          .hasPrimaryFocus;
+      await t.showKeyboard(find.byType(EditableText).first);
+      await settle(t);
+      for (final label in [
+        'Xaxa',
+        for (final code in ['yy', 'zz-Aaaa', 'phrase'])
+          testLanguages[code].label,
+      ]) {
+        expect(focused(label), isTrue, reason: label);
+        await t.testTextInput.receiveAction(TextInputAction.next);
+        await settle(t);
+        expect(t.testTextInput.isVisible, isTrue, reason: label);
+      }
+      expect(focused('Note'), isTrue);
+    });
+  }
 
   testWidgets('waits, then plays the new recording at once', (t) async {
     final semantics = t.ensureSemantics();

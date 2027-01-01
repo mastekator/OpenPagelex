@@ -9,9 +9,21 @@ import '../theme/theme.dart';
 /// button keeps the focus.
 void leaveField() {
   final focus = primaryFocus;
-  if (focus?.context?.findAncestorStateOfType<EditableTextState>() != null) {
-    focus!.unfocus();
-  }
+  if (focus != null && _isField(focus)) focus.unfocus();
+}
+
+bool _isField(FocusNode node) =>
+    node.context?.findAncestorStateOfType<EditableTextState>() != null;
+
+/// Goes to the closest field below, past the buttons, which can have the focus too.
+void _toNextField() {
+  final field = primaryFocus!;
+  final below =
+      field.nearestScope!.traversalDescendants
+          .where((node) => _isField(node) && node.rect.top > field.rect.top)
+          .toList()
+        ..sort((a, b) => a.rect.top.compareTo(b.rect.top));
+  below.isEmpty ? field.unfocus() : below.first.requestFocus();
 }
 
 /// Text field with a label above and an error or a warning below. It grows to show the whole
@@ -104,7 +116,7 @@ class AppField extends StatelessWidget {
           ],
         ],
         textInputAction: next ? TextInputAction.next : null,
-        onEditingComplete: onSubmit,
+        onEditingComplete: onSubmit ?? (next ? _toNextField : null),
         autocorrect: autocorrect,
         enableSuggestions: autocorrect,
         smartQuotesType: autocorrect ? null : SmartQuotesType.disabled,

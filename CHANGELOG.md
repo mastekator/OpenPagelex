@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.1.1 (2026-12-31)
+## 0.1.1 (2027-01-01)
 
 - “Continue” reads a text on from the line where a word, “Stop”, a call or another app stopped it. The
   button is on the page and in the panel of a word. A story in the Google voice goes on from about
