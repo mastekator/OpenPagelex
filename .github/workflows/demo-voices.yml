@@ -1,0 +1,41 @@
+name: Demo voices
+
+# The recordings of the demo by the live Google voice. Not a check: it runs by hand, once after the
+# texts of site/demo/lesson.json change. Spends three requests of the small free limit.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# A cancelled run has already spent its requests.
+concurrency:
+  group: demo-voices
+  cancel-in-progress: false
+
+jobs:
+  demo-voices:
+    # From main only: another branch could hold a script nobody has reviewed.
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: 3.47.9
+          cache: true
+      - run: flutter pub get
+      - run: flutter test tool/demo_voices.dart
+        env:
+          GEMINI_TEST_KEY: ${{ secrets.GEMINI_TEST_KEY }}
+      # The texts are made up for the demo. Kept to cut them again without new requests.
+      - if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: demo-voices
+          path: demo-voices/
+          if-no-files-found: ignore
