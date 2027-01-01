@@ -66,6 +66,23 @@ The demo has no files, no AI and no settings of the phone. A button that needs t
 Esc without an open panel sends `leave` to the page around the demo by `postMessage`, so that it takes
 the keyboard back. "Install the app" opens `../#install`.
 
+### Publish the site
+
+This part is for maintainers. A published release updates https://mastekator.github.io/OpenPagelex/ by
+itself: the workflow [Site](.github/workflows/site.yml) builds the site from the tag, checks it as in a
+pull request and publishes it. The tag must be `v` and the version in `pubspec.yaml`.
+
+To publish by hand, open Actions → Site → Run workflow and choose a branch or a tag. To bring an older
+site back, choose the tag of its release.
+
+If a run fails, the site that was there stays, and the APK of the release is not affected. Open the run
+to see the step:
+
+- **build**: the version, the build or the check. If it was the network, choose "Re-run failed jobs".
+  If it is the code, fix it in `main` and run Site by hand from `main`. Do not move the tag.
+- **publish**: GitHub Pages must be on, with "GitHub Actions" as the source, and the environment
+  `github-pages` must allow the branch `main` and the tags `v*`. Then run Site by hand again.
+
 ## Pull requests
 
 - Write code, comments, commits and pull requests in English.
