@@ -92,7 +92,8 @@ def main():
     version = subprocess.run([flutter, '--version', '--machine'], check=True, capture_output=True)
     subprocess.run(
         [flutter, 'build', 'web', '--release', '--target', 'lib/demo/main.dart',
-         '--no-web-resources-cdn', '--no-wasm-dry-run', '--output', str(DEMO)],
+         # Builds JavaScript too, for browsers that cannot run it.
+         '--wasm', '--no-web-resources-cdn', '--output', str(DEMO)],
         cwd=ROOT, check=True)
     (DEMO / 'sqlite3.wasm').write_bytes(sqlite)
     add_bold(pathlib.Path(json.loads(version.stdout)['flutterRoot']))
