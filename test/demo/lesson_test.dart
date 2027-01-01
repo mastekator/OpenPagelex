@@ -101,6 +101,8 @@ void main() {
           final whole = RegExp(
             '(?<![\\p{L}])${RegExp.escape(word! as String)}(?![\\p{L}])',
             unicode: true,
+            // The app finds a word at the beginning of a sentence too.
+            caseSensitive: false,
           );
           expect(text, matches(whole));
         }

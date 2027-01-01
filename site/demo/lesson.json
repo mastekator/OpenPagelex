@@ -4,38 +4,45 @@
   "lesson": {
     "title": "Weather",
     "words": [
-      {"term": "hujan", "en": "rain", "de": "Regen", "today": ["recognize", "listen"]},
-      {"term": "awan", "en": "cloud", "de": "Wolke", "today": ["recall"]},
-      {"term": "angin", "en": "wind", "de": "Wind", "today": ["listen"]},
-      {"term": "payung", "en": "umbrella", "de": "Regenschirm", "today": ["recognize"]},
+      {"term": "hujan", "en": "rain", "de": "Regen", "today": ["recognize"]},
       {"term": "jaket", "en": "jacket", "de": "Jacke", "today": ["recall"]},
-      {"term": "stasiun", "en": "station", "de": "Bahnhof", "today": ["recognize"]},
-      {"term": "dingin", "en": "cold", "de": "kalt", "today": ["listen"]},
-      {"term": "panas", "en": "hot", "de": "heiß"}
+      {"term": "taksi", "en": "taxi", "de": "Taxi", "today": ["listen"]},
+      {"term": "kehujanan", "en": "to get caught in the rain", "de": "in den Regen kommen", "today": ["recognize"]},
+      {"term": "stasiun", "en": "station", "de": "Bahnhof", "today": ["listen"]},
+      {"term": "payung", "en": "umbrella", "de": "Regenschirm", "today": ["recall"]},
+      {"term": "tropis", "en": "tropical", "de": "tropisch", "today": ["recognize"]},
+      {"term": "dingin", "en": "cold", "de": "kalt", "today": ["recognize"]},
+      {"term": "cuaca", "en": "weather", "de": "Wetter", "today": []},
+      {"term": "langit", "en": "sky", "de": "Himmel", "today": []}
     ]
   },
   "dialogue": {
-    "title": "Hari hujan",
-    "woman": "Sari",
-    "man": "Budi",
+    "title": "Hujan di stasiun",
+    "woman": "Rina",
+    "man": "Dimas",
     "lines": [
-      {"who": "woman", "text": "Hari ini hujan.", "en": "It is raining today.", "words": ["hujan"]},
-      {"who": "man", "text": "Saya punya payung.", "en": "I have an umbrella.", "words": ["payung"]},
-      {"who": "woman", "text": "Di stasiun dingin.", "en": "It is cold at the station.", "words": ["stasiun", "dingin"]},
-      {"who": "man", "text": "Pakai jaket kamu.", "en": "Put on your jacket.", "words": ["jaket"]}
+      {"who": "man", "text": "Rina, kenapa baju kamu basah?", "en": "Rina, why are your clothes wet?", "words": []},
+      {"who": "woman", "text": "Tadi saya kehujanan di depan stasiun.", "en": "I got caught in the rain in front of the station.", "words": ["kehujanan", "stasiun"]},
+      {"who": "man", "text": "Kamu tidak bawa payung?", "en": "Didn’t you bring an umbrella?", "words": ["payung"]},
+      {"who": "woman", "text": "Bawa, tapi tertinggal di taksi.", "en": "I did, but I left it in the taxi.", "words": ["taksi"]},
+      {"who": "man", "text": "Ini, pakai jaket saya.", "en": "Here, put on my jacket.", "words": ["jaket"]},
+      {"who": "woman", "text": "Terima kasih, di sini dingin sekali.", "en": "Thank you, it’s very cold here.", "words": ["dingin"]},
+      {"who": "man", "text": "Lihat, hujan sudah berhenti dan langit cerah lagi.", "en": "Look, the rain has stopped and the sky is clear again.", "words": ["hujan", "langit"]},
+      {"who": "woman", "text": "Itu taksi yang tadi, dan payung saya masih di dalam!", "en": "That’s the same taxi, and my umbrella is still inside!", "words": ["taksi", "payung"]},
+      {"who": "man", "text": "Cuaca tropis memang suka bercanda.", "en": "Tropical weather really does like to joke around.", "words": ["cuaca", "tropis"]}
     ]
   },
   "draft": {
-    "title": "At the market",
+    "title": "My home",
     "words": [
-      {"term": "pasar", "en": "market", "de": "Markt"},
-      {"term": "beras", "en": "rice", "de": "Reis", "doubt": "Cooked rice has another name."},
-      {"term": "ikan", "en": "fish", "de": "Fisch"},
-      {"term": "pisang", "en": "banana", "de": "Banane"},
-      {"term": "telur", "en": "egg", "de": "Ei"},
-      {"term": "gula", "en": "sugar", "de": "Zucker"},
-      {"term": "garam", "en": "salt", "de": "Salz"},
-      {"term": "roti", "en": "bread", "de": "Brot"}
+      {"term": "rumah", "en": "house", "de": "Haus"},
+      {"term": "pintu", "en": "door", "de": "Tür"},
+      {"term": "kursi", "en": "chair", "de": "Stuhl", "doubt": "The middle letters are blurred. It could also be “kunci” (key)."},
+      {"term": "meja", "en": "table", "de": "Tisch"},
+      {"term": "lampu", "en": "lamp", "de": "Lampe"},
+      {"term": "jendela", "en": "window", "de": "Fenster"},
+      {"term": "dapur", "en": "kitchen", "de": "Küche"},
+      {"term": "kamar mandi", "en": "bathroom", "de": "Badezimmer"}
     ]
   }
 }
