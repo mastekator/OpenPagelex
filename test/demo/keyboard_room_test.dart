@@ -63,4 +63,26 @@ void main() {
     );
     expect((media.padding, media.viewPadding), (corners, corners));
   });
+
+  // Or a word of a dialogue is silent, and the page does not follow the voice.
+  testWidgets('the labels of the demo are not a screen reader', (tester) async {
+    tester.platformDispatcher.accessibilityFeaturesTestValue =
+        const FakeAccessibilityFeatures(accessibleNavigation: true);
+    addTearDown(tester.platformDispatcher.clearAllTestValues);
+    late bool hasReader;
+    await tester.pumpWidget(
+      KeyboardRoom(
+        seenHeight: () => 600,
+        child: CupertinoApp(
+          home: Builder(
+            builder: (context) {
+              hasReader = MediaQuery.accessibleNavigationOf(context);
+              return const SizedBox();
+            },
+          ),
+        ),
+      ),
+    );
+    expect(hasReader, isFalse);
+  });
 }

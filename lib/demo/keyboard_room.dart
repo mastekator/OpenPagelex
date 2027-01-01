@@ -6,7 +6,8 @@ import '../theme/theme.dart';
 
 /// Tells the app of the keyboard of a phone. Flutter inside an element of a page keeps the old size
 /// while a text is edited and reports no insets, so the keyboard would cover the field. The same with
-/// the [corners] of the phone that the site draws.
+/// the [corners] of the phone that the site draws, and with the labels for screen readers: they are
+/// always on here, and Flutter takes them for a screen reader.
 class KeyboardRoom extends StatefulWidget {
   const KeyboardRoom({
     super.key,
@@ -62,6 +63,8 @@ class _KeyboardRoomState extends State<KeyboardRoom>
         viewInsets: EdgeInsets.only(bottom: keyboard),
         padding: widget.corners,
         viewPadding: widget.corners,
+        // A browser does not tell of a real one. With it words are silent and nothing follows the voice.
+        accessibleNavigation: false,
       ),
       child: widget.child,
     );
