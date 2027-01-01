@@ -12,6 +12,7 @@ import 'package:openpagelex/widgets/app_icon.dart';
 import 'package:openpagelex/widgets/dialogs.dart';
 import 'package:openpagelex/widgets/nav_bar.dart';
 import 'package:openpagelex/widgets/row_group.dart';
+import 'package:openpagelex/widgets/speak_button.dart';
 import 'package:openpagelex/widgets/word_row.dart';
 
 import '../helpers.dart';
@@ -201,6 +202,24 @@ void main() {
     t.semantics.tap(row);
     await t.pumpAndSettle();
     expect(find.byType(AppSheet), findsOneWidget);
+  });
+
+  testWidgets('the return key goes past the speaker of a found word', (
+    t,
+  ) async {
+    await open(t, [found('aba')]);
+    await tapOn(t, find.text('aba'));
+    expect(find.byType(SpeakButton).hitTestable(), findsOneWidget);
+    final fields = find.descendant(
+      of: find.byType(AppSheet),
+      matching: find.byType(EditableText),
+    );
+    await t.showKeyboard(fields.first);
+    await t.testTextInput.receiveAction(TextInputAction.next);
+    await t.pumpAndSettle();
+    final translation = t.widget<EditableText>(fields.at(1));
+    expect(translation.focusNode.hasPrimaryFocus, isTrue);
+    expect(t.testTextInput.isVisible, isTrue);
   });
 
   group('doubtful words', () {
