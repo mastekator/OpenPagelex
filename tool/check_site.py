@@ -200,7 +200,8 @@ def check(name, chrome, address):
     # A profile of its own: with the usual one a Chrome that is already open would take the page.
     browser = subprocess.Popen(
         [chrome, '--headless=new', f'--user-data-dir={SITE.parent / "site-chrome"}',
-         '--no-first-run', f'--window-size={size}', address],
+         # Without WebGL Flutter takes JavaScript, and a computer of CI has no graphics card.
+         '--no-first-run', '--enable-unsafe-swiftshader', f'--window-size={size}', address],
         stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     try:
         problems, is_ready = watch(Server.reports)
