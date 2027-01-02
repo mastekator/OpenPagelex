@@ -10,6 +10,8 @@ Take a photo of a page in your textbook. AI finds the words and translates them,
 and the app brings each word back when it’s time to review it. For iPhone and Android. It’s not in
 the app stores: on Android you install a file, on iPhone you build the app yourself, step by step.
 
+**[Try the demo in your browser](https://mastekator.github.io/OpenPagelex/)**: about 5 MB, no sign-up.
+
 **One word, several translations at once.** Study any language and see its words in two, three or
 more languages you know. For example, study Indonesian and get every word in both English and
 German.
