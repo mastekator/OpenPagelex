@@ -106,8 +106,8 @@ Future<void> main() async {
       ),
       whyNotRecorded: whyNotRecorded(recordings.keys),
       child: EscapeToSite(
-        // For the page with the frame, or for this page if there is no frame.
-        onLeave: () => _parent.postMessage('leave', Uri.base.origin),
+        // For `demo.js`. In Safari the site would not know who sends a message of WebAssembly.
+        onLeave: () => _window.postMessage('leave', Uri.base.origin),
         child: KeyboardRoom(
           seenHeight: () => app.clientHeight,
           // `demo.js` sets it before the app starts.
@@ -154,8 +154,8 @@ external bool _hasAttribute(String name);
 @JS('window.open')
 external void _open(String url, String target);
 
-@JS('window.parent')
-external _Window get _parent;
+@JS('window')
+external _Window get _window;
 
 extension type _Window(JSObject _) implements JSObject {
   external void postMessage(String message, String origin);

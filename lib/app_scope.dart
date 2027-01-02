@@ -72,7 +72,8 @@ class _AppScopeState extends State<AppScope> with WidgetsBindingObserver {
   static const _transparency = EventChannel('openpagelex/reduce_transparency');
 
   StreamSubscription<Object?>? _subscription;
-  bool _reduceTransparency = false;
+  // The blur of the panels is too slow for a browser of an iPhone.
+  bool _reduceTransparency = kIsWeb;
   late bool _reduceMotion;
 
   void _rebuild() => setState(() {});

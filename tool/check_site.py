@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
-"""Opens build/site in Chrome, as in the folder of GitHub Pages: the page, the demo on its own and a
-demo that fails and is tried again. Fails if something does not work or asks another address.
+"""Opens build/site in Chrome, as in the folder of GitHub Pages: the page, the demo on its own (also
+as in an old browser and as in Safari) and a demo that fails and is tried again. Fails if something
+does not work or asks another address.
 
     python3 tool/check_site.py           after tool/build_site.py
     python3 tool/check_site.py --serve   only serves the site, to look at it
@@ -44,6 +45,12 @@ for (const level of ['log', 'error']) {
   console[level] = (...args) => { print(...args); tell('error', args.join(' ')); };
 }
 
+// Flutter chooses its build by these two.
+if (CHECK === 'old') WebAssembly.validate = () => false;
+if (CHECK === 'safari') {
+  Object.defineProperty(navigator, 'vendor', {value: 'Apple Computer, Inc.'});
+}
+
 const until = async (test) => {
   while (!test()) await new Promise((done) => setTimeout(done, 200));
 };
@@ -69,6 +76,10 @@ const CHECKS = {
   },
   demo: async () => {
     await until(() => appIsIn(document));
+    const build = CHECK === 'old' ? 'main.dart.js' : 'main.dart.wasm';
+    if (!performance.getEntriesByType('resource').some((e) => e.name.endsWith(build))) {
+      tell('error', `${build} is not used`);
+    }
     // A large font of the browser: the hidden label of a small button is larger than the button.
     document.documentElement.style.fontSize = '310%';
     const buttons = () => [...document.querySelectorAll('flt-semantics[role=button]')];
@@ -104,6 +115,7 @@ const CHECKS = {
     await until(() => start().textContent === 'Start over' && appIsIn(demo()));
   },
 };
+CHECKS.old = CHECKS.safari = CHECKS.demo;
 if (self === top) {
   addEventListener('load', () =>
     CHECKS[CHECK]().then(() => tell('ready', ''), (e) => tell('error', e)));
@@ -184,11 +196,12 @@ def watch(reports):
 def check(name, chrome, address):
     """Opens the address in Chrome and returns the problems."""
     Server.check, Server.reports = name, queue.Queue()
-    size = '390,844' if name == 'demo' else '1280,800'
+    size = '390,844' if address.endswith('demo/') else '1280,800'
     # A profile of its own: with the usual one a Chrome that is already open would take the page.
     browser = subprocess.Popen(
         [chrome, '--headless=new', f'--user-data-dir={SITE.parent / "site-chrome"}',
-         '--no-first-run', f'--window-size={size}', address],
+         # Without WebGL Flutter takes JavaScript, and a computer of CI has no graphics card.
+         '--no-first-run', '--enable-unsafe-swiftshader', f'--window-size={size}', address],
         stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     try:
         problems, is_ready = watch(Server.reports)
@@ -217,10 +230,11 @@ def main():
         raise SystemExit('Chrome is not found: set CHROME')
     started = time.monotonic()
     problems = [f'page: {it}' for it in check('page', chrome, address)]
-    problems += [f'demo: {it}' for it in check('demo', chrome, f'{address}demo/')]
-    Server.broken = f'{FOLDER}demo/main.dart.js'
+    for name in ['demo', 'old', 'safari']:
+        problems += [f'{name}: {it}' for it in check(name, chrome, f'{address}demo/')]
+    Server.broken = f'{FOLDER}demo/main.dart.wasm'
     problems += [f'failure: {it}' for it in check('failure', chrome, address)
-                 if 'main.dart.js' not in it]
+                 if 'main.dart.wasm' not in it and 'HTTP status code' not in it]
     if problems:
         raise SystemExit('\n'.join(problems))
     print(f'The site works, checked in {time.monotonic() - started:.0f} s')
