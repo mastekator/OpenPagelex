@@ -413,7 +413,7 @@ void main() {
       });
     }
 
-    test('two questions about a word are not in a row', () {
+    test('two questions about a word are far apart', () {
       final portion = fixPortion(
         wordsToFix(
           [
@@ -432,10 +432,16 @@ void main() {
         today: today,
       );
       for (var seed = 0; seed < 50; seed++) {
-        final queue = ReviewQueue(portion.cards, Random(seed)).cards;
-        expect(queue, hasLength(10));
-        for (var i = 1; i < queue.length; i++) {
-          expect(queue[i].item.id, isNot(queue[i - 1].item.id));
+        final queue = ReviewQueue(portion.cards, Random(seed));
+        final shown = <int>[];
+        while (queue.current != null) {
+          shown.add(queue.current!.item.id);
+          queue.next(null);
+        }
+        expect(shown, hasLength(10));
+        // Five words take turns.
+        for (var i = 5; i < shown.length; i++) {
+          expect(shown.sublist(i - 4, i), isNot(contains(shown[i])));
         }
       }
     });

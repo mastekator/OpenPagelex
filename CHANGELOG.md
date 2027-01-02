@@ -1,7 +1,9 @@
 # Changelog
 
-## 0.1.1 (2027-01-01)
+## 0.1.1 (2027-01-02)
 
+- In a review, at least 5 other cards come between two cards of the same word, also after a mistake.
+  When there are not enough other words, the word shown longest ago comes next.
 - “Continue” reads a text on from the line where a word, “Stop”, a call or another app stopped it. The
   button is on the page and in the panel of a word. A story in the Google voice goes on from about
   3 seconds earlier; a story in the phone's voice starts from the beginning.
