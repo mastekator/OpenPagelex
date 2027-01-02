@@ -1,6 +1,6 @@
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="assets/brand/banner-dark.png">
-  <img src="assets/brand/banner-light.png" width="100%" alt="OpenPagelex. Learn a language from your own textbook. A smiling blue ink blot climbs out of an open book. Ink drops fall around it, each with the word “rain” in another language: Indonesian, German, Japanese, Spanish and French.">
+  <img src="assets/brand/banner-light.png" width="100%" alt="OpenPagelex. Learn a new language through the ones you already know. A smiling blue ink blot climbs out of an open book. Ink drops fall around it, each with the word “rain” in another language: Indonesian, German, Japanese, Spanish and French.">
 </picture>
 
 [![License: AGPL-3.0](https://img.shields.io/badge/license-AGPL--3.0-0969a8)](LICENSE)
