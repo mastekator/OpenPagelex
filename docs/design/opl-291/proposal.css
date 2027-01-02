@@ -1,0 +1,6 @@
+/* What the new headline asks to change in site/site.css. The three phrases stay whole, so a line never ends on "you".
+   11.9 = the width of "Learn a new language" in the letters of the headline, in em, and a little air. */
+:root{--h1:min(clamp(1.6rem,(100cqi - 48px)/11.9,2.75rem),17cqi)}
+h1 span{display:inline-block}
+@container (max-width:20.5rem){.hero h1{font-size:min(1.75rem,17cqi)}}
+@container (min-width:52rem){.hero h1{font-size:clamp(1.8rem,(88cqi - 404px)/11.9,2.75rem)}}

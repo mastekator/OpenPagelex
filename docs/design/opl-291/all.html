@@ -1,0 +1,10 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>OPL-291: first screen of the site</title><meta name="robots" content="noindex">
+<link rel="stylesheet" href="../../../site/tokens.css"><link rel="stylesheet" href="../../../site/site.css"><link rel="stylesheet" href="sheet.css">
+<script src="viewer.js"></script><script src="fit.js"></script></head>
+<body><main class="sheet"><h1>First screen of the site</h1><div id="out"></div></main>
+<script>
+const shown = [['light', 'Light'], ['dark', 'Dark']].filter(([t]) => [t, ''].includes(Viewer.get('theme'))), big = Viewer.get('big') ? '&big=1' : '';
+document.getElementById('out').innerHTML = shown.map(([t, name]) => `<h2>${name}</h2><div class="row">` + [[1280, 800, 900], [390, 844, 390], [320, 568, 320]].map(([w, h, max]) => `<figure style="width:min(100%,${max}px)"><div class="site" data-w="${w}" data-h="${h}"><iframe src="index.html?bare=1&theme=${t}${big}" width="${w}" height="${h}" title="The site, ${w} wide, ${name}"></iframe></div><figcaption>${w} × ${h}</figcaption></figure>`).join('') + '</div>').join('');
+fit();
+</script></body></html>
